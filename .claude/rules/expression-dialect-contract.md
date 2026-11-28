@@ -41,6 +41,12 @@ concrete backends. Each rule is stated once, in natural language; the skill
 - Formatting is pure concatenation. It never scans, parses, or rewrites the SQL
   it has produced. The only inlined value is one the caller explicitly asked to
   inline for a position that cannot take a bind placeholder.
+- A factory must not accept a loose value typed `Any` or
+  `Union[str, BaseExpression]` and leave something downstream to decide whether
+  it is a column name or a value. That signature invites a guess at the call
+  site, where the reader cannot tell what will be rendered.
+- Parsing rendered SQL back into a domain object is forbidden. If a name must be
+  understood, that is a parser for a grammar nobody needed.
 
 ## Capability and versions
 
