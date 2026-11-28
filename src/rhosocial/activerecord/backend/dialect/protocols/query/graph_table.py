@@ -29,6 +29,10 @@ class GraphTableSupport(Protocol):
         """Whether GRAPH_TABLE expression is supported."""
         ...  # pragma: no cover
 
+    def validate_graph_table_support(self, expr: "GraphTableExpression") -> bool:
+        """One check: GRAPH_TABLE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_graph_table_expression(self, expr: "GraphTableExpression") -> Tuple[str, tuple]:
         """
         Formats a GRAPH_TABLE expression.
@@ -39,6 +43,10 @@ class GraphTableSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple) for the formatted expression.
         """
+        ...  # pragma: no cover
+
+    def validate_graph_columns_clause_support(self, expr: "ColumnsClause") -> bool:
+        """One check: GRAPH_TABLE COLUMNS is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_graph_columns_clause(self, expr: "ColumnsClause") -> Tuple[str, tuple]:
@@ -53,6 +61,10 @@ class GraphTableSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_table_properties_clause_support(self, expr: "TablePropertiesClause") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_table_properties_clause(self, expr: "TablePropertiesClause") -> Tuple[str, tuple]:
         """
         Formats a PROPERTIES expr for vertex/edge table definitions.
@@ -63,6 +75,10 @@ class GraphTableSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        ...  # pragma: no cover
+
+    def validate_vertex_table_support(self, expr: "VertexTable") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_vertex_table(self, expr: "VertexTable") -> Tuple[str, tuple]:
@@ -77,6 +93,10 @@ class GraphTableSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_edge_table_definition_support(self, expr: "EdgeTableDefinition") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_edge_table_definition(self, expr: "EdgeTableDefinition") -> Tuple[str, tuple]:
         """
         Formats an edge table definition for CREATE PROPERTY GRAPH.
@@ -87,6 +107,12 @@ class GraphTableSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        ...  # pragma: no cover
+
+    def validate_create_property_graph_statement_support(
+        self, expr: "CreatePropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_create_property_graph_statement(self, expr: "CreatePropertyGraphStatement") -> Tuple[str, tuple]:
@@ -101,6 +127,12 @@ class GraphTableSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_property_graph_statement_support(
+        self, expr: "DropPropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_property_graph_statement(self, expr: "DropPropertyGraphStatement") -> Tuple[str, tuple]:
         """
         Formats a DROP PROPERTY GRAPH statement.
@@ -111,6 +143,12 @@ class GraphTableSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        ...  # pragma: no cover
+
+    def validate_alter_property_graph_statement_support(
+        self, expr: "AlterPropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_alter_property_graph_statement(self, expr: "AlterPropertyGraphStatement") -> Tuple[str, tuple]:

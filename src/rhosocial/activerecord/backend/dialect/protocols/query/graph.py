@@ -42,6 +42,10 @@ class GraphSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_graph_vertex_support(self, expr: "GraphVertex") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_graph_vertex(self, expr: "GraphVertex") -> Tuple[str, tuple]:
         """
         Formats a graph expr expression.
@@ -52,6 +56,10 @@ class GraphSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple) for the formatted expression.
         """
+        ...  # pragma: no cover
+
+    def validate_graph_edge_support(self, expr: "GraphEdge") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_graph_edge(self, expr: "GraphEdge") -> Tuple[str, tuple]:
@@ -66,12 +74,28 @@ class GraphSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_quantified_path_support(self, expr: "QuantifiedPath") -> bool:
+        """One check: quantified paths are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:
         """Formats a expr (variable-length) path pattern."""
         ...  # pragma: no cover
 
+    def validate_path_pattern_support(self, expr: "PathPattern") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_path_pattern(self, expr: "PathPattern") -> Tuple[str, tuple]:
         """Formats a single path expr (sequence of vertices & edges)."""
+        ...  # pragma: no cover
+
+    def validate_graph_match(self, expr: "MatchClause") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_comma_separated_patterns(self, expr: "MatchClause") -> bool:
+        """One check: multiple comma-separated patterns are accepted here."""
         ...  # pragma: no cover
 
     def format_match_clause(self, expr: "MatchClause") -> Tuple[str, tuple]:

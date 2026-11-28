@@ -87,6 +87,12 @@ class GraphMixin:
                 "and end with a vertex"
             )
 
+    def validate_graph_vertex_support(self, expr: "GraphVertex") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        return True
+
     def format_graph_vertex(self, expr: "GraphVertex") -> Tuple[str, tuple]:
         """Format a graph expr expression.
 
@@ -110,8 +116,7 @@ class GraphMixin:
                 f"GraphVertex.table must be a NodeTable, "
                 f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_graph_vertex_support(expr)
 
         from ...expression.statements.graph import GraphVertex
 
@@ -147,6 +152,12 @@ class GraphMixin:
         sql = f"({vertex_str}{expr.table.to_sql()[0]})"
         return sql, ()
 
+    def validate_graph_edge_support(self, expr: "GraphEdge") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        return True
+
     def format_graph_edge(self, expr: "GraphEdge") -> Tuple[str, tuple]:
         """Format a graph expr expression.
 
@@ -168,8 +179,7 @@ class GraphMixin:
                 f"GraphEdge.table must be an EdgeTableObject, "
                 f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_graph_edge_support(expr)
 
         from ...expression.statements.graph import GraphEdge, GraphEdgeDirection
 
@@ -215,6 +225,15 @@ class GraphMixin:
         sql = f"{prefix}{edge_body}{suffix}"
         return sql, ()
 
+    def validate_quantified_path_support(self, expr: "QuantifiedPath") -> bool:
+        """One check: quantified (variable-length) paths are supported.
+
+        Returns True or raises.
+        """
+        if not self.supports_quantified_path():
+            raise UnsupportedFeatureError(self.name, "expr path pattern")
+        return True
+
     def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:
         """Format a expr (variable-length) path pattern.
 
@@ -229,8 +248,7 @@ class GraphMixin:
             UnsupportedFeatureError: If the dialect does not support expr
                 paths.
         """
-        if not self.supports_quantified_path():
-            raise UnsupportedFeatureError(self.name, "expr path pattern")
+        self.validate_quantified_path_support(expr)
 
         from ...expression.statements.graph import GraphEdge, QuantifiedPath
 
@@ -271,6 +289,12 @@ class GraphMixin:
 
         return f"{edge_sql}{quantifier}", ()
 
+    def validate_path_pattern_support(self, expr: "PathPattern") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        return True
+
     def format_path_pattern(self, expr: "PathPattern") -> Tuple[str, tuple]:
         """Format a single path expr by joining its elements with spaces.
 
@@ -284,8 +308,7 @@ class GraphMixin:
         Raises:
             UnsupportedFeatureError: If the dialect does not support MATCH.
         """
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_path_pattern_support(expr)
 
         self._validate_graph_path(expr)
         parts_sql, all_params = [], []
@@ -294,6 +317,24 @@ class GraphMixin:
             parts_sql.append(sql)
             all_params.extend(params)
         return " ".join(parts_sql), tuple(all_params)
+
+    def validate_graph_match(self, expr: "MatchClause") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH expr")
+        return True
+
+    def validate_comma_separated_patterns(self, expr: "MatchClause") -> bool:
+        """One check: multiple comma-separated patterns are allowed here.
+
+        Returns True or raises.
+        """
+        has_multiple = len(expr.patterns) > 1
+        if has_multiple and not self.supports_comma_separated_patterns():
+            raise UnsupportedFeatureError(
+                self.name, "comma-separated patterns in MATCH expr"
+            )
+        return True
 
     def format_match_clause(self, expr: "MatchClause") -> Tuple[str, tuple]:
         """Format a MATCH expr with one or more patterns.
@@ -313,8 +354,7 @@ class GraphMixin:
             UnsupportedFeatureError: If the dialect does not support MATCH, or
                 does not support multiple comma-separated patterns.
         """
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH expr")
+        self.validate_graph_match(expr)
 
         from ...expression.statements.graph import MatchClause, PathPattern
 
@@ -328,10 +368,7 @@ class GraphMixin:
             raise ValueError("MatchClause must contain at least one path element")
 
         has_multiple = len(expr.patterns) > 1
-        if has_multiple and not self.supports_comma_separated_patterns():
-            raise UnsupportedFeatureError(
-                self.name, "comma-separated patterns in MATCH expr"
-            )
+        self.validate_comma_separated_patterns(expr)
 
         pattern_sqls, all_params = [], []
         for pattern in expr.patterns:
@@ -385,6 +422,12 @@ class GraphTableMixin:
         """Whether the GRAPH_TABLE expression is supported (defaults to False)."""
         return False
 
+    def validate_graph_table_support(self, expr: "GraphTableExpression") -> bool:
+        """One check: GRAPH_TABLE is supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE")
+        return True
+
     def format_graph_table_expression(self, expr: "GraphTableExpression") -> Tuple[str, tuple]:
         """Format a GRAPH_TABLE expression with MATCH and COLUMNS clauses.
 
@@ -406,8 +449,7 @@ class GraphTableMixin:
                 f"GraphTableExpression.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE")
+        self.validate_graph_table_support(expr)
 
         from ...expression.statements.graph import ColumnsClause, GraphTableExpression, MatchClause
 
@@ -429,6 +471,12 @@ class GraphTableMixin:
             sql += f" AS {self.format_identifier(expr.alias)}"
         return sql, match_params + columns_params
 
+    def validate_graph_columns_clause_support(self, expr: "ColumnsClause") -> bool:
+        """One check: GRAPH_TABLE COLUMNS is supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE COLUMNS clause")
+        return True
+
     def format_graph_columns_clause(self, expr: "ColumnsClause") -> Tuple[str, tuple]:
         """Format a COLUMNS clause for GRAPH_TABLE.
 
@@ -439,8 +487,7 @@ class GraphTableMixin:
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
         """
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE COLUMNS clause")
+        self.validate_graph_columns_clause_support(expr)
         self._validate_graph_columns(expr)
         parts = []
         for col in expr.columns:
@@ -449,6 +496,12 @@ class GraphTableMixin:
                 col_str += f" AS {self.format_identifier(col.alias)}"
             parts.append(col_str)
         return f"COLUMNS ({', '.join(parts)})", ()
+
+    def validate_table_properties_clause_support(self, expr: "TablePropertiesClause") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "PROPERTIES expr")
+        return True
 
     def format_table_properties_clause(self, expr: "TablePropertiesClause") -> Tuple[str, tuple]:
         """Format a PROPERTIES expr for vertex/edge table definitions.
@@ -464,8 +517,7 @@ class GraphTableMixin:
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "PROPERTIES expr")
+        self.validate_table_properties_clause_support(expr)
 
         if expr.columns is None:
             return "PROPERTIES ALL COLUMNS", ()
@@ -473,6 +525,12 @@ class GraphTableMixin:
             return "PROPERTIES NONE", ()
         cols = ", ".join(self.format_identifier(c) for c in expr.columns)
         return f"PROPERTIES ({cols})", ()
+
+    def validate_vertex_table_support(self, expr: "VertexTable") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "vertex table definition")
+        return True
 
     def format_vertex_table(self, expr: "VertexTable") -> Tuple[str, tuple]:
         """Format a vertex table definition for CREATE PROPERTY GRAPH.
@@ -495,8 +553,7 @@ class GraphTableMixin:
                 f"VertexTable.table must be a NodeTable, "
                 f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "vertex table definition")
+        self.validate_vertex_table_support(expr)
 
         parts = [expr.table.to_sql()[0]]
         if expr.alias:
@@ -522,6 +579,12 @@ class GraphTableMixin:
         sql = " ".join(parts)
         return sql, ()
 
+    def validate_edge_table_definition_support(self, expr: "EdgeTableDefinition") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "edge table definition")
+        return True
+
     def format_edge_table_definition(self, expr: "EdgeTableDefinition") -> Tuple[str, tuple]:
         """Format an edge table definition for CREATE PROPERTY GRAPH.
 
@@ -544,8 +607,7 @@ class GraphTableMixin:
                 f"EdgeTableDefinition.table must be an EdgeTableObject, "
                 f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "edge table definition")
+        self.validate_edge_table_definition_support(expr)
 
         parts = [expr.table.to_sql()[0]]
         if expr.alias:
@@ -586,6 +648,14 @@ class GraphTableMixin:
         sql = " ".join(parts)
         return sql, ()
 
+    def validate_create_property_graph_statement_support(
+        self, expr: "CreatePropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "CREATE PROPERTY GRAPH")
+        return True
+
     def format_create_property_graph_statement(self, expr: "CreatePropertyGraphStatement") -> Tuple[str, tuple]:
         """Format a CREATE PROPERTY GRAPH DDL statement.
 
@@ -608,8 +678,7 @@ class GraphTableMixin:
                 f"CreatePropertyGraphStatement.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "CREATE PROPERTY GRAPH")
+        self.validate_create_property_graph_statement_support(expr)
 
         parts = ["CREATE PROPERTY GRAPH"]
         if expr.if_not_exists:
@@ -632,6 +701,14 @@ class GraphTableMixin:
 
         return " ".join(parts), ()
 
+    def validate_drop_property_graph_statement_support(
+        self, expr: "DropPropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "DROP PROPERTY GRAPH")
+        return True
+
     def format_drop_property_graph_statement(self, expr: "DropPropertyGraphStatement") -> Tuple[str, tuple]:
         """Format a DROP PROPERTY GRAPH DDL statement.
 
@@ -653,8 +730,7 @@ class GraphTableMixin:
                 f"DropPropertyGraphStatement.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "DROP PROPERTY GRAPH")
+        self.validate_drop_property_graph_statement_support(expr)
 
         parts = ["DROP PROPERTY GRAPH"]
         if expr.if_exists:
@@ -682,6 +758,14 @@ class GraphTableMixin:
                 return normalized
         raise ValueError(f"Invalid ALTER PROPERTY GRAPH {label}: {value!r}")
 
+    def validate_alter_property_graph_statement_support(
+        self, expr: "AlterPropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "ALTER PROPERTY GRAPH")
+        return True
+
     def format_alter_property_graph_statement(self, expr: "AlterPropertyGraphStatement") -> Tuple[str, tuple]:
         """Format an ALTER PROPERTY GRAPH DDL statement.
 
@@ -704,8 +788,7 @@ class GraphTableMixin:
                 f"AlterPropertyGraphStatement.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "ALTER PROPERTY GRAPH")
+        self.validate_alter_property_graph_statement_support(expr)
 
         from ...expression.statements.graph import AlterPropertyGraphStatement, EdgeTableDefinition, VertexTable
 
