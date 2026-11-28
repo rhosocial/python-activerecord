@@ -14,6 +14,7 @@ stands alone; read the one that concerns the change in front of you.
 | [constants.md](constants.md) | What a name in capitals has to earn: read once means inline, read across functions means a test pins it, and one name means one shape across every repository. |
 | [python-hazards.md](python-hazards.md) | Python spelling and measured surface for the organisation's language-neutral clauses on override order, reflection and enums (expression-dialect.md §11). |
 | [introspection.md](introspection.md) | The four introspection rules: nobody spells SQL; core keeps the smallest set and does not arbitrate capability; each backend completes its own semantics; each CLI introspects one connection. |
+| [sync-async-parity.md](sync-async-parity.md) | Backend/transaction parity as the foundation; class and method naming, docstrings, declaration order, functional and testing parity; when a backend may be sync-only. |
 
 Two rules decide most of the rest:
 

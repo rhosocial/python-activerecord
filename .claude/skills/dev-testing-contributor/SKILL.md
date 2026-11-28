@@ -9,7 +9,6 @@ metadata:
   audience: developers
   order: 6
   prerequisites:
-    - dev-sync-async-parity
     - dev-backend-development
 ---
 

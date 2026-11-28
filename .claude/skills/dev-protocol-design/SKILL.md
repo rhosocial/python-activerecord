@@ -348,7 +348,7 @@ class SQLiteBackend(BaseStorageBackend):
 Async variants mirror the sync protocols 1:1 — same structure, same feature surface, with
 `async def` methods. The authoritative async interfaces live in `interface/` (e.g.
 `IAsyncBackend`, `IAsyncActiveRecord`, `IAsyncQuery`); **read those files** rather than copying
-a protocol listing here. See the `dev-sync-async-parity` skill for the equivalence rules.
+a protocol listing here. See `rules/sync-async-parity.md` for the equivalence rules.
 
 ```python
 # Conceptual shape only — the async protocol's I/O-bound methods are async.
