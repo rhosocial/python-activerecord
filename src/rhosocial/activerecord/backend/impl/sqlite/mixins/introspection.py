@@ -15,6 +15,7 @@ from rhosocial.activerecord.backend.textscan import is_simple_name
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.introspection import (
+        IntrospectionExpression,
         ColumnDataProfileQueryStatement,
         ColumnInfoQueryStatement,
         ColumnValueSampleQueryStatement,
@@ -78,6 +79,45 @@ def _dbstat_compiled_in() -> bool:
 
 
 class SQLiteIntrospectionCapabilityMixin:
+    # ---- Validation (one check per method, True or raise) ----
+
+    def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
+        if not self.supports_database_info():
+            raise UnsupportedFeatureError(self.name, "database info query")
+        return True
+
+    def validate_table_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        if not self.supports_table_introspection():
+            raise UnsupportedFeatureError(self.name, "table introspection")
+        return True
+
+    def validate_column_introspection_support(self, expr: "ColumnInfoQueryStatement") -> bool:
+        if not self.supports_column_introspection():
+            raise UnsupportedFeatureError(self.name, "column introspection")
+        return True
+
+    def validate_index_introspection_support(self, expr: "IndexInfoQueryStatement") -> bool:
+        if not self.supports_index_introspection():
+            raise UnsupportedFeatureError(self.name, "index introspection")
+        return True
+
+    def validate_foreign_key_introspection_support(
+        self, expr: "ForeignKeyQueryStatement"
+    ) -> bool:
+        if not self.supports_foreign_key_introspection():
+            raise UnsupportedFeatureError(self.name, "foreign key introspection")
+        return True
+
+    def validate_view_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        if not self.supports_view_introspection():
+            raise UnsupportedFeatureError(self.name, "view introspection")
+        return True
+
+    def validate_trigger_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        if not self.supports_trigger_introspection():
+            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        return True
+
     """SQLite introspection capability declaration.
 
     This mixin answers the four introspection family protocols by declaring
