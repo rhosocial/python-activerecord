@@ -7,7 +7,7 @@ anything from class names. Kinds are the identities that cross the wire in an
 artifact, so the printed list is also the set of nodes a reader can rebuild.
 
 What it is NOT: a claim that a dialect renders every listed kind. Formatting is
-the dialect's job and can differ by version. See dev-expression-dialect.
+the dialect's job and can differ by version. See dev-backend-reuse-override.
 """
 
 from __future__ import annotations

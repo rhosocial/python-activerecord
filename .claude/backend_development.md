@@ -2,7 +2,7 @@
 
 > **Scope**: This file is the **entry point** for backend development work. The full detailed
 > implementation guide has moved into the **`dev-backend-development`** and
-> **`dev-expression-dialect`** skills — load them when implementing a new database backend or
+> **`dev-backend-reuse-override`** skills — load them when implementing a new database backend or
 > adding dialect features.
 
 ## Start Here
@@ -10,7 +10,7 @@
 - **New database backend / StorageBackend / type adaptation / transactions / error handling /
   async parity / testing / release checklist** → load **`dev-backend-development`**.
 - **Expression-Dialect separation / SQL generation rules / protocol-mixin system / adding
-  protocols** → load **`dev-expression-dialect`**.
+  protocols** → load **`dev-backend-reuse-override`**.
 
 ## Key Facts (quick reminder)
 

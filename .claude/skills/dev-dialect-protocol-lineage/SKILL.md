@@ -9,7 +9,7 @@ metadata:
   audience: developers
   order: 10
   prerequisites:
-    - dev-expression-dialect
+    - dev-backend-reuse-override
     - dev-protocol-design
 ---
 

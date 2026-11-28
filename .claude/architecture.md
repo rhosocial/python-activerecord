@@ -30,7 +30,7 @@ Expression.to_sql() -> Dialect.format_*() -> SQL string and parameters
 > (`functions/` and `statements/`).
 >
 > Full protocol/mixin table, golden rules, and "how to add a protocol" workflow are in the
-> **`dev-expression-dialect`** skill.
+> **`dev-backend-reuse-override`** skill.
 
 #### Important Limitations
 The expression system faithfully builds SQL according to user intent, but **does not validate** whether the generated SQL complies with SQL standards or can be successfully executed in the target database. Semantic validation is the responsibility of the database engine.
@@ -60,7 +60,7 @@ implementations**, decided by the *breadth* of the feature's base:
    The core provides at most an empty marker base; each backend claims its own classes.
 3. **Generic implementation doesn't fit a backend → that backend overrides.** If a generic-layer
    expression is supported but its generic implementation does not satisfy a concrete backend's
-   needs, the backend simply overrides the affected methods (see `dev-expression-dialect` →
+   needs, the backend simply overrides the affected methods (see `dev-backend-reuse-override` →
    "Override Discipline (Generic-First)"). Overriding is the correctness escape hatch; it is not a
    reason to avoid lifting broadly-shared features to the core.
 

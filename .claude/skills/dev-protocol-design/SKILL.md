@@ -10,7 +10,7 @@ metadata:
   order: 7
   prerequisites:
     - dev-backend-development
-    - dev-expression-dialect
+    - dev-backend-reuse-override
 ---
 
 # Protocol-Based Design Guide
@@ -51,8 +51,8 @@ implementing or extending a protocol, **read the actual definition** at these lo
 The dialect protocols are **the primary feature-detection surface** — dozens of
 `XxxSupport` protocols, each with a `supports_xxx()` method. The complete, up-to-date list is in
 `backend/dialect/protocols.py`; **always check that file** rather than relying on any table in
-this guide or other docs (the `dev-expression-dialect` skill lists them for quick reference, but
-the source file is the source of truth).
+this guide or other docs (any list elsewhere is only a quick reference; the source
+file is the source of truth).
 
 **Conventions for these protocols:**
 - All are `@runtime_checkable` `Protocol` classes
@@ -499,7 +499,7 @@ class TestCTEQueries:
 6. **Use protocols for feature detection** in conditional code
 7. **Document protocol requirements** for backend implementations
 8. **Follow the Expression-Dialect separation** - protocols define interface, implementations provide behavior
-9. **Pair every `XxxSupport` with an `XxxMixin`** - the mixin holds the generic implementation; concrete dialects compose the pair and override a method only when their behaviour deviates (see `dev-expression-dialect` → "Override Discipline")
+9. **Pair every `XxxSupport` with an `XxxMixin`** - the mixin holds the generic implementation; concrete dialects compose the pair and override a method only when their behaviour deviates (see `dev-backend-reuse-override` §5)
 10. **Keep Support/Mixin ordering identical** - a pair's position in `protocols.py`, `mixins/__init__.py`, `dialect/__init__.py`, and every dialect's base list must match
 11. **The backend never serves ActiveRecord** - ActiveRecord is the backend's *user*; the backend knows nothing about ActiveRecord and describes only generic SQL / concrete database capabilities. ActiveRecord must adapt to the backend. When a feature requires backend cooperation, negotiate it as a **protocol/interface contract** on the backend's generic terms — never change backend design to fit ActiveRecord.
 12. **Never make the dialect interpret SQL text** - forbidded: ActiveRecord-serving dialect helpers (`ddl_inline`, `inline_params`, parameter-inlining / SQL-rewriting machinery) and any inference from **string characteristics** (regex matches, prefix/suffix checks, statement-type sniffing from leading keywords, etc.).

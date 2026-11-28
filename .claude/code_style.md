@@ -628,7 +628,7 @@ def transaction(backend: StorageBackend):
 ## Expression-Dialect System Coding Standards
 
 > The full architecture, module layout, protocol/mixin table, and "how to add a protocol"
-> workflow live in the **`dev-expression-dialect`** skill. Coding-relevant rules summarized here:
+> workflow live in the **`dev-backend-reuse-override`** skill. Coding-relevant rules summarized here:
 
 - All expression classes inherit from `BaseExpression` (`SQLValueExpression` for values,
   `SQLPredicate` for predicates); use mixins (`ArithmeticMixin`, `ComparisonMixin`, ...) for

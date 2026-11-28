@@ -16,7 +16,7 @@ query executor: it includes a database-specific **SQL Dialect**, a precise **Typ
 system, reliable **Transaction Management**, robust **Error Handling**, clear **Feature
 Detection**, and **Performance Optimizations**.
 
-> Use this skill together with **`dev-expression-dialect`** for the Expression-Dialect
+> Use this skill together with **`dev-backend-reuse-override`** for the Expression-Dialect
 > separation rules. Reference implementations: `rhosocial-activerecord-mysql`,
 > `rhosocial-activerecord-postgres`. Study their `backend.py`/`adapters.py`/`tests/`.
 
@@ -160,7 +160,7 @@ class MyDatabaseConfig(BaseConfig):
 - **Protocol-Mixin architecture**: Protocols (`protocols.py`) define the contract; Mixins
   (`mixins.py`) provide SQL-standard defaults a dialect overrides.
 - Adding a protocol: SQL-standard features go in the main package; dialect-specific features in
-  the extension dialect; update `DummyDialect`; add tests. See `dev-expression-dialect` for the
+  the extension dialect; update `DummyDialect`; add tests. See `dev-backend-reuse-override` for the
   full protocol/mixin table and workflow.
 
 ### Generic vs Concrete Expression Placement

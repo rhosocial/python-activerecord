@@ -9,7 +9,7 @@ metadata:
   audience: developers
   order: 9
   prerequisites:
-    - dev-expression-dialect
+    - dev-backend-reuse-override
 ---
 
 # Expression Registry
