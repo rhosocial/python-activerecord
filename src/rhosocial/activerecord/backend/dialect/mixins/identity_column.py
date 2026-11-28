@@ -3,6 +3,8 @@
 
 from typing import Tuple, TYPE_CHECKING
 
+from ..exceptions import UnsupportedFeatureError
+
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import IdentityClause
 
@@ -34,6 +36,10 @@ class IdentityColumnMixin:
     server rejects, and the default must hold for dialects that have not
     declared the capability yet. Dialects that accept the clause declare
     ``True`` explicitly.
+
+    Each gate is a one-check ``validate_*`` method the formatter calls before
+    spelling anything. A backend with a different rule overrides that same
+    name rather than adding a second check beside the formatter.
     """
 
     def supports_identity_column(self) -> bool:
@@ -111,6 +117,98 @@ class IdentityColumnMixin:
         """
         return False
 
+    def validate_identity_clause(self, expr: "IdentityClause") -> bool:
+        """One check: the dialect accepts a ``GENERATED ... AS IDENTITY`` column."""
+        if not self.supports_identity_column():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY column",
+                f"{self.name} does not support IDENTITY columns."
+            )
+        return True
+
+    def validate_identity_generation_mode(self, expr: "IdentityClause") -> bool:
+        """One check: the requested generation mode can be expressed."""
+        generation = (expr.generation or "BY DEFAULT").upper()
+        if generation == "ALWAYS" and not self.supports_identity_generation_always():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY GENERATED ALWAYS",
+                f"{self.name} cannot express GENERATED ALWAYS for an identity "
+                f"column; only BY DEFAULT is available."
+            )
+        return True
+
+    def validate_identity_start_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``START WITH`` option can be expressed."""
+        if expr.start is not None and not self.supports_identity_start():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY START",
+                f"{self.name} does not support the START WITH identity option."
+            )
+        return True
+
+    def validate_identity_increment_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``INCREMENT BY`` option can be expressed."""
+        if expr.increment is not None and not self.supports_identity_increment():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY INCREMENT",
+                f"{self.name} does not support the INCREMENT BY identity option."
+            )
+        return True
+
+    def validate_identity_minvalue_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``MINVALUE`` option can be expressed."""
+        if expr.minvalue is not None and not self.supports_identity_minvalue():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY MINVALUE",
+                f"{self.name} does not support the MINVALUE identity option."
+            )
+        return True
+
+    def validate_identity_maxvalue_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``MAXVALUE`` option can be expressed."""
+        if expr.maxvalue is not None and not self.supports_identity_maxvalue():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY MAXVALUE",
+                f"{self.name} does not support the MAXVALUE identity option."
+            )
+        return True
+
+    def validate_identity_cycle_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``CYCLE`` / ``NO CYCLE`` option can be expressed."""
+        if (expr.cycle or expr.no_cycle) and not self.supports_identity_cycle():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY CYCLE",
+                f"{self.name} does not support the CYCLE identity option."
+            )
+        return True
+
+    def validate_identity_cache_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``CACHE n`` option can be expressed."""
+        if expr.cache is not None and not self.supports_identity_cache():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY CACHE",
+                f"{self.name} does not support the CACHE identity option."
+            )
+        return True
+
+    def validate_identity_no_cache_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``NO CACHE`` option can be expressed."""
+        if expr.no_cache and not self.supports_identity_cache():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY CACHE",
+                f"{self.name} does not support the CACHE identity option."
+            )
+        return True
+
+    def validate_identity_order_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``ORDER`` / ``NO ORDER`` option can be expressed."""
+        if (expr.order or expr.no_order) and not self.supports_identity_order():
+            raise UnsupportedFeatureError(
+                self.name, "IDENTITY ORDER",
+                f"{self.name} does not support the ORDER identity option."
+            )
+        return True
+
     def identity_cycle_keyword(self, cycle: bool) -> str:
         """The dialect's spelling of an explicit cycle setting.
 
@@ -159,13 +257,15 @@ class IdentityColumnMixin:
         the same per-option gating.
 
         Every gate fails closed and refuses by name rather than dropping the
-        clause:
+        clause. Each is a one-check ``validate_*`` method, called here before
+        any spelling:
 
-        * :meth:`supports_identity_column` gates the clause as a whole;
-        * :meth:`supports_identity_generation_always` gates ``ALWAYS``;
-        * :meth:`supports_identity_start` / ``_increment`` / ``_minvalue`` /
-          ``_maxvalue`` / ``_cycle`` / ``_order`` / ``_cache`` gate each
-          requested option.
+        * :meth:`validate_identity_clause` gates the clause as a whole;
+        * :meth:`validate_identity_generation_mode` gates ``ALWAYS``;
+        * :meth:`validate_identity_start_option` / ``_increment_option`` /
+          ``_minvalue_option`` / ``_maxvalue_option`` / ``_cycle_option`` /
+          ``_cache_option`` / ``_no_cache_option`` / ``_order_option`` gate
+          each requested option.
 
         Spelling is delegated to the ``identity_*_keyword`` hooks, which
         default to the SQL-standard forms; a dialect with a different spelling
@@ -191,78 +291,35 @@ class IdentityColumnMixin:
             UnsupportedFeatureError: If the dialect cannot express the clause,
                 the requested generation mode, or one of the requested options.
         """
-        from ..exceptions import UnsupportedFeatureError
-
         expr.validate()
-        if not self.supports_identity_column():
-            raise UnsupportedFeatureError(
-                self.name, "IDENTITY column",
-                f"{self.name} does not support IDENTITY columns."
-            )
+        self.validate_identity_clause(expr)
+        self.validate_identity_generation_mode(expr)
+        self.validate_identity_start_option(expr)
+        self.validate_identity_increment_option(expr)
+        self.validate_identity_minvalue_option(expr)
+        self.validate_identity_maxvalue_option(expr)
+        self.validate_identity_cycle_option(expr)
+        self.validate_identity_cache_option(expr)
+        self.validate_identity_no_cache_option(expr)
+        self.validate_identity_order_option(expr)
         generation = (expr.generation or "BY DEFAULT").upper()
-        if generation == "ALWAYS" and not self.supports_identity_generation_always():
-            raise UnsupportedFeatureError(
-                self.name, "IDENTITY GENERATED ALWAYS",
-                f"{self.name} cannot express GENERATED ALWAYS for an identity "
-                f"column; only BY DEFAULT is available."
-            )
         sql = f" GENERATED {generation} AS IDENTITY"
         attributes = []
         if expr.start is not None:
-            if not self.supports_identity_start():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY START",
-                    f"{self.name} does not support the START WITH identity option."
-                )
             attributes.append(f"START WITH {expr.start}")
         if expr.increment is not None:
-            if not self.supports_identity_increment():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY INCREMENT",
-                    f"{self.name} does not support the INCREMENT BY identity option."
-                )
             attributes.append(f"INCREMENT BY {expr.increment}")
         if expr.minvalue is not None:
-            if not self.supports_identity_minvalue():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY MINVALUE",
-                    f"{self.name} does not support the MINVALUE identity option."
-                )
             attributes.append(f"MINVALUE {expr.minvalue}")
         if expr.maxvalue is not None:
-            if not self.supports_identity_maxvalue():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY MAXVALUE",
-                    f"{self.name} does not support the MAXVALUE identity option."
-                )
             attributes.append(f"MAXVALUE {expr.maxvalue}")
         if expr.cycle or expr.no_cycle:
-            if not self.supports_identity_cycle():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY CYCLE",
-                    f"{self.name} does not support the CYCLE identity option."
-                )
             attributes.append(self.identity_cycle_keyword(expr.cycle))
         if expr.cache is not None:
-            if not self.supports_identity_cache():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY CACHE",
-                    f"{self.name} does not support the CACHE identity option."
-                )
             attributes.append(self.identity_cache_keyword(expr.cache))
         if expr.no_cache:
-            if not self.supports_identity_cache():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY CACHE",
-                    f"{self.name} does not support the CACHE identity option."
-                )
             attributes.append(self.identity_no_cache_keyword())
         if expr.order or expr.no_order:
-            if not self.supports_identity_order():
-                raise UnsupportedFeatureError(
-                    self.name, "IDENTITY ORDER",
-                    f"{self.name} does not support the ORDER identity option."
-                )
             attributes.append(self.identity_order_keyword(expr.order))
         if attributes:
             sql += f" ({' '.join(attributes)})"
