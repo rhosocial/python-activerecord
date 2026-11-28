@@ -20,6 +20,10 @@ class SQLXMLAggregationSupport(Protocol):
         """Whether SQL/XML XMLAGG is supported."""
         ...  # pragma: no cover
 
+    def validate_xml_agg(self, expr: "XMLAggExpression") -> bool:
+        """One check: SQL/XML XMLAGG is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xml_agg_expression(self, expr: "XMLAggExpression") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLAGG expression."""
         ...  # pragma: no cover

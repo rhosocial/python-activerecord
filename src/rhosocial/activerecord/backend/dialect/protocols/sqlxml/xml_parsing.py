@@ -20,6 +20,10 @@ class SQLXMLParsingSupport(Protocol):
         """Whether SQL/XML XMLPARSE is supported."""
         ...  # pragma: no cover
 
+    def validate_xml_parse(self, expr: "XMLParseExpression") -> bool:
+        """One check: SQL/XML XMLPARSE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xml_parse_expression(
         self,
         expr: "XMLParseExpression",

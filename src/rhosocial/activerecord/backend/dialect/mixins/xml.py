@@ -38,6 +38,12 @@ class SQLXMLParsingMixin:
         """
         return False
 
+    def validate_xml_parse(self, expr: "XMLParseExpression") -> bool:
+        """One check: SQL/XML XMLPARSE is supported. Returns True or raises."""
+        if not self.supports_xmlparse():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLPARSE")
+        return True
+
     def format_xml_parse_expression(
         self,
         expr: "XMLParseExpression",
@@ -54,8 +60,7 @@ class SQLXMLParsingMixin:
         Raises:
             UnsupportedFeatureError: If XMLPARSE is unsupported.
         """
-        if not self.supports_xmlparse():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLPARSE")
+        self.validate_xml_parse(expr)
         content_sql, params = expr.content.to_sql()
         sql = f"XMLPARSE({expr.document_type.value} {content_sql}"
         if expr.whitespace_option is not None:
@@ -72,6 +77,12 @@ class SQLXMLSerializationMixin:
         Defaults to False; dialects that support it override this.
         """
         return False
+
+    def validate_xml_serialize(self, expr: "XMLSerializeExpression") -> bool:
+        """One check: SQL/XML XMLSERIALIZE is supported. Returns True or raises."""
+        if not self.supports_xmlserialize():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLSERIALIZE")
+        return True
 
     def format_xml_serialize_expression(
         self,
@@ -90,8 +101,7 @@ class SQLXMLSerializationMixin:
         Raises:
             UnsupportedFeatureError: If XMLSERIALIZE is unsupported.
         """
-        if not self.supports_xmlserialize():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLSERIALIZE")
+        self.validate_xml_serialize(expr)
         target_sql, _ = expr.target_type.to_sql()
         content_sql, params = expr.content.to_sql()
         parts = [expr.document_type.value, content_sql, "AS", target_sql]
@@ -156,6 +166,12 @@ class SQLXMLConstructionMixin:
         """
         return False
 
+    def validate_xml_attributes(self, expr: "XMLAttributesExpression") -> bool:
+        """One check: SQL/XML XMLATTRIBUTES is supported. Returns True or raises."""
+        if not self.supports_xmlattributes():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLATTRIBUTES")
+        return True
+
     def format_xml_attributes_expression(
         self,
         expr: "XMLAttributesExpression",
@@ -171,8 +187,7 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLATTRIBUTES is unsupported.
         """
-        if not self.supports_xmlattributes():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLATTRIBUTES")
+        self.validate_xml_attributes(expr)
         parts = []
         all_params = []
         for attribute in expr.attributes:
@@ -183,6 +198,12 @@ class SQLXMLConstructionMixin:
             parts.append(part)
             all_params.extend(value_params)
         return f"XMLATTRIBUTES({', '.join(parts)})", tuple(all_params)
+
+    def validate_xml_element(self, expr: "XMLElementExpression") -> bool:
+        """One check: SQL/XML XMLELEMENT is supported. Returns True or raises."""
+        if not self.supports_xmlelement():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLELEMENT")
+        return True
 
     def format_xml_element_expression(
         self,
@@ -200,8 +221,7 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLELEMENT is unsupported.
         """
-        if not self.supports_xmlelement():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLELEMENT")
+        self.validate_xml_element(expr)
         parts = [f"NAME {self.format_xml_name(expr.name)}"]
         all_params = []
         if expr.attributes is not None:
@@ -213,6 +233,12 @@ class SQLXMLConstructionMixin:
             parts.append(item_sql)
             all_params.extend(item_params)
         return f"XMLELEMENT({', '.join(parts)})", tuple(all_params)
+
+    def validate_xml_forest(self, expr: "XMLForestExpression") -> bool:
+        """One check: SQL/XML XMLFOREST is supported. Returns True or raises."""
+        if not self.supports_xmlforest():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLFOREST")
+        return True
 
     def format_xml_forest_expression(
         self,
@@ -229,8 +255,7 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLFOREST is unsupported.
         """
-        if not self.supports_xmlforest():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLFOREST")
+        self.validate_xml_forest(expr)
         parts = []
         all_params = []
         for item in expr.items:
@@ -241,6 +266,12 @@ class SQLXMLConstructionMixin:
             parts.append(part)
             all_params.extend(value_params)
         return f"XMLFOREST({', '.join(parts)})", tuple(all_params)
+
+    def validate_xml_concat(self, expr: "XMLConcatExpression") -> bool:
+        """One check: SQL/XML XMLCONCAT is supported. Returns True or raises."""
+        if not self.supports_xmlconcat():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLCONCAT")
+        return True
 
     def format_xml_concat_expression(
         self,
@@ -257,8 +288,7 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLCONCAT is unsupported.
         """
-        if not self.supports_xmlconcat():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLCONCAT")
+        self.validate_xml_concat(expr)
         parts = []
         all_params = []
         for part in expr.parts:
@@ -266,6 +296,12 @@ class SQLXMLConstructionMixin:
             parts.append(part_sql)
             all_params.extend(part_params)
         return f"XMLCONCAT({', '.join(parts)})", tuple(all_params)
+
+    def validate_xml_comment(self, expr: "XMLCommentExpression") -> bool:
+        """One check: SQL/XML XMLCOMMENT is supported. Returns True or raises."""
+        if not self.supports_xmlcomment():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLCOMMENT")
+        return True
 
     def format_xml_comment_expression(
         self,
@@ -282,10 +318,15 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLCOMMENT is unsupported.
         """
-        if not self.supports_xmlcomment():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLCOMMENT")
+        self.validate_xml_comment(expr)
         content_sql, params = expr.content.to_sql()
         return f"XMLCOMMENT({content_sql})", params
+
+    def validate_xmlpi(self, expr: "XMLPIExpression") -> bool:
+        """One check: SQL/XML XMLPI is supported. Returns True or raises."""
+        if not self.supports_xmlpi():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLPI")
+        return True
 
     def format_xmlpi_expression(self, expr: "XMLPIExpression") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLPI expression.
@@ -299,13 +340,18 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLPI is unsupported.
         """
-        if not self.supports_xmlpi():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLPI")
+        self.validate_xmlpi(expr)
         sql = f"XMLPI(NAME {self.format_xml_name(expr.target)}"
         if expr.content is None:
             return f"{sql})", ()
         content_sql, params = expr.content.to_sql()
         return f"{sql}, {content_sql})", params
+
+    def validate_xml_root(self, expr: "XMLRootExpression") -> bool:
+        """One check: SQL/XML XMLROOT is supported. Returns True or raises."""
+        if not self.supports_xmlroot():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLROOT")
+        return True
 
     def format_xml_root_expression(
         self,
@@ -323,8 +369,7 @@ class SQLXMLConstructionMixin:
         Raises:
             UnsupportedFeatureError: If XMLROOT is unsupported.
         """
-        if not self.supports_xmlroot():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLROOT")
+        self.validate_xml_root(expr)
         content_sql, all_params = expr.content.to_sql()
         parts = [content_sql]
         params = list(all_params)
@@ -363,6 +408,12 @@ class SQLXMLAggregationMixin:
         """
         return False
 
+    def validate_xml_agg(self, expr: "XMLAggExpression") -> bool:
+        """One check: SQL/XML XMLAGG is supported. Returns True or raises."""
+        if not self.supports_xmlagg():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLAGG")
+        return True
+
     def format_xml_agg_expression(self, expr: "XMLAggExpression") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLAGG expression.
 
@@ -375,8 +426,7 @@ class SQLXMLAggregationMixin:
         Raises:
             UnsupportedFeatureError: If XMLAGG is unsupported.
         """
-        if not self.supports_xmlagg():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLAGG")
+        self.validate_xml_agg(expr)
         expression_sql, params = expr.expression.to_sql()
         sql = expression_sql
         all_params = list(params)
@@ -443,6 +493,12 @@ class SQLXMLQueryingMixin:
             prefix += f" {expr.mechanism.value}"
         return f"{prefix} {', '.join(parts)}", tuple(all_params)
 
+    def validate_xml_query(self, expr: "XMLQueryExpression") -> bool:
+        """One check: SQL/XML XMLQUERY is supported. Returns True or raises."""
+        if not self.supports_xmlquery():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLQUERY")
+        return True
+
     def format_xml_query_expression(
         self,
         expr: "XMLQueryExpression",
@@ -459,8 +515,7 @@ class SQLXMLQueryingMixin:
         Raises:
             UnsupportedFeatureError: If XMLQUERY is unsupported.
         """
-        if not self.supports_xmlquery():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLQUERY")
+        self.validate_xml_query(expr)
         query_sql, query_params = expr.query.to_sql()
         parts = [query_sql]
         all_params = list(query_params)
@@ -474,6 +529,12 @@ class SQLXMLQueryingMixin:
         if expr.empty_handling is not None:
             parts.append(expr.empty_handling.value)
         return f"XMLQUERY({' '.join(parts)})", tuple(all_params)
+
+    def validate_xmlexists(self, expr: "XMLExistsPredicate") -> bool:
+        """One check: SQL/XML XMLEXISTS is supported. Returns True or raises."""
+        if not self.supports_xmlexists():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLEXISTS")
+        return True
 
     def format_xmlexists_predicate(
         self,
@@ -490,8 +551,7 @@ class SQLXMLQueryingMixin:
         Raises:
             UnsupportedFeatureError: If XMLEXISTS is unsupported.
         """
-        if not self.supports_xmlexists():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLEXISTS")
+        self.validate_xmlexists(expr)
         query_sql, query_params = expr.query.to_sql()
         parts = [query_sql]
         all_params = list(query_params)
@@ -501,6 +561,12 @@ class SQLXMLQueryingMixin:
                 parts.append(passing_sql)
                 all_params.extend(passing_params)
         return f"XMLEXISTS({' '.join(parts)})", tuple(all_params)
+
+    def validate_xmltable(self, expr: "XMLTableExpression") -> bool:
+        """One check: SQL/XML XMLTABLE is supported. Returns True or raises."""
+        if not self.supports_xmltable():
+            raise UnsupportedFeatureError(self.name, "SQL/XML XMLTABLE")
+        return True
 
     def format_xml_table_expression(
         self,
@@ -519,8 +585,7 @@ class SQLXMLQueryingMixin:
             UnsupportedFeatureError: If XMLTABLE is unsupported.
             ValueError: If a column data type is invalid.
         """
-        if not self.supports_xmltable():
-            raise UnsupportedFeatureError(self.name, "SQL/XML XMLTABLE")
+        self.validate_xmltable(expr)
         row_sql, row_params = expr.row_pattern.to_sql()
         parts = [row_sql]
         all_params = list(row_params)

@@ -20,6 +20,10 @@ class SQLXMLSerializationSupport(Protocol):
         """Whether SQL/XML XMLSERIALIZE is supported."""
         ...  # pragma: no cover
 
+    def validate_xml_serialize(self, expr: "XMLSerializeExpression") -> bool:
+        """One check: SQL/XML XMLSERIALIZE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xml_serialize_expression(
         self,
         expr: "XMLSerializeExpression",

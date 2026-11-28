@@ -48,12 +48,24 @@ class SQLXMLQueryingSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_xml_query(self, expr: "XMLQueryExpression") -> bool:
+        """One check: SQL/XML XMLQUERY is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xml_query_expression(self, expr: "XMLQueryExpression") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLQUERY expression."""
         ...  # pragma: no cover
 
+    def validate_xmlexists(self, expr: "XMLExistsPredicate") -> bool:
+        """One check: SQL/XML XMLEXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xmlexists_predicate(self, expr: "XMLExistsPredicate") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLEXISTS predicate."""
+        ...  # pragma: no cover
+
+    def validate_xmltable(self, expr: "XMLTableExpression") -> bool:
+        """One check: SQL/XML XMLTABLE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_xml_table_expression(self, expr: "XMLTableExpression") -> Tuple[str, tuple]:
