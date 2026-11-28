@@ -262,12 +262,31 @@ This principle ensures:
 
 #### 4. Backend-Specific Options Belong to the Formatter
 
-Two contracts answer two different questions, and they must not be mixed:
+Three contracts answer three different questions, and they must not be mixed:
 
 | Contract | Shape | Answers |
 |---|---|---|
 | support switch (`supports_*`) | no arguments, returns `bool` | whether this dialect can build the feature at all |
+| validator (`validate_*`) | `(self, expr)`, returns `True` or raises | whether this particular node is legal for this dialect |
 | formatter (`format_*`) | takes the node, plus any backend-specific options | how this one statement is spelled |
+
+A validator is called **from the formatter**, before any spelling happens. Four
+rules govern it:
+
+1. The name starts with `validate_` and is **globally unique** — it answers one
+   question for the whole framework, not one per backend.
+2. The signature is `(self, expr)`. Annotate `expr` with the same concrete type
+   as the `format_*` that calls it. It returns `True` on success or raises a
+   validation error; it never returns `False` for the caller to interpret.
+3. A validator does **one check only**. Keep the body to a single condition so
+   cyclomatic complexity stays at one; a second rule gets a second validator.
+4. The formatter calls it before rendering. A concrete backend that needs
+   different rules overrides that same method; it does not introduce a
+   second name for the same question.
+
+These four rules apply to **every** `validate_*` with no exceptions. An existing
+validator that returns a spelling or `None` must migrate: validation answers only
+true/false; spelling belongs to `format_*`.
 
 A switch that accepted options would answer a different question on each call, which breaks the rule that a dialect answers the same thing however often it is asked. Choices that vary per statement therefore live on the formatting interface:
 
@@ -473,11 +492,11 @@ There are two types of expressions in rhosocial-activerecord:
 Each backend-specific feature typically follows this pattern:
 
 ```
-Protocol (supports_* + format_*) 
+Protocol (supports_* + validate_* + format_*)
     ↓
 Expression (collects parameters, calls dialect.format_*)
     ↓
-Dialect format implementation
+Dialect format implementation (calls validate_* first, then spells)
 ```
 
 #### Example: MySQL MATCH...AGAINST
@@ -648,15 +667,16 @@ Benefits:
 | Method Type | Purpose |
 |------------|---------|
 | `supports_*` | Check if feature is supported (version-based) |
-| `format_*` | Generate SQL for the feature |
+| `validate_*` | Check one property of the node; return `True` or raise |
+| `format_*` | Generate SQL for the feature (calls `validate_*` first) |
 | `format_create_*` | Generate CREATE statement (if applicable) |
 
 ### Mandatory Process: New Dialect Methods Must Follow Protocol → Mixin → Dialect
 
-**Never add `format_*` or `supports_*` methods directly to a dialect class.** Every new dialect method must follow this three-step process:
+**Never add `format_*`, `validate_*` or `supports_*` methods directly to a dialect class.** Every new dialect method must follow this three-step process:
 
-1. **Protocol**: Declare the interface signature (`supports_*` + `format_*`) in the corresponding Protocol class
-2. **Mixin**: Provide a default implementation in the corresponding Mixin class (raise `UnsupportedFeatureError` for unsupported features, `supports_*` defaults to `False`)
+1. **Protocol**: Declare the interface signature (`supports_*`, `validate_*` where needed, `format_*`) in the corresponding Protocol class
+2. **Mixin**: Provide a default implementation in the corresponding Mixin class (raise `UnsupportedFeatureError` for unsupported features, `supports_*` defaults to `False`, `validate_*` defaults to `True`)
 3. **Dialect**: Mix in the Protocol + Mixin into the specific dialect class, overriding methods as needed
 
 **Reason**: The inspect tool (`devtools/inspect`) relies on Protocols and Mixins to discover capability declarations and method signatures. Skipping any step causes the inspect tool to miss that method, making backend capabilities undetectable.

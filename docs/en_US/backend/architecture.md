@@ -130,9 +130,10 @@ classDiagram
         +inline_sql_literal()
         +get_isolation_level_name()
         +supports_*()
+        +validate_*()
     }
-    class Generic_Mixins["~40 generic Mixins<br/>(format_* methods)"]
-    class BackendSpecific_Mixins["~16 SQLite* Mixins<br/>(SQLite-specific format_*)"]
+    class Generic_Mixins["~40 generic Mixins<br/>(validate_* + format_* methods)"]
+    class BackendSpecific_Mixins["~16 SQLite* Mixins<br/>(SQLite-specific validate_* + format_*)"]
 
     SQLDialectBase <|-- SQLiteDialect
     Generic_Mixins <|-- SQLiteDialect

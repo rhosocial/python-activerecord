@@ -153,6 +153,24 @@ ActiveRecord.configure(SQLiteInMemoryConfig(), SQLiteBackend)
 
 方言系统严重依赖于 `src/rhosocial/activerecord/backend/dialect/protocols.py` 中定义的 **协议 (Protocols)**。这些协议（如 `WindowFunctionSupport`, `CTESupport`）定义了数据库的能力。
 
+一个协议由三类契约组成，各自回答不同的问题，不可混用：
+
+| 契约 | 形态 | 回答的问题 |
+|------|------|-----------|
+| 支持开关 (`supports_*`) | 无参数，返回 `bool` | 这个方言整体上能否构造该特性 |
+| 验证函数 (`validate_*`) | `(self, expr)`，返回 `True` 或抛验证异常 | 这个具体节点对该方言是否合法 |
+| 格式化函数 (`format_*`) | 接收节点及后端专属选项 | 这一条语句如何拼写 |
+
+验证函数有四条规则：
+
+1. 名称以 `validate_` 开头，且**全局唯一**——它回答的是整个框架层面的一个问题，不是每个后端各有一份。
+2. 签名是 `(self, expr)`；`expr` 的类型标注与调用它的 `format_*` 保持一致。成功返回 `True`，失败抛出验证异常，**不返回 `False` 让调用方自行判断**。
+3. 验证函数**一事一验**：函数体只保留一个条件，圈复杂度维持在 1；第二条规则就另立一个验证函数。
+4. 验证函数在 `format_*` 中、拼写之前调用；具体后端若规则不同，覆盖同名方法，不另起新名字。
+
+上述四条对**所有** `validate_*` 一律适用，**不设例外**。现有返回拼写字符串或 `None` 的旧方法必须迁移：
+校验只回答真假，拼写交给 `format_*`。
+
 ### Dummy 方言：一个完整的范例
 
 `DummyDialect` (`src/rhosocial/activerecord/backend/impl/dummy/dialect.py`) 是一个极好的学习资源，因为它支持 **除内省协议以外的所有协议**（内省协议需要真实数据库连接，而 Dummy 不对应真实数据库）。
