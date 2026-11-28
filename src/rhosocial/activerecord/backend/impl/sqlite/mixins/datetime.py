@@ -136,12 +136,16 @@ class SQLiteDateTimeMixin:
         """SQLite supports expression-level COLLATE."""
         return True
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate SQLite collation names and return their SQL representation."""
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: SQLite rejects schema-qualified and non-identifier names."""
         if expr.schema is not None:
             raise UnsupportedFeatureError(self.name, "schema-qualified COLLATE")
         if not is_identifier(expr.collation_name):
             raise ValueError(f"Unsupported SQLite collation: {expr.collation_name!r}")
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the SQLite collation name as written."""
         return expr.collation_name
 
 

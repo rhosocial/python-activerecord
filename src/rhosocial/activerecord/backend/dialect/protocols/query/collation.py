@@ -20,8 +20,16 @@ class CollationSupport(Protocol):
         """Whether expression-level COLLATE is supported."""
         ...  # pragma: no cover
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate a collation expression and return its SQL representation."""
+    def validate_collate_expression(self, expr: "CollateFunction") -> bool:
+        """One check: expression-level COLLATE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: the collation name is acceptable. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the validated collation name."""
         ...  # pragma: no cover
 
     def format_collate_expression(self, expr: "CollateFunction") -> Tuple[str, tuple]:

@@ -592,17 +592,14 @@ class DummyDialect(
     def supports_collate_expression(self) -> bool:
         return True
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate a collation name and return its SQL representation.
-
-        Dummy is a generic SQL-generation test dialect, so it validates that
-        the collation name is a syntactically valid identifier without binding
-        to any concrete database's collation catalog. This mirrors the other
-        dialects (e.g. SQLite's regex check) while remaining deliberately
-        permissive.
-        """
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: the collation name is a syntactically valid identifier."""
         if not is_identifier(expr.collation_name):
             raise ValueError(f"Invalid collation name: {expr.collation_name!r}")
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the validated collation name as written."""
         return expr.collation_name
 
     def supports_window_functions(self) -> bool:

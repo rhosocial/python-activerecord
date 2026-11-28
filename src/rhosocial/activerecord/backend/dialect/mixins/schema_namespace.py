@@ -55,21 +55,8 @@ class NamespaceMixin:
 
     separator: str = "."
 
-    def validate_namespace(self, expr: "SchemaObject") -> None:
-        """Accept or refuse the namespace levels *expr* carries.
-
-        The check this class performs for every named object. Called while
-        rendering rather than while constructing, because at construction the
-        dialect may not be settled and the slots may not be complete.
-
-        Args:
-            expr: The object whose ``catalog_name`` and ``schema_name`` slots are
-                being checked.
-
-        Raises:
-            UnsupportedFeatureError: The object carries a namespace level this
-                dialect declares it cannot express.
-        """
+    def validate_catalog_presence(self, expr: "SchemaObject") -> bool:
+        """One check: a catalog qualifier is allowed at all."""
         from ..exceptions import UnsupportedFeatureError
 
         if expr.catalog_name and not self.supports_catalog():
@@ -82,6 +69,12 @@ class NamespaceMixin:
                     f"namespace; implement supports_catalog() if that is wrong"
                 ),
             )
+        return True
+
+    def validate_catalog_qualification(self, expr: "SchemaObject") -> bool:
+        """One check: a catalog present on the name is actually rendered."""
+        from ..exceptions import UnsupportedFeatureError
+
         if expr.catalog_name and not self.supports_catalog_qualification():
             raise UnsupportedFeatureError(
                 self.name,
@@ -91,6 +84,12 @@ class NamespaceMixin:
                     f"override supports_catalog_qualification() to render it"
                 ),
             )
+        return True
+
+    def validate_schema_qualification(self, expr: "SchemaObject") -> bool:
+        """One check: a schema qualifier is allowed and rendered."""
+        from ..exceptions import UnsupportedFeatureError
+
         if expr.schema_name and not self.supports_schema_qualification():
             raise UnsupportedFeatureError(
                 self.name,
@@ -102,12 +101,24 @@ class NamespaceMixin:
                     f"that is wrong"
                 ),
             )
+        return True
 
+    def validate_namespace(self, expr: "SchemaObject") -> bool:
+        """Accept or refuse the namespace levels *expr* carries.
+
+        The check this class performs for every named object. Called while
+        rendering rather than while constructing, because at construction the
+        dialect may not be settled and the slots may not be complete. It is a
+        pure composition of one-check validators, each independently overridable.
+        """
+        self.validate_catalog_presence(expr)
+        self.validate_catalog_qualification(expr)
+        self.validate_schema_qualification(expr)
         if expr.catalog_name:
             self.validate_catalog_name(expr)
         if expr.schema_name:
             self.validate_schema_name(expr)
-        return None
+        return True
 
     def format_qualified_name(self, expr: "SchemaObject") -> "Tuple[str, tuple]":
         """Build the qualified name of *expr*, levels joined by the separator.
@@ -173,7 +184,7 @@ class NamespaceMixin:
         """
         return False
 
-    def validate_catalog_name(self, expr: "SchemaObject") -> None:
+    def validate_catalog_name(self, expr: "SchemaObject") -> bool:
         """Accept or reject the outer namespace *expr* carries.
 
         The default accepts what the object already validated: a non-empty
@@ -182,13 +193,13 @@ class NamespaceMixin:
 
         Called from :meth:`validate_namespace` for the reason given there.
         """
-        return None
+        return True
 
-    def validate_schema_name(self, expr: "SchemaObject") -> None:
+    def validate_schema_name(self, expr: "SchemaObject") -> bool:
         """Accept or reject the inner namespace *expr* carries.
 
         The default accepts what the object already validated. This is the place
         for an engine to be stricter, and it is called from
         :meth:`validate_namespace` for the reason given there.
         """
-        return None
+        return True
