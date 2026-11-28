@@ -22,6 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
         DatabaseInfoQueryStatement,
         ForeignKeyQueryStatement,
         IndexInfoQueryStatement,
+        IntrospectionExpression,
         TableInfoQueryStatement,
         TableListQueryStatement,
         TriggerInfoQueryStatement,
@@ -112,6 +113,50 @@ class StructureIntrospectionSupport(Protocol):
         ``data_size_bytes`` / ``index_size_bytes``. An engine whose storage
         answers no part of that (Firebird) answers False, and its CLI offers
         the family as "not supported here" rather than an empty list.
+        """
+        ...  # pragma: no cover
+
+    # ========== Validation ==========
+
+    def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
+        """One check: database info queries are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_table_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: table introspection is supported. Returns True or raises.
+
+        Shared by the table list and table info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        ...  # pragma: no cover
+
+    def validate_column_introspection_support(self, expr: "ColumnInfoQueryStatement") -> bool:
+        """One check: column introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_index_introspection_support(self, expr: "IndexInfoQueryStatement") -> bool:
+        """One check: index introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_foreign_key_introspection_support(
+        self, expr: "ForeignKeyQueryStatement"
+    ) -> bool:
+        """One check: foreign key introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_view_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: view introspection is supported. Returns True or raises.
+
+        Shared by the view list and view info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        ...  # pragma: no cover
+
+    def validate_trigger_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: trigger introspection is supported. Returns True or raises.
+
+        Shared by the trigger list and trigger info formatters; the common base
+        is the annotation both callers satisfy.
         """
         ...  # pragma: no cover
 
@@ -294,6 +339,50 @@ class AsyncStructureIntrospectionSupport(Protocol):
         ...  # pragma: no cover
 
     def supports_table_storage_introspection(self) -> bool:
+        ...  # pragma: no cover
+
+    # ========== Validation ==========
+
+    def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
+        """One check: database info queries are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_table_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: table introspection is supported. Returns True or raises.
+
+        Shared by the table list and table info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        ...  # pragma: no cover
+
+    def validate_column_introspection_support(self, expr: "ColumnInfoQueryStatement") -> bool:
+        """One check: column introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_index_introspection_support(self, expr: "IndexInfoQueryStatement") -> bool:
+        """One check: index introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_foreign_key_introspection_support(
+        self, expr: "ForeignKeyQueryStatement"
+    ) -> bool:
+        """One check: foreign key introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_view_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: view introspection is supported. Returns True or raises.
+
+        Shared by the view list and view info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        ...  # pragma: no cover
+
+    def validate_trigger_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: trigger introspection is supported. Returns True or raises.
+
+        Shared by the trigger list and trigger info formatters; the common base
+        is the annotation both callers satisfy.
+        """
         ...  # pragma: no cover
 
     def format_database_info_query_statement(

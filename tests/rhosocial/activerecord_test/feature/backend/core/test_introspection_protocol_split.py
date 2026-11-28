@@ -37,6 +37,14 @@ STRUCTURE_MEMBERS = [
     "supports_trigger_introspection",
     "supports_extensions",
     "supports_table_storage_introspection",
+    # Validation
+    "validate_database_info_support",
+    "validate_table_introspection_support",
+    "validate_column_introspection_support",
+    "validate_index_introspection_support",
+    "validate_foreign_key_introspection_support",
+    "validate_view_introspection_support",
+    "validate_trigger_introspection_support",
     # Query formatting
     "format_database_info_query_statement",
     "format_table_list_query_statement",

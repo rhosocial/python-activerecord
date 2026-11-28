@@ -36,6 +36,7 @@ if TYPE_CHECKING:  # pragma: no cover
         ForeignKeyQueryStatement,
         IndexInfoQueryStatement,
         IndexUsageStatsQueryStatement,
+        IntrospectionExpression,
         JoinCoverageQueryStatement,
         ObjectDependencyQueryStatement,
         RuntimeMetricsQueryStatement,
@@ -117,6 +118,64 @@ class StructureIntrospectionMixin:
         """Whether per-table storage metrics introspection is supported. Defaults to False."""
         return False
 
+    # ========== Validation ==========
+
+    def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
+        """One check: database info queries are supported. Returns True or raises."""
+        if not self.supports_database_info():
+            raise UnsupportedFeatureError(self.name, "database info query")
+        return True
+
+    def validate_table_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: table introspection is supported. Returns True or raises.
+
+        Shared by the table list and table info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        if not self.supports_table_introspection():
+            raise UnsupportedFeatureError(self.name, "table introspection")
+        return True
+
+    def validate_column_introspection_support(self, expr: "ColumnInfoQueryStatement") -> bool:
+        """One check: column introspection is supported. Returns True or raises."""
+        if not self.supports_column_introspection():
+            raise UnsupportedFeatureError(self.name, "column introspection")
+        return True
+
+    def validate_index_introspection_support(self, expr: "IndexInfoQueryStatement") -> bool:
+        """One check: index introspection is supported. Returns True or raises."""
+        if not self.supports_index_introspection():
+            raise UnsupportedFeatureError(self.name, "index introspection")
+        return True
+
+    def validate_foreign_key_introspection_support(
+        self, expr: "ForeignKeyQueryStatement"
+    ) -> bool:
+        """One check: foreign key introspection is supported. Returns True or raises."""
+        if not self.supports_foreign_key_introspection():
+            raise UnsupportedFeatureError(self.name, "foreign key introspection")
+        return True
+
+    def validate_view_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: view introspection is supported. Returns True or raises.
+
+        Shared by the view list and view info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        if not self.supports_view_introspection():
+            raise UnsupportedFeatureError(self.name, "view introspection")
+        return True
+
+    def validate_trigger_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: trigger introspection is supported. Returns True or raises.
+
+        Shared by the trigger list and trigger info formatters; the common base
+        is the annotation both callers satisfy.
+        """
+        if not self.supports_trigger_introspection():
+            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        return True
+
     # ========== Query Formatting ==========
 
     def format_database_info_query_statement(self, expr: "DatabaseInfoQueryStatement") -> Tuple[str, tuple]:
@@ -132,8 +191,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If database info query is not supported.
         """
-        if not self.supports_database_info():
-            raise UnsupportedFeatureError(self.name, "database info query")
+        self.validate_database_info_support(expr)
         raise NotImplementedError("Subclass must implement format_database_info_query_statement")
 
     def format_table_list_query_statement(self, expr: "TableListQueryStatement") -> Tuple[str, tuple]:
@@ -149,8 +207,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If table introspection is not supported.
         """
-        if not self.supports_table_introspection():
-            raise UnsupportedFeatureError(self.name, "table introspection")
+        self.validate_table_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_table_list_query_statement")
 
     def format_table_info_query_statement(self, expr: "TableInfoQueryStatement") -> Tuple[str, tuple]:
@@ -166,8 +223,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If table introspection is not supported.
         """
-        if not self.supports_table_introspection():
-            raise UnsupportedFeatureError(self.name, "table introspection")
+        self.validate_table_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_table_info_query_statement")
 
     def format_column_info_query_statement(self, expr: "ColumnInfoQueryStatement") -> Tuple[str, tuple]:
@@ -183,8 +239,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If column introspection is not supported.
         """
-        if not self.supports_column_introspection():
-            raise UnsupportedFeatureError(self.name, "column introspection")
+        self.validate_column_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_column_info_query_statement")
 
     def format_index_info_query_statement(self, expr: "IndexInfoQueryStatement") -> Tuple[str, tuple]:
@@ -200,8 +255,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If index introspection is not supported.
         """
-        if not self.supports_index_introspection():
-            raise UnsupportedFeatureError(self.name, "index introspection")
+        self.validate_index_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_index_info_query_statement")
 
     def format_foreign_key_query_statement(self, expr: "ForeignKeyQueryStatement") -> Tuple[str, tuple]:
@@ -217,8 +271,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If foreign key introspection is not supported.
         """
-        if not self.supports_foreign_key_introspection():
-            raise UnsupportedFeatureError(self.name, "foreign key introspection")
+        self.validate_foreign_key_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_foreign_key_query_statement")
 
     def format_view_list_query_statement(self, expr: "ViewListQueryStatement") -> Tuple[str, tuple]:
@@ -234,8 +287,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If view introspection is not supported.
         """
-        if not self.supports_view_introspection():
-            raise UnsupportedFeatureError(self.name, "view introspection")
+        self.validate_view_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_view_list_query_statement")
 
     def format_view_info_query_statement(self, expr: "ViewInfoQueryStatement") -> Tuple[str, tuple]:
@@ -251,8 +303,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If view introspection is not supported.
         """
-        if not self.supports_view_introspection():
-            raise UnsupportedFeatureError(self.name, "view introspection")
+        self.validate_view_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_view_info_query_statement")
 
     def format_trigger_list_query_statement(self, expr: "TriggerListQueryStatement") -> Tuple[str, tuple]:
@@ -268,8 +319,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If trigger introspection is not supported.
         """
-        if not self.supports_trigger_introspection():
-            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        self.validate_trigger_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_trigger_list_query_statement")
 
     def format_trigger_info_query_statement(self, expr: "TriggerInfoQueryStatement") -> Tuple[str, tuple]:
@@ -285,8 +335,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If trigger introspection is not supported.
         """
-        if not self.supports_trigger_introspection():
-            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        self.validate_trigger_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_trigger_info_query_statement")
 
 
@@ -521,6 +570,64 @@ class AsyncStructureIntrospectionMixin:
         """Whether per-table storage metrics introspection is supported. Defaults to False."""
         return False
 
+    # ========== Validation ==========
+
+    def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
+        """One check: database info queries are supported. Returns True or raises."""
+        if not self.supports_database_info():
+            raise UnsupportedFeatureError(self.name, "database info query")
+        return True
+
+    def validate_table_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: table introspection is supported. Returns True or raises.
+
+        Shared by the table list and table info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        if not self.supports_table_introspection():
+            raise UnsupportedFeatureError(self.name, "table introspection")
+        return True
+
+    def validate_column_introspection_support(self, expr: "ColumnInfoQueryStatement") -> bool:
+        """One check: column introspection is supported. Returns True or raises."""
+        if not self.supports_column_introspection():
+            raise UnsupportedFeatureError(self.name, "column introspection")
+        return True
+
+    def validate_index_introspection_support(self, expr: "IndexInfoQueryStatement") -> bool:
+        """One check: index introspection is supported. Returns True or raises."""
+        if not self.supports_index_introspection():
+            raise UnsupportedFeatureError(self.name, "index introspection")
+        return True
+
+    def validate_foreign_key_introspection_support(
+        self, expr: "ForeignKeyQueryStatement"
+    ) -> bool:
+        """One check: foreign key introspection is supported. Returns True or raises."""
+        if not self.supports_foreign_key_introspection():
+            raise UnsupportedFeatureError(self.name, "foreign key introspection")
+        return True
+
+    def validate_view_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: view introspection is supported. Returns True or raises.
+
+        Shared by the view list and view info formatters; the common base is
+        the annotation both callers satisfy.
+        """
+        if not self.supports_view_introspection():
+            raise UnsupportedFeatureError(self.name, "view introspection")
+        return True
+
+    def validate_trigger_introspection_support(self, expr: "IntrospectionExpression") -> bool:
+        """One check: trigger introspection is supported. Returns True or raises.
+
+        Shared by the trigger list and trigger info formatters; the common base
+        is the annotation both callers satisfy.
+        """
+        if not self.supports_trigger_introspection():
+            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        return True
+
     # ========== Query Formatting ==========
 
     def format_database_info_query_statement(self, expr: "DatabaseInfoQueryStatement") -> Tuple[str, tuple]:
@@ -536,8 +643,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If database info query is not supported.
         """
-        if not self.supports_database_info():
-            raise UnsupportedFeatureError(self.name, "database info query")
+        self.validate_database_info_support(expr)
         raise NotImplementedError("Subclass must implement format_database_info_query_statement")
 
     def format_table_list_query_statement(self, expr: "TableListQueryStatement") -> Tuple[str, tuple]:
@@ -553,8 +659,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If table introspection is not supported.
         """
-        if not self.supports_table_introspection():
-            raise UnsupportedFeatureError(self.name, "table introspection")
+        self.validate_table_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_table_list_query_statement")
 
     def format_table_info_query_statement(self, expr: "TableInfoQueryStatement") -> Tuple[str, tuple]:
@@ -570,8 +675,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If table introspection is not supported.
         """
-        if not self.supports_table_introspection():
-            raise UnsupportedFeatureError(self.name, "table introspection")
+        self.validate_table_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_table_info_query_statement")
 
     def format_column_info_query_statement(self, expr: "ColumnInfoQueryStatement") -> Tuple[str, tuple]:
@@ -587,8 +691,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If column introspection is not supported.
         """
-        if not self.supports_column_introspection():
-            raise UnsupportedFeatureError(self.name, "column introspection")
+        self.validate_column_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_column_info_query_statement")
 
     def format_index_info_query_statement(self, expr: "IndexInfoQueryStatement") -> Tuple[str, tuple]:
@@ -604,8 +707,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If index introspection is not supported.
         """
-        if not self.supports_index_introspection():
-            raise UnsupportedFeatureError(self.name, "index introspection")
+        self.validate_index_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_index_info_query_statement")
 
     def format_foreign_key_query_statement(self, expr: "ForeignKeyQueryStatement") -> Tuple[str, tuple]:
@@ -621,8 +723,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If foreign key introspection is not supported.
         """
-        if not self.supports_foreign_key_introspection():
-            raise UnsupportedFeatureError(self.name, "foreign key introspection")
+        self.validate_foreign_key_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_foreign_key_query_statement")
 
     def format_view_list_query_statement(self, expr: "ViewListQueryStatement") -> Tuple[str, tuple]:
@@ -638,8 +739,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If view introspection is not supported.
         """
-        if not self.supports_view_introspection():
-            raise UnsupportedFeatureError(self.name, "view introspection")
+        self.validate_view_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_view_list_query_statement")
 
     def format_view_info_query_statement(self, expr: "ViewInfoQueryStatement") -> Tuple[str, tuple]:
@@ -655,8 +755,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If view introspection is not supported.
         """
-        if not self.supports_view_introspection():
-            raise UnsupportedFeatureError(self.name, "view introspection")
+        self.validate_view_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_view_info_query_statement")
 
     def format_trigger_list_query_statement(self, expr: "TriggerListQueryStatement") -> Tuple[str, tuple]:
@@ -672,8 +771,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If trigger introspection is not supported.
         """
-        if not self.supports_trigger_introspection():
-            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        self.validate_trigger_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_trigger_list_query_statement")
 
     def format_trigger_info_query_statement(self, expr: "TriggerInfoQueryStatement") -> Tuple[str, tuple]:
@@ -689,8 +787,7 @@ class AsyncStructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If trigger introspection is not supported.
         """
-        if not self.supports_trigger_introspection():
-            raise UnsupportedFeatureError(self.name, "trigger introspection")
+        self.validate_trigger_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_trigger_info_query_statement")
 
 
