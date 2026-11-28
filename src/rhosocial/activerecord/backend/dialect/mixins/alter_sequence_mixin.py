@@ -3,6 +3,11 @@
 
 from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Sequence
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import AlterSequenceStatement
+
 
 class AlterSequenceMixin:
     def supports_alter_sequence(self) -> bool:
@@ -28,6 +33,96 @@ class AlterSequenceMixin:
             the dialects that accept the clause declare ``True`` explicitly.
             """
             return False
+
+    def validate_alter_sequence_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the dialect has a sequence object to alter. Returns True or raises."""
+            if not self.supports_sequence():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE",
+                    f"{self.name} has no sequence object to alter."
+                )
+            return True
+
+    def validate_alter_sequence_start_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: ALTER SEQUENCE START is supported. Returns True or raises."""
+            if not self.supports_alter_sequence_start():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE START",
+                    f"{self.name} does not support the START WITH sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_increment_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the INCREMENT BY sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_increment():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE INCREMENT",
+                    f"{self.name} does not support the INCREMENT BY sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_minvalue_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the MINVALUE sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_minvalue():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE MINVALUE",
+                    f"{self.name} does not support the MINVALUE sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_maxvalue_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the MAXVALUE sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_maxvalue():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE MAXVALUE",
+                    f"{self.name} does not support the MAXVALUE sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_cycle_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the CYCLE sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_cycle():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE CYCLE",
+                    f"{self.name} does not support the CYCLE sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_cache_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the CACHE sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_cache():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE CACHE",
+                    f"{self.name} does not support the CACHE sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_no_cache_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: NO CACHE is supported. Returns True or raises."""
+            if not self.supports_sequence_cache():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE CACHE",
+                    f"{self.name} does not support the CACHE sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_order_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the ORDER sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_order():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE ORDER",
+                    f"{self.name} does not support the ORDER sequence option."
+                )
+            return True
+
+    def validate_alter_sequence_owned_by_supported(self, expr: "AlterSequenceStatement") -> bool:
+            """One check: the OWNED BY sequence option is supported. Returns True or raises."""
+            if not self.supports_sequence_owned_by():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER SEQUENCE OWNED BY",
+                    f"{self.name} does not support the OWNED BY sequence option."
+                )
+            return True
 
     def format_alter_sequence_statement(self, expr: "AlterSequenceStatement") -> Tuple[str, tuple]:
             """Format ALTER SEQUENCE statement per SQL standard.
@@ -85,78 +180,37 @@ class AlterSequenceMixin:
                     f"AlterSequenceStatement.sequence must be a Sequence, "
                     f"got {type(expr.sequence).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-            if not self.supports_sequence():
-                raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE",
-                    f"{self.name} has no sequence object to alter."
-                )
+            self.validate_alter_sequence_supported(expr)
             parts = [f"ALTER SEQUENCE {expr.sequence.to_sql()[0]}"]
 
             if expr.restart is not None:
                 parts.append(f"RESTART WITH {expr.restart}")
             if expr.start is not None:
-                if not self.supports_alter_sequence_start():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE START",
-                        f"{self.name} does not support the START WITH sequence option."
-                    )
+                self.validate_alter_sequence_start_supported(expr)
                 parts.append(f"START WITH {expr.start}")
             if expr.increment is not None:
-                if not self.supports_sequence_increment():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE INCREMENT",
-                        f"{self.name} does not support the INCREMENT BY sequence option."
-                    )
+                self.validate_alter_sequence_increment_supported(expr)
                 parts.append(f"INCREMENT BY {expr.increment}")
             if expr.minvalue is not None:
-                if not self.supports_sequence_minvalue():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE MINVALUE",
-                        f"{self.name} does not support the MINVALUE sequence option."
-                    )
+                self.validate_alter_sequence_minvalue_supported(expr)
                 parts.append(f"MINVALUE {expr.minvalue}")
             if expr.maxvalue is not None:
-                if not self.supports_sequence_maxvalue():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE MAXVALUE",
-                        f"{self.name} does not support the MAXVALUE sequence option."
-                    )
+                self.validate_alter_sequence_maxvalue_supported(expr)
                 parts.append(f"MAXVALUE {expr.maxvalue}")
             if expr.cycle or expr.no_cycle:
-                if not self.supports_sequence_cycle():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE CYCLE",
-                        f"{self.name} does not support the CYCLE sequence option."
-                    )
+                self.validate_alter_sequence_cycle_supported(expr)
                 parts.append("CYCLE" if expr.cycle else "NO CYCLE")
             if expr.cache is not None:
-                if not self.supports_sequence_cache():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE CACHE",
-                        f"{self.name} does not support the CACHE sequence option."
-                    )
+                self.validate_alter_sequence_cache_supported(expr)
                 parts.append(f"CACHE {expr.cache}")
             if expr.no_cache:
-                if not self.supports_sequence_cache():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE CACHE",
-                        f"{self.name} does not support the CACHE sequence option."
-                    )
+                self.validate_alter_sequence_no_cache_supported(expr)
                 parts.append("NO CACHE")
             if expr.order or expr.no_order:
-                if not self.supports_sequence_order():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE ORDER",
-                        f"{self.name} does not support the ORDER sequence option."
-                    )
+                self.validate_alter_sequence_order_supported(expr)
                 parts.append("ORDER" if expr.order else "NO ORDER")
             if expr.owned_by is not None:
-                if not self.supports_sequence_owned_by():
-                    raise UnsupportedFeatureError(
-                        self.name, "ALTER SEQUENCE OWNED BY",
-                        f"{self.name} does not support the OWNED BY sequence option."
-                    )
+                self.validate_alter_sequence_owned_by_supported(expr)
                 if expr.owned_by:
                     parts.append(f"OWNED BY {expr.owned_by}")
                 else:

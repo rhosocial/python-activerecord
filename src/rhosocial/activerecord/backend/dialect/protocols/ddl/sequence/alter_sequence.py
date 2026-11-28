@@ -41,6 +41,46 @@ class AlterSequenceSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_alter_sequence_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the dialect has a sequence object to alter. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_start_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: ALTER SEQUENCE START is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_increment_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the INCREMENT BY sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_minvalue_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the MINVALUE sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_maxvalue_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the MAXVALUE sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_cycle_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the CYCLE sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_cache_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the CACHE sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_no_cache_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: NO CACHE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_order_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the ORDER sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_sequence_owned_by_supported(self, expr: "AlterSequenceStatement") -> bool:
+        """One check: the OWNED BY sequence option is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_alter_sequence_statement(self, expr: "AlterSequenceStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.AlterSequenceStatement`.
 
