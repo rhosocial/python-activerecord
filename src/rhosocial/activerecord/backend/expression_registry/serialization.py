@@ -27,9 +27,10 @@ names the kind: an unknown kind, a leftover envelope field, an unknown or
 missing parameter.
 """
 
+import dataclasses
 import inspect
 import json
-from typing import Any, Callable, Dict, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Union, get_args, get_origin
 
 from ..expression.bases.bases import BaseExpression
 from .core_registry import CORE_EXPRESSION_REGISTRY
@@ -263,7 +264,11 @@ def encode_artifact(expr, _depth=0, _max_depth=_DEFAULT_MAX_DEPTH):
     """
     if _depth > _max_depth:
         raise ArtifactError(f"expression nesting depth exceeds {_max_depth}")
-    kind = expr.kind()
+    # Identity comes from the class, never from an instance attribute. A node
+    # may legitimately store a constructor parameter named ``kind``; calling
+    # it on the instance would resolve that value instead of this classmethod
+    # and make the node unwritable.
+    kind = type(expr).kind()
     params = expr.get_params()
     if not isinstance(params, dict):
         raise ArtifactError(
@@ -279,6 +284,15 @@ def _encode_value(value, depth, max_depth=_DEFAULT_MAX_DEPTH):
         # top-level node is. No marker: the shape says what it is, and a marker
         # would be a second, weaker spelling of the same fact.
         return encode_artifact(value, depth, max_depth)
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        # A dataclass-valued constructor parameter is structural data, not a
+        # node: it travels as a plain object of its field names. The reader
+        # rebuilds it from the constructor's annotation, so no node needs a
+        # hand-written wire shim to be serializable.
+        return {
+            field.name: _encode_value(getattr(value, field.name), depth + 1, max_depth)
+            for field in dataclasses.fields(value)
+        }
     # Containers are structural parameters; a parameter's own value is
     # carried as-is. Whether json.dumps can write it is the value type's
     # contract, not the serializer's.
@@ -307,6 +321,43 @@ def _decode_value(value, depth, registry, max_depth=_DEFAULT_MAX_DEPTH):
         # and their items need decoding just as much.
         return tuple(_decode_value(i, depth + 1, registry, max_depth) for i in value)
     return value
+
+
+def _dataclass_target(annotation):
+    """The dataclass a constructor annotation names, directly or in a list."""
+    origin = get_origin(annotation)
+    if origin is Union:
+        for member in get_args(annotation):
+            found = _dataclass_target(member)
+            if found is not None:
+                return found
+        return None
+    if origin in (list, tuple, List):
+        args = get_args(annotation)
+        return _dataclass_target(args[0]) if args else None
+    return annotation if dataclasses.is_dataclass(annotation) else None
+
+
+def _rebuild_dataclass_params(params, sig):
+    """Undo the plain-object spelling of dataclass-valued constructor params.
+
+    Encoding writes a dataclass as an object of its field names; decoding reads
+    it back into the type the constructor declares. The rule is generic, so a
+    node holding a dataclass needs no per-kind shim and round-trips as the same
+    class it was built with.
+    """
+    for name, parameter in sig.parameters.items():
+        annotation = parameter.annotation
+        if annotation is inspect.Parameter.empty:
+            continue
+        target = _dataclass_target(annotation)
+        if target is None or name not in params:
+            continue
+        value = params[name]
+        if isinstance(value, dict):
+            params[name] = target(**value)
+        elif isinstance(value, list):
+            params[name] = [target(**item) if isinstance(item, dict) else item for item in value]
 
 
 def decode_artifact(obj, _depth=0, registry=None, _max_depth=_DEFAULT_MAX_DEPTH):
@@ -363,6 +414,7 @@ def decode_artifact(obj, _depth=0, registry=None, _max_depth=_DEFAULT_MAX_DEPTH)
     params = _decode_value(raw, _depth + 1, registry, _max_depth)
 
     sig = inspect.signature(cls.__init__)
+    _rebuild_dataclass_params(params, sig)
     accepted, var_positional, var_keyword = {}, None, None
     for pname, param in sig.parameters.items():
         if pname in ("self", "dialect"):

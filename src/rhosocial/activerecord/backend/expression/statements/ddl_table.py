@@ -4,6 +4,7 @@ from rhosocial.activerecord.backend.expression.types._base import DataType
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 from ..bases.bases import (
     BaseExpression,
+    CategoryBase,
     SQLPredicate,
     SQLQueryAndParams,
 )
@@ -56,7 +57,7 @@ class DefaultValueClause(BaseExpression):
         self.value = value
 
 
-class ColumnClause(BaseExpression):
+class ColumnClause(CategoryBase, BaseExpression):
     """Base for a clause that rides inside a column definition.
 
     A column definition is a type followed by a sequence of clauses, and these
@@ -469,7 +470,7 @@ class ForeignKeyMatchType(str, Enum):
     FULL = "FULL"
 
 
-class ColumnConstraintBranch(BaseExpression, ABC):
+class ColumnConstraintBranch(CategoryBase, BaseExpression, ABC):
     """Base class for the branches of a column-level constraint.
 
     A column constraint is a grammar production with one alternative per
@@ -806,7 +807,7 @@ class ColumnConstraint(BaseExpression):
         )
 
 
-class TableConstraintBranch(BaseExpression, ABC):
+class TableConstraintBranch(CategoryBase, BaseExpression, ABC):
     """Base class for the branches of a table-level constraint.
 
     The table counterpart of :class:`ColumnConstraintBranch`: one node per
@@ -1428,8 +1429,11 @@ class CreateTableCloneStatement(BaseExpression):
         copy_grants: bool = False,
     ):
         super().__init__(dialect)
+        # An artifact carries the enum as its string spelling. Coercing here
+        # keeps the wire readable by the same constructor that builds it;
+        # an out-of-domain word still fails with the enum's own ValueError.
         if not isinstance(mode, CreateTableCloneMode):
-            raise TypeError(f"mode must be a CreateTableCloneMode, got {type(mode).__name__}")
+            mode = CreateTableCloneMode(mode)
         self.table = table
         self.source_table = source_table
         self.mode = mode

@@ -24,31 +24,22 @@ is therefore not an error.
 
 from typing import Dict, Mapping
 
-from ..expression.bases.bases import BaseExpression
-
-
-def _declares_a_formatter(cls) -> bool:
-    """Whether *cls* resolves to a concrete ``format_method``.
-
-    Asked by definition site, not by presence on ``vars(cls)``: a base such as
-    ``DeclaredValueType`` supplies one for its subclasses, and that is a real
-    declaration. Only the sentinel on :class:`BaseExpression` means "none".
-    """
-    for klass in cls.__mro__:
-        if "format_method" in vars(klass):
-            return klass is not BaseExpression
-    return False
+from ..expression.bases.bases import BaseExpression, CategoryBase
 
 
 def collect_expressions(package: str) -> Dict[str, str]:
     """The kinds one expression package declares, as kind -> fully qualified name.
 
-    A class is a kind when it is concrete, declares a formatter, and opts into
-    the default table. A node whose rendered SQL is caller-vouched text sets
-    ``REGISTER_BY_DEFAULT`` to false: the table is what a reader resolves an
-    untrusted artifact against, so admitting it would hand the artifact the
-    choice of raw SQL. A caller that trusts its artifacts registers the class
-    itself.
+    A class is a kind when it is a concrete :class:`BaseExpression` subclass
+    and opts into the default table. Whether it declares a ``format_method``
+    is irrelevant here: the table answers "is this a legitimate expression
+    identity", not "can this node render SQL on its own". Data-only nodes and
+    category bases are readable artifacts too; a formatter is a rendering
+    contract, not a serialization one. A node whose rendered SQL is
+    caller-vouched text sets ``REGISTER_BY_DEFAULT`` to false: the table is
+    what a reader resolves an untrusted artifact against, so admitting it
+    would hand the artifact the choice of raw SQL. A caller that trusts its
+    artifacts registers the class itself.
 
     A package may expose its expressions from a single module rather than a
     package; anything without ``__path__`` is treated as that leaf module.
@@ -96,10 +87,12 @@ def collect_expressions(package: str) -> Dict[str, str]:
                 continue
             if attr is BaseExpression or getattr(attr, "__abstractmethods__", None):
                 continue
+            # Only the class that declares the marker is a category base;
+            # concrete nodes inherit the marker indirectly and stay registered.
+            if CategoryBase in attr.__bases__:
+                continue
             # A leading underscore is not a reason to skip: the dummy backend's
             # own nodes are named that way and they round-trip like any other.
-            if not _declares_a_formatter(attr):
-                continue
             if not attr.REGISTER_BY_DEFAULT:
                 continue
             kind = attr.kind()

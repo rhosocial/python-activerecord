@@ -13,7 +13,7 @@ a name -- a table, a column, an ORDER BY item -- must not use it: the string
 ``"id"`` there means an identifier, not the text ``'id'``.
 """
 
-from typing import Any
+from typing import Any, List, Union
 
 from ..bases.bases import BaseExpression
 
@@ -27,17 +27,24 @@ def value_expression(dialect: "Any", value: Any) -> BaseExpression:
     return Parameter(dialect, value)
 
 
-def value_sequence(dialect: "Any", values: Any) -> BaseExpression:
-    """A value list for ``IN``: one bind parameter per member.
+def value_sequence(dialect: "Any", values: Any) -> Union[BaseExpression, List[BaseExpression]]:
+    """Coerce the member list of an ``IN`` predicate.
 
-    A collection becomes a single :class:`~.core.Parameter` holding a tuple,
-    which ``format_in_predicate`` renders as ``(?, ?, ...)``. An existing
-    expression (a subquery, already-wrapped values) is returned untouched.
+    A sequence of nodes is already structural: it is kept as a list so each
+    member keeps its own bind/inline decision and its own artifact. A sequence
+    of raw values becomes one :class:`~.core.Parameter` holding a tuple, which
+    ``format_in_predicate`` renders as ``(?, ?, ...)``. An existing expression
+    (a subquery, an already-wrapped collection) is returned untouched.
     """
     from ..value_types.parameter import Parameter
 
     if isinstance(values, BaseExpression):
         return values
-    if isinstance(values, (list, tuple, set)):
+    if isinstance(values, (list, tuple)):
+        members = tuple(values)
+        if members and all(isinstance(member, BaseExpression) for member in members):
+            return list(members)
+        return Parameter(dialect, members)
+    if isinstance(values, set):
         return Parameter(dialect, tuple(values))
     return Parameter(dialect, values)

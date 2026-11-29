@@ -74,6 +74,8 @@ expr = deserialize(json.loads(text))
 
 构造参数的取值可以是**语言无关标量**、原样携带的宿主值（`Parameter` 的 `value`），或**表达式**。最后一种形态（嵌套的 `{kind, params}` 节点）是同一件事的不同层面：内存里是活实例，链路上是编码节点。不加包裹，也不加类型标记——这正是工件可读的原因。
 
+第四种形态是**dataclass 构造参数**。它按字段名写成普通对象，读方再按构造器标注重建声明的 dataclass。任何节点都不必为可序列化而手写 wire shim：dataclass 是结构数据，不是表达式身份。
+
 注意嵌套表达式**外面没有任何包裹**。形状本身就是全部信号，因此没有东西需要拆开，也不存在「这是节点」的第二个、更弱的说法。
 `__expr__` 信封会让同一件事有两种写法，读方就得猜载荷用的是哪一种。
 
@@ -139,6 +141,7 @@ sql, params = expr.to_sql()
 | 后端 | `SQLITE_EXPRESSIONS` / `SQLITE_EXPRESSION_REGISTRY`、`DUMMY_EXPRESSIONS` / `DUMMY_EXPRESSION_REGISTRY` | 核心的 kind ∪ 本后端自己的 kind，绝不含兄弟后端 |
 
 - **核心收集自己的包。** `CORE_EXPRESSIONS` 是对核心自己的各个包运行 `collect_expressions`、再合并这些映射的结果——**只有节点 kind**，`parameter` 也在其中；`CORE_EXPRESSION_REGISTRY` 是 `ExpressionRegistry(CORE_EXPRESSIONS).freeze()`，在模块导入时**一次性**构造。核心不知道有哪些后端存在，也没有后端清单。
+- **kind 的判据是具体的 `BaseExpression` 派生类**，不是"恰好声明了 formatter"的节点。formatter 是渲染契约，读侧从不查它：纯数据节点照样可读可写，SQL 由外层语句负责。只为被继承而存在的语义基类通过**直接**继承 `CategoryBase` 退出登记表；排除只作用于声明该标记的那个类本身，不波及派生类。
 - **后端通过字典合并加入自己的 kind**：`merge_expressions(CORE_EXPRESSIONS, SQLITE_EXPRESSIONS)`——即并集 `{**CORE_EXPRESSIONS, **SQLITE_EXPRESSIONS}`，若两张映射用不同的类声明同一个 kind 则直接报错。两个后端从不互相合并，因此一个后端的 kind 不会因为另一个后端被安装而变得可读。
 - **方言完全不参与。** 方言只是渲染器，既不拥有表，也不选表。
 - 工件本身仍然是**不带方言的数据**：`deserialize(artifact)` 返回的树不绑定方言，用 `to_sql(dialect)` 渲染。

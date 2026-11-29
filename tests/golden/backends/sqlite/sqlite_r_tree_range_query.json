@@ -1,0 +1,1 @@
+{"kind":"sqlite_r_tree_range_query","params":{"table":{"kind":"table","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"ranges":[[1.0,2.0]],"column_names":null}}

@@ -5,7 +5,7 @@ import abc
 from enum import Enum
 from typing import Dict, List, Optional, Union, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression, SQLPredicate
+from ..bases.bases import BaseExpression, CategoryBase, SQLPredicate
 from ..sources.subquery import Subquery
 from ..query_parts.query_parts import WhereClause
 from ...schema import StatementType
@@ -446,7 +446,7 @@ class UpdateStatement(BaseExpression):
 
 
 # region Insert Statement
-class InsertDataSource(BaseExpression, abc.ABC):
+class InsertDataSource(CategoryBase, BaseExpression, abc.ABC):
     """
     Abstract base class for an INSERT statement's data source.
     Implementations represent the source of data, such as a VALUES clause,

@@ -19,7 +19,12 @@ from ...expression.predicates.predicates import (
     LikePredicate,
     LogicalPredicate,
 )
-from ..protocols.family import FunctionCallSupport, PredicateSupport, DateTimeSupport, RelationSourceSupport
+from ..protocols.family import (
+    FunctionCallSupport,
+    PredicateSupport,
+    DateTimeSupport,
+    RelationSourceSupport,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     pass
@@ -52,7 +57,7 @@ def _connective_precedence(predicate: Any) -> int:
     return _BINDS_TIGHTEST
 
 
-class PredicateMixin():
+class PredicateMixin:
     """Mixin for formatting SQL predicate expressions.
 
     Formatting functions receive the expression instance only; every value
@@ -176,14 +181,33 @@ class PredicateMixin():
                 return self._with_predicate_alias(f"{operand_sql} IN ()", expr), expr_params
             if expr.values.inline:
                 rendered = ", ".join(self.format_literal(value) for value in values)
-                return self._with_predicate_alias(f"{operand_sql} IN ({rendered})", expr), expr_params
+                return (
+                    self._with_predicate_alias(f"{operand_sql} IN ({rendered})", expr),
+                    expr_params,
+                )
             placeholders = ", ".join([self.get_parameter_placeholder()] * len(values))
             return (
                 self._with_predicate_alias(f"{operand_sql} IN ({placeholders})", expr),
                 expr_params + tuple(values),
             )
+        if isinstance(expr.values, (list, tuple)):
+            # A structural member list: each node carries its own inline
+            # decision and renders itself, so an IN list can mix binds and
+            # literals without the formatter knowing either.
+            rendered = [value.to_sql() for value in expr.values]
+            if not rendered:
+                return self._with_predicate_alias(f"{operand_sql} IN ()", expr), expr_params
+            fragments = [sql for sql, _ in rendered]
+            collected = expr_params + tuple(param for _, params in rendered for param in params)
+            return (
+                self._with_predicate_alias(f"{operand_sql} IN ({', '.join(fragments)})", expr),
+                collected,
+            )
         values_sql, values_params = expr.values.to_sql()
-        return self._with_predicate_alias(f"{operand_sql} IN {values_sql}", expr), expr_params + values_params
+        return (
+            self._with_predicate_alias(f"{operand_sql} IN {values_sql}", expr),
+            expr_params + values_params,
+        )
 
     def format_between_predicate(self, expr: BetweenPredicate) -> Tuple[str, tuple]:
         """Format a ``BETWEEN`` predicate.

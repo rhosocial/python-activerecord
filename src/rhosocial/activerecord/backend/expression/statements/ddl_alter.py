@@ -7,7 +7,7 @@ from .ddl_table import (
 )
 from rhosocial.activerecord.backend.expression.objects.index import Index
 from rhosocial.activerecord.backend.expression.objects.relation import Table
-from ..bases.bases import BaseExpression
+from ..bases.bases import BaseExpression, CategoryBase
 from typing import Any, Optional, Union, TYPE_CHECKING
 from enum import Enum
 # src/rhosocial/activerecord/backend/expression/statements/ddl_alter.py
@@ -86,7 +86,7 @@ class AlterTableActionType(str, Enum):
     CHANGE_COLUMN = "CHANGE COLUMN"
 
 
-class AlterTableAction(BaseExpression):
+class AlterTableAction(CategoryBase, BaseExpression):
     """Abstract base class for a single action within an ALTER TABLE statement.
 
     All ALTER TABLE action subclasses inherit from BaseExpression, binding

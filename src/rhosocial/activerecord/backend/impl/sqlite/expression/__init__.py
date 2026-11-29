@@ -31,6 +31,7 @@ from .statements.reindex import SQLiteReindexStatement
 from .statements.vacuum import SQLiteVacuumStatement, SQLiteAnalyzeStatement
 from .statements.attach import SQLiteAttachStatement, SQLiteDetachStatement
 from .predicates.predicates import SQLiteMatchPredicate
+from .query_parts.auto_increment import SQLiteAutoIncrementClause
 from .statements.dml import SQLiteInsertStatement
 from .statements.fts5 import (
     SQLiteFTS5MatchPredicate,
@@ -88,6 +89,7 @@ for _sqlite_expression in (
     SQLiteDetachStatement,
     SQLiteMatchPredicate,
     SQLiteInsertStatement,
+    SQLiteAutoIncrementClause,
     SQLiteFTS5MatchPredicate,
     SQLiteFTS5CreateVirtualTable,
     SQLiteFTS5RankExpression,
@@ -123,6 +125,7 @@ __all__ = [
     "SQLiteDetachStatement",
     "SQLiteMatchPredicate",
     "SQLiteInsertStatement",
+    "SQLiteAutoIncrementClause",
     "SQLiteFTS5MatchPredicate",
     "SQLiteFTS5CreateVirtualTable",
     "SQLiteFTS5RankExpression",

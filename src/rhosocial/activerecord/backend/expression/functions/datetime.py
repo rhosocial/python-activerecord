@@ -13,7 +13,7 @@ from ..bases.mixins import (
 )
 
 from ..functions.advanced_functions import DeclaredValueType
-from ..bases.bases import BaseExpression, SQLValue
+from ..bases.bases import BaseExpression, CategoryBase, SQLValue
 from ..value_types.parameter import Parameter
 from ..column_types.column import Column
 
@@ -144,6 +144,7 @@ class _TemporalValue(
     ComparisonMixin,
     TypeCastingMixin,
     SQLValue,
+    CategoryBase,
 ):
     """Shared base for the temporal operation nodes.
 
@@ -186,7 +187,7 @@ class _TemporalValue(
         return precision if isinstance(precision, BaseExpression) else Parameter(dialect, precision)
 
 
-class _ExtractBase(_TemporalValue):
+class _ExtractBase(_TemporalValue, CategoryBase):
     """The field-and-source shape both extract spellings share.
 
     ``EXTRACT(YEAR FROM ts)`` and ``YEAR(ts)`` ask the same question of the same

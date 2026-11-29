@@ -15,14 +15,14 @@ delegating SQL generation to the dialect's corresponding format_* method.
 
 from typing import Optional, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from ..bases.bases import BaseExpression, CategoryBase
 from ...transaction import IsolationLevel, TransactionMode
 
 if TYPE_CHECKING:
     from ...dialect import SQLDialectBase
 
 
-class TransactionStatement(BaseExpression):
+class TransactionStatement(CategoryBase, BaseExpression):
     """Base class for transaction statements.
 
     All transaction statements inherit from this class and provide

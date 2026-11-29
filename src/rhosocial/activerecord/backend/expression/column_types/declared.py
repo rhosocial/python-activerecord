@@ -38,13 +38,13 @@ from ..value_types.value_types import (
     XMLValue,
     SurfaceOnlyValue,
 )
-from ..bases.bases import BaseExpression, SQLValue
+from ..bases.bases import BaseExpression, CategoryBase, SQLValue
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
 
-class _Annotation(SQLValue):
+class _Annotation(SQLValue, CategoryBase):
     """Shared state for the declared-result nodes: the node being annotated.
 
     One field, one job. It is deliberately **not** the general wrapper shape

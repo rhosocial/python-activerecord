@@ -1,0 +1,1 @@
+{"kind":"sqlite_fts5_match_predicate","params":{"table":"x","query":"x","columns":null,"negate":false}}

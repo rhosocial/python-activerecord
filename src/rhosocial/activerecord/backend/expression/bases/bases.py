@@ -171,6 +171,19 @@ class SQLLiteral(Protocol):
         ...
 
 
+class CategoryBase:
+    """Mark a semantic base that exists only to be inherited.
+
+    A category base groups nodes by what they mean (a value, a predicate, a
+    statement family), not by a wire identity of its own. No artifact names
+    one, so the registry must not admit one: derivation from
+    :class:`BaseExpression` alone cannot distinguish a category from a real
+    node. The marker is on the type, not on a name list.
+    """
+
+    __slots__ = ()
+
+
 class BaseExpression:
     """
     Shared protocol-attribute implementation for every SQL expression.
@@ -686,7 +699,7 @@ class BaseExpression:
         return params
 
 
-class SQLPredicate(LogicalMixin, AliasableMixin, BaseExpression):
+class SQLPredicate(CategoryBase, LogicalMixin, AliasableMixin, BaseExpression):
     """Base class for SQL expressions that return a boolean value.
 
     Carries :class:`AliasableMixin` because a predicate is not confined to a
@@ -700,7 +713,7 @@ class SQLPredicate(LogicalMixin, AliasableMixin, BaseExpression):
     pass
 
 
-class SQLValue(BaseExpression):
+class SQLValue(CategoryBase, BaseExpression):
     """
     Abstract base class for SQL expressions that return a non-boolean value
     (e.g., integer, string, date).

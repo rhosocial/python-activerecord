@@ -108,6 +108,11 @@ third form — a nested `{kind, params}` node — is the same thing at a differe
 layer: a live instance in memory, an encoded node on the wire. No wrapper or
 type tag is added, which is what makes the artifact readable at all.
 
+A fourth form is a **dataclass-valued constructor parameter**. It travels as a
+plain object of its field names, and the reader rebuilds the declared dataclass
+from the constructor's annotation. No node needs a hand-written wire shim to be
+serializable: a dataclass is structural data, not an expression identity.
+
 Note there is **no wrapper** around a nested expression. The shape is the whole
 signal, so there is nothing to unwrap and no second, weaker way of saying the
 same thing. An `__expr__` envelope would have given one fact two spellings and
@@ -202,6 +207,12 @@ data — a `kind -> fully qualified class name` mapping:
   `parameter` among them; `CORE_EXPRESSION_REGISTRY` is
   `ExpressionRegistry(CORE_EXPRESSIONS).freeze()`, built once when the module is
   imported. Core knows no backend and keeps no list of them.
+- **A kind is a concrete `BaseExpression` subclass**, not a node that happens to
+  declare a formatter. A formatter is a rendering contract and is never consulted
+  on read: data-only nodes are readable and writable, and the enclosing statement
+  renders their SQL. A semantic base that exists only to be inherited opts out by
+  inheriting `CategoryBase` directly; the exclusion applies to that class alone,
+  not to its descendants.
 - **A backend joins its kinds by a dictionary merge**:
   `merge_expressions(CORE_EXPRESSIONS, SQLITE_EXPRESSIONS)` — the union
   `{**CORE_EXPRESSIONS, **SQLITE_EXPRESSIONS}`, refused if two mappings claim one

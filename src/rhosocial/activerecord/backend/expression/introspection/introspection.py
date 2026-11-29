@@ -22,13 +22,13 @@ integration -- a chain of setters hides them behind the last call.
 from typing import Optional, Sequence, TYPE_CHECKING
 
 from ...introspection.defaults import VALUE_SAMPLE_LIMIT
-from ..bases.bases import BaseExpression
+from ..bases.bases import BaseExpression, CategoryBase
 
 if TYPE_CHECKING:
     from ...dialect import SQLDialectBase
 
 
-class IntrospectionExpression(BaseExpression):
+class IntrospectionExpression(CategoryBase, BaseExpression):
     """Base class for introspection expressions.
 
     All introspection expressions inherit from this class. An introspection
