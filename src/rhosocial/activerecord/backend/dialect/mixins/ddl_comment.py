@@ -28,6 +28,14 @@ class CommentMixin:
         """
         return False
 
+    def validate_comment_on(self, expr: "CommentOnStatement") -> bool:
+        """One check: standalone ``COMMENT ON`` is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_comment_on():
+            raise UnsupportedFeatureError(self.name, "COMMENT ON")
+        return True
+
     def format_comment_on_statement(
         self, expr: "CommentOnStatement"
     ) -> Tuple[str, tuple]:
@@ -61,10 +69,8 @@ class CommentMixin:
                 f"CommentOnStatement.object must be a SchemaObject, "
                 f"got {type(expr.object).__name__}"
             )
-        from ..exceptions import UnsupportedFeatureError
 
-        if not self.supports_comment_on():
-            raise UnsupportedFeatureError(self.name, "COMMENT ON")
+        self.validate_comment_on(expr)
 
         from enum import Enum
 

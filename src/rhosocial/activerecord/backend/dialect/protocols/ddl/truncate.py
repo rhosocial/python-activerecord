@@ -44,6 +44,22 @@ class TruncateSupport(Protocol):
         """Whether RESTRICT option is supported."""
         ...  # pragma: no cover
 
+    def validate_truncate_support(self, expr: "TruncateStatement") -> bool:
+        """One check: TRUNCATE is supported."""
+        ...  # pragma: no cover
+
+    def validate_truncate_identity(self, expr: "TruncateStatement") -> bool:
+        """One check: TRUNCATE identity continuation is supported."""
+        ...  # pragma: no cover
+
+    def validate_truncate_cascade(self, expr: "TruncateStatement") -> bool:
+        """One check: TRUNCATE CASCADE is supported."""
+        ...  # pragma: no cover
+
+    def validate_truncate_restrict(self, expr: "TruncateStatement") -> bool:
+        """One check: TRUNCATE RESTRICT is supported."""
+        ...  # pragma: no cover
+
     def format_truncate_statement(self, expr: "TruncateStatement") -> Tuple[str, tuple]:
         """Format TRUNCATE TABLE statement."""
         ...  # pragma: no cover

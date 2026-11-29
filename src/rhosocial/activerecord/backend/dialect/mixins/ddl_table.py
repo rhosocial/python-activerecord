@@ -152,6 +152,49 @@ class ConstraintMixin:
         """
         return True
 
+    def validate_fk_match(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY MATCH is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_fk_match():
+            raise UnsupportedFeatureError(
+                self.name, "FOREIGN KEY MATCH",
+                f"{self.name} does not support MATCH for foreign keys."
+            )
+        return True
+
+    def validate_fk_on_delete(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY ON DELETE is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_foreign_key_on_delete():
+            raise UnsupportedFeatureError(
+                self.name, "FOREIGN KEY ON DELETE",
+                f"{self.name} does not support ON DELETE for foreign keys."
+            )
+        return True
+
+    def validate_fk_on_update(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY ON UPDATE is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_foreign_key_on_update():
+            raise UnsupportedFeatureError(
+                self.name, "FOREIGN KEY ON UPDATE",
+                f"{self.name} does not support ON UPDATE for foreign keys."
+            )
+        return True
+
+    def validate_fk_deferral(self, expr: "ReferencesClause") -> bool:
+        """One check: deferred foreign keys are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_deferrable_constraint():
+            raise UnsupportedFeatureError(
+                self.name, "DEFERRABLE / INITIALLY clause on a foreign key"
+            )
+        return True
+
     def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, Tuple]:
         """Format a ``REFERENCES`` clause (shared by column/table foreign keys).
 
@@ -171,7 +214,6 @@ class ConstraintMixin:
             relation.
             ValueError: If the referenced table has no columns.
         """
-        from ..exceptions import UnsupportedFeatureError
         from ...expression.statements import ReferentialAction
 
         if not isinstance(expr.referenced_table, Table):
@@ -185,11 +227,7 @@ class ConstraintMixin:
         result = f"REFERENCES {expr.referenced_table.to_sql()[0]}({ref_cols_str})"
         if expr.match_type is not None:
             match_type = normalize_foreign_key_match_type(expr.match_type)
-            if not self.supports_fk_match():
-                raise UnsupportedFeatureError(
-                    self.name, "FOREIGN KEY MATCH",
-                    f"{self.name} does not support MATCH for foreign keys."
-                )
+            self.validate_fk_match(expr)
             result += f" MATCH {match_type.value}"
         on_delete = (
             self._referential_action_value(expr.on_delete)
@@ -197,11 +235,7 @@ class ConstraintMixin:
             else None
         )
         if on_delete is not None and on_delete != ReferentialAction.NO_ACTION.value:
-            if not self.supports_foreign_key_on_delete():
-                raise UnsupportedFeatureError(
-                    self.name, "FOREIGN KEY ON DELETE",
-                    f"{self.name} does not support ON DELETE for foreign keys."
-                )
+            self.validate_fk_on_delete(expr)
             result += f" ON DELETE {on_delete}"
         on_update = (
             self._referential_action_value(expr.on_update)
@@ -209,11 +243,7 @@ class ConstraintMixin:
             else None
         )
         if on_update is not None and on_update != ReferentialAction.NO_ACTION.value:
-            if not self.supports_foreign_key_on_update():
-                raise UnsupportedFeatureError(
-                    self.name, "FOREIGN KEY ON UPDATE",
-                    f"{self.name} does not support ON UPDATE for foreign keys."
-                )
+            self.validate_fk_on_update(expr)
             result += f" ON UPDATE {on_update}"
         # INITIALLY ... is an independent constraint attribute in the SQL
         # grammar (PostgreSQL accepts it alone), so it is rendered whenever it
@@ -225,11 +255,8 @@ class ConstraintMixin:
             or expr.initially_deferred
             or expr.initially_immediate
         )
-        if has_deferral and not self.supports_deferrable_constraint():
-
-            raise UnsupportedFeatureError(
-                self.name, "DEFERRABLE / INITIALLY clause on a foreign key"
-            )
+        if has_deferral:
+            self.validate_fk_deferral(expr)
         if expr.deferrable or expr.not_deferrable:
             result += " DEFERRABLE" if expr.deferrable else " NOT DEFERRABLE"
         if expr.initially_deferred or expr.initially_immediate:
@@ -242,6 +269,16 @@ class ConstraintMixin:
 
     def format_foreign_key_constraint(self, expr: 'TableConstraint') -> Tuple[str, tuple]:
         raise NotImplementedError("format_foreign_key_constraint")
+
+    def validate_foreign_key_constraint(
+        self, expr: "ColumnForeignKeyConstraint"
+    ) -> bool:
+        """One check: REFERENCES on a column is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_foreign_key_constraint():
+            raise UnsupportedFeatureError(self.name, "REFERENCES column expr")
+        return True
 
     def format_column_fk_constraint(
         self, expr: "ColumnForeignKeyConstraint"
@@ -261,15 +298,13 @@ class ConstraintMixin:
         Raises:
             UnsupportedFeatureError: The dialect has no foreign keys.
         """
-        from ..exceptions import UnsupportedFeatureError
         from ...expression.statements.ddl_table import ReferencesClause
 
         # Known coupling: this is the table-level probe reused for the
         # column-level grammar. A dialect whose *column* REFERENCES clause is
         # unusable while its table-level FOREIGN KEY works (SQL Server) cannot
         # be expressed until the two levels get separate probes.
-        if not self.supports_foreign_key_constraint():
-            raise UnsupportedFeatureError(self.name, "REFERENCES column expr")
+        self.validate_foreign_key_constraint(expr)
 
         referenced_table, referenced_columns = expr.references
 
@@ -319,6 +354,17 @@ class ConstraintMixin:
         """Whether VALIDATE CONSTRAINT is supported."""
         return False
 
+    def validate_alter_constraint_enforced(self, expr: "AlterConstraintAction") -> bool:
+        """One check: ALTER CONSTRAINT enforcement is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_alter_constraint_enforced():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER CONSTRAINT ENFORCED/NOT ENFORCED",
+            )
+        return True
+
     def format_alter_constraint_action(self, expr: "AlterConstraintAction") -> Tuple[str, Tuple]:
         """Format an ``ALTER CONSTRAINT`` enforcement expr.
 
@@ -343,13 +389,7 @@ class ConstraintMixin:
             raise ValueError(
                 "ALTER CONSTRAINT enforcement is only valid for CHECK and FOREIGN KEY constraints"
             )
-        if not self.supports_alter_constraint_enforced():
-            from ..exceptions import UnsupportedFeatureError
-
-            raise UnsupportedFeatureError(
-                self.name,
-                "ALTER CONSTRAINT ENFORCED/NOT ENFORCED",
-            )
+        self.validate_alter_constraint_enforced(expr)
         if not isinstance(expr.enforced, bool):
             raise TypeError("enforced must be a bool")
         keyword = "ENFORCED" if expr.enforced else "NOT ENFORCED"
@@ -358,11 +398,16 @@ class ConstraintMixin:
             (),
         )
 
-    def format_validate_constraint_action(self, expr: "ValidateConstraintAction") -> Tuple[str, Tuple]:
-        if not self.supports_validate_constraint():
-            from ..exceptions import UnsupportedFeatureError
+    def validate_validate_constraint(self, expr: "ValidateConstraintAction") -> bool:
+        """One check: VALIDATE CONSTRAINT is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
 
+        if not self.supports_validate_constraint():
             raise UnsupportedFeatureError(self.name, "VALIDATE CONSTRAINT")
+        return True
+
+    def format_validate_constraint_action(self, expr: "ValidateConstraintAction") -> Tuple[str, Tuple]:
+        self.validate_validate_constraint(expr)
         return f"VALIDATE CONSTRAINT {self.format_identifier(expr.constraint_name)}", ()
 
     def supports_add_constraint(self) -> bool:

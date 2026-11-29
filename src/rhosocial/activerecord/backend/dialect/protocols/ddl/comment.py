@@ -29,6 +29,10 @@ class CommentSupport(Protocol):
         """Whether standalone ``COMMENT ON`` statements are supported."""
         ...  # pragma: no cover
 
+    def validate_comment_on(self, expr: "CommentOnStatement") -> bool:
+        """One check: standalone ``COMMENT ON`` is supported."""
+        ...  # pragma: no cover
+
     def format_comment_on_statement(self, expr: "CommentOnStatement") -> Tuple[str, tuple]:
         """Render a standalone ``COMMENT ON <object> IS '<text>'`` statement."""
         ...  # pragma: no cover

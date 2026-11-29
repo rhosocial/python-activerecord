@@ -12,6 +12,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import (
         AlterConstraintAction,
         ColumnConstraint,
+        ColumnForeignKeyConstraint,
         ReferencesClause,
         TableConstraint,
         ValidateConstraintAction,
@@ -137,6 +138,22 @@ class ConstraintSupport(Protocol):
 
     # FK formatter methods
 
+    def validate_fk_match(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY MATCH is supported."""
+        ...  # pragma: no cover
+
+    def validate_fk_on_delete(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY ON DELETE is supported."""
+        ...  # pragma: no cover
+
+    def validate_fk_on_update(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY ON UPDATE is supported."""
+        ...  # pragma: no cover
+
+    def validate_fk_deferral(self, expr: "ReferencesClause") -> bool:
+        """One check: deferred foreign keys are supported."""
+        ...  # pragma: no cover
+
     def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, tuple]:
         """Format a shared ``REFERENCES`` clause (column/table foreign keys).
 
@@ -158,6 +175,12 @@ class ConstraintSupport(Protocol):
         Returns:
             Tuple of (SQL string, empty params tuple).
         """
+        ...  # pragma: no cover
+
+    def validate_foreign_key_constraint(
+        self, expr: "ColumnForeignKeyConstraint"
+    ) -> bool:
+        """One check: REFERENCES on a column is supported."""
         ...  # pragma: no cover
 
     def format_column_fk_constraint(self, expr: "ColumnForeignKeyConstraint") -> Tuple[str, tuple]:
@@ -197,9 +220,17 @@ class ConstraintSupport(Protocol):
         """Whether VALIDATE CONSTRAINT is supported."""
         ...
 
+    def validate_alter_constraint_enforced(self, expr: "AlterConstraintAction") -> bool:
+        """One check: ALTER CONSTRAINT enforcement is supported."""
+        ...  # pragma: no cover
+
     def format_alter_constraint_action(self, expr: "AlterConstraintAction") -> Tuple[str, tuple]:
         """Format an ALTER CONSTRAINT enforcement expr."""
         ...
+
+    def validate_validate_constraint(self, expr: "ValidateConstraintAction") -> bool:
+        """One check: VALIDATE CONSTRAINT is supported."""
+        ...  # pragma: no cover
 
     def format_validate_constraint_action(self, expr: "ValidateConstraintAction") -> Tuple[str, tuple]:
         """Format a VALIDATE CONSTRAINT expr."""
