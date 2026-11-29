@@ -101,6 +101,30 @@ long run may want the full suite uncapped; honour that choice without argument.
 Whatever the choice, do not turn a failing full run into a retry with `-x` or
 `-k` and call that a fix — that is still a full-suite attempt in disguise.
 
+### Staged tracking when failures are dispersed
+
+`-x` is useful for a single failure. With failures spread across several
+topics it becomes a trap: every fix forces a fresh full run, and each retry
+replays all the tests that already passed. The cost compounds.
+
+When failures are dispersed, switch to staged tracking:
+
+1. Treat each feature topic / subdirectory as a unit.
+2. Run one unit at a time; use `-x` only inside that unit.
+3. Keep a short ledger of units that passed. A green unit is not run again
+   merely because another unit failed.
+4. After a fix, re-run only the unit that failed plus any unit whose covered
+   code the fix touched. Everything else stays green and untouched.
+5. When a fix touches shared code, invalidate the units that depend on it —
+   decide by what the code covers, not by guesswork.
+
+This is a progress strategy, distinct from the minimum parallel unit (§4):
+that rule says how one directory may run in parallel; staged tracking says
+which directories still need running at all.
+
+Tell the user which units are green and which remain, so the next run is a
+deliberate choice rather than a reflex.
+
 ## 4. Ask about parallelism
 
 Parallel is supported but **opt-in**. Two rules decide it:
