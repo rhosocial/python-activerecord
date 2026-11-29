@@ -550,9 +550,22 @@ class TestCreateTableStatements:
             expr.to_sql()
 
     def test_create_table_clone_mode_requires_type(self, dummy_dialect: DummyDialect):
-        with pytest.raises(TypeError):
+        # The artifact carries the mode as its string spelling, so the
+        # constructor coerces a valid word into the enum; an out-of-domain
+        # word is still rejected by the enum itself.
+        expr = CreateTableCloneStatement(
+            dummy_dialect,
+            table=Table(dummy_dialect, "t"),
+            source_table=Table(dummy_dialect, "src"),
+            mode="CLONE",
+        )
+        assert expr.mode is CreateTableCloneMode.CLONE
+        with pytest.raises(ValueError):
             CreateTableCloneStatement(
-                dummy_dialect, table=Table(dummy_dialect, "t"), source_table=Table(dummy_dialect, "src"), mode="CLONE"
+                dummy_dialect,
+                table=Table(dummy_dialect, "t"),
+                source_table=Table(dummy_dialect, "src"),
+                mode="NOT_A_MODE",
             )
 
     def test_create_table_options_or_replace(self, dummy_dialect: DummyDialect):

@@ -58,6 +58,11 @@ def _cases():
             yield f"{name}/{path.stem}", path, name
 
 
+# Local sibling repositories are absent in CI; this is a local self-check.
+pytestmark = pytest.mark.skipif(
+    not CORE_DIR.is_dir(),
+    reason=f"local sibling vector directory not available: {CORE_DIR}",
+)
 CASES = tuple(_cases())
 
 

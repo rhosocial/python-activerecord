@@ -30,7 +30,7 @@ from rhosocial.activerecord.backend.expression_registry.registry import Expressi
 DEFAULT_VECTOR_DIR = Path(
     r"D:\Projects\rhosocial\go-activerecord-testsuite\conformance\testdata\conformance"
 )
-EXPECTED_VECTOR_COUNT = 439
+EXPECTED_VECTOR_COUNT = 581
 
 #: The pre-migration wire kinds for values. The migration replaced the
 #: ``Literal`` class with ``Parameter``, whose own kind is ``parameter``; the
