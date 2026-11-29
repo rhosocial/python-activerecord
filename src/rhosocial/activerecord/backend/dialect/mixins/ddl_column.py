@@ -606,6 +606,13 @@ class DDLColumnMixin():
         check_sql, check_params = expr.condition.to_sql()
         return f" CHECK ({check_sql})", tuple(check_params)
 
+    def validate_default_has_no_bind_params(self, expr: "DefaultValueClause") -> bool:
+        """One check: the DEFAULT value renders without bind parameters. Returns True or raises."""
+        _, value_params = expr.value.to_sql()
+        if value_params:
+            raise ValueError("DEFAULT value must render without bind parameters")
+        return True
+
     def format_default_value_clause(self, expr: "DefaultValueClause") -> "Tuple[str, tuple]":
         """Format the value clause of a ``DEFAULT`` constraint.
 
@@ -627,9 +634,8 @@ class DDLColumnMixin():
                 (e.g. a ``RawSQL`` with bound values), which a DEFAULT
                 position cannot accept.
         """
-        value_sql, value_params = expr.value.to_sql()
-        if value_params:
-            raise ValueError("DEFAULT value must render without bind parameters")
+        self.validate_default_has_no_bind_params(expr)
+        value_sql, _ = expr.value.to_sql()
         return value_sql, ()
 
     def format_column_default_constraint(
@@ -679,6 +685,12 @@ class DDLColumnMixin():
         )
 
 
+    def validate_pk_has_columns(self, expr: "TablePrimaryKeyConstraint") -> bool:
+        """One check: a table PRIMARY KEY names at least one column. Returns True or raises."""
+        if not expr.columns:
+            raise ValueError("PRIMARY KEY expr must have at least one column specified.")
+        return True
+
     def format_table_primary_key_constraint(
         self, expr: "TablePrimaryKeyConstraint"
     ) -> "Tuple[str, tuple]":
@@ -693,10 +705,15 @@ class DDLColumnMixin():
         Raises:
             ValueError: If no columns are specified.
         """
-        if not expr.columns:
-            raise ValueError("PRIMARY KEY expr must have at least one column specified.")
+        self.validate_pk_has_columns(expr)
         cols_str = ", ".join(self.format_identifier(col) for col in expr.columns)
         return f"PRIMARY KEY ({cols_str})", ()
+
+    def validate_unique_has_columns(self, expr: "TableUniqueConstraint") -> bool:
+        """One check: a table UNIQUE names at least one column. Returns True or raises."""
+        if not expr.columns:
+            raise ValueError("UNIQUE expr must have at least one column specified.")
+        return True
 
     def format_table_unique_constraint(
         self, expr: "TableUniqueConstraint"
@@ -712,10 +729,15 @@ class DDLColumnMixin():
         Raises:
             ValueError: If no columns are specified.
         """
-        if not expr.columns:
-            raise ValueError("UNIQUE expr must have at least one column specified.")
+        self.validate_unique_has_columns(expr)
         cols_str = ", ".join(self.format_identifier(col) for col in expr.columns)
         return f"UNIQUE ({cols_str})", ()
+
+    def validate_check_has_condition(self, expr: "TableCheckConstraint") -> bool:
+        """One check: a table CHECK carries a condition. Returns True or raises."""
+        if expr.condition is None:
+            raise ValueError("CHECK expr must have a check condition specified.")
+        return True
 
     def format_table_check_constraint(
         self, expr: "TableCheckConstraint"
@@ -731,10 +753,29 @@ class DDLColumnMixin():
         Raises:
             ValueError: If ``check_condition`` is ``None``.
         """
-        if expr.condition is None:
-            raise ValueError("CHECK expr must have a check condition specified.")
+        self.validate_check_has_condition(expr)
         check_sql, check_params = expr.condition.to_sql()
         return f"CHECK ({check_sql})", tuple(check_params)
+
+    def validate_fk_has_local_columns(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY names at least one local column. Returns True or raises."""
+        if not expr.columns:
+            raise ValueError("FOREIGN KEY expr must have at least one local column specified.")
+        return True
+
+    def validate_fk_has_referenced_columns(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY references at least one column. Returns True or raises."""
+        _, referenced_columns = expr.references
+        if not referenced_columns:
+            raise ValueError("FOREIGN KEY expr must have at least one foreign key column specified.")
+        return True
+
+    def validate_fk_has_referenced_table(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY references a table. Returns True or raises."""
+        referenced_table, _ = expr.references
+        if not referenced_table:
+            raise ValueError("FOREIGN KEY expr must have a foreign key table specified.")
+        return True
 
     def format_table_foreign_key_constraint(
         self, expr: "TableForeignKeyConstraint"
@@ -752,13 +793,10 @@ class DDLColumnMixin():
             ValueError: The local columns, the referenced columns or the
                 referenced table are missing.
         """
-        if not expr.columns:
-            raise ValueError("FOREIGN KEY expr must have at least one local column specified.")
+        self.validate_fk_has_local_columns(expr)
         referenced_table, referenced_columns = expr.references
-        if not referenced_columns:
-            raise ValueError("FOREIGN KEY expr must have at least one foreign key column specified.")
-        if not referenced_table:
-            raise ValueError("FOREIGN KEY expr must have a foreign key table specified.")
+        self.validate_fk_has_referenced_columns(expr)
+        self.validate_fk_has_referenced_table(expr)
         from ...expression.statements.ddl_table import ReferencesClause
 
         cols_str = ", ".join(self.format_identifier(col) for col in expr.columns)
@@ -1013,6 +1051,24 @@ class DDLColumnMixin():
             )
         return True
 
+    def validate_alter_column_value_has_no_bind_params(
+        self, expr: "AlterColumnAction"
+    ) -> bool:
+        """One check: an expression ALTER COLUMN value renders without bind params.
+
+        Returns True or raises. A ``Parameter`` already carries the inline
+        decision, so only a plain ``ToSQLProtocol`` value can leak a bind.
+        """
+        from ...expression.bases.bases import ToSQLProtocol
+        from ...expression.value_types.parameter import Parameter
+
+        new_value = expr.new_value
+        if isinstance(new_value, ToSQLProtocol) and not isinstance(new_value, Parameter):
+            _, value_params = new_value.to_sql()
+            if value_params:
+                raise ValueError("ALTER COLUMN value must render without bind parameters")
+        return True
+
     def format_alter_column_action(self, expr: "AlterColumnAction") -> "Tuple[str, tuple]":
         """Format an ``ALTER COLUMN`` ALTER TABLE expr.
 
@@ -1061,15 +1117,12 @@ class DDLColumnMixin():
                 if isinstance(expr.new_value, Parameter):
                     # The value carries its own DDL decision; the controlled
                     # path escapes and quotes it exactly as DEFAULT does.
-                    value_sql, value_params = Parameter(
+                    value_sql, _ = Parameter(
                         self, expr.new_value.value, inline=True
                     ).to_sql()
                 else:
-                    value_sql, value_params = expr.new_value.to_sql()
-                    if value_params:
-                        raise ValueError(
-                            "ALTER COLUMN value must render without bind parameters"
-                        )
+                    self.validate_alter_column_value_has_no_bind_params(expr)
+                    value_sql, _ = expr.new_value.to_sql()
                 column_part += f" {value_sql}"
             else:
                 column_part += f" {self.inline_sql_literal(expr.new_value)}"

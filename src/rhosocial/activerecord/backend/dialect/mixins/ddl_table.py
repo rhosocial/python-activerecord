@@ -374,7 +374,6 @@ class ConstraintMixin:
 
         Raises:
             TypeError: ``constraint_branch`` is not a CHECK or FOREIGN KEY branch.
-            ValueError: The kind cannot carry the ALTER CONSTRAINT trait.
             UnsupportedFeatureError: The dialect has no ALTER CONSTRAINT
                 enforcement control.
         """
@@ -384,10 +383,6 @@ class ConstraintMixin:
             raise TypeError(
                 "constraint_branch must be TableCheckConstraint or "
                 f"TableForeignKeyConstraint, got {type(branch).__name__}"
-            )
-        if branch not in (TableCheckConstraint, TableForeignKeyConstraint):
-            raise ValueError(
-                "ALTER CONSTRAINT enforcement is only valid for CHECK and FOREIGN KEY constraints"
             )
         self.validate_alter_constraint_enforced(expr)
         if not isinstance(expr.enforced, bool):

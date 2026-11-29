@@ -118,6 +118,10 @@ class DDLColumnSupport(Protocol):
     ) -> "Tuple[str, tuple]":
         ...  # pragma: no cover
 
+    def validate_default_has_no_bind_params(self, expr: "DefaultValueClause") -> bool:
+        """One check: the DEFAULT value renders without bind parameters."""
+        ...  # pragma: no cover
+
     def format_default_value_clause(self, expr: "DefaultValueClause") -> "Tuple[str, tuple]":
         ...  # pragma: no cover
 
@@ -126,9 +130,17 @@ class DDLColumnSupport(Protocol):
     ) -> "Tuple[str, tuple]":
         ...  # pragma: no cover
 
+    def validate_pk_has_columns(self, expr: "TablePrimaryKeyConstraint") -> bool:
+        """One check: a table PRIMARY KEY names at least one column."""
+        ...  # pragma: no cover
+
     def format_table_primary_key_constraint(
     self, expr: "TablePrimaryKeyConstraint"
     ) -> "Tuple[str, tuple]":
+        ...  # pragma: no cover
+
+    def validate_unique_has_columns(self, expr: "TableUniqueConstraint") -> bool:
+        """One check: a table UNIQUE names at least one column."""
         ...  # pragma: no cover
 
     def format_table_unique_constraint(
@@ -136,9 +148,25 @@ class DDLColumnSupport(Protocol):
     ) -> "Tuple[str, tuple]":
         ...  # pragma: no cover
 
+    def validate_check_has_condition(self, expr: "TableCheckConstraint") -> bool:
+        """One check: a table CHECK carries a condition."""
+        ...  # pragma: no cover
+
     def format_table_check_constraint(
     self, expr: "TableCheckConstraint"
     ) -> "Tuple[str, tuple]":
+        ...  # pragma: no cover
+
+    def validate_fk_has_local_columns(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY names at least one local column."""
+        ...  # pragma: no cover
+
+    def validate_fk_has_referenced_columns(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY references at least one column."""
+        ...  # pragma: no cover
+
+    def validate_fk_has_referenced_table(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY references a table."""
         ...  # pragma: no cover
 
     def format_table_foreign_key_constraint(
@@ -197,6 +225,12 @@ class DDLColumnSupport(Protocol):
 
     def validate_alter_column_nullability(self, expr: "AlterColumnAction") -> bool:
         """One check: ALTER COLUMN nullability changes are supported."""
+        ...  # pragma: no cover
+
+    def validate_alter_column_value_has_no_bind_params(
+        self, expr: "AlterColumnAction"
+    ) -> bool:
+        """One check: an expression ALTER COLUMN value renders without bind params."""
         ...  # pragma: no cover
 
     def format_alter_column_action(self, expr: "AlterColumnAction") -> "Tuple[str, tuple]":
