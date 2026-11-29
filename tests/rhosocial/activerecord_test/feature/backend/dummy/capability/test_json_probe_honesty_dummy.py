@@ -23,12 +23,35 @@ from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.functions.advanced_functions import JSONDocumentValue
 
 
-def _sqlite():
-    from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
-    dialect = SQLiteDialect()
-    dialect._version = (3, 46, 1)
-    return dialect
+
+class NoJsonPathDialect(SQLiteDialect):
+    """A real dialect declaration whose server cannot read a JSON path."""
+
+    def supports_json_path(self) -> bool:
+        return False
+
+
+class NoJsonTypeDialect(SQLiteDialect):
+    """Path-capable but without a native JSON storage type (MySQL 5.7.0–5.7.7)."""
+
+    def supports_json_type(self) -> bool:
+        return False
+
+
+class CountingJsonPathDialect(NoJsonPathDialect):
+    """Counts capability questions so the render path can be asserted."""
+
+    probes = 0
+
+    def supports_json_path(self) -> bool:
+        type(self).probes += 1
+        return False
+
+
+def _sqlite(cls=SQLiteDialect):
+    return cls(version=(3, 46, 1))
 
 
 @pytest.fixture
@@ -37,16 +60,15 @@ def dialect():
 
 
 @pytest.fixture
-def no_json_dialect(dialect):
-    """A dialect whose server can read no JSON path, from the real SQLite one.
+def no_json_dialect():
+    """A dialect whose server can read no JSON path.
 
-    The gate is supports_json_path, so that is what has to be turned off. It
+    The gate is supports_json_path, so that is what the dialect declares off. It
     used to be supports_json_type, which was wrong: MySQL 5.7.0 reads a path
     through JSON_EXTRACT and has no native JSON type until 5.7.8, so gating on
     the type refused queries the server answers.
     """
-    dialect.supports_json_path = lambda: False
-    return dialect
+    return _sqlite(NoJsonPathDialect)
 
 
 def _expr(dialect, operation="->>", mode="function"):
@@ -108,20 +130,13 @@ def test_a_path_capable_dialect_can_have_no_json_type(dialect):
     MySQL between 5.7.0 and 5.7.8 is exactly this: JSON_EXTRACT reads a path,
     and there is no JSON column type to store the document in.
     """
-    dialect.supports_json_type = lambda: False
-    sql, _ = _expr(dialect).to_sql()
+    sql, _ = _expr(_sqlite(NoJsonTypeDialect)).to_sql()
     assert "json_extract" in sql.lower(), sql
 
 
-def test_the_probe_is_not_consulted_twice(no_json_dialect):
+def test_the_probe_is_not_consulted_twice():
     """A dialect that answers the probe is enough; the renderer is never asked."""
-    calls = []
-
-    def probe():
-        calls.append(1)
-        return False
-
-    no_json_dialect.supports_json_path = probe
+    CountingJsonPathDialect.probes = 0
     with pytest.raises(UnsupportedFeatureError):
-        _expr(no_json_dialect).to_sql()
-    assert calls, "the probe was never consulted"
+        _expr(_sqlite(CountingJsonPathDialect)).to_sql()
+    assert CountingJsonPathDialect.probes, "the probe was never consulted"

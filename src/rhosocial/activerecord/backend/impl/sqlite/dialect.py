@@ -50,6 +50,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     JoinMixin,
     # DDL Mixins
     TableMixin,
+    TruncateMixin,
     ConstraintMixin,
     CommentMixin,
     SchemaMixin,
@@ -231,6 +232,7 @@ class SQLiteDialect(
     # code.
     SQLiteViewMixin,
     TableMixin,
+    TruncateMixin,
     ConstraintMixin,
     CommentMixin,
     SchemaMixin,
@@ -775,6 +777,10 @@ class SQLiteDialect(
     def supports_truncate_restrict(self) -> bool:
         """SQLite has no TRUNCATE ... RESTRICT."""
         return False
+
+    # Truncate validation is inherited from core's TruncateMixin (mixed in above);
+    # SQLite's version-gated supports_* answers and its refusal formatter are the
+    # only local overrides.
 
     def format_truncate_statement(self, expr: "TruncateStatement") -> "Tuple[str, tuple]":
         """SQLite does not support TRUNCATE TABLE."""
