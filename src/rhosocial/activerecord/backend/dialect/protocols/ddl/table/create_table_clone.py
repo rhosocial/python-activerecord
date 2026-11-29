@@ -31,6 +31,10 @@ class CreateTableCloneSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_table_clone_supported(self, expr: "CreateTableCloneStatement") -> bool:
+        """One check: CREATE TABLE ... CLONE/COPY is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_table_clone_statement(self, expr: "CreateTableCloneStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateTableCloneStatement`.
 

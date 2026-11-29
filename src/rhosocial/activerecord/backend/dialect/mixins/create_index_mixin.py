@@ -6,6 +6,9 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateIndexStatement
+
 class CreateIndexMixin:
     def supports_create_index(self) -> bool:
             """Whether CREATE INDEX is supported.
@@ -70,6 +73,60 @@ class CreateIndexMixin:
             """
             return False
 
+    def validate_create_index_concurrent_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX CONCURRENTLY is supported. Returns True or raises."""
+        if expr.concurrent and not self.supports_concurrent_index():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE INDEX CONCURRENTLY",
+                f"{self.name} does not support CREATE INDEX CONCURRENTLY."
+            )
+        return True
+
+    def validate_create_index_if_not_exists_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_index_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE INDEX IF NOT EXISTS",
+                f"{self.name} does not support CREATE INDEX IF NOT EXISTS."
+            )
+        return True
+
+    def validate_create_index_type_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX USING <type> is supported. Returns True or raises."""
+        if expr.index_type and not self.supports_index_type():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE INDEX USING <type>",
+                f"{self.name} does not support index type specification.",
+            )
+        return True
+
+    def validate_create_index_include_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX INCLUDE is supported. Returns True or raises."""
+        if expr.include and not self.supports_index_include():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE INDEX INCLUDE",
+                f"{self.name} does not support CREATE INDEX INCLUDE."
+            )
+        return True
+
+    def validate_create_index_partial_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: partial indexes are supported. Returns True or raises."""
+        if expr.where and not self.supports_partial_index():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE INDEX ... WHERE (partial index)",
+                f"{self.name} does not support partial indexes.",
+            )
+        return True
+
+    def validate_create_index_tablespace_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX TABLESPACE is supported. Returns True or raises."""
+        if expr.tablespace and not self.supports_index_tablespace():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE INDEX TABLESPACE",
+                f"{self.name} does not support CREATE INDEX TABLESPACE."
+            )
+        return True
+
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
             """Format CREATE INDEX statement per SQL standard.
 
@@ -100,7 +157,6 @@ class CreateIndexMixin:
                     f"CreateIndexStatement.table must be a Table, "
                     f"got {type(expr.table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
             all_params = []
             parts = ["CREATE"]
 
@@ -112,30 +168,18 @@ class CreateIndexMixin:
             # supports_concurrent_index(); it follows the INDEX keyword
             # (``CREATE [UNIQUE] INDEX CONCURRENTLY ...``).
             if expr.concurrent:
-                if not self.supports_concurrent_index():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE INDEX CONCURRENTLY",
-                        f"{self.name} does not support CREATE INDEX CONCURRENTLY."
-                    )
+                self.validate_create_index_concurrent_supported(expr)
                 parts.append("CONCURRENTLY")
 
             if expr.if_not_exists:
-                if not self.supports_index_if_not_exists():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE INDEX IF NOT EXISTS",
-                        f"{self.name} does not support CREATE INDEX IF NOT EXISTS."
-                    )
+                self.validate_create_index_if_not_exists_supported(expr)
                 parts.append("IF NOT EXISTS")
             parts.append(expr.index.to_sql()[0])
             parts.append("ON")
             parts.append(expr.table.to_sql()[0])
 
             if expr.index_type:
-                if not self.supports_index_type():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE INDEX USING <type>",
-                        f"{self.name} does not support index type specification.",
-                    )
+                self.validate_create_index_type_supported(expr)
                 parts.append(f"USING {expr.index_type}")
 
             col_parts = []
@@ -149,20 +193,12 @@ class CreateIndexMixin:
             parts.append(f"({', '.join(col_parts)})")
 
             if expr.include:
-                if not self.supports_index_include():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE INDEX INCLUDE",
-                        f"{self.name} does not support CREATE INDEX INCLUDE."
-                    )
+                self.validate_create_index_include_supported(expr)
                 include_cols = ", ".join(self.format_identifier(c) for c in expr.include)
                 parts.append(f"INCLUDE ({include_cols})")
 
             if expr.where:
-                if not self.supports_partial_index():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE INDEX ... WHERE (partial index)",
-                        f"{self.name} does not support partial indexes.",
-                    )
+                self.validate_create_index_partial_supported(expr)
                 # The WHERE of a partial index is a DDL position: the condition
                 # renders inline-only (its literals are lifted to the DDL
                 # literal class by the condition preparer).
@@ -171,11 +207,7 @@ class CreateIndexMixin:
                 all_params.extend(where_params)
 
             if expr.tablespace:
-                if not self.supports_index_tablespace():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE INDEX TABLESPACE",
-                        f"{self.name} does not support CREATE INDEX TABLESPACE."
-                    )
+                self.validate_create_index_tablespace_supported(expr)
                 parts.append(f"TABLESPACE {self.format_identifier(expr.tablespace)}")
 
             return " ".join(parts), tuple(all_params)

@@ -9,6 +9,14 @@ from ...expression.statements.ddl_alter import AlterTableAction
 from ...expression.objects import Table
 from typing import Any, List, Tuple, TYPE_CHECKING
 from enum import Enum
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import (
+        CreateTableStatement,
+        CreateTableOptions,
+        TableCommentClause,
+    )
 
 class CreateTableMixin:
     def supports_create_table(self) -> bool:
@@ -90,6 +98,57 @@ class CreateTableMixin:
             """
             return False
 
+    def validate_create_table_temporary_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: TEMPORARY tables are supported. Returns True or raises."""
+        if expr.temporary and not self.supports_temporary_table():
+            raise UnsupportedFeatureError(
+                self.name, "TEMPORARY TABLE",
+                f"{self.name} does not support TEMPORARY tables.",
+            )
+        return True
+
+    def validate_create_table_if_not_exists_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: CREATE TABLE IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_if_not_exists_table():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE TABLE IF NOT EXISTS",
+                f"{self.name} does not support CREATE TABLE IF NOT EXISTS.",
+            )
+        return True
+
+    def validate_create_table_tablespace_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: table TABLESPACE is supported. Returns True or raises."""
+        if expr.tablespace and not self.supports_table_tablespace():
+            raise UnsupportedFeatureError(
+                self.name, "TABLESPACE",
+                f"{self.name} does not support table tablespaces.",
+            )
+        return True
+
+    def validate_create_table_inheritance_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: table inheritance is supported. Returns True or raises."""
+        if expr.inherits and not self.supports_table_inheritance():
+            raise UnsupportedFeatureError(
+                self.name, "INHERITS",
+                f"{self.name} does not support table inheritance.",
+            )
+        return True
+
+    def validate_create_table_options_or_replace_supported(self, expr: "CreateTableOptions") -> bool:
+        """One check: CREATE OR REPLACE TABLE is supported. Returns True or raises."""
+        if expr.or_replace and not self.supports_create_or_replace_table():
+            raise UnsupportedFeatureError(self.name, "CREATE OR REPLACE TABLE")
+        return True
+
+    def validate_table_comment_supported(self, expr: "TableCommentClause") -> bool:
+        """One check: inline table comments are supported. Returns True or raises."""
+        if not self.supports_table_comment():
+            raise UnsupportedFeatureError(
+                self.name, "TABLE COMMENT",
+                f"{self.name} does not support an inline table comment.",
+            )
+        return True
+
     def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
             """Format CREATE TABLE statement (generic implementation).
 
@@ -129,17 +188,8 @@ class CreateTableMixin:
                 if options_sql:
                     options_part = options_sql + " "
                 all_params.extend(options_params)
-            from ..exceptions import UnsupportedFeatureError
-            if expr.temporary and not self.supports_temporary_table():
-                raise UnsupportedFeatureError(
-                    self.name, "TEMPORARY TABLE",
-                    f"{self.name} does not support TEMPORARY tables.",
-                )
-            if expr.if_not_exists and not self.supports_if_not_exists_table():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE TABLE IF NOT EXISTS",
-                    f"{self.name} does not support CREATE TABLE IF NOT EXISTS.",
-                )
+            self.validate_create_table_temporary_supported(expr)
+            self.validate_create_table_if_not_exists_supported(expr)
             temp_part = "TEMPORARY " if expr.temporary else ""
             not_exists_part = "IF NOT EXISTS " if expr.if_not_exists else ""
             table_sql, table_params = expr.table.to_sql()
@@ -188,18 +238,10 @@ class CreateTableMixin:
                 parts.append(comment_sql)
                 all_params.extend(comment_params)
             if expr.tablespace:
-                if not self.supports_table_tablespace():
-                    raise UnsupportedFeatureError(
-                        self.name, "TABLESPACE",
-                        f"{self.name} does not support table tablespaces.",
-                    )
+                self.validate_create_table_tablespace_supported(expr)
                 parts.append(f" TABLESPACE {self.format_identifier(expr.tablespace)}")
             if expr.inherits:
-                if not self.supports_table_inheritance():
-                    raise UnsupportedFeatureError(
-                        self.name, "INHERITS",
-                        f"{self.name} does not support table inheritance.",
-                    )
+                self.validate_create_table_inheritance_supported(expr)
                 inherits_str = ", ".join(self.format_identifier(table) for table in expr.inherits)
                 parts.append(f" INHERITS ({inherits_str})")
             if expr.partition is not None:
@@ -236,12 +278,9 @@ class CreateTableMixin:
                 UnsupportedFeatureError: If ``or_replace`` is requested but the
                     dialect does not support it.
             """
-            from ..exceptions import UnsupportedFeatureError
-
             parts: List[str] = []
             if expr.or_replace:
-                if not self.supports_create_or_replace_table():
-                    raise UnsupportedFeatureError(self.name, "CREATE OR REPLACE TABLE")
+                self.validate_create_table_options_or_replace_supported(expr)
                 parts.append("OR REPLACE")
             return " ".join(parts), ()
 
@@ -278,13 +317,7 @@ class CreateTableMixin:
             UnsupportedFeatureError: If :meth:`supports_table_comment` is
                 False for the dialect.
         """
-        from ..exceptions import UnsupportedFeatureError
-
-        if not self.supports_table_comment():
-            raise UnsupportedFeatureError(
-                self.name, "TABLE COMMENT",
-                f"{self.name} does not support an inline table comment.",
-            )
+        self.validate_table_comment_supported(expr)
         text_sql, params = self.format_table_comment(expr.comment)
         return f" {text_sql}", params
 

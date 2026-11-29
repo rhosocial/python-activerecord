@@ -76,6 +76,18 @@ class CreateViewSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_view_or_replace_supported(self, expr: "CreateViewStatement") -> bool:
+        """One check: CREATE OR REPLACE VIEW is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_view_if_not_exists_supported(self, expr: "CreateViewStatement") -> bool:
+        """One check: CREATE VIEW IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_view_check_option_supported(self, expr: "CreateViewStatement") -> bool:
+        """One check: WITH CHECK OPTION is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_view_statement(self, expr: "CreateViewStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateViewStatement`.
 

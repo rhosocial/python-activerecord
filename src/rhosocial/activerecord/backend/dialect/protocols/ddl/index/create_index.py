@@ -87,6 +87,30 @@ class CreateIndexSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_index_concurrent_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX CONCURRENTLY is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_index_if_not_exists_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_index_type_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX USING <type> is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_index_include_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX INCLUDE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_index_partial_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: partial indexes are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_index_tablespace_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX TABLESPACE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateIndexStatement`.
 

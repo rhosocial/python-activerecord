@@ -5,6 +5,9 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Schema
 
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateSchemaStatement
+
 class CreateSchemaMixin:
     def supports_schema(self) -> bool:
             """Whether the database models named schema namespaces at all.
@@ -44,6 +47,33 @@ class CreateSchemaMixin:
             """
             return False
 
+    def validate_create_schema_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA is supported. Returns True or raises."""
+        if not self.supports_create_schema():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE SCHEMA",
+                f"{self.name} does not support CREATE SCHEMA."
+            )
+        return True
+
+    def validate_create_schema_if_not_exists_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_schema_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE SCHEMA IF NOT EXISTS",
+                f"{self.name} does not support CREATE SCHEMA IF NOT EXISTS."
+            )
+        return True
+
+    def validate_create_schema_authorization_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA AUTHORIZATION is supported. Returns True or raises."""
+        if expr.authorization and not self.supports_schema_authorization():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE SCHEMA AUTHORIZATION",
+                f"{self.name} does not support CREATE SCHEMA AUTHORIZATION."
+            )
+        return True
+
     def format_create_schema_statement(self, expr: "CreateSchemaStatement") -> Tuple[str, tuple]:
             """Format CREATE SCHEMA statement per SQL standard.
 
@@ -65,21 +95,9 @@ class CreateSchemaMixin:
                     f"CreateSchemaStatement.schema must be a Schema, "
                     f"got {type(expr.schema).__name__}"
                 )
-            if not self.supports_create_schema():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE SCHEMA",
-                    f"{self.name} does not support CREATE SCHEMA."
-                )
-            if expr.if_not_exists and not self.supports_schema_if_not_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE SCHEMA IF NOT EXISTS",
-                    f"{self.name} does not support CREATE SCHEMA IF NOT EXISTS."
-                )
-            if expr.authorization and not self.supports_schema_authorization():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE SCHEMA AUTHORIZATION",
-                    f"{self.name} does not support CREATE SCHEMA AUTHORIZATION."
-                )
+            self.validate_create_schema_supported(expr)
+            self.validate_create_schema_if_not_exists_supported(expr)
+            self.validate_create_schema_authorization_supported(expr)
             parts = ["CREATE SCHEMA"]
             if expr.if_not_exists:
                 parts.append("IF NOT EXISTS")

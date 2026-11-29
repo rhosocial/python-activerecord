@@ -83,6 +83,58 @@ class CreateDomainSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_domain_domains_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: domain objects exist. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: CREATE DOMAIN is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_collation_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: domain COLLATE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_default_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: domain DEFAULT is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_checks_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: domain CHECK constraints are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_named_checks_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: named domain CHECK constraints are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_multiple_checks_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: multiple domain CHECK constraints are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_nullable_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: DOMAIN NULL is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_domain_not_null_supported(self, expr: "CreateDomainStatement") -> bool:
+        """One check: DOMAIN NOT NULL is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_domain_value_supported(self, expr: "DomainValueExpression") -> bool:
+        """One check: domain VALUE references are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_domain_check_constraint_domains_supported(self, expr: "DomainCheckConstraint") -> bool:
+        """One check: domain objects exist for a CHECK constraint. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_domain_check_constraint_checks_supported(self, expr: "DomainCheckConstraint") -> bool:
+        """One check: domain CHECK constraints are supported here. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_domain_check_constraint_named_supported(self, expr: "DomainCheckConstraint") -> bool:
+        """One check: a named domain CHECK is supported here. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_domain_statement(self, expr: "CreateDomainStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateDomainStatement`.
 

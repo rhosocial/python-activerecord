@@ -99,6 +99,46 @@ class CreateDatabaseSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_database_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: CREATE DATABASE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_if_not_exists_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: CREATE DATABASE IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_or_replace_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: CREATE OR REPLACE DATABASE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_owner_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the OWNER clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_encoding_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the ENCODING clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_collation_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the COLLATION clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_comment_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the COMMENT clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_tablespace_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the TABLESPACE clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_template_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the TEMPLATE clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_database_connection_limit_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the CONNECTION LIMIT clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_database_statement(self, expr: "CreateDatabaseStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateDatabaseStatement`.
 

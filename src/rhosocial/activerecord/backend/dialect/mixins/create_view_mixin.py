@@ -5,6 +5,9 @@ from typing import Any, List, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import MaterializedView, Table, View
 
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateViewStatement
+
 class CreateViewMixin:
     def supports_create_view(self) -> bool:
             """Whether CREATE VIEW is supported (defaults to True)."""
@@ -51,6 +54,33 @@ class CreateViewMixin:
             """Whether WITH CHECK OPTION is supported (defaults to False)."""
             return False
 
+    def validate_create_view_or_replace_supported(self, expr: "CreateViewStatement") -> bool:
+        """One check: CREATE OR REPLACE VIEW is supported. Returns True or raises."""
+        if expr.replace and not self.supports_create_or_replace_view():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE OR REPLACE VIEW",
+                f"{self.name} does not support CREATE OR REPLACE VIEW."
+            )
+        return True
+
+    def validate_create_view_if_not_exists_supported(self, expr: "CreateViewStatement") -> bool:
+        """One check: CREATE VIEW IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_if_not_exists_view():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE VIEW IF NOT EXISTS",
+                f"{self.name} does not support CREATE VIEW IF NOT EXISTS."
+            )
+        return True
+
+    def validate_create_view_check_option_supported(self, expr: "CreateViewStatement") -> bool:
+        """One check: WITH CHECK OPTION is supported. Returns True or raises."""
+        if expr.options.check_option is not None and not self.supports_view_check_option():
+            raise UnsupportedFeatureError(
+                self.name, "WITH CHECK OPTION",
+                f"{self.name} does not support WITH CHECK OPTION.",
+            )
+        return True
+
     def format_create_view_statement(self, expr: "CreateViewStatement") -> Tuple[str, tuple]:
             """Format a CREATE VIEW statement.
 
@@ -71,23 +101,14 @@ class CreateViewMixin:
                     f"got {type(expr.view).__name__}"
                 )
             from ...expression.statements import ViewCheckOption
-            from ..exceptions import UnsupportedFeatureError
             replace_part = ""
             if expr.replace:
-                if not self.supports_create_or_replace_view():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE OR REPLACE VIEW",
-                        f"{self.name} does not support CREATE OR REPLACE VIEW."
-                    )
+                self.validate_create_view_or_replace_supported(expr)
                 replace_part = "OR REPLACE "
             temporary_part = "TEMPORARY " if expr.temporary else ""
             if_not_exists_part = ""
             if expr.if_not_exists:
-                if not self.supports_if_not_exists_view():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE VIEW IF NOT EXISTS",
-                        f"{self.name} does not support CREATE VIEW IF NOT EXISTS."
-                    )
+                self.validate_create_view_if_not_exists_supported(expr)
                 if_not_exists_part = "IF NOT EXISTS "
             sql_parts = [
                 f"CREATE {replace_part}{temporary_part}VIEW {if_not_exists_part}"
@@ -103,11 +124,7 @@ class CreateViewMixin:
             sql_parts.append(f" AS {query_sql}")
             all_params.extend(query_params)
             if expr.options.check_option is not None:
-                if not self.supports_view_check_option():
-                    raise UnsupportedFeatureError(
-                        self.name, "WITH CHECK OPTION",
-                        f"{self.name} does not support WITH CHECK OPTION.",
-                    )
+                self.validate_create_view_check_option_supported(expr)
                 if expr.options.check_option == ViewCheckOption.LOCAL:
                     sql_parts.append(" WITH LOCAL CHECK OPTION")
                 elif expr.options.check_option == ViewCheckOption.CASCADED:

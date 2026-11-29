@@ -9,6 +9,10 @@ from ...expression.statements.ddl_alter import AlterTableAction
 from ...expression.objects import Table
 from typing import Any, List, Tuple, TYPE_CHECKING
 from enum import Enum
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateTableLikeStatement
 
 class CreateTableLikeMixin:
     def supports_create_table_like(self) -> bool:
@@ -20,6 +24,12 @@ class CreateTableLikeMixin:
             different grammar override the formatter instead.
             """
             return False
+
+    def validate_create_table_like_supported(self, expr: "CreateTableLikeStatement") -> bool:
+        """One check: CREATE TABLE ... LIKE is supported. Returns True or raises."""
+        if not self.supports_create_table_like():
+            raise UnsupportedFeatureError(self.name, "CREATE TABLE ... LIKE")
+        return True
 
     def format_create_table_like_statement(self, expr: "CreateTableLikeStatement") -> Tuple[str, tuple]:
             """Format ``CREATE TABLE ... LIKE`` (generic reusable implementation).
@@ -65,9 +75,7 @@ class CreateTableLikeMixin:
                     f"CreateTableLikeStatement.like_table must be a Table, "
                     f"got {type(expr.like_table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-            if not self.supports_create_table_like():
-                raise UnsupportedFeatureError(self.name, "CREATE TABLE ... LIKE")
+            self.validate_create_table_like_supported(expr)
             temp_part = "TEMPORARY " if expr.temporary else ""
             not_exists_part = "IF NOT EXISTS " if expr.if_not_exists else ""
             table_sql, table_params = expr.table.to_sql()

@@ -53,6 +53,22 @@ class CreateTypeSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_type_objects_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: user-defined type objects exist. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_type_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE TYPE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_type_if_not_exists_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE TYPE IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_type_or_replace_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE OR REPLACE TYPE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_type_statement(self, expr: "CreateTypeStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateTypeStatement`.
 

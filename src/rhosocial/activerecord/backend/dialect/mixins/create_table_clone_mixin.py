@@ -9,6 +9,10 @@ from ...expression.statements.ddl_alter import AlterTableAction
 from ...expression.objects import Table
 from typing import Any, List, Tuple, TYPE_CHECKING
 from enum import Enum
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateTableCloneStatement
 
 class CreateTableCloneMixin:
     def supports_create_table_clone(self) -> bool:
@@ -18,6 +22,12 @@ class CreateTableCloneMixin:
             BigQuery, ClickHouse) override this to return ``True``.
             """
             return False
+
+    def validate_create_table_clone_supported(self, expr: "CreateTableCloneStatement") -> bool:
+        """One check: CREATE TABLE ... CLONE/COPY is supported. Returns True or raises."""
+        if not self.supports_create_table_clone():
+            raise UnsupportedFeatureError(self.name, "CREATE TABLE ... CLONE/COPY")
+        return True
 
     def format_create_table_clone_statement(self, expr: "CreateTableCloneStatement") -> Tuple[str, tuple]:
             """Format ``CREATE TABLE ... CLONE/COPY`` (generic reusable implementation).
@@ -59,9 +69,7 @@ class CreateTableCloneMixin:
                     f"CreateTableCloneStatement.source_table must be a Table, "
                     f"got {type(expr.source_table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-            if not self.supports_create_table_clone():
-                raise UnsupportedFeatureError(self.name, "CREATE TABLE ... CLONE/COPY")
+            self.validate_create_table_clone_supported(expr)
             temp_part = "TEMPORARY " if expr.temporary else ""
             not_exists_part = "IF NOT EXISTS " if expr.if_not_exists else ""
             table_sql, table_params = expr.table.to_sql()

@@ -1,10 +1,13 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/create_type_mixin.py
 """Per-statement mixin for CreateTypeSupport. Members/order/signature mirror the protocol."""
 
-from typing import Tuple, Type as TypingType
+from typing import Tuple, Type as TypingType, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Type
 from rhosocial.activerecord.backend.expression.statements import TypeDefinition
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateTypeStatement
 
 class CreateTypeMixin:
     def supports_type_objects(self) -> bool:
@@ -22,6 +25,30 @@ class CreateTypeMixin:
     def supports_create_type_or_replace(self) -> bool:
             """Whether CREATE OR REPLACE TYPE is supported."""
             return False
+
+    def validate_create_type_objects_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: user-defined type objects exist. Returns True or raises."""
+        if not self.supports_type_objects():
+            raise UnsupportedFeatureError(self.name, "CREATE TYPE")
+        return True
+
+    def validate_create_type_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE TYPE is supported. Returns True or raises."""
+        if not self.supports_create_type():
+            raise UnsupportedFeatureError(self.name, "CREATE TYPE")
+        return True
+
+    def validate_create_type_if_not_exists_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE TYPE IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_create_type_if_not_exists():
+            raise UnsupportedFeatureError(self.name, "CREATE TYPE IF NOT EXISTS")
+        return True
+
+    def validate_create_type_or_replace_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE OR REPLACE TYPE is supported. Returns True or raises."""
+        if expr.or_replace and not self.supports_create_type_or_replace():
+            raise UnsupportedFeatureError(self.name, "CREATE OR REPLACE TYPE")
+        return True
 
     def format_create_type_statement(
             self,
@@ -50,12 +77,10 @@ class CreateTypeMixin:
                     f"CreateTypeStatement.definition must be a TypeDefinition, "
                     f"got {type(expr.definition).__name__}"
                 )
-            if not self.supports_type_objects() or not self.supports_create_type():
-                raise UnsupportedFeatureError(self.name, "CREATE TYPE")
-            if expr.if_not_exists and not self.supports_create_type_if_not_exists():
-                raise UnsupportedFeatureError(self.name, "CREATE TYPE IF NOT EXISTS")
-            if expr.or_replace and not self.supports_create_type_or_replace():
-                raise UnsupportedFeatureError(self.name, "CREATE OR REPLACE TYPE")
+            self.validate_create_type_objects_supported(expr)
+            self.validate_create_type_supported(expr)
+            self.validate_create_type_if_not_exists_supported(expr)
+            self.validate_create_type_or_replace_supported(expr)
             if not issubclass(type(expr.definition), self.supported_type_definitions()):
                 raise UnsupportedFeatureError(
                     self.name,

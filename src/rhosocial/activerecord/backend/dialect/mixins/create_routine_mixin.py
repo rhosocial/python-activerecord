@@ -4,6 +4,10 @@
 from typing import Any, Dict, List, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Function
 from rhosocial.activerecord.backend.textscan import is_simple_name
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateFunctionStatement
 
 class CreateRoutineMixin:
     def supports_function(self) -> bool:
@@ -21,6 +25,30 @@ class CreateRoutineMixin:
     def supports_function_parameters(self) -> bool:
             """Whether function parameter lists are supported (defaults to False)."""
             return False
+
+    def validate_create_function_supported(self, expr: "CreateFunctionStatement") -> bool:
+        """One check: user-defined functions are supported. Returns True or raises."""
+        if not self.supports_function():
+            raise UnsupportedFeatureError(self.name, "functions")
+        return True
+
+    def validate_create_function_or_replace_supported(self, expr: "CreateFunctionStatement") -> bool:
+        """One check: CREATE OR REPLACE FUNCTION is supported. Returns True or raises."""
+        if expr.or_replace and not self.supports_function_or_replace():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE OR REPLACE FUNCTION",
+                f"{self.name} does not support CREATE OR REPLACE FUNCTION."
+            )
+        return True
+
+    def validate_create_function_parameters_supported(self, expr: "CreateFunctionStatement") -> bool:
+        """One check: CREATE FUNCTION parameter lists are supported. Returns True or raises."""
+        if expr.parameters and not self.supports_function_parameters():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE FUNCTION parameters",
+                f"{self.name} does not support CREATE FUNCTION parameters."
+            )
+        return True
 
     def format_create_function_statement(self, expr: "CreateFunctionStatement") -> Tuple[str, tuple]:
             """Format a CREATE FUNCTION statement per SQL/PSM.
@@ -44,29 +72,18 @@ class CreateRoutineMixin:
                     f"CreateFunctionStatement.function must be a Function, "
                     f"got {type(expr.function).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-
-            if not self.supports_function():
-                raise UnsupportedFeatureError(self.name, "functions")
+            self.validate_create_function_supported(expr)
 
             parts = ["CREATE FUNCTION"]
 
             if expr.or_replace:
-                if not self.supports_function_or_replace():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE OR REPLACE FUNCTION",
-                        f"{self.name} does not support CREATE OR REPLACE FUNCTION."
-                    )
+                self.validate_create_function_or_replace_supported(expr)
                 parts.insert(1, "OR REPLACE")
 
             parts.append(expr.function.to_sql()[0])
 
             if expr.parameters:
-                if not self.supports_function_parameters():
-                    raise UnsupportedFeatureError(
-                        self.name, "CREATE FUNCTION parameters",
-                        f"{self.name} does not support CREATE FUNCTION parameters."
-                    )
+                self.validate_create_function_parameters_supported(expr)
                 param_strs = []
                 for p in expr.parameters:
                     name = p.get("name", "")

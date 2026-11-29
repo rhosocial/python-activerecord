@@ -52,6 +52,18 @@ class CreateSchemaSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_schema_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_schema_if_not_exists_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_schema_authorization_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA AUTHORIZATION is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_schema_statement(self, expr: "CreateSchemaStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateSchemaStatement`.
 

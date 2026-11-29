@@ -14,6 +14,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from .....expression.statements import (
         CreateTableStatement,
         CreateTableOptions,
+        TableCommentClause,
     )
 
 
@@ -93,6 +94,30 @@ class CreateTableSupport(Protocol):
 
         Defaults to ``False``; a dialect that accepts it returns ``True``.
         """
+        ...  # pragma: no cover
+
+    def validate_create_table_temporary_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: TEMPORARY tables are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_table_if_not_exists_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: CREATE TABLE IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_table_tablespace_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: table TABLESPACE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_table_inheritance_supported(self, expr: "CreateTableStatement") -> bool:
+        """One check: table inheritance is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_table_options_or_replace_supported(self, expr: "CreateTableOptions") -> bool:
+        """One check: CREATE OR REPLACE TABLE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_table_comment_supported(self, expr: "TableCommentClause") -> bool:
+        """One check: inline table comments are supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:

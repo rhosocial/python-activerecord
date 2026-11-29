@@ -52,6 +52,18 @@ class CreateRoutineSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_function_supported(self, expr: "CreateFunctionStatement") -> bool:
+        """One check: user-defined functions are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_function_or_replace_supported(self, expr: "CreateFunctionStatement") -> bool:
+        """One check: CREATE OR REPLACE FUNCTION is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_function_parameters_supported(self, expr: "CreateFunctionStatement") -> bool:
+        """One check: CREATE FUNCTION parameter lists are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_function_statement(self, expr: "CreateFunctionStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateFunctionStatement`.
 

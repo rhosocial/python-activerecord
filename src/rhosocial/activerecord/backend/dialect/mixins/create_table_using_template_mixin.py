@@ -9,6 +9,10 @@ from ...expression.statements.ddl_alter import AlterTableAction
 from ...expression.objects import Table
 from typing import Any, List, Tuple, TYPE_CHECKING
 from enum import Enum
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateTableFromTemplateStatement
 
 class CreateTableUsingTemplateMixin:
     def supports_create_table_using_template(self) -> bool:
@@ -17,6 +21,12 @@ class CreateTableUsingTemplateMixin:
             Defaults to ``False``; only Snowflake implements it.
             """
             return False
+
+    def validate_create_table_using_template_supported(self, expr: "CreateTableFromTemplateStatement") -> bool:
+        """One check: CREATE TABLE ... USING TEMPLATE is supported. Returns True or raises."""
+        if not self.supports_create_table_using_template():
+            raise UnsupportedFeatureError(self.name, "CREATE TABLE ... USING TEMPLATE")
+        return True
 
     def format_create_table_from_template_statement(
             self, expr: "CreateTableFromTemplateStatement"
@@ -47,9 +57,7 @@ class CreateTableUsingTemplateMixin:
                     f"CreateTableFromTemplateStatement.table must be a Table, "
                     f"got {type(expr.table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-            if not self.supports_create_table_using_template():
-                raise UnsupportedFeatureError(self.name, "CREATE TABLE ... USING TEMPLATE")
+            self.validate_create_table_using_template_supported(expr)
             temp_part = "TEMPORARY " if expr.temporary else ""
             not_exists_part = "IF NOT EXISTS " if expr.if_not_exists else ""
             table_sql, table_params = expr.table.to_sql()

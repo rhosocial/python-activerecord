@@ -9,6 +9,10 @@ from ...expression.statements.ddl_alter import AlterTableAction
 from ...expression.objects import Table
 from typing import Any, List, Tuple, TYPE_CHECKING
 from enum import Enum
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateTableAsStatement
 
 class CreateTableAsMixin:
     def supports_create_table_as(self) -> bool:
@@ -46,6 +50,23 @@ class CreateTableAsMixin:
             """
             return False
 
+    def validate_create_table_as_supported(self, expr: "CreateTableAsStatement") -> bool:
+        """One check: CREATE TABLE ... AS is supported. Returns True or raises."""
+        if not self.supports_create_table_as():
+            raise UnsupportedFeatureError(self.name, "CREATE TABLE ... AS")
+        return True
+
+    def validate_create_table_as_with_data_supported(self, expr: "CreateTableAsStatement") -> bool:
+        """One check: the requested WITH [NO] DATA clause is supported. Returns True or raises."""
+        if expr.with_data or expr.no_data:
+            if not self.supports_with_data_clause():
+                feature = "WITH DATA" if expr.with_data else "WITH NO DATA"
+                raise UnsupportedFeatureError(
+                    self.name, feature,
+                    f"{self.name} does not support {feature} for CREATE TABLE AS."
+                )
+        return True
+
     def format_create_table_as_statement(self, expr: "CreateTableAsStatement") -> Tuple[str, tuple]:
             """Format ``CREATE TABLE ... AS <query>`` (generic CTAS implementation).
 
@@ -74,17 +95,9 @@ class CreateTableAsMixin:
                     f"CreateTableAsStatement.table must be a Table, "
                     f"got {type(expr.table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
+            self.validate_create_table_as_supported(expr)
 
-            if not self.supports_create_table_as():
-                raise UnsupportedFeatureError(self.name, "CREATE TABLE ... AS")
-
-            if (expr.with_data or expr.no_data) and not self.supports_with_data_clause():
-                feature = "WITH DATA" if expr.with_data else "WITH NO DATA"
-                raise UnsupportedFeatureError(
-                    self.name, feature,
-                    f"{self.name} does not support {feature} for CREATE TABLE AS."
-                )
+            self.validate_create_table_as_with_data_supported(expr)
 
             all_params: List[Any] = []
             temp_part = "TEMPORARY " if expr.temporary else ""

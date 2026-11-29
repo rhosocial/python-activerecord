@@ -46,6 +46,14 @@ class CreateTableAsSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_table_as_supported(self, expr: "CreateTableAsStatement") -> bool:
+        """One check: CREATE TABLE ... AS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_table_as_with_data_supported(self, expr: "CreateTableAsStatement") -> bool:
+        """One check: the requested WITH [NO] DATA clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_table_as_statement(self, expr: "CreateTableAsStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateTableAsStatement`.
 

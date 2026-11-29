@@ -4,6 +4,10 @@
 from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Function, Table, Trigger
+from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import CreateTriggerStatement
 
 class CreateTriggerMixin:
     def supports_trigger(self) -> bool:
@@ -55,6 +59,42 @@ class CreateTriggerMixin:
             """
             return False
 
+    def validate_create_trigger_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: triggers are supported. Returns True or raises."""
+        if not self.supports_trigger():
+            raise UnsupportedFeatureError(self.name, "triggers")
+        return True
+
+    def validate_create_trigger_if_not_exists_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_trigger_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE TRIGGER IF NOT EXISTS",
+                f"{self.name} does not support CREATE TRIGGER IF NOT EXISTS.",
+            )
+        return True
+
+    def validate_create_trigger_referencing_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER REFERENCING is supported. Returns True or raises."""
+        if expr.referencing and not self.supports_trigger_referencing():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE TRIGGER REFERENCING",
+                f"{self.name} does not support CREATE TRIGGER REFERENCING.",
+            )
+        return True
+
+    def validate_create_trigger_when_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER WHEN is supported. Returns True or raises."""
+        if expr.condition and not self.supports_trigger_when():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE TRIGGER WHEN",
+                f"{self.name} does not support CREATE TRIGGER WHEN.",
+            )
+        return True
+
     def format_create_trigger_statement(self, expr: "CreateTriggerStatement") -> Tuple[str, tuple]:
             """Format a ``CREATE TRIGGER`` statement per SQL:1999.
 
@@ -102,20 +142,12 @@ class CreateTriggerMixin:
                     f"CreateTriggerStatement.function must be a Function, "
                     f"got {type(expr.function).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-
-            if not self.supports_trigger():
-                raise UnsupportedFeatureError(self.name, "triggers")
+            self.validate_create_trigger_supported(expr)
 
             parts = ["CREATE TRIGGER"]
 
             if expr.if_not_exists:
-                if not self.supports_trigger_if_not_exists():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "CREATE TRIGGER IF NOT EXISTS",
-                        f"{self.name} does not support CREATE TRIGGER IF NOT EXISTS.",
-                    )
+                self.validate_create_trigger_if_not_exists_supported(expr)
                 parts.append("IF NOT EXISTS")
 
             parts.append(expr.trigger.to_sql()[0])
@@ -133,24 +165,14 @@ class CreateTriggerMixin:
             parts.append(expr.table.to_sql()[0])
 
             if expr.referencing:
-                if not self.supports_trigger_referencing():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "CREATE TRIGGER REFERENCING",
-                        f"{self.name} does not support CREATE TRIGGER REFERENCING.",
-                    )
+                self.validate_create_trigger_referencing_supported(expr)
                 parts.append(expr.referencing)
 
             parts.append(expr.level.value)
 
             all_params = []
             if expr.condition:
-                if not self.supports_trigger_when():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "CREATE TRIGGER WHEN",
-                        f"{self.name} does not support CREATE TRIGGER WHEN.",
-                    )
+                self.validate_create_trigger_when_supported(expr)
                 cond_sql, cond_params = expr.condition.to_sql()
                 parts.append(f"WHEN ({cond_sql})")
                 all_params.extend(cond_params)
