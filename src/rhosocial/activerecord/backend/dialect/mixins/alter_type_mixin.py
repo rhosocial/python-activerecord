@@ -1,10 +1,14 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/alter_type_mixin.py
 """Per-statement mixin for AlterTypeSupport. Members/order/signature mirror the protocol."""
 
-from typing import Tuple
+from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Type
 from rhosocial.activerecord.backend.expression.statements import TypeAlterAction
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements import AlterTypeStatement
+
 
 class AlterTypeMixin:
     def supports_alter_type(self) -> bool:
@@ -14,6 +18,18 @@ class AlterTypeMixin:
     def supports_alter_type_if_exists(self) -> bool:
             """Whether ALTER TYPE IF EXISTS is supported."""
             return False
+
+    def validate_alter_type_supported(self, expr: "AlterTypeStatement") -> bool:
+            """One check: ALTER TYPE is supported. Returns True or raises."""
+            if not self.supports_type_objects() or not self.supports_alter_type():
+                raise UnsupportedFeatureError(self.name, "ALTER TYPE")
+            return True
+
+    def validate_alter_type_if_exists_supported(self, expr: "AlterTypeStatement") -> bool:
+            """One check: ALTER TYPE IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_alter_type_if_exists():
+                raise UnsupportedFeatureError(self.name, "ALTER TYPE IF EXISTS")
+            return True
 
     def format_alter_type_statement(
             self,
@@ -46,10 +62,8 @@ class AlterTypeMixin:
                     f"AlterTypeStatement.action must be a TypeAlterAction implementation, "
                     f"got {type(expr.action).__name__}"
                 )
-            if not self.supports_type_objects() or not self.supports_alter_type():
-                raise UnsupportedFeatureError(self.name, "ALTER TYPE")
-            if expr.if_exists and not self.supports_alter_type_if_exists():
-                raise UnsupportedFeatureError(self.name, "ALTER TYPE IF EXISTS")
+            self.validate_alter_type_supported(expr)
+            self.validate_alter_type_if_exists_supported(expr)
             action_sql, action_params = expr.action.to_sql()
             name_sql = expr.type.to_sql()[0]
             parts = ["ALTER TYPE"]

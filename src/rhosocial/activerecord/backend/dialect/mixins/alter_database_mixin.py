@@ -5,10 +5,23 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Database
 
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements.ddl_database import AlterDatabaseStatement
+
+
 class AlterDatabaseMixin:
     def supports_alter_database(self) -> bool:
             """Whether ALTER DATABASE is supported. Defaults to False."""
             return False
+
+    def validate_alter_database_supported(self, expr: "AlterDatabaseStatement") -> bool:
+            """One check: ALTER DATABASE is supported. Returns True or raises."""
+            if not self.supports_alter_database():
+                raise UnsupportedFeatureError(
+                    self.name, "ALTER DATABASE",
+                    f"{self.name} does not support ALTER DATABASE."
+                )
+            return True
 
     def format_alter_database_statement(
             self, expr: "AlterDatabaseStatement"
@@ -26,11 +39,7 @@ class AlterDatabaseMixin:
                     f"AlterDatabaseStatement.database must be a Database, "
                     f"got {type(expr.database).__name__}"
                 )
-            if not self.supports_alter_database():
-                raise UnsupportedFeatureError(
-                    self.name, "ALTER DATABASE",
-                    f"{self.name} does not support ALTER DATABASE."
-                )
+            self.validate_alter_database_supported(expr)
 
             parts = ["ALTER DATABASE"]
             if expr.if_exists:

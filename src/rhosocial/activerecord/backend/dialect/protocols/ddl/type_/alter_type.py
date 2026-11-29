@@ -39,6 +39,14 @@ class AlterTypeSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_alter_type_supported(self, expr: "AlterTypeStatement") -> bool:
+        """One check: ALTER TYPE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_alter_type_if_exists_supported(self, expr: "AlterTypeStatement") -> bool:
+        """One check: ALTER TYPE IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_alter_type_statement(self, expr: "AlterTypeStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.AlterTypeStatement`.
 
