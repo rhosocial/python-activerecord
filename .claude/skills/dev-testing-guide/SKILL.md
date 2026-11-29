@@ -44,23 +44,43 @@ actually driven.
 
 A usable environment needs all of:
 
-- a virtualenv with the project installed editable (`.venv3.14` by default;
-  `py -3.14 -m venv .venv3.14`);
+- a virtualenv with the project installed editable (`.venv3.14` by default);
 - `PYTHONPATH` containing **both** `src` and `tests` — the `tests` half makes
   `providers/registry.py` importable; without it collection fails;
-- the testsuite installed from the local path, not from PyPI (`-e
-  ../python-activerecord-testsuite`), because extras only name a bare package
-  and may pull an older release;
+- the testsuite installed from the local path, not from PyPI, because extras
+  only name a bare package and may pull an older release;
 - the database driver for the backend under test.
 
-If the user has not done these, give the commands and wait. Do not silently
-work around a missing driver by stubbing it.
+Ask which shell is actually in use — Windows 11 + PowerShell 7, Ubuntu, or
+macOS — and give setup commands for that shell, never for all three at once.
 
-Health check:
+```bash
+# Ubuntu / macOS (bash)
+python3.14 -m venv .venv3.14                 # or a pyenv-installed interpreter
+source .venv3.14/bin/activate
+export PYTHONPATH=src:tests
+python -m pip install -e . -e ../python-activerecord-testsuite
+```
 
 ```powershell
-./scripts/dev.ps1 doctor
+# Windows 11 / PowerShell 7
+py -3.14 -m venv .venv3.14
+.\.venv3.14\Scripts\Activate.ps1
+$env:PYTHONPATH="src;tests"
+python -m pip install -e . -e ../python-activerecord-testsuite
 ```
+
+If the user has not prepared the environment, give the right block and wait.
+Do not silently work around a missing driver by stubbing it.
+
+Health check, platform-neutral:
+
+```bash
+python -m pytest --collect-only -q
+```
+
+On Windows, `./scripts/dev.ps1 doctor` performs the same checks and resolves
+the virtualenv and `PYTHONPATH` for you (§6).
 
 ## 3. Scope and budget — suggestions, not limits
 
@@ -94,30 +114,34 @@ POSIX-only `fcntl`).
 
 ## 5. Commands by class
 
-```powershell
+Commands are written as single platform-neutral lines. Run them in the shell
+already in use — bash on Ubuntu/macOS, PowerShell 7 on Windows. Do not add a
+line-continuation character: Windows uses a backtick, POSIX uses a backslash,
+and neither is needed here.
+
+```bash
 # formal verification
-python -m pytest -q -p no:warnings -n 4 --dist=loadgroup `
-  tests/rhosocial/activerecord_test/feature/rules
+python -m pytest -q -p no:warnings -n 4 --dist=loadgroup tests/rhosocial/activerecord_test/feature/rules
 
 # functional verification — pick the topic the change touches
-python -m pytest -q -p no:warnings -n 4 --dist=loadgroup `
-  tests/rhosocial/activerecord_test/feature/basic
+python -m pytest -q -p no:warnings -n 4 --dist=loadgroup tests/rhosocial/activerecord_test/feature/basic
 
 # benchmark (optional)
 python -m pytest -q tests/benchmark
 
 # backend-only
-python -m pytest -q -p no:warnings -n 4 --dist=loadgroup `
-  tests/rhosocial/activerecord_test/feature/backend
+python -m pytest -q -p no:warnings -n 4 --dist=loadgroup tests/rhosocial/activerecord_test/feature/backend
 ```
 
 For a backend worktree, same shapes under
 `tests/rhosocial/<backend>_test/feature/...`, with `PYTHONPATH=tests`.
 
-## 6. The dev wrapper (Windows)
+## 6. The dev wrapper (Windows only)
 
 `scripts/dev.ps1` resolves the virtualenv, sets `PYTHONPATH`, and streams output
-verbatim. Tests are serial by default; `-Parallel` mirrors CI:
+verbatim. Tests are serial by default; `-Parallel` mirrors CI. Ubuntu and macOS
+have no equivalent wrapper — set `PYTHONPATH` as in §2 and run §5's commands
+directly.
 
 ```powershell
 ./scripts/dev.ps1 doctor
@@ -135,13 +159,8 @@ CI holds the SQLite expression / dialect / mixins layer at **100% line and
 branch coverage**. A local pass on the broader suite does not guarantee it.
 Reproduce the gate before claiming a change is clean:
 
-```powershell
-python -m pytest tests/rhosocial/activerecord_test/feature/backend/sqlite `
-  -q -p no:warnings `
-  --cov=rhosocial.activerecord.backend.impl.sqlite.dialect `
-  --cov=rhosocial.activerecord.backend.impl.sqlite.expression `
-  --cov=rhosocial.activerecord.backend.impl.sqlite.mixins `
-  --cov-branch --cov-fail-under=100 --cov-report=term-missing
+```bash
+python -m pytest tests/rhosocial/activerecord_test/feature/backend/sqlite -q -p no:warnings --cov=rhosocial.activerecord.backend.impl.sqlite.dialect --cov=rhosocial.activerecord.backend.impl.sqlite.expression --cov=rhosocial.activerecord.backend.impl.sqlite.mixins --cov-branch --cov-fail-under=100 --cov-report=term-missing
 ```
 
 New lazy re-export code and new DDL branches must be covered, not just imported.
@@ -175,7 +194,13 @@ GIL-enabled run.
 File-based SQLite scenarios leave `test_activerecord_*.sqlite` in the system
 temp dir after an interrupted run; clean them up:
 
+```bash
+# Ubuntu / macOS
+find /tmp -name "test_activerecord_*.sqlite" -delete
+```
+
 ```powershell
+# Windows 11 / PowerShell 7
 Get-ChildItem -Path $env:TEMP -Name "test_activerecord_*.sqlite" | Remove-Item
 ```
 
