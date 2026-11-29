@@ -49,7 +49,10 @@ A usable environment needs all of:
   `providers/registry.py` importable; without it collection fails;
 - the testsuite installed from the local path, not from PyPI, because extras
   only name a bare package and may pull an older release;
-- the database driver for the backend under test.
+- the database driver for the backend under test;
+- `pytest-benchmark`, but only for the benchmark class — it comes from the dev
+  requirements (`-e ".[dev]"`), not from a bare `-e .`. Without it the
+  `benchmark` fixture does not exist and benchmark collection fails.
 
 Ask which shell is actually in use — Windows 11 + PowerShell 7, Ubuntu, or
 macOS — and give setup commands for that shell, never for all three at once.
@@ -126,8 +129,10 @@ python -m pytest -q -p no:warnings -n 4 --dist=loadgroup tests/rhosocial/activer
 # functional verification — pick the topic the change touches
 python -m pytest -q -p no:warnings -n 4 --dist=loadgroup tests/rhosocial/activerecord_test/feature/basic
 
-# benchmark (optional)
-python -m pytest -q tests/benchmark
+# benchmark (optional) — addopts excludes it by default, so opt in explicitly
+python -m pytest -q tests/benchmark -m benchmark
+# quick functional check without timing
+python -m pytest -q tests/benchmark -m benchmark --benchmark-disable
 
 # backend-only
 python -m pytest -q -p no:warnings -n 4 --dist=loadgroup tests/rhosocial/activerecord_test/feature/backend
