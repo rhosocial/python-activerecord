@@ -8,7 +8,7 @@ Naming an object is not here -- that is
 :mod:`~rhosocial.activerecord.backend.dialect.protocols.object`.
 """
 
-from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING, List
+from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from .....expression.statements import (
@@ -85,6 +85,10 @@ class CreateIndexSupport(Protocol):
 
         Defaults to ``False``; a dialect that accepts it returns ``True``.
         """
+        ...  # pragma: no cover
+
+    def validate_create_index_unique_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: UNIQUE indexes are supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def validate_create_index_concurrent_supported(self, expr: "CreateIndexStatement") -> bool:

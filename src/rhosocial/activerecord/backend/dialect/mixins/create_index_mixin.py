@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/create_index_mixin.py
 """Per-statement mixin for CreateIndexSupport. Members/order/signature mirror the protocol."""
 
-from typing import List, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
 from rhosocial.activerecord.backend.expression.objects import Index, Table
@@ -72,6 +72,15 @@ class CreateIndexMixin:
             Defaults to False.
             """
             return False
+
+    def validate_create_index_unique_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: UNIQUE indexes are supported. Returns True or raises."""
+        if expr.unique and not self.supports_unique_index():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE UNIQUE INDEX",
+                f"{self.name} does not support UNIQUE indexes."
+            )
+        return True
 
     def validate_create_index_concurrent_supported(self, expr: "CreateIndexStatement") -> bool:
         """One check: CREATE INDEX CONCURRENTLY is supported. Returns True or raises."""
@@ -161,6 +170,7 @@ class CreateIndexMixin:
             parts = ["CREATE"]
 
             if expr.unique:
+                self.validate_create_index_unique_supported(expr)
                 parts.append("UNIQUE")
             parts.append("INDEX")
 

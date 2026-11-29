@@ -52,6 +52,10 @@ class DropViewSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_view_supported(self, expr: "DropViewStatement") -> bool:
+        """One check: DROP VIEW is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def validate_drop_view_if_exists_supported(self, expr: "DropViewStatement") -> bool:
         """One check: DROP VIEW IF EXISTS is supported. Returns True or raises."""
         ...  # pragma: no cover

@@ -5,6 +5,7 @@ Declares MERGE support and formats the MERGE statement together with its
 WHEN [NOT] MATCHED action clauses.
 """
 from typing import Any, List, Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import MergeAction
 from ...expression.objects import Table
 
@@ -25,6 +26,15 @@ class MergeMixin:
         """Whether MERGE statement is supported. Defaults to False."""
         return False
 
+    def validate_merge_statement_supported(self, expr: "MergeStatement") -> bool:
+        """One check: MERGE is supported. Returns True or raises."""
+        if not self.supports_merge_statement():
+            raise UnsupportedFeatureError(
+                self.name, "MERGE statement",
+                f"{self.name} does not support MERGE statements."
+            )
+        return True
+
     def format_merge_statement(self, expr: "MergeStatement") -> Tuple[str, tuple]:
         """Format a MERGE statement into dialect SQL.
 
@@ -38,12 +48,14 @@ class MergeMixin:
         Raises:
             TypeError: ``MergeStatement.target_table`` is not a Table. Another
             object kind would have had its own name rendered as the merge target.
+            UnsupportedFeatureError: If the dialect does not support MERGE.
         """
         if not isinstance(expr.target_table, Table):
             raise TypeError(
                 f"MergeStatement.target_table must be a Table, "
                 f"got {type(expr.target_table).__name__}"
             )
+        self.validate_merge_statement_supported(expr)
         all_params: List[Any] = []
         target_sql, target_params = expr.target_table.to_sql()
         all_params.extend(target_params)
