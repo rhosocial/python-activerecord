@@ -30,6 +30,18 @@ class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClause
                 return None, []
             return " ".join(parts), params
 
+    def validate_with_ties_has_limit(self, expr: "LimitOffsetClause") -> bool:
+            """One check: WITH TIES carries a row limit. Returns True or raises."""
+            from ..exceptions import UnsupportedFeatureError
+
+            if expr.with_ties and expr.limit is None:
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "WITH TIES without a row limit",
+                    "FETCH FIRST ... WITH TIES requires a row limit.",
+                )
+            return True
+
     def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
             """Format a LIMIT/OFFSET expr object.
 
@@ -56,12 +68,7 @@ class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClause
                         "FETCH FIRST ... WITH TIES",
                         "This dialect does not support FETCH FIRST ... WITH TIES.",
                     )
-                if expr.limit is None:
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "WITH TIES without a row limit",
-                        "FETCH FIRST ... WITH TIES requires a row limit.",
-                    )
+                self.validate_with_ties_has_limit(expr)
                 if expr.offset is not None:
                     if isinstance(expr.offset, ToSQLProtocol):
                         offset_sql, offset_params = expr.offset.to_sql()

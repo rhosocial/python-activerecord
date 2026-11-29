@@ -24,6 +24,12 @@ class LateralJoinSupport(Protocol):
         """Format a LateralExpression node."""
         ...  # pragma: no cover
 
+    def validate_table_function_columns_aligned(
+        self, expr: "bases.BaseExpression"
+    ) -> bool:
+        """One check: declared column types align with column names. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_table_function_expression(
         self, expr: "bases.BaseExpression"
     ) -> "Tuple[str, tuple]":

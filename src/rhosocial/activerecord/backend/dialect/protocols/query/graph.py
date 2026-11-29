@@ -78,6 +78,22 @@ class GraphSupport(Protocol):
         """One check: quantified paths are supported. Returns True or raises."""
         ...  # pragma: no cover
 
+    def validate_quantified_repeats_non_negative(self, expr: "QuantifiedPath") -> bool:
+        """One check: repeat bounds are non-negative integers. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_quantified_max_requires_min(self, expr: "QuantifiedPath") -> bool:
+        """One check: a maximum repeat requires a minimum. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_quantified_min_not_exceeds_max(self, expr: "QuantifiedPath") -> bool:
+        """One check: minimum repeats do not exceed maximum. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_quantified_edge_no_params(self, expr: "QuantifiedPath") -> bool:
+        """One check: a quantified edge renders without parameters. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:
         """Formats a expr (variable-length) path pattern."""
         ...  # pragma: no cover

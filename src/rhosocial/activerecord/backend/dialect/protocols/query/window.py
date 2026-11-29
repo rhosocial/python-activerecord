@@ -34,12 +34,20 @@ class WindowFunctionSupport(Protocol):
         """Format window function expr."""
         ...  # pragma: no cover
 
+    def validate_window_spec_has_components(self, expr: "WindowSpecification") -> bool:
+        """One check: a window spec carries PARTITION BY, ORDER BY or FRAME. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_window_specification(self, expr: "WindowSpecification") -> Tuple[str, tuple]:
         """Format window specification."""
         ...  # pragma: no cover
 
     def format_window_frame_specification(self, expr: "WindowFrameSpecification") -> Tuple[str, tuple]:
         """Format window frame specification."""
+        ...  # pragma: no cover
+
+    def validate_window_clause_has_definitions(self, expr: "WindowClause") -> bool:
+        """One check: a WINDOW clause carries at least one definition. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_window_clause(self, expr: "WindowClause") -> Tuple[str, tuple]:

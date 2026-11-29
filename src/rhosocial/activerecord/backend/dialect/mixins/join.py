@@ -99,6 +99,20 @@ class LateralJoinMixin:
             sql = f"{join_phrase} LATERAL {expr_sql}"
         return sql, expr_params
 
+    def validate_table_function_columns_aligned(self, expr: "bases.BaseExpression") -> bool:
+        """One check: declared column types align with column names.
+
+        Returns True or raises.
+        """
+        from ...expression.sources.query_sources import TableFunctionExpression
+
+        if isinstance(expr, TableFunctionExpression):
+            column_types = expr.column_types
+            column_names = expr.column_names
+            if column_types and column_names and len(column_types) != len(column_names):
+                raise ValueError("column_types and column_names must have the same length")
+        return True
+
     def format_table_function_expression(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Format a :class:`~...expression.sources.query_sources.TableFunctionExpression` node.
 
@@ -128,10 +142,7 @@ class LateralJoinMixin:
                 expr.column_types if isinstance(expr, TableFunctionExpression) else []
             )
             if column_types:
-                if len(column_types) != len(column_names):
-                    raise ValueError(
-                        "column_types and column_names must have the same length"
-                    )
+                self.validate_table_function_columns_aligned(expr)
                 pairs = ", ".join(
                     f"{self.format_identifier(name)} {self._format_column_type(kind)}"
                     for name, kind in zip(column_names, column_types)
@@ -201,6 +212,16 @@ class JoinMixin:
         """Whether NATURAL JOIN is supported. Defaults to True."""
         return True
 
+    def validate_join_has_condition(self, expr: "JoinClause") -> bool:
+        """One check: a non-CROSS join carries ON or USING.
+
+        Returns True or raises.
+        """
+        if not expr.natural and expr.join_type is not JoinType.CROSS:
+            if not expr.condition and not expr.using:
+                raise ValueError(f"{expr.join_type.phrase} requires a condition or USING clause.")
+        return True
+
     def format_join_clause(self, expr: "JoinClause") -> "Tuple[str, tuple]":
         """Format a JOIN expression into dialect SQL.
 
@@ -265,6 +286,8 @@ class JoinMixin:
         join_parts.append(join_type.phrase)
         join_parts.append(right_sql)
 
+        self.validate_join_has_condition(expr)
+
         # Handle ON or USING clause, which are not used with NATURAL JOIN
         if not expr.natural:
             if expr.condition:
@@ -274,8 +297,6 @@ class JoinMixin:
             elif expr.using:
                 using_cols = ", ".join(self.format_identifier(col) for col in expr.using)
                 join_parts.append(f"USING ({using_cols})")
-            elif join_type is not JoinType.CROSS:
-                raise ValueError(f"{join_type.phrase} requires a condition or USING clause.")
 
         sql = " ".join(join_parts)
 

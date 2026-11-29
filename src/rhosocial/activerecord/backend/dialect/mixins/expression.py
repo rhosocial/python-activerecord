@@ -314,6 +314,15 @@ class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregatio
                 sql = f"VALUES {values_sql}{cols_sql}"
             return sql, tuple(all_params)
 
+    def validate_case_has_branches(self, expr: "bases.BaseExpression") -> bool:
+            """One check: a CASE carries at least one WHEN/THEN pair.
+
+            Returns True or raises.
+            """
+            if not expr.cases:
+                raise ValueError("CASE expression must have at least one WHEN/THEN condition-result pair.")
+            return True
+
     def format_case_expression(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
             """Format a :class:`~...expression.functions.advanced_functions.CaseExpression` node.
 
@@ -332,8 +341,7 @@ class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregatio
             if expr.value is not None:
                 value_sql, value_params = expr.value.to_sql()
             all_params = list(value_params) if value_params else []
-            if not expr.cases:
-                raise ValueError("CASE expression must have at least one WHEN/THEN condition-result pair.")
+            self.validate_case_has_branches(expr)
             parts = ["CASE"]
             if value_sql:
                 parts.append(value_sql)

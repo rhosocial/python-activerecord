@@ -234,6 +234,43 @@ class GraphMixin:
             raise UnsupportedFeatureError(self.name, "expr path pattern")
         return True
 
+    def validate_quantified_repeats_non_negative(self, expr: "QuantifiedPath") -> bool:
+        """One check: repeat bounds are non-negative integers. Returns True or raises."""
+        min_repeats = expr.min_repeats
+        max_repeats = expr.max_repeats
+        if min_repeats is not None and (
+            type(min_repeats) is not int or min_repeats < 0
+        ):
+            raise ValueError("QuantifiedPath minimum repeats must be a non-negative integer")
+        if max_repeats is not None and (
+            type(max_repeats) is not int or max_repeats < 0
+        ):
+            raise ValueError("QuantifiedPath maximum repeats must be a non-negative integer")
+        return True
+
+    def validate_quantified_max_requires_min(self, expr: "QuantifiedPath") -> bool:
+        """One check: a maximum repeat requires a minimum. Returns True or raises."""
+        if expr.min_repeats is None and expr.max_repeats is not None:
+            raise ValueError("QuantifiedPath maximum repeats require a minimum")
+        return True
+
+    def validate_quantified_min_not_exceeds_max(self, expr: "QuantifiedPath") -> bool:
+        """One check: minimum repeats do not exceed maximum. Returns True or raises."""
+        if (
+            expr.min_repeats is not None
+            and expr.max_repeats is not None
+            and expr.min_repeats > expr.max_repeats
+        ):
+            raise ValueError("QuantifiedPath minimum repeats cannot exceed maximum repeats")
+        return True
+
+    def validate_quantified_edge_no_params(self, expr: "QuantifiedPath") -> bool:
+        """One check: a quantified edge renders without parameters. Returns True or raises."""
+        _edge_sql, edge_params = expr.edge.to_sql()
+        if edge_params:
+            raise ValueError("QuantifiedPath edges must render without parameters")
+        return True
+
     def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:
         """Format a expr (variable-length) path pattern.
 
@@ -259,22 +296,12 @@ class GraphMixin:
 
         min_repeats = expr.min_repeats
         max_repeats = expr.max_repeats
-        if min_repeats is not None and (
-            type(min_repeats) is not int or min_repeats < 0
-        ):
-            raise ValueError("QuantifiedPath minimum repeats must be a non-negative integer")
-        if max_repeats is not None and (
-            type(max_repeats) is not int or max_repeats < 0
-        ):
-            raise ValueError("QuantifiedPath maximum repeats must be a non-negative integer")
-        if min_repeats is None and max_repeats is not None:
-            raise ValueError("QuantifiedPath maximum repeats require a minimum")
-        if min_repeats is not None and max_repeats is not None and min_repeats > max_repeats:
-            raise ValueError("QuantifiedPath minimum repeats cannot exceed maximum repeats")
+        self.validate_quantified_repeats_non_negative(expr)
+        self.validate_quantified_max_requires_min(expr)
+        self.validate_quantified_min_not_exceeds_max(expr)
 
-        edge_sql, edge_params = expr.edge.to_sql()
-        if edge_params:
-            raise ValueError("QuantifiedPath edges must render without parameters")
+        self.validate_quantified_edge_no_params(expr)
+        edge_sql, _edge_params = expr.edge.to_sql()
 
         if min_repeats is None and max_repeats is None:
             quantifier = "+"

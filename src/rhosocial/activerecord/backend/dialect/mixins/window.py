@@ -42,6 +42,21 @@ class WindowFunctionMixin:
         raise UnsupportedFeatureError(self.name, "format_window_function_call")
         return window_def, spec_params
 
+    def validate_window_spec_has_components(self, expr: "WindowSpecification") -> bool:
+        """One check: a window spec carries PARTITION BY, ORDER BY or FRAME.
+
+        Returns True or raises.
+        """
+        has_partition = bool(expr.partition_by)
+        has_order = bool(expr.order_by and expr.order_by.expressions)
+        has_frame = bool(expr.frame)
+        if not (has_partition or has_order or has_frame):
+            raise ValueError(
+                "Window specification must have at least one component: "
+                "PARTITION BY, ORDER BY, or FRAME."
+            )
+        return True
+
     def format_window_specification(self, expr: "WindowSpecification") -> Tuple[str, tuple]:
         """Format a window specification (PARTITION BY / ORDER BY / frame).
 
@@ -58,6 +73,8 @@ class WindowFunctionMixin:
         """
         if not self.supports_window_functions():
             raise UnsupportedFeatureError(self.name, "window functions")
+
+        self.validate_window_spec_has_components(expr)
 
         all_params = []
 
@@ -90,10 +107,6 @@ class WindowFunctionMixin:
             parts.append(frame_sql)
             all_params.extend(frame_params)
 
-        # If no window specification components are provided, raise an error
-        if not parts:
-            raise ValueError("Window specification must have at least one component: PARTITION BY, ORDER BY, or FRAME.")
-
         return " ".join(parts), tuple(all_params)
 
     def format_window_frame_specification(self, expr: "WindowFrameSpecification") -> Tuple[str, tuple]:
@@ -119,6 +132,15 @@ class WindowFunctionMixin:
             parts.append(expr.start_frame)
         return " ".join(parts), ()
 
+    def validate_window_clause_has_definitions(self, expr: "WindowClause") -> bool:
+        """One check: a WINDOW clause carries at least one definition.
+
+        Returns True or raises.
+        """
+        if not expr.definitions:
+            raise ValueError("WindowClause must contain at least one window definition.")
+        return True
+
     def format_window_clause(self, expr: "WindowClause") -> Tuple[str, tuple]:
         """Format a complete WINDOW expr.
 
@@ -135,8 +157,7 @@ class WindowFunctionMixin:
         if not self.supports_window_functions():
             raise UnsupportedFeatureError(self.name, "WINDOW expr")
 
-        if not expr.definitions:
-            raise ValueError("WindowClause must contain at least one window definition.")
+        self.validate_window_clause_has_definitions(expr)
 
         all_params = []
         def_parts = []

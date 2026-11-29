@@ -61,6 +61,10 @@ class ExpressionSupport(Protocol):
     def format_values_expression(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
+    def validate_case_has_branches(self, expr: "bases.BaseExpression") -> bool:
+        """One check: a CASE carries at least one WHEN/THEN pair. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_case_expression(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         ...  # pragma: no cover
     STRING_CONCATENATION: Optional[str]
