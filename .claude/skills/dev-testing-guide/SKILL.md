@@ -62,15 +62,21 @@ Health check:
 ./scripts/dev.ps1 doctor
 ```
 
-## 3. Scope and budget
+## 3. Scope and budget — suggestions, not limits
 
-Prefer a **directed directory** over the whole tree. A single local task stays
-under 180 seconds; a full run is CI's job, not a local one. Import checks and
-`--collect-only` are cheap ways to catch broken references before spending
-time on execution.
+Ask the user how much to run. All of these are valid choices:
 
-Never turn a failing full run into a retry with `-x` or `-k` and call that a
-fix — that is still a full-suite attempt in disguise.
+- the whole tree, or just one feature topic / subdirectory;
+- a time budget — 180 seconds is a useful default for an interactive task, but
+  a dedicated run may have no limit at all;
+- an import check or `--collect-only` first, or straight to execution.
+
+Offer the directed-directory + 180-second option as a **recommendation** for an
+interactive session, not as a rule. A user with a fast machine or a deliberately
+long run may want the full suite uncapped; honour that choice without argument.
+
+Whatever the choice, do not turn a failing full run into a retry with `-x` or
+`-k` and call that a fix — that is still a full-suite attempt in disguise.
 
 ## 4. Ask about parallelism
 
