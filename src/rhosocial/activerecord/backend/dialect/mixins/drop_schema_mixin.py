@@ -34,6 +34,42 @@ class DropSchemaMixin:
             """
             return False
 
+    def validate_drop_schema_supported(self, expr: "DropSchemaStatement") -> bool:
+            """One check: DROP SCHEMA is supported. Returns True or raises."""
+            if not self.supports_drop_schema():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP SCHEMA",
+                    f"{self.name} does not support DROP SCHEMA."
+                )
+            return True
+
+    def validate_drop_schema_if_exists_supported(self, expr: "DropSchemaStatement") -> bool:
+            """One check: DROP SCHEMA IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_schema_if_exists():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP SCHEMA IF EXISTS",
+                    f"{self.name} does not support DROP SCHEMA IF EXISTS."
+                )
+            return True
+
+    def validate_drop_schema_cascade_supported(self, expr: "DropSchemaStatement") -> bool:
+            """One check: DROP SCHEMA CASCADE is supported. Returns True or raises."""
+            if expr.cascade and not self.supports_schema_cascade():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP SCHEMA CASCADE",
+                    f"{self.name} does not support DROP SCHEMA CASCADE."
+                )
+            return True
+
+    def validate_drop_schema_restrict_supported(self, expr: "DropSchemaStatement") -> bool:
+            """One check: DROP SCHEMA RESTRICT is supported. Returns True or raises."""
+            if expr.restrict and not self.supports_schema_restrict():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP SCHEMA RESTRICT",
+                    f"{self.name} does not support DROP SCHEMA RESTRICT."
+                )
+            return True
+
     def format_drop_schema_statement(self, expr: "DropSchemaStatement") -> Tuple[str, tuple]:
             """Format DROP SCHEMA statement per SQL standard.
 
@@ -55,26 +91,10 @@ class DropSchemaMixin:
                     f"DropSchemaStatement.schema must be a Schema, "
                     f"got {type(expr.schema).__name__}"
                 )
-            if not self.supports_drop_schema():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP SCHEMA",
-                    f"{self.name} does not support DROP SCHEMA."
-                )
-            if expr.if_exists and not self.supports_schema_if_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP SCHEMA IF EXISTS",
-                    f"{self.name} does not support DROP SCHEMA IF EXISTS."
-                )
-            if expr.cascade and not self.supports_schema_cascade():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP SCHEMA CASCADE",
-                    f"{self.name} does not support DROP SCHEMA CASCADE."
-                )
-            if expr.restrict and not self.supports_schema_restrict():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP SCHEMA RESTRICT",
-                    f"{self.name} does not support DROP SCHEMA RESTRICT."
-                )
+            self.validate_drop_schema_supported(expr)
+            self.validate_drop_schema_if_exists_supported(expr)
+            self.validate_drop_schema_cascade_supported(expr)
+            self.validate_drop_schema_restrict_supported(expr)
             parts = ["DROP SCHEMA"]
             if expr.if_exists:
                 parts.append("IF EXISTS")

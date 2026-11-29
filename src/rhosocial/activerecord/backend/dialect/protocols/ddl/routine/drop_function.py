@@ -52,6 +52,22 @@ class DropRoutineSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_function_supported(self, expr: "DropFunctionStatement") -> bool:
+        """One check: the dialect has functions to drop. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_function_if_exists_supported(self, expr: "DropFunctionStatement") -> bool:
+        """One check: DROP FUNCTION IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_function_cascade_supported(self, expr: "DropFunctionStatement") -> bool:
+        """One check: DROP FUNCTION CASCADE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_function_restrict_supported(self, expr: "DropFunctionStatement") -> bool:
+        """One check: DROP FUNCTION RESTRICT is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_function_statement(self, expr: "DropFunctionStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropFunctionStatement`.
 

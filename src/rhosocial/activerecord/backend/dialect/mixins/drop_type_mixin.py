@@ -15,6 +15,18 @@ class DropTypeMixin:
             """Whether DROP TYPE IF EXISTS is supported."""
             return False
 
+    def validate_drop_type_supported(self, expr: "DropTypeStatement") -> bool:
+            """One check: DROP TYPE is supported. Returns True or raises."""
+            if not self.supports_type_objects() or not self.supports_drop_type():
+                raise UnsupportedFeatureError(self.name, "DROP TYPE")
+            return True
+
+    def validate_drop_type_if_exists_supported(self, expr: "DropTypeStatement") -> bool:
+            """One check: DROP TYPE IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_drop_type_if_exists():
+                raise UnsupportedFeatureError(self.name, "DROP TYPE IF EXISTS")
+            return True
+
     def format_drop_type_statement(
             self,
             expr: "DropTypeStatement",
@@ -30,10 +42,8 @@ class DropTypeMixin:
                     f"DropTypeStatement.type must be a Type, "
                     f"got {type(expr.type).__name__}"
                 )
-            if not self.supports_type_objects() or not self.supports_drop_type():
-                raise UnsupportedFeatureError(self.name, "DROP TYPE")
-            if expr.if_exists and not self.supports_drop_type_if_exists():
-                raise UnsupportedFeatureError(self.name, "DROP TYPE IF EXISTS")
+            self.validate_drop_type_supported(expr)
+            self.validate_drop_type_if_exists_supported(expr)
             name_sql = expr.type.to_sql()[0]
             parts = ["DROP TYPE"]
             if expr.if_exists:

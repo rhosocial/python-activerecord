@@ -33,6 +33,24 @@ class DropIndexMixin:
             """
             return True
 
+    def validate_drop_index_concurrent_supported(self, expr: "DropIndexStatement") -> bool:
+            """One check: DROP INDEX CONCURRENTLY is supported. Returns True or raises."""
+            if expr.concurrent and not self.supports_concurrent_index():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP INDEX CONCURRENTLY",
+                    f"{self.name} does not support DROP INDEX CONCURRENTLY."
+                )
+            return True
+
+    def validate_drop_index_if_exists_supported(self, expr: "DropIndexStatement") -> bool:
+            """One check: DROP INDEX IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_index_if_exists():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP INDEX IF EXISTS",
+                    f"{self.name} does not support DROP INDEX IF EXISTS."
+                )
+            return True
+
     def format_drop_index_statement(self, expr: "DropIndexStatement") -> Tuple[str, tuple]:
             """Format DROP INDEX statement per SQL standard.
 
@@ -62,21 +80,12 @@ class DropIndexMixin:
                     f"DropIndexStatement.table must be a Table, "
                     f"got {type(expr.table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
+            self.validate_drop_index_concurrent_supported(expr)
+            self.validate_drop_index_if_exists_supported(expr)
             parts = ["DROP INDEX"]
             if expr.concurrent:
-                if not self.supports_concurrent_index():
-                    raise UnsupportedFeatureError(
-                        self.name, "DROP INDEX CONCURRENTLY",
-                        f"{self.name} does not support DROP INDEX CONCURRENTLY."
-                    )
                 parts.append("CONCURRENTLY")
             if expr.if_exists:
-                if not self.supports_index_if_exists():
-                    raise UnsupportedFeatureError(
-                        self.name, "DROP INDEX IF EXISTS",
-                        f"{self.name} does not support DROP INDEX IF EXISTS."
-                    )
                 parts.append("IF EXISTS")
             parts.append(expr.index.to_sql()[0])
             if expr.table and self.supports_drop_index_on_table():

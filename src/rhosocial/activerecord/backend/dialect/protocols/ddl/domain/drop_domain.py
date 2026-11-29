@@ -52,6 +52,10 @@ class DropDomainSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_domain_supported(self, expr: "DropDomainStatement") -> bool:
+        """One check: DROP DOMAIN is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_domain_statement(self, expr: "DropDomainStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropDomainStatement`.
 

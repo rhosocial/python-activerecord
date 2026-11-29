@@ -23,6 +23,12 @@ class DropDomainMixin:
             """Whether DROP DOMAIN RESTRICT is supported."""
             return False
 
+    def validate_drop_domain_supported(self, expr: "DropDomainStatement") -> bool:
+            """One check: DROP DOMAIN is supported. Returns True or raises."""
+            if not self.supports_domains() or not self.supports_drop_domain():
+                raise UnsupportedFeatureError(self.name, "DROP DOMAIN")
+            return True
+
     def format_drop_domain_statement(
             self,
             expr: "DropDomainStatement",
@@ -38,6 +44,5 @@ class DropDomainMixin:
                     f"DropDomainStatement.domain must be a Domain, "
                     f"got {type(expr.domain).__name__}"
                 )
-            if not self.supports_domains() or not self.supports_drop_domain():
-                raise UnsupportedFeatureError(self.name, "DROP DOMAIN")
+            self.validate_drop_domain_supported(expr)
             return f"DROP DOMAIN {expr.domain.to_sql()[0]}", ()

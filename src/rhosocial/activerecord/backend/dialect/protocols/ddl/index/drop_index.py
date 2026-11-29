@@ -45,6 +45,14 @@ class DropIndexSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_index_concurrent_supported(self, expr: "DropIndexStatement") -> bool:
+        """One check: DROP INDEX CONCURRENTLY is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_index_if_exists_supported(self, expr: "DropIndexStatement") -> bool:
+        """One check: DROP INDEX IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_index_statement(self, expr: "DropIndexStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropIndexStatement`.
 

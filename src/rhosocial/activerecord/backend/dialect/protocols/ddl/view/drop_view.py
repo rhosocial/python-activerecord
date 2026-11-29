@@ -52,6 +52,18 @@ class DropViewSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_view_if_exists_supported(self, expr: "DropViewStatement") -> bool:
+        """One check: DROP VIEW IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_view_cascade_supported(self, expr: "DropViewStatement") -> bool:
+        """One check: DROP VIEW CASCADE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_view_restrict_supported(self, expr: "DropViewStatement") -> bool:
+        """One check: DROP VIEW RESTRICT is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_view_statement(self, expr: "DropViewStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropViewStatement`.
 

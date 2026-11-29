@@ -2,6 +2,7 @@
 """Per-statement mixin for DropSequenceSupport. Members/order/signature mirror the protocol."""
 
 from typing import Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Sequence
 
 class DropSequenceMixin:
@@ -18,6 +19,24 @@ class DropSequenceMixin:
             Defaults to False.
             """
             return False
+
+    def validate_drop_sequence_supported(self, expr: "DropSequenceStatement") -> bool:
+            """One check: the dialect has a sequence object to drop. Returns True or raises."""
+            if not self.supports_sequence():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP SEQUENCE",
+                    f"{self.name} has no sequence object to drop."
+                )
+            return True
+
+    def validate_drop_sequence_if_exists_supported(self, expr: "DropSequenceStatement") -> bool:
+            """One check: DROP SEQUENCE IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_sequence_if_exists():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP SEQUENCE IF EXISTS",
+                    f"{self.name} does not support DROP SEQUENCE IF EXISTS."
+                )
+            return True
 
     def format_drop_sequence_statement(self, expr: "DropSequenceStatement") -> Tuple[str, tuple]:
             """Format DROP SEQUENCE statement per SQL standard.
@@ -48,19 +67,10 @@ class DropSequenceMixin:
                     f"DropSequenceStatement.sequence must be a Sequence, "
                     f"got {type(expr.sequence).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-            if not self.supports_sequence():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP SEQUENCE",
-                    f"{self.name} has no sequence object to drop."
-                )
+            self.validate_drop_sequence_supported(expr)
+            self.validate_drop_sequence_if_exists_supported(expr)
             parts = ["DROP SEQUENCE"]
             if expr.if_exists:
-                if not self.supports_sequence_if_exists():
-                    raise UnsupportedFeatureError(
-                        self.name, "DROP SEQUENCE IF EXISTS",
-                        f"{self.name} does not support DROP SEQUENCE IF EXISTS."
-                    )
                 parts.append("IF EXISTS")
             parts.append(expr.sequence.to_sql()[0])
             return " ".join(parts), ()

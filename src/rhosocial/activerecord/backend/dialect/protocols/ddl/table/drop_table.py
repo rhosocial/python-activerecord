@@ -59,6 +59,22 @@ class DropTableSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_table_if_exists_supported(self, expr: "DropTableStatement") -> bool:
+        """One check: DROP TABLE IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_table_cascade_supported(self, expr: "DropTableStatement") -> bool:
+        """One check: DROP TABLE CASCADE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_table_restrict_supported(self, expr: "DropTableStatement") -> bool:
+        """One check: DROP TABLE RESTRICT is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_table_purge_supported(self, expr: "DropTableStatement") -> bool:
+        """One check: DROP TABLE PURGE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_table_statement(self, expr: "DropTableStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropTableStatement`.
 

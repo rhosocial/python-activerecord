@@ -38,6 +38,14 @@ class DropSequenceSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_sequence_supported(self, expr: "DropSequenceStatement") -> bool:
+        """One check: the dialect has a sequence object to drop. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_sequence_if_exists_supported(self, expr: "DropSequenceStatement") -> bool:
+        """One check: DROP SEQUENCE IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_sequence_statement(self, expr: "DropSequenceStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropSequenceStatement`.
 

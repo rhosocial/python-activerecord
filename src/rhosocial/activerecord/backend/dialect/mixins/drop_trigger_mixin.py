@@ -2,6 +2,7 @@
 """Per-statement mixin for DropTriggerSupport. Members/order/signature mirror the protocol."""
 
 from typing import Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Function, Table, Trigger
 
@@ -19,6 +20,22 @@ class DropTriggerMixin:
             Defaults to ``False``.
             """
             return False
+
+    def validate_drop_trigger_supported(self, expr: "DropTriggerStatement") -> bool:
+            """One check: the dialect has triggers to drop. Returns True or raises."""
+            if not self.supports_trigger():
+                raise UnsupportedFeatureError(self.name, "triggers")
+            return True
+
+    def validate_drop_trigger_if_exists_supported(self, expr: "DropTriggerStatement") -> bool:
+            """One check: DROP TRIGGER IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_trigger_if_exists():
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "DROP TRIGGER IF EXISTS",
+                    f"{self.name} does not support DROP TRIGGER IF EXISTS.",
+                )
+            return True
 
     def format_drop_trigger_statement(self, expr: "DropTriggerStatement") -> Tuple[str, tuple]:
             """Format a ``DROP TRIGGER`` statement per SQL:1999.
@@ -47,20 +64,12 @@ class DropTriggerMixin:
                 raise TypeError(
                     f"DropTriggerStatement.table must be a Table, " f"got {type(expr.table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-
-            if not self.supports_trigger():
-                raise UnsupportedFeatureError(self.name, "triggers")
+            self.validate_drop_trigger_supported(expr)
+            self.validate_drop_trigger_if_exists_supported(expr)
 
             parts = ["DROP TRIGGER"]
 
             if expr.if_exists:
-                if not self.supports_trigger_if_exists():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "DROP TRIGGER IF EXISTS",
-                        f"{self.name} does not support DROP TRIGGER IF EXISTS.",
-                    )
                 parts.append("IF EXISTS")
 
             parts.append(expr.trigger.to_sql()[0])

@@ -9,6 +9,7 @@ from ...expression.statements.ddl_alter import AlterTableAction
 from ...expression.objects import Table
 from typing import Any, List, Tuple, TYPE_CHECKING
 from enum import Enum
+from ..exceptions import UnsupportedFeatureError
 
 class DropTableMixin:
     def supports_drop_table(self) -> bool:
@@ -59,6 +60,42 @@ class DropTableMixin:
             """
             return False
 
+    def validate_drop_table_if_exists_supported(self, expr: "DropTableStatement") -> bool:
+            """One check: DROP TABLE IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_if_exists_table():
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "DROP TABLE IF EXISTS",
+                )
+            return True
+
+    def validate_drop_table_cascade_supported(self, expr: "DropTableStatement") -> bool:
+            """One check: DROP TABLE CASCADE is supported. Returns True or raises."""
+            if expr.cascade and not self.supports_drop_table_cascade():
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "DROP TABLE ... CASCADE",
+                )
+            return True
+
+    def validate_drop_table_restrict_supported(self, expr: "DropTableStatement") -> bool:
+            """One check: DROP TABLE RESTRICT is supported. Returns True or raises."""
+            if expr.restrict and not self.supports_drop_table_restrict():
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "DROP TABLE ... RESTRICT",
+                )
+            return True
+
+    def validate_drop_table_purge_supported(self, expr: "DropTableStatement") -> bool:
+            """One check: DROP TABLE PURGE is supported. Returns True or raises."""
+            if expr.purge and not self.supports_purge_on_drop_table():
+                raise UnsupportedFeatureError(
+                    self.name,
+                    "DROP TABLE ... PURGE",
+                )
+            return True
+
     def format_drop_table_statement(self, expr: "DropTableStatement") -> Tuple[str, tuple]:
             """Format DROP TABLE statement (generic implementation).
 
@@ -90,38 +127,21 @@ class DropTableMixin:
                     f"DropTableStatement.table must be a Table, "
                     f"got {type(expr.table).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
+            self.validate_drop_table_if_exists_supported(expr)
+            self.validate_drop_table_cascade_supported(expr)
+            self.validate_drop_table_restrict_supported(expr)
+            self.validate_drop_table_purge_supported(expr)
 
             parts = ["DROP TABLE"]
             if expr.if_exists:
-                if not self.supports_if_exists_table():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "DROP TABLE IF EXISTS",
-                    )
                 parts.append("IF EXISTS")
             table_sql, table_params = expr.table.to_sql()
             parts.append(table_sql)
             if expr.cascade:
-                if not self.supports_drop_table_cascade():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "DROP TABLE ... CASCADE",
-                    )
                 parts.append("CASCADE")
             elif expr.restrict:
-                if not self.supports_drop_table_restrict():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "DROP TABLE ... RESTRICT",
-                    )
                 parts.append("RESTRICT")
             if expr.purge:
-                if not self.supports_purge_on_drop_table():
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "DROP TABLE ... PURGE",
-                    )
                 parts.append("PURGE")
             return " ".join(parts), table_params
 

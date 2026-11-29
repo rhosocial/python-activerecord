@@ -22,6 +22,33 @@ class DropDatabaseMixin:
             """Whether UNDROP DATABASE is supported. Defaults to False."""
             return False
 
+    def validate_drop_database_supported(self, expr: "DropDatabaseStatement") -> bool:
+            """One check: DROP DATABASE is supported. Returns True or raises."""
+            if not self.supports_drop_database():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP DATABASE",
+                    f"{self.name} does not support DROP DATABASE."
+                )
+            return True
+
+    def validate_drop_database_if_exists_supported(self, expr: "DropDatabaseStatement") -> bool:
+            """One check: DROP DATABASE IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_database_if_exists():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP DATABASE IF EXISTS",
+                    f"{self.name} does not support DROP DATABASE IF EXISTS."
+                )
+            return True
+
+    def validate_drop_database_force_supported(self, expr: "DropDatabaseStatement") -> bool:
+            """One check: FORCE for DROP DATABASE is supported. Returns True or raises."""
+            if expr.force and not self.supports_database_force_drop():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP DATABASE FORCE",
+                    f"{self.name} does not support FORCE for DROP DATABASE."
+                )
+            return True
+
     def format_drop_database_statement(
             self, expr: "DropDatabaseStatement"
         ) -> Tuple[str, tuple]:
@@ -39,21 +66,9 @@ class DropDatabaseMixin:
                     f"DropDatabaseStatement.database must be a Database, "
                     f"got {type(expr.database).__name__}"
                 )
-            if not self.supports_drop_database():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP DATABASE",
-                    f"{self.name} does not support DROP DATABASE."
-                )
-            if expr.if_exists and not self.supports_database_if_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP DATABASE IF EXISTS",
-                    f"{self.name} does not support DROP DATABASE IF EXISTS."
-                )
-            if expr.force and not self.supports_database_force_drop():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP DATABASE FORCE",
-                    f"{self.name} does not support FORCE for DROP DATABASE."
-                )
+            self.validate_drop_database_supported(expr)
+            self.validate_drop_database_if_exists_supported(expr)
+            self.validate_drop_database_force_supported(expr)
 
             parts = ["DROP DATABASE"]
             if expr.if_exists:

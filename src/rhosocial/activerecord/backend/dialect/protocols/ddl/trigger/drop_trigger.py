@@ -38,6 +38,14 @@ class DropTriggerSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_trigger_supported(self, expr: "DropTriggerStatement") -> bool:
+        """One check: the dialect has triggers to drop. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_trigger_if_exists_supported(self, expr: "DropTriggerStatement") -> bool:
+        """One check: DROP TRIGGER IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_trigger_statement(self, expr: "DropTriggerStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropTriggerStatement`.
 

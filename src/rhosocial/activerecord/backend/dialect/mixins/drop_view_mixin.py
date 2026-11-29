@@ -22,6 +22,33 @@ class DropViewMixin:
             """Whether DROP VIEW RESTRICT is supported (defaults to False)."""
             return False
 
+    def validate_drop_view_if_exists_supported(self, expr: "DropViewStatement") -> bool:
+            """One check: DROP VIEW IF EXISTS is supported. Returns True or raises."""
+            if expr.if_exists and not self.supports_if_exists_view():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP VIEW IF EXISTS",
+                    f"{self.name} does not support DROP VIEW IF EXISTS."
+                )
+            return True
+
+    def validate_drop_view_cascade_supported(self, expr: "DropViewStatement") -> bool:
+            """One check: DROP VIEW CASCADE is supported. Returns True or raises."""
+            if expr.cascade and not self.supports_cascade_view():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP VIEW CASCADE",
+                    f"{self.name} does not support DROP VIEW CASCADE."
+                )
+            return True
+
+    def validate_drop_view_restrict_supported(self, expr: "DropViewStatement") -> bool:
+            """One check: DROP VIEW RESTRICT is supported. Returns True or raises."""
+            if expr.restrict and not self.supports_restrict_view():
+                raise UnsupportedFeatureError(
+                    self.name, "DROP VIEW RESTRICT",
+                    f"{self.name} does not support DROP VIEW RESTRICT."
+                )
+            return True
+
     def format_drop_view_statement(self, expr: "DropViewStatement") -> Tuple[str, tuple]:
             """Format a DROP VIEW statement.
 
@@ -42,22 +69,9 @@ class DropViewMixin:
                     f"DropViewStatement.view must be a View, "
                     f"got {type(expr.view).__name__}"
                 )
-            from ..exceptions import UnsupportedFeatureError
-            if expr.if_exists and not self.supports_if_exists_view():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP VIEW IF EXISTS",
-                    f"{self.name} does not support DROP VIEW IF EXISTS."
-                )
-            if expr.cascade and not self.supports_cascade_view():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP VIEW CASCADE",
-                    f"{self.name} does not support DROP VIEW CASCADE."
-                )
-            if expr.restrict and not self.supports_restrict_view():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP VIEW RESTRICT",
-                    f"{self.name} does not support DROP VIEW RESTRICT."
-                )
+            self.validate_drop_view_if_exists_supported(expr)
+            self.validate_drop_view_cascade_supported(expr)
+            self.validate_drop_view_restrict_supported(expr)
             if_exists_part = "IF EXISTS " if expr.if_exists else ""
             if expr.cascade:
                 behavior_part = " CASCADE"

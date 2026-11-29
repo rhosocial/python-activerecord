@@ -50,6 +50,18 @@ class DropDatabaseSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_database_supported(self, expr: "DropDatabaseStatement") -> bool:
+        """One check: DROP DATABASE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_database_if_exists_supported(self, expr: "DropDatabaseStatement") -> bool:
+        """One check: DROP DATABASE IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_database_force_supported(self, expr: "DropDatabaseStatement") -> bool:
+        """One check: FORCE for DROP DATABASE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_database_statement(self, expr: "DropDatabaseStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropDatabaseStatement`.
 
