@@ -1,5 +1,6 @@
 # tests/rhosocial/activerecord_test/feature/backend/dummy/expression/test_returning_clause_to_sql.py
-from rhosocial.activerecord.backend.expression import Column, Parameter, RawSQL, FunctionCall
+from rhosocial.activerecord.backend.expression import Column, FunctionCall, Parameter
+from rhosocial.activerecord.backend.expression.functions import current_timestamp
 from rhosocial.activerecord.backend.expression.statements import ReturningClause
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
@@ -37,7 +38,8 @@ class TestReturningClauseToSql:
     def test_returning_clause_with_literal(self, dummy_dialect: DummyDialect):
         """Tests ReturningClause with literal expressions."""
         returning_clause = ReturningClause(
-            dummy_dialect, expressions=[Parameter(dummy_dialect, 42), Parameter(dummy_dialect, "constant")]
+            dummy_dialect,
+            expressions=[Parameter(dummy_dialect, 42), Parameter(dummy_dialect, "constant")],
         )
         sql, params = returning_clause.to_sql()
         assert "RETURNING" in sql
@@ -58,11 +60,11 @@ class TestReturningClauseToSql:
         assert 'COUNT("id")' in sql
         assert params == ()
 
-    def test_returning_clause_with_raw_sql_expressions(self, dummy_dialect: DummyDialect):
-        """Tests ReturningClause with raw SQL expressions."""
+    def test_returning_clause_with_typed_expressions(self, dummy_dialect: DummyDialect):
+        """Tests ReturningClause with typed value expressions."""
         returning_clause = ReturningClause(
             dummy_dialect,
-            expressions=[RawSQL(dummy_dialect, "CURRENT_TIMESTAMP"), Column(dummy_dialect, "id")],
+            expressions=[current_timestamp(dummy_dialect), Column(dummy_dialect, "id")],
         )
         sql, params = returning_clause.to_sql()
         assert "RETURNING" in sql
@@ -98,7 +100,7 @@ class TestReturningClauseToSql:
                 Column(dummy_dialect, "id"),
                 FunctionCall(dummy_dialect, "UPPER", Column(dummy_dialect, "name")),
                 Parameter(dummy_dialect, "status"),
-                RawSQL(dummy_dialect, "1"),
+                Parameter(dummy_dialect, 1, inline=True),
             ],
         )
         sql, params = returning_clause.to_sql()

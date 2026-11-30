@@ -64,6 +64,8 @@ User.query().where((User.c.role == 'admin') | (User.c.role == 'moderator'))
 User.query().where('status = ?', ('active',))
 ```
 
+> ⚠️ **不安全的逃生口，务必谨慎使用。** `.where()` 的字符串形式嵌入的是调用方担保的 SQL 文本，仅为向后兼容而保留。若把取值拼进字符串，就有 **SQL 注入风险**。请优先使用类型化的 `FieldProxy` 表达式（`User.c.status == "active"`），它会自动参数化取值；绝不要用不可信输入拼接条件字符串。
+
 * **注意事项**：
 * **参数类型**：`.where()` 只接受 `SQLPredicate` 表达式或 SQL 字符串，**不支持字典参数**。
 * **优先级问题**：在使用 `&` (AND) 和 `|` (OR) 时，**务必使用括号**包裹每个子条件，因为 Python 中位运算符的优先级较高。

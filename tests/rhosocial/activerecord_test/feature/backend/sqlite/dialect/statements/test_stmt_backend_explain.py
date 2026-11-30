@@ -14,15 +14,20 @@ These tests verify:
 
 import pytest
 
-from rhosocial.activerecord.backend.expression import RawSQL
 from rhosocial.activerecord.backend.explain import (
-    BaseExplainResult,
-    SyncExplainBackendProtocol,
-    AsyncExplainBackendProtocol,
-    SyncExplainBackendMixin,
     AsyncExplainBackendMixin,
+    AsyncExplainBackendProtocol,
+    BaseExplainResult,
+    SyncExplainBackendMixin,
+    SyncExplainBackendProtocol,
 )
-from rhosocial.activerecord.backend.expression import AllColumnsWildcard
+from rhosocial.activerecord.backend.expression import (
+    AllColumnsWildcard,
+    Column,
+    ComparisonPredicate,
+    Parameter,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.statements import (
     ExplainOptions,
@@ -30,17 +35,15 @@ from rhosocial.activerecord.backend.expression.statements import (
     QueryStatement,
 )
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.impl.sqlite.explain import (
-    SQLiteExplainRow,
+    SQLiteExplainQueryPlanResult,
     SQLiteExplainQueryPlanRow,
     SQLiteExplainResult,
-    SQLiteExplainQueryPlanResult,
+    SQLiteExplainRow,
 )
-from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
-from rhosocial.activerecord.backend.expression.objects import Table
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -186,7 +189,9 @@ class TestExplainQueryPlan:
 
     def test_detail_contains_scan_or_search(self, sync_backend, query_expr, qp_options):
         result = sync_backend.explain(query_expr, qp_options)
-        assert any(kw in row.detail.upper() for row in result.rows for kw in ("SCAN", "SEARCH", "USE"))
+        assert any(
+            kw in row.detail.upper() for row in result.rows for kw in ("SCAN", "SEARCH", "USE")
+        )
 
     def test_sql_field_starts_with_explain_query_plan(self, sync_backend, query_expr, qp_options):
         result = sync_backend.explain(query_expr, qp_options)
@@ -281,17 +286,31 @@ class TestExplainBytecodeIndexAnalysis:
 
     @pytest.fixture()
     def full_scan_result(self, indexed_backend, dialect):
-        expr = RawSQL(dialect, "SELECT * FROM orders")
+        expr = QueryStatement(dialect, select=[AllColumnsWildcard(dialect)], from_="orders")
         return indexed_backend.explain(expr)
 
     @pytest.fixture()
     def index_lookup_result(self, indexed_backend, dialect):
-        expr = RawSQL(dialect, "SELECT * FROM orders WHERE status = 'pending'")
+        expr = QueryStatement(
+            dialect,
+            select=[AllColumnsWildcard(dialect)],
+            from_="orders",
+            where=ComparisonPredicate(
+                dialect, "=", Column(dialect, "status"), Parameter(dialect, "pending", inline=True)
+            ),
+        )
         return indexed_backend.explain(expr)
 
     @pytest.fixture()
     def covering_index_result(self, indexed_backend, dialect):
-        expr = RawSQL(dialect, "SELECT sku FROM order_items WHERE order_id = 1")
+        expr = QueryStatement(
+            dialect,
+            select=[Column(dialect, "sku")],
+            from_="order_items",
+            where=ComparisonPredicate(
+                dialect, "=", Column(dialect, "order_id"), Parameter(dialect, 1, inline=True)
+            ),
+        )
         return indexed_backend.explain(expr)
 
     # --- full scan ---
@@ -377,17 +396,31 @@ class TestExplainQueryPlanIndexAnalysis:
 
     @pytest.fixture()
     def full_scan_result(self, indexed_backend, dialect, qp_opts):
-        expr = RawSQL(dialect, "SELECT * FROM orders")
+        expr = QueryStatement(dialect, select=[AllColumnsWildcard(dialect)], from_="orders")
         return indexed_backend.explain(expr, qp_opts)
 
     @pytest.fixture()
     def index_lookup_result(self, indexed_backend, dialect, qp_opts):
-        expr = RawSQL(dialect, "SELECT * FROM orders WHERE status = 'pending'")
+        expr = QueryStatement(
+            dialect,
+            select=[AllColumnsWildcard(dialect)],
+            from_="orders",
+            where=ComparisonPredicate(
+                dialect, "=", Column(dialect, "status"), Parameter(dialect, "pending", inline=True)
+            ),
+        )
         return indexed_backend.explain(expr, qp_opts)
 
     @pytest.fixture()
     def covering_index_result(self, indexed_backend, dialect, qp_opts):
-        expr = RawSQL(dialect, "SELECT sku FROM order_items WHERE order_id = 1")
+        expr = QueryStatement(
+            dialect,
+            select=[Column(dialect, "sku")],
+            from_="order_items",
+            where=ComparisonPredicate(
+                dialect, "=", Column(dialect, "order_id"), Parameter(dialect, 1, inline=True)
+            ),
+        )
         return indexed_backend.explain(expr, qp_opts)
 
     # --- full scan ---

@@ -37,6 +37,7 @@ python-activerecord/
 ├── .claude/
 │   ├── skills/                  # Claude Code: 12 specialized skill files
 │   │   ├── user-activerecord-pattern/SKILL.md
+│   │   ├── user-avoid-raw-sql/SKILL.md
 │   │   ├── user-backend-development/SKILL.md
 │   │   ├── user-enterprise-features/SKILL.md
 │   │   ├── user-getting-started/SKILL.md
@@ -128,6 +129,7 @@ Reference skills explicitly for project-specific knowledge:
 @user-getting-started       # Quick start guidance
 @user-modeling-guide        # Model definition patterns
 @user-query-advanced        # Complex query building
+@user-avoid-raw-sql         # Typed queries; avoid raw SQL and string conditions
 @dev-sync-async-parity      # API consistency rules
 @dev-expression-dialect     # Expression system internals
 ```

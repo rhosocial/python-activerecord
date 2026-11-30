@@ -10,34 +10,16 @@ Covers:
   introspection to_sql() and ``date_diff`` must raise.
 """
 
-
-from rhosocial.activerecord.backend.expression.functions import cast
 import pytest
 
-from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
+    AllColumnsWildcard,
     Column,
     Parameter,
-    RawSQL,
     QualifiedIdentifier,
-    AllColumnsWildcard,
 )
-from rhosocial.activerecord.backend.expression.types import (
-    ArrayType,
-    CharType,
-    CustomType,
-    DateTimeType,
-    DecimalType,
-    FloatType,
-    IntegerType,
-    IntervalType,
-    TimeType,
-    TimeTzType,
-    TimestampType,
-    TimestampTzType,
-    VarCharType,
-)
+from rhosocial.activerecord.backend.expression.functions import cast, now
+from rhosocial.activerecord.backend.expression.functions.string import trim
 from rhosocial.activerecord.backend.expression.introspection.introspection import (
     ColumnInfoQueryStatement,
     DatabaseInfoQueryStatement,
@@ -50,13 +32,29 @@ from rhosocial.activerecord.backend.expression.introspection.introspection impor
     ViewInfoQueryStatement,
     ViewListQueryStatement,
 )
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.operators.operators import ArithmeticOperation
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.statements import (
     OnConflictClause,
     PartitionByHashClause,
     PartitionClause,
 )
-from rhosocial.activerecord.backend.expression.functions.string import trim
+from rhosocial.activerecord.backend.expression.types import (
+    ArrayType,
+    CharType,
+    CustomType,
+    DateTimeType,
+    DecimalType,
+    FloatType,
+    IntegerType,
+    IntervalType,
+    TimestampType,
+    TimestampTzType,
+    TimeType,
+    TimeTzType,
+    VarCharType,
+)
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
@@ -94,7 +92,9 @@ class TestCoreExpressionBranches:
         assert params == ()
 
     def test_wildcard_expression_qualified(self, dialect):
-        expr = AllColumnsWildcard(dialect, relation=NamedRelationRef(dialect, Table(dialect, "users")))
+        expr = AllColumnsWildcard(
+            dialect, relation=NamedRelationRef(dialect, Table(dialect, "users"))
+        )
         sql, params = expr.to_sql()
         assert "*" in sql
         assert params == ()
@@ -107,8 +107,8 @@ class TestCoreExpressionBranches:
         assert "CAST" in sql or "DECIMAL" in sql
         assert "total" in sql
 
-    def test_raw_sql_expression(self, dialect):
-        expr = RawSQL(dialect, "NOW()")
+    def test_now_function_expression(self, dialect):
+        expr = now(dialect)
         sql, params = expr.to_sql()
         assert sql == "NOW()"
         assert params == ()
@@ -239,8 +239,9 @@ class TestPartitionClauseValidation:
         clause = PartitionClause(MinimalDialect(), "HASH", [Column(dialect, "id")])
         with pytest.raises(Exception) as exc_info:
             clause.to_sql()
-        assert ("ProtocolNotImplementedError" in type(exc_info.value).__name__
-                or "PartitionSupport" in str(exc_info.value))
+        assert "ProtocolNotImplementedError" in type(
+            exc_info.value
+        ).__name__ or "PartitionSupport" in str(exc_info.value)
 
 
 class TestOnConflictValidation:
@@ -254,7 +255,7 @@ class TestOnConflictValidation:
 
         source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         with pytest.raises(TypeError):
-            InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict="bad")
+            InsertStatement(dialect, into=Table(dialect, "users"), source=source, on_conflict="bad")
 
     def test_non_onconflict_clause_item(self, dialect):
         from rhosocial.activerecord.backend.expression.statements import (
@@ -264,7 +265,9 @@ class TestOnConflictValidation:
 
         source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         with pytest.raises(TypeError):
-            InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=["bad", "worse"])
+            InsertStatement(
+                dialect, into=Table(dialect, "users"), source=source, on_conflict=["bad", "worse"]
+            )
 
     def test_valid_on_conflict(self, dialect):
         from rhosocial.activerecord.backend.expression.statements import (
@@ -274,7 +277,9 @@ class TestOnConflictValidation:
 
         source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         conflict = OnConflictClause(dialect, ["id"], do_nothing=True)
-        expr = InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=[conflict])
+        expr = InsertStatement(
+            dialect, into=Table(dialect, "users"), source=source, on_conflict=[conflict]
+        )
         assert expr is not None
         assert expr.on_conflict == [conflict]
 
@@ -286,7 +291,9 @@ class TestOnConflictValidation:
 
         source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         conflict = OnConflictClause(dialect, ["id"], do_nothing=True)
-        expr = InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=[conflict])
+        expr = InsertStatement(
+            dialect, into=Table(dialect, "users"), source=source, on_conflict=[conflict]
+        )
         expr.validate()
 
     def test_validate_on_conflict_bad_item(self, dialect):
@@ -297,7 +304,9 @@ class TestOnConflictValidation:
 
         source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         conflict = OnConflictClause(dialect, ["id"], do_nothing=True)
-        expr = InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=[conflict])
+        expr = InsertStatement(
+            dialect, into=Table(dialect, "users"), source=source, on_conflict=[conflict]
+        )
         expr.on_conflict = [conflict, "bad"]
         with pytest.raises(TypeError):
             expr.validate()
@@ -377,7 +386,9 @@ class TestCrossTypeDataTypes:
         assert FloatType(None, 24) != IntegerType()
 
     def test_array_and_custom_inequality(self):
-        assert ArrayType(None, element_type=IntegerType()) != ArrayType(None, element_type=CharType(None, 10))
+        assert ArrayType(None, element_type=IntegerType()) != ArrayType(
+            None, element_type=CharType(None, 10)
+        )
         assert ArrayType(None, element_type=IntegerType()) != CharType(None, 10)
         assert ArrayType(None, element_type=IntegerType()) != CharType(None, 10)
         assert CustomType(None, raw="geometry") != IntegerType()

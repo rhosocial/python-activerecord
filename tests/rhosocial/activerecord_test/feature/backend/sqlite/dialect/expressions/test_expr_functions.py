@@ -1,6 +1,15 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/dialect/expressions/test_expr_functions.py
 import pytest
-from rhosocial.activerecord.backend.expression import FunctionCall, Column, Parameter, count, sum_, avg, RawSQL
+
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    FunctionCall,
+    Parameter,
+    avg,
+    count,
+    sum_,
+)
+from rhosocial.activerecord.backend.expression.functions import current_timestamp
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 
@@ -18,14 +27,32 @@ class TestFunctionExpressions:
         "func_name, args_data, is_distinct, expected_sql, expected_params",
         [
             ("LENGTH", ["some_text"], False, "LENGTH(?)", ("some_text",)),
-            ("CONCAT", [("Column", "first"), " ", ("Column", "last")], False, 'CONCAT("first", ?, "last")', (" ",)),
-            ("COALESCE", [("Column", "col1"), "default"], False, 'COALESCE("col1", ?)', ("default",)),
+            (
+                "CONCAT",
+                [("Column", "first"), " ", ("Column", "last")],
+                False,
+                'CONCAT("first", ?, "last")',
+                (" ",),
+            ),
+            (
+                "COALESCE",
+                [("Column", "col1"), "default"],
+                False,
+                'COALESCE("col1", ?)',
+                ("default",),
+            ),
             ("MAX", [("Column", "price")], False, 'MAX("price")', ()),
             ("COUNT", ["*"], True, "COUNT(DISTINCT ?)", ("*",)),
         ],
     )
     def test_function_with_args(
-        self, sqlite_dialect_3_8_0: SQLiteDialect, func_name, args_data, is_distinct, expected_sql, expected_params
+        self,
+        sqlite_dialect_3_8_0: SQLiteDialect,
+        func_name,
+        args_data,
+        is_distinct,
+        expected_sql,
+        expected_params,
     ):
         """Tests function calls with various arguments and distinct flag."""
         dialect_args = []
@@ -35,14 +62,18 @@ class TestFunctionExpressions:
             else:
                 dialect_args.append(Parameter(sqlite_dialect_3_8_0, arg))
 
-        func_call = FunctionCall(sqlite_dialect_3_8_0, func_name, *dialect_args, is_distinct=is_distinct)
+        func_call = FunctionCall(
+            sqlite_dialect_3_8_0, func_name, *dialect_args, is_distinct=is_distinct
+        )
         sql, params = func_call.to_sql()
         assert sql == expected_sql
         assert params == expected_params
 
     def test_function_with_alias(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Tests a function call with alias."""
-        func_call = FunctionCall(sqlite_dialect_3_8_0, "COUNT", Column(sqlite_dialect_3_8_0, "id"), alias="total")
+        func_call = FunctionCall(
+            sqlite_dialect_3_8_0, "COUNT", Column(sqlite_dialect_3_8_0, "id"), alias="total"
+        )
         sql, params = func_call.to_sql()
         assert sql == 'COUNT("id") AS "total"'
         assert params == ()
@@ -114,10 +145,10 @@ class TestFunctionExpressions:
         assert sql == 'COUNT(DISTINCT "user_id")'
         assert params == ()
 
-    def test_function_with_raw_sql_arg(self, sqlite_dialect_3_8_0: SQLiteDialect):
-        """Tests a function call with RawSQL as argument."""
-        raw_sql = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
-        func_call = FunctionCall(sqlite_dialect_3_8_0, "DATE", raw_sql)
+    def test_function_with_typed_timestamp_arg(self, sqlite_dialect_3_8_0: SQLiteDialect):
+        """Tests a function call with a typed value function as argument."""
+        timestamp = current_timestamp(sqlite_dialect_3_8_0)
+        func_call = FunctionCall(sqlite_dialect_3_8_0, "DATE", timestamp)
         sql, params = func_call.to_sql()
         assert sql == "DATE(CURRENT_TIMESTAMP)"
         assert params == ()

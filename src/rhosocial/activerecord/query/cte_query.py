@@ -1,21 +1,27 @@
 # src/rhosocial/activerecord/query/cte_query.py
 """CTEQuery implementation."""
 
-from typing import List, Union, Optional, Dict, Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 
+from ..backend.base import AsyncStorageBackend, StorageBackend
+from ..backend.dialect.exceptions import UnsupportedFeatureError
+from ..backend.expression import AllColumnsWildcard, bases, statements
+from ..backend.expression.objects import Table
+from ..backend.expression.sources import CTEClause, NamedRelationRef, WithStatement
+from ..interface import (
+    IAsyncCTEQuery,
+    IAsyncQuery,
+    IAsyncSetOperationQuery,
+    ICTEQuery,
+    IQuery,
+    ISetOperationQuery,
+)
 from .aggregate import AggregateQueryMixin, AsyncAggregateQueryMixin
 from .base import BaseQueryMixin
 from .join import JoinQueryMixin
 from .range import RangeQueryMixin
 from .set_operation import SetOperationQuery
 from .utils import convert_qmark_placeholder
-from ..backend.base import StorageBackend, AsyncStorageBackend
-from ..backend.dialect.exceptions import UnsupportedFeatureError
-from ..backend.expression import statements, AllColumnsWildcard, bases
-from ..backend.expression.objects import Table
-from ..backend.expression.sources import NamedRelationRef
-from ..backend.expression.sources import CTEClause, WithStatement
-from ..interface import ICTEQuery, IAsyncCTEQuery, ISetOperationQuery, IAsyncSetOperationQuery, IQuery, IAsyncQuery
 
 if TYPE_CHECKING:  # pragma: no cover
     from .set_operation import AsyncSetOperationQuery
@@ -65,7 +71,9 @@ class CTEQuery(
         """
         # Check that the backend is NOT an async backend (sync version should not use async backend)
         if isinstance(backend, AsyncStorageBackend):
-            raise TypeError(f"CTEQuery requires a synchronous StorageBackend, got {type(backend).__name__}")
+            raise TypeError(
+                f"CTEQuery requires a synchronous StorageBackend, got {type(backend).__name__}"
+            )
 
         # Check that the backend's dialect supports CTEs
         dialect = backend.dialect
@@ -147,21 +155,16 @@ class CTEQuery(
         # Get dialect from backend
         dialect = self.backend().dialect
 
-        # Convert the query to an appropriate expression
+        # CTEClause adds the surrounding parentheses itself, so a structured
+        # query is passed as-is; wrapping it in Subquery would double them.
         if isinstance(query, str):
-            # If query is a string, we'll need to handle it differently
-            # For now, we'll create a RawSQL
-            from ..backend.expression.operators import RawSQL
-
-            query_expr = RawSQL(dialect, convert_qmark_placeholder(dialect, query))
+            query_expr = convert_qmark_placeholder(dialect, query)
         elif bases.QueryWithParams.holds(query):
-            # If query is a SQLQueryAndParams (str, tuple), create a RawSQL with parameters
-            from ..backend.expression.operators import RawSQL
-
             sql_string, params = query
-            # If params is None, use an empty tuple
-            params = params if params is not None else ()
-            query_expr = RawSQL(dialect, convert_qmark_placeholder(dialect, sql_string), params)
+            query_expr = (
+                convert_qmark_placeholder(dialect, sql_string),
+                tuple(params) if params is not None else (),
+            )
         elif isinstance(query, IAsyncQuery):
             # Reject async queries to prevent sync/async mixing.
             # Although to_sql() is itself a sync/async-agnostic pure computation
@@ -173,18 +176,12 @@ class CTEQuery(
                 "Use AsyncCTEQuery for async queries."
             )
         elif isinstance(query, IQuery):
-            # Accept sync IQuery. to_sql() is a sync, sync/async-agnostic pure
-            # computation that returns SQL and params, so it is safe to inline.
-            from ..backend.expression.operators import RawSQL
-
-            sql, params = query.to_sql()
-            query_expr = RawSQL(dialect, sql, params)
+            # ActiveQuery exposes a typed expression; fall back to (sql, params)
+            # for IQuery implementations that do not.
+            to_expr = getattr(query, "to_query_expression", None)
+            query_expr = to_expr() if callable(to_expr) else tuple(query.to_sql())
         elif isinstance(query, statements.QueryStatement):
-            # If query is a QueryStatement, convert it to a RawSQL to avoid extra parentheses
-            from ..backend.expression.operators import RawSQL
-
-            sql, params = query.to_sql()
-            query_expr = RawSQL(dialect, sql, params)
+            query_expr = query
         else:
             # For other types, raise an error as they are not supported
             raise TypeError(
@@ -196,7 +193,10 @@ class CTEQuery(
         # translated to the expression layer's two parameters; the AR-layer
         # exposure of the split is decided later.
         cte_expr = CTEClause(
-            dialect, name=name, query=query_expr, columns=columns,
+            dialect,
+            name=name,
+            query=query_expr,
+            columns=columns,
             materialized=materialized is True,
             not_materialized=materialized is False,
         )
@@ -230,6 +230,39 @@ class CTEQuery(
         self._recursive = enabled
         return self
 
+    def _build_with_statement(self) -> WithStatement:
+        """Build the complete WITH statement, shared by to_sql() and explain()."""
+        dialect = self.backend().dialect
+
+        if self._main_cte_name:
+            main_cte_name = self._main_cte_name
+        else:
+            if not self._ctes:
+                raise ValueError("CTEQuery must have at least one CTE defined")
+            main_cte_name = self._ctes[-1].name
+
+        cte_names = [cte.name for cte in self._ctes]
+        if main_cte_name not in cte_names:
+            raise ValueError(f"CTE '{main_cte_name}' not found in defined CTEs: {cte_names}")
+
+        main_query_expr = statements.QueryStatement(
+            dialect,
+            select=self.select_columns,
+            from_=NamedRelationRef(dialect, Table(dialect, main_cte_name)),
+            where=self.where_clause,
+            group_by_having=self.group_by_having_clause,
+            order_by=self.order_by_clause,
+            limit_offset=self.limit_offset_clause,
+        )
+
+        return WithStatement(
+            dialect, ctes=self._ctes, query=main_query_expr, recursive=self._recursive
+        )
+
+    def to_query_expression(self) -> WithStatement:
+        """Return the typed WITH statement, for use as a subquery operand."""
+        return self._build_with_statement()
+
     def to_sql(self) -> "bases.SQLQueryAndParams":
         """Generate SQL for this CTE query using WithStatement.
 
@@ -241,43 +274,7 @@ class CTEQuery(
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
-        # Get dialect from backend
-        dialect = self.backend().dialect
-
-        # Determine which CTE to use as the main query source
-        if self._main_cte_name:
-            # Use the explicitly specified CTE name
-            main_cte_name = self._main_cte_name
-        else:
-            # Use the last CTE as default
-            if not self._ctes:
-                raise ValueError("CTEQuery must have at least one CTE defined")
-            main_cte_name = self._ctes[-1].name
-
-        # Verify that the specified CTE exists
-        cte_names = [cte.name for cte in self._ctes]
-        if main_cte_name not in cte_names:
-            raise ValueError(f"CTE '{main_cte_name}' not found in defined CTEs: {cte_names}")
-
-        # Build the main query using collected conditions from mixins
-        main_query_expr = statements.QueryStatement(
-            dialect,
-            select=self.select_columns,
-            from_=NamedRelationRef(
-                dialect,
-                Table(dialect, main_cte_name),  # Reference the specified CTE
-            ),
-            where=self.where_clause,
-            group_by_having=self.group_by_having_clause,
-            order_by=self.order_by_clause,
-            limit_offset=self.limit_offset_clause,
-        )
-
-        # Create WithStatement with the CTEs and main query
-        with_query_expr = WithStatement(
-            dialect, ctes=self._ctes, query=main_query_expr, recursive=self._recursive
-        )
-        return with_query_expr.to_sql()
+        return self._build_with_statement().to_sql()
 
     def aggregate(self) -> List[Dict[str, Any]]:
         """
@@ -287,9 +284,7 @@ class CTEQuery(
         """
         if self._explain_enabled:
             dialect = self.backend().dialect
-            from ..backend.expression.operators import RawSQL
-
-            query_expr = RawSQL(dialect, *self.to_sql())
+            query_expr = self._build_with_statement()
 
             explain_options = statements.ExplainOptions(**self._explain_options)
             explain_expr = statements.ExplainStatement(dialect, query_expr, explain_options)
@@ -390,7 +385,9 @@ class AsyncCTEQuery(
         """
         # Check that the backend IS an async backend (async version should use async backend)
         if not isinstance(backend, AsyncStorageBackend):
-            raise TypeError(f"AsyncCTEQuery requires an AsyncStorageBackend, got {type(backend).__name__}")
+            raise TypeError(
+                f"AsyncCTEQuery requires an AsyncStorageBackend, got {type(backend).__name__}"
+            )
 
         # Check that the backend's dialect supports CTEs
         dialect = backend.dialect
@@ -472,30 +469,22 @@ class AsyncCTEQuery(
         # Get dialect from backend
         dialect = self.backend().dialect
 
-        # Convert the query to an appropriate expression
+        # CTEClause adds the surrounding parentheses itself, so a structured
+        # query is passed as-is; wrapping it in Subquery would double them.
         if isinstance(query, str):
-            # If query is a string, we'll need to handle it differently
-            # For now, we'll create a RawSQL
-            from ..backend.expression.operators import RawSQL
-
-            query_expr = RawSQL(dialect, convert_qmark_placeholder(dialect, query))
+            query_expr = convert_qmark_placeholder(dialect, query)
         elif bases.QueryWithParams.holds(query):
-            # If query is a SQLQueryAndParams (str, tuple), create a RawSQL with parameters
-            from ..backend.expression.operators import RawSQL
-
             sql_string, params = query
-            # If params is None, use an empty tuple
-            params = params if params is not None else ()
-            query_expr = RawSQL(dialect, convert_qmark_placeholder(dialect, sql_string), params)
+            query_expr = (
+                convert_qmark_placeholder(dialect, sql_string),
+                tuple(params) if params is not None else (),
+            )
         elif isinstance(query, IAsyncQuery):
             # Accept async IAsyncQuery (including AsyncActiveQuery and
-            # AsyncSetOperationQuery). to_sql() is a sync, sync/async-agnostic
-            # pure computation that returns SQL and params, so it is safe to
-            # inline here regardless of the query's async execution surface.
-            from ..backend.expression.operators import RawSQL
-
-            sql, params = query.to_sql()
-            query_expr = RawSQL(dialect, sql, params)
+            # AsyncSetOperationQuery). Prefer its typed expression when it has
+            # one; otherwise the (sql, params) pair is a valid CTE body.
+            to_expr = getattr(query, "to_query_expression", None)
+            query_expr = to_expr() if callable(to_expr) else tuple(query.to_sql())
         elif isinstance(query, IQuery):
             # Reject sync queries to prevent sync/async mixing. The async query
             # types are dispatched above via IAsyncQuery; anything reaching here
@@ -505,11 +494,7 @@ class AsyncCTEQuery(
                 "Use CTEQuery for sync queries."
             )
         elif isinstance(query, statements.QueryStatement):
-            # If query is a QueryStatement, convert it to a RawSQL to avoid extra parentheses
-            from ..backend.expression.operators import RawSQL
-
-            sql, params = query.to_sql()
-            query_expr = RawSQL(dialect, sql, params)
+            query_expr = query
         else:
             # For other types, raise an error as they are not supported
             raise TypeError(
@@ -521,7 +506,10 @@ class AsyncCTEQuery(
         # translated to the expression layer's two parameters; the AR-layer
         # exposure of the split is decided later.
         cte_expr = CTEClause(
-            dialect, name=name, query=query_expr, columns=columns,
+            dialect,
+            name=name,
+            query=query_expr,
+            columns=columns,
             materialized=materialized is True,
             not_materialized=materialized is False,
         )
@@ -555,6 +543,39 @@ class AsyncCTEQuery(
         self._recursive = enabled
         return self
 
+    def _build_with_statement(self) -> WithStatement:
+        """Build the complete WITH statement, shared by to_sql() and explain()."""
+        dialect = self.backend().dialect
+
+        if self._main_cte_name:
+            main_cte_name = self._main_cte_name
+        else:
+            if not self._ctes:
+                raise ValueError("CTEQuery must have at least one CTE defined")
+            main_cte_name = self._ctes[-1].name
+
+        cte_names = [cte.name for cte in self._ctes]
+        if main_cte_name not in cte_names:
+            raise ValueError(f"CTE '{main_cte_name}' not found in defined CTEs: {cte_names}")
+
+        main_query_expr = statements.QueryStatement(
+            dialect,
+            select=self.select_columns,
+            from_=NamedRelationRef(dialect, Table(dialect, main_cte_name)),
+            where=self.where_clause,
+            group_by_having=self.group_by_having_clause,
+            order_by=self.order_by_clause,
+            limit_offset=self.limit_offset_clause,
+        )
+
+        return WithStatement(
+            dialect, ctes=self._ctes, query=main_query_expr, recursive=self._recursive
+        )
+
+    def to_query_expression(self) -> WithStatement:
+        """Return the typed WITH statement, for use as a subquery operand."""
+        return self._build_with_statement()
+
     def to_sql(self) -> "bases.SQLQueryAndParams":
         """Generate SQL for this CTE query using WithStatement.
 
@@ -566,43 +587,7 @@ class AsyncCTEQuery(
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
-        # Get dialect from backend
-        dialect = self.backend().dialect
-
-        # Determine which CTE to use as the main query source
-        if self._main_cte_name:
-            # Use the explicitly specified CTE name
-            main_cte_name = self._main_cte_name
-        else:
-            # Use the last CTE as default
-            if not self._ctes:
-                raise ValueError("CTEQuery must have at least one CTE defined")
-            main_cte_name = self._ctes[-1].name
-
-        # Verify that the specified CTE exists
-        cte_names = [cte.name for cte in self._ctes]
-        if main_cte_name not in cte_names:
-            raise ValueError(f"CTE '{main_cte_name}' not found in defined CTEs: {cte_names}")
-
-        # Build the main query using collected conditions from mixins
-        main_query_expr = statements.QueryStatement(
-            dialect,
-            select=self.select_columns,
-            from_=NamedRelationRef(
-                dialect,
-                Table(dialect, main_cte_name),  # Reference the specified CTE
-            ),
-            where=self.where_clause,
-            group_by_having=self.group_by_having_clause,
-            order_by=self.order_by_clause,
-            limit_offset=self.limit_offset_clause,
-        )
-
-        # Create WithStatement with the CTEs and main query
-        with_query_expr = WithStatement(
-            dialect, ctes=self._ctes, query=main_query_expr, recursive=self._recursive
-        )
-        return with_query_expr.to_sql()
+        return self._build_with_statement().to_sql()
 
     async def aggregate(self) -> List[Dict[str, Any]]:
         """
@@ -612,9 +597,7 @@ class AsyncCTEQuery(
         """
         if self._explain_enabled:
             dialect = self.backend().dialect
-            from ..backend.expression.operators import RawSQL
-
-            query_expr = RawSQL(dialect, *self.to_sql())
+            query_expr = self._build_with_statement()
 
             explain_options = statements.ExplainOptions(**self._explain_options)
             explain_expr = statements.ExplainStatement(dialect, query_expr, explain_options)

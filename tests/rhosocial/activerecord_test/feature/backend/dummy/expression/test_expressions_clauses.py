@@ -3,22 +3,21 @@ import pytest
 
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Parameter,
-    RawSQL,
-    Subquery,
     ComparisonPredicate,
-    JoinClause,
     CTEClause,
     GroupingClause,
-    ValuesExpression,
-    MergeStatement,
+    JoinClause,
     MergeAction,
-    OrderedSetAggregation,
     MergeActionType,
+    MergeStatement,
+    OrderedSetAggregation,
+    Parameter,
+    Subquery,
+    ValuesExpression,
 )
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-from rhosocial.activerecord.backend.expression.objects import Table
 
 
 class TestClauseExpressions:
@@ -55,7 +54,15 @@ class TestClauseExpressions:
                 '"customers" FULL JOIN "addresses" USING ("customer_id")',
                 (),
             ),
-            (("tbl1", None), ("tbl2", None), "CROSS JOIN", None, None, '"tbl1" CROSS JOIN "tbl2"', ()),
+            (
+                ("tbl1", None),
+                ("tbl2", None),
+                "CROSS JOIN",
+                None,
+                None,
+                '"tbl1" CROSS JOIN "tbl2"',
+                (),
+            ),
         ],
     )
     def test_join_expression(
@@ -70,8 +77,12 @@ class TestClauseExpressions:
         expected_params,
     ):
         """Tests various types of JOIN expressions."""
-        left_table = NamedRelationRef(dummy_dialect, Table(dummy_dialect, left_data[0]), alias=left_data[1])
-        right_table = NamedRelationRef(dummy_dialect, Table(dummy_dialect, right_data[0]), alias=right_data[1])
+        left_table = NamedRelationRef(
+            dummy_dialect, Table(dummy_dialect, left_data[0]), alias=left_data[1]
+        )
+        right_table = NamedRelationRef(
+            dummy_dialect, Table(dummy_dialect, right_data[0]), alias=right_data[1]
+        )
 
         condition = None
         if condition_data:
@@ -84,7 +95,12 @@ class TestClauseExpressions:
             )
 
         join_expr = JoinClause(
-            dummy_dialect, left_table, right_table, join_type=join_type, condition=condition, using=using
+            dummy_dialect,
+            left_table,
+            right_table,
+            join_type=join_type,
+            condition=condition,
+            using=using,
         )
         sql, params = join_expr.to_sql()
         assert sql == expected_sql
@@ -102,25 +118,38 @@ class TestClauseExpressions:
         )
 
         with pytest.raises(
-            ValueError, match="Cannot specify both 'condition' \\(ON\\) and 'using' \\(USING\\) clauses in a JOIN"
+            ValueError,
+            match="Cannot specify both 'condition' \\(ON\\) and 'using' \\(USING\\) clauses in a JOIN",
         ):
             JoinClause(
-                dummy_dialect, left_table, right_table, join_type="INNER", condition=condition, using=["user_id"]
+                dummy_dialect,
+                left_table,
+                right_table,
+                join_type="INNER",
+                condition=condition,
+                using=["user_id"],
             )
 
     # --- CTEClause ---
     def test_basic_cte_expression(self, dummy_dialect: DummyDialect):
         """Tests a basic Common Table Expression (CTE)."""
-        cte_query = Subquery(dummy_dialect, "SELECT id, name FROM employees WHERE salary > ?", (50000,))
-        cte_expr = CTEClause(dummy_dialect, name="high_earners", query=cte_query, columns=["id", "name"])
+        cte_query = Subquery(
+            dummy_dialect, "SELECT id, name FROM employees WHERE salary > ?", (50000,)
+        )
+        cte_expr = CTEClause(
+            dummy_dialect, name="high_earners", query=cte_query, columns=["id", "name"]
+        )
         sql, params = cte_expr.to_sql()
-        assert sql == '"high_earners" ("id", "name") AS ((SELECT id, name FROM employees WHERE salary > ?))'
+        assert (
+            sql
+            == '"high_earners" ("id", "name") AS ((SELECT id, name FROM employees WHERE salary > ?))'
+        )
         assert params == (50000,)
 
     def test_recursive_cte_expression(self, dummy_dialect: DummyDialect):
         """Tests a recursive CTE."""
         cte_query_sql = """SELECT id, name, manager_id, 1 AS level FROM employees WHERE manager_id IS NULL UNION ALL SELECT e.id, e.name, e.manager_id, t.level + 1 FROM employees e INNER JOIN org_tree t ON e.manager_id = t.id"""  # noqa: E501
-        cte_query = RawSQL(dummy_dialect, cte_query_sql)  # Or Subquery
+        cte_query = (cte_query_sql, ())
         cte_expr = CTEClause(dummy_dialect, name="org_tree", query=cte_query)
         sql, params = cte_expr.to_sql()
         # The recursive flag is now handled at the WITH clause level, not individual CTE level
@@ -133,7 +162,9 @@ class TestClauseExpressions:
         cte_query = Subquery(dummy_dialect, "SELECT * FROM large_data WHERE condition = ?", (True,))
         cte_expr = CTEClause(dummy_dialect, name="cached_data", query=cte_query, materialized=True)
         sql, params = cte_expr.to_sql()
-        assert sql == '"cached_data" AS MATERIALIZED ((SELECT * FROM large_data WHERE condition = ?))'
+        assert (
+            sql == '"cached_data" AS MATERIALIZED ((SELECT * FROM large_data WHERE condition = ?))'
+        )
         assert params == (True,)
 
     # --- GroupingClause (ROLLUP, CUBE, GROUPING SETS) ---
@@ -142,10 +173,16 @@ class TestClauseExpressions:
         [
             ("ROLLUP", [("year",), ("quarter",)], 'ROLLUP("year", "quarter")'),
             ("CUBE", [("region",), ("product",)], 'CUBE("region", "product")'),
-            ("GROUPING SETS", [[("country",)], [("city",)]], 'GROUPING SETS(("country"), ("city"))'),
+            (
+                "GROUPING SETS",
+                [[("country",)], [("city",)]],
+                'GROUPING SETS(("country"), ("city"))',
+            ),
         ],
     )
-    def test_grouping_expression(self, dummy_dialect: DummyDialect, grouping_type, args_data, expected_sql):
+    def test_grouping_expression(
+        self, dummy_dialect: DummyDialect, grouping_type, args_data, expected_sql
+    ):
         """Tests advanced GROUP BY features: ROLLUP, CUBE, GROUPING SETS."""
         # Assign dialect to arguments
         processed_args = []
@@ -168,12 +205,24 @@ class TestClauseExpressions:
     @pytest.mark.parametrize(
         "values_data, alias, columns, expected_sql, expected_params",
         [
-            ([(1, "A"), (2, "B")], "t", ["id", "val"], '(VALUES (?, ?), (?, ?)) AS "t"("id", "val")', (1, "A", 2, "B")),
+            (
+                [(1, "A"), (2, "B")],
+                "t",
+                ["id", "val"],
+                '(VALUES (?, ?), (?, ?)) AS "t"("id", "val")',
+                (1, "A", 2, "B"),
+            ),
             ([("item1",)], "items", ["name"], '(VALUES (?)) AS "items"("name")', ("item1",)),
         ],
     )
     def test_values_expression(
-        self, dummy_dialect: DummyDialect, values_data, alias, columns, expected_sql, expected_params
+        self,
+        dummy_dialect: DummyDialect,
+        values_data,
+        alias,
+        columns,
+        expected_sql,
+        expected_params,
     ):
         """Tests VALUES expressions to generate inline tables."""
         values_expr = ValuesExpression(dummy_dialect, values_data, alias, columns)
@@ -189,18 +238,23 @@ class TestClauseExpressions:
             dummy_dialect, [(1, "New Product A", 15.0)], "new_prods", ["id", "name", "price"]
         )
         on_condition = ComparisonPredicate(
-            dummy_dialect, "=", Column(dummy_dialect, "id", "p"), Column(dummy_dialect, "id", "new_prods")
+            dummy_dialect,
+            "=",
+            Column(dummy_dialect, "id", "p"),
+            Column(dummy_dialect, "id", "new_prods"),
         )
 
         when_matched_update = MergeAction(
-            dummy_dialect, action_type=MergeActionType.UPDATE,
+            dummy_dialect,
+            action_type=MergeActionType.UPDATE,
             assignments={
                 "name": Column(dummy_dialect, "name", "new_prods"),
                 "price": Column(dummy_dialect, "price", "new_prods"),
             },
         )
         when_not_matched_insert = MergeAction(
-            dummy_dialect, action_type=MergeActionType.INSERT,
+            dummy_dialect,
+            action_type=MergeActionType.INSERT,
             assignments={  # DummyDialect expects assignments to carry column names for INSERT
                 "id": Column(dummy_dialect, "id", "new_prods"),
                 "name": Column(dummy_dialect, "name", "new_prods"),

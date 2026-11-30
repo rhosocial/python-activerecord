@@ -2,6 +2,10 @@
 """Tests for ConstraintSupport protocol and ConstraintMixin."""
 
 import pytest
+
+from rhosocial.activerecord.backend.dialect.mixins import ConstraintMixin
+from rhosocial.activerecord.backend.dialect.protocols import ConstraintSupport
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     TableCheckConstraint,
@@ -10,9 +14,6 @@ from rhosocial.activerecord.backend.expression.statements import (
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
-from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.dialect.mixins import ConstraintMixin
-from rhosocial.activerecord.backend.dialect.protocols import ConstraintSupport
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
@@ -170,7 +171,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_add_primary_key_constraint(self, dialect):
         """Test ADD PRIMARY KEY constraint SQL generation."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import AddTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            AddTableConstraintAction,
+        )
         from rhosocial.activerecord.backend.expression.statements.ddl_table import (
             TableConstraint,
         )
@@ -185,7 +188,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_add_unique_constraint(self, dialect):
         """Test ADD UNIQUE constraint SQL generation."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import AddTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            AddTableConstraintAction,
+        )
         from rhosocial.activerecord.backend.expression.statements.ddl_table import (
             TableConstraint,
         )
@@ -200,16 +205,20 @@ class TestConstraintSQLFormatting:
 
     def test_format_add_check_constraint(self, dialect):
         """Test ADD CHECK constraint SQL generation."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import AddTableConstraintAction
+        from rhosocial.activerecord.backend.expression import NumericColumn, Parameter
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            AddTableConstraintAction,
+        )
         from rhosocial.activerecord.backend.expression.statements.ddl_table import (
             TableConstraint,
         )
-        from rhosocial.activerecord.backend.expression import NumericColumn, Parameter
 
         check_condition = NumericColumn(dialect, "age") > Parameter(dialect, 0, inline=True)
         action = AddTableConstraintAction(
             dialect,
-            constraint=TableConstraint(dialect, branch=TableCheckConstraint(dialect, check_condition)),
+            constraint=TableConstraint(
+                dialect, branch=TableCheckConstraint(dialect, check_condition)
+            ),
         )
         sql, params = dialect.format_add_table_constraint_action(action)
         assert "CHECK" in sql
@@ -217,12 +226,17 @@ class TestConstraintSQLFormatting:
 
     def test_format_add_foreign_key_constraint(self, dialect):
         """Test ADD FOREIGN KEY constraint SQL generation."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import AddTableConstraintAction
-        from rhosocial.activerecord.backend.expression.statements.ddl_table import ForeignKeyConstraint
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            AddTableConstraintAction,
+        )
+        from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+            ForeignKeyConstraint,
+        )
 
         action = AddTableConstraintAction(
             dialect,
-            constraint=ForeignKeyConstraint(dialect, 
+            constraint=ForeignKeyConstraint(
+                dialect,
                 columns=["user_id"],
                 foreign_key_table=Table(dialect, "users"),
                 foreign_key_columns=["id"],
@@ -235,7 +249,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_add_named_constraint(self, dialect):
         """Test ADD CONSTRAINT with name SQL generation."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import AddTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            AddTableConstraintAction,
+        )
         from rhosocial.activerecord.backend.expression.statements.ddl_table import (
             TableConstraint,
             TableUniqueConstraint,
@@ -243,7 +259,9 @@ class TestConstraintSQLFormatting:
 
         action = AddTableConstraintAction(
             dialect,
-            constraint=TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["email"]), name="uk_email"),
+            constraint=TableConstraint(
+                dialect, branch=TableUniqueConstraint(dialect, ["email"]), name="uk_email"
+            ),
         )
         sql, params = dialect.format_add_table_constraint_action(action)
         assert "CONSTRAINT" in sql
@@ -252,7 +270,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_drop_constraint(self, dialect):
         """Test DROP CONSTRAINT SQL generation."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         action = DropTableConstraintAction(
             dialect,
@@ -265,7 +285,9 @@ class TestConstraintSQLFormatting:
     def test_format_drop_constraint_by_declaration_is_refused_by_name(self, dialect):
         """A name-only dialect refuses a kind-based drop by feature name."""
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         constraint = TableConstraint(
             dialect,
@@ -279,7 +301,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_drop_constraint_confirmed_by_an_equal_name(self, dialect):
         """Both forms present and agreeing: the declaration confirms the name."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         constraint = TableConstraint(
             dialect,
@@ -298,7 +322,9 @@ class TestConstraintSQLFormatting:
     def test_format_drop_constraint_different_names_are_ambiguous(self, dialect):
         """Two disagreeing addresses are refused, never resolved by preference."""
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         constraint = TableConstraint(
             dialect,
@@ -321,7 +347,9 @@ class TestConstraintSQLFormatting:
     def test_format_drop_constraint_unnamed_declaration_is_ambiguous(self, dialect):
         """A declaration with no name cannot confirm the given name."""
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         constraint = TableConstraint(
             dialect,
@@ -342,7 +370,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_drop_constraint_requires_one_address(self, dialect):
         """Neither a name nor a declaration is a malformed action."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         action = DropTableConstraintAction(dialect)
         with pytest.raises(ValueError, match="requires constraint_name or constraint"):
@@ -350,7 +380,9 @@ class TestConstraintSQLFormatting:
 
     def test_format_drop_constraint_rejects_a_non_table_constraint(self, dialect):
         """A stray string is not a declaration and must not masquerade as one."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         action = DropTableConstraintAction(
             dialect,
@@ -369,7 +401,9 @@ class TestDropConstraintAddressResolution:
         return DummyDialect()
 
     def _action(self, dialect, **kwargs):
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         return DropTableConstraintAction(dialect, **kwargs)
 
@@ -403,13 +437,17 @@ class TestDropConstraintAddressResolution:
                 return True
 
         kind_dialect = KindDropDialect()
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import DropTableConstraintAction
+        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+            DropTableConstraintAction,
+        )
 
         action = DropTableConstraintAction(
             kind_dialect, constraint=self._declaration(kind_dialect, "uk_email")
         )
         assert kind_dialect._resolve_drop_constraint_address(action) == "kind"
-        with pytest.raises(NotImplementedError, match="override format_drop_table_constraint_action"):
+        with pytest.raises(
+            NotImplementedError, match="override format_drop_table_constraint_action"
+        ):
             kind_dialect.format_drop_table_constraint_action(action)
 
     def test_equal_names_resolve_to_name(self, dialect):
@@ -455,9 +493,7 @@ class TestDropConstraintAddressResolution:
             dialect._resolve_drop_constraint_address(action)
 
     def test_non_table_constraint_is_type_error(self, dialect):
-        action = self._action(
-            dialect, constraint_name="uk_email", constraint="uk_email"
-        )
+        action = self._action(dialect, constraint_name="uk_email", constraint="uk_email")
         with pytest.raises(TypeError, match="must be a TableConstraint"):
             dialect._resolve_drop_constraint_address(action)
 
@@ -471,11 +507,14 @@ class TestConstraintEnforcementAndValidation:
             ComparisonPredicate,
             CreateTableStatement,
             Parameter,
-            TableConstraint,)
+            TableConstraint,
+        )
         from rhosocial.activerecord.backend.expression.types import IntegerType
 
         dialect = DummyDialect()
-        condition = ComparisonPredicate(dialect, ">", Column(dialect, "age"), Parameter(dialect, 0, inline=True))
+        condition = ComparisonPredicate(
+            dialect, ">", Column(dialect, "age"), Parameter(dialect, 0, inline=True)
+        )
         table_constraint = TableConstraint(
             dialect,
             branch=TableCheckConstraint(dialect, condition),
@@ -489,7 +528,7 @@ class TestConstraintEnforcementAndValidation:
         )
         expression = CreateTableStatement(
             dialect,
-            Table(dialect, 'people'),
+            Table(dialect, "people"),
             [ColumnDefinition(dialect, "age", IntegerType(dialect), [column_constraint])],
             table_constraints=[table_constraint],
         )
@@ -504,11 +543,11 @@ class TestConstraintEnforcementAndValidation:
 
     def test_add_constraint_validation_is_type_specific(self):
         from rhosocial.activerecord.backend.expression import (
-    AddTableConstraintAction,
-    TableConstraint,
-    TablePrimaryKeyConstraint,
-    TableUniqueConstraint,
-)
+            AddTableConstraintAction,
+            TableConstraint,
+            TablePrimaryKeyConstraint,
+            TableUniqueConstraint,
+        )
         from rhosocial.activerecord.backend.expression.statements import ConstraintValidation
 
         dialect = DummyDialect()
@@ -526,22 +565,24 @@ class TestConstraintEnforcementAndValidation:
         from rhosocial.activerecord.backend.expression import (
             ColumnCheckConstraint,
             ColumnConstraint,
-            Parameter,
             NumericColumn,
+            Parameter,
         )
         from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
         dialect = SQLiteDialect()
         condition = NumericColumn(dialect, "age") > Parameter(dialect, 0, inline=True)
-        constraint = ColumnConstraint(dialect, branch=ColumnCheckConstraint(dialect, condition), not_enforced=True)
+        constraint = ColumnConstraint(
+            dialect, branch=ColumnCheckConstraint(dialect, condition), not_enforced=True
+        )
         with pytest.raises(UnsupportedFeatureError):
             constraint.to_sql()
 
     def test_alter_constraint_actions(self):
         from rhosocial.activerecord.backend.expression import (
             AlterConstraintAction,
-            ValidateConstraintAction,
             TableCheckConstraint,
+            ValidateConstraintAction,
         )
 
         dialect = DummyDialect()
@@ -579,10 +620,10 @@ class TestConstraintEnforcementAndValidation:
         from rhosocial.activerecord.backend.expression import (
             AddTableConstraintAction,
             ConstraintValidation,
-            Parameter,
             NumericColumn,
-            TableConstraint,
+            Parameter,
             TableCheckConstraint,
+            TableConstraint,
         )
 
         dialect = DummyDialect()
@@ -615,26 +656,21 @@ class TestConstraintEnforcementAndValidation:
             Column,
             ComparisonPredicate,
             Parameter,
-            RawSQLPredicate,
-            TableConstraint,
             TableCheckConstraint,
+            TableConstraint,
         )
 
         dialect = DummyDialect()
         condition = ComparisonPredicate(
             dialect, ">", Column(dialect, "age"), Parameter(dialect, 0, inline=True)
         )
-        trusted = TableConstraint(
-            dialect, branch=TableCheckConstraint(dialect, condition)
-        )
+        trusted = TableConstraint(dialect, branch=TableCheckConstraint(dialect, condition))
         assert trusted.to_sql() == ('CHECK ("age" > 0)', ())
 
         # A value the caller left as a bind value stays one: the statement
         # carries it in params, and the engine refuses it if it cannot take it.
-        raw = RawSQLPredicate(dialect, "age > %s", (0,))
-        unsafe = TableConstraint(
-            dialect, branch=TableCheckConstraint(dialect, raw)
-        )
+        bound = ComparisonPredicate(dialect, ">", Column(dialect, "age"), Parameter(dialect, 0))
+        unsafe = TableConstraint(dialect, branch=TableCheckConstraint(dialect, bound))
         sql, params = unsafe.to_sql()
         assert params == (0,)
 
@@ -664,21 +700,26 @@ class TestInPredicateInDDLCheckConstraints:
 
     def _check(self, dialect, condition):
         from rhosocial.activerecord.backend.expression import (
-            TableConstraint,
             TableCheckConstraint,
+            TableConstraint,
         )
+
         return TableConstraint(dialect, branch=TableCheckConstraint(dialect, condition))
 
     def test_in_list_inlines_inside_a_check(self, dummy_dialect: DummyDialect):
-        from rhosocial.activerecord.backend.expression import InPredicate, Parameter, Column
+        from rhosocial.activerecord.backend.expression import Column, InPredicate, Parameter
 
         constraint = self._check(
             dummy_dialect,
-            InPredicate(dummy_dialect,
-                       Column(dummy_dialect, "direction"), Parameter(dummy_dialect, ("debit", "credit"), inline=True)),
+            InPredicate(
+                dummy_dialect,
+                Column(dummy_dialect, "direction"),
+                Parameter(dummy_dialect, ("debit", "credit"), inline=True),
+            ),
         )
         assert constraint.to_sql() == (
-            'CHECK ("direction" IN (\'debit\', \'credit\'))', (),
+            "CHECK (\"direction\" IN ('debit', 'credit'))",
+            (),
         )
 
     def test_in_tuple_inlines_inside_a_check(self, dummy_dialect: DummyDialect):
@@ -690,23 +731,33 @@ class TestInPredicateInDDLCheckConstraints:
             Parameter(dummy_dialect, ("debit", "credit"), inline=True),
         )
         assert self._check(dummy_dialect, condition).to_sql() == (
-            'CHECK ("direction" IN (\'debit\', \'credit\'))', (),
+            "CHECK (\"direction\" IN ('debit', 'credit'))",
+            (),
         )
 
     def test_not_in_inlines_inside_a_check(self, dummy_dialect: DummyDialect):
-        from rhosocial.activerecord.backend.expression import Column, InPredicate, Parameter, LogicalPredicate
+        from rhosocial.activerecord.backend.expression import (
+            Column,
+            InPredicate,
+            LogicalPredicate,
+            Parameter,
+        )
 
         constraint = self._check(
             dummy_dialect,
             LogicalPredicate(
                 dummy_dialect,
                 "NOT",
-                InPredicate(dummy_dialect,
-                           Column(dummy_dialect, "state"), Parameter(dummy_dialect, ("a", "b"), inline=True)),
+                InPredicate(
+                    dummy_dialect,
+                    Column(dummy_dialect, "state"),
+                    Parameter(dummy_dialect, ("a", "b"), inline=True),
+                ),
             ),
         )
         assert constraint.to_sql() == (
-            'CHECK (NOT ("state" IN (\'a\', \'b\')))', (),
+            "CHECK (NOT (\"state\" IN ('a', 'b')))",
+            (),
         )
 
     def test_numeric_in_list_inlines_inside_a_check(self, dummy_dialect: DummyDialect):
@@ -714,11 +765,15 @@ class TestInPredicateInDDLCheckConstraints:
 
         constraint = self._check(
             dummy_dialect,
-            InPredicate(dummy_dialect,
-                       Column(dummy_dialect, "priority"), Parameter(dummy_dialect, (1, 2, 3), inline=True)),
+            InPredicate(
+                dummy_dialect,
+                Column(dummy_dialect, "priority"),
+                Parameter(dummy_dialect, (1, 2, 3), inline=True),
+            ),
         )
         assert constraint.to_sql() == (
-            'CHECK ("priority" IN (1, 2, 3))', (),
+            'CHECK ("priority" IN (1, 2, 3))',
+            (),
         )
 
     def test_in_list_escapes_quotes_when_inlined(self, dummy_dialect: DummyDialect):
@@ -726,16 +781,24 @@ class TestInPredicateInDDLCheckConstraints:
 
         constraint = self._check(
             dummy_dialect,
-            InPredicate(dummy_dialect, Column(dummy_dialect, "label"), Parameter(dummy_dialect, ("a'b",), inline=True)),
+            InPredicate(
+                dummy_dialect,
+                Column(dummy_dialect, "label"),
+                Parameter(dummy_dialect, ("a'b",), inline=True),
+            ),
         )
-        assert constraint.to_sql() == ('CHECK ("label" IN (\'a\'\'b\'))', ())
+        assert constraint.to_sql() == ("CHECK (\"label\" IN ('a''b'))", ())
 
     def test_in_list_with_null_inlines_inside_a_check(self, dummy_dialect: DummyDialect):
         from rhosocial.activerecord.backend.expression import Column, InPredicate, Parameter
 
         constraint = self._check(
             dummy_dialect,
-            InPredicate(dummy_dialect, Column(dummy_dialect, "parent"), Parameter(dummy_dialect, (None, 1), inline=True)),
+            InPredicate(
+                dummy_dialect,
+                Column(dummy_dialect, "parent"),
+                Parameter(dummy_dialect, (None, 1), inline=True),
+            ),
         )
         assert constraint.to_sql() == ('CHECK ("parent" IN (NULL, 1))', ())
 
@@ -744,7 +807,9 @@ class TestInPredicateInDDLCheckConstraints:
 
         constraint = self._check(
             dummy_dialect,
-            InPredicate(dummy_dialect, Column(dummy_dialect, "direction"), Parameter(dummy_dialect, ())),
+            InPredicate(
+                dummy_dialect, Column(dummy_dialect, "direction"), Parameter(dummy_dialect, ())
+            ),
         )
         assert constraint.to_sql() == ('CHECK ("direction" IN ())', ())
 
@@ -753,13 +818,13 @@ class TestInPredicateInDDLCheckConstraints:
         from rhosocial.activerecord.backend.expression import Column, InPredicate, Parameter
 
         condition = InPredicate(
-            dummy_dialect, Column(dummy_dialect, "direction"), Parameter(dummy_dialect, ("debit", "credit"))
+            dummy_dialect,
+            Column(dummy_dialect, "direction"),
+            Parameter(dummy_dialect, ("debit", "credit")),
         )
         assert condition.to_sql() == ('"direction" IN (?, ?)', ("debit", "credit"))
 
-    def test_subquery_in_does_not_go_through_the_value_list_path(
-        self, dummy_dialect: DummyDialect
-    ):
+    def test_subquery_in_does_not_go_through_the_value_list_path(self, dummy_dialect: DummyDialect):
         """A subquery renders through its own to_sql(), so the collection fix
         must not touch it -- that path has no Parameter and no inline flag."""
         from rhosocial.activerecord.backend.expression import Column, InPredicate, Subquery
@@ -773,9 +838,7 @@ class TestInPredicateInDDLCheckConstraints:
         assert "SELECT id FROM other" in sql
         assert params == ()
 
-    def test_literal_wrapping_a_list_outside_ddl_still_binds(
-        self, dummy_dialect: DummyDialect
-    ):
+    def test_literal_wrapping_a_list_outside_ddl_still_binds(self, dummy_dialect: DummyDialect):
         """Hand-building the Parameter is the documented IN form; it must behave
         the same as the plain list call when the inline flag is off."""
         from rhosocial.activerecord.backend.expression import Column, InPredicate, Parameter
@@ -787,9 +850,7 @@ class TestInPredicateInDDLCheckConstraints:
         )
         assert condition.to_sql() == ('"direction" IN (?, ?)', ("debit", "credit"))
 
-    def test_ddl_literal_list_renders_inline_without_ddl(
-        self, dummy_dialect: DummyDialect
-    ):
+    def test_ddl_literal_list_renders_inline_without_ddl(self, dummy_dialect: DummyDialect):
         """The DDL-position literal class inlines on its own, not only via
         DDL preparation."""
         from rhosocial.activerecord.backend.expression import Column, InPredicate, Parameter
@@ -799,4 +860,4 @@ class TestInPredicateInDDLCheckConstraints:
             Column(dummy_dialect, "direction"),
             Parameter(dummy_dialect, ("debit", "credit"), inline=True),
         )
-        assert condition.to_sql() == ('"direction" IN (\'debit\', \'credit\')', ())
+        assert condition.to_sql() == ("\"direction\" IN ('debit', 'credit')", ())

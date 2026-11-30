@@ -1,17 +1,22 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/function.py
 """Composition base for FunctionMixin. Feature groups live in per-statement mixins."""
 
-from typing import Any, Dict, List, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Tuple
+
 from rhosocial.activerecord.backend.expression.objects import Function
+
 from ..protocols.family import FunctionCallSupport
 from .create_routine_mixin import CreateRoutineMixin
 from .drop_routine_mixin import DropRoutineMixin
 
+
 class FunctionMixin(CreateRoutineMixin, DropRoutineMixin):
     """Composition of CreateRoutineMixin and DropRoutineMixin. No own members."""
+
     pass
 
-class FunctionCallMixin():
+
+class FunctionCallMixin:
     """Mixin for formatting scalar and aggregate function call expressions.
 
     Distinct from :class:`FunctionMixin`, which covers SQL/PSM function DDL
@@ -51,7 +56,6 @@ class FunctionCallMixin():
                 functions, or the dialect records a version floor for this
                 function that its version is below.
         """
-        from ...expression import operators
         from ...expression.value_types.wildcards import RowCountWildcard
         from ..protocols import FilterClauseSupport, WindowFunctionSupport
 
@@ -60,10 +64,7 @@ class FunctionCallMixin():
         if (
             expr.func_name.upper() == "COUNT"
             and len(expr.args) == 1
-            and (
-                (isinstance(expr.args[0], operators.RawSQL) and expr.args[0].expression == "*")
-                or isinstance(expr.args[0], RowCountWildcard)
-            )
+            and isinstance(expr.args[0], RowCountWildcard)
         ):
             args_sql = ["*"]
             args_params = []
@@ -94,12 +95,14 @@ class FunctionCallMixin():
         if filter_predicate:
             if isinstance(self, FilterClauseSupport) and self.supports_filter_clause():
                 from ...expression.statements.filter_clause import FilterClause
+
                 filter_expr = FilterClause(self, condition=filter_predicate)
                 filter_clause_sql, filter_clause_params = self.format_filter_clause(filter_expr)
                 func_call_sql += f" {filter_clause_sql}"
                 all_params.extend(filter_clause_params)
             else:
                 from ..exceptions import UnsupportedFeatureError
+
                 raise UnsupportedFeatureError(
                     self.name,
                     "FILTER clause in aggregate functions",
@@ -114,6 +117,7 @@ class FunctionCallMixin():
             # resolving a method.
             if not isinstance(self, WindowFunctionSupport) or not self.supports_window_functions():
                 from ..exceptions import UnsupportedFeatureError
+
                 raise UnsupportedFeatureError(self.name, "window functions")
             if isinstance(window_spec, str):
                 # Reference to a named window definition.
@@ -129,7 +133,6 @@ class FunctionCallMixin():
 
         return func_call_sql, tuple(all_params)
 
-
     # ------------------------------------------------------------------
     # Standard function nodes (catalog §3.4): one entry point per node kind.
     # ------------------------------------------------------------------
@@ -141,7 +144,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, ()
 
-
     def format_rank_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``RANK()``."""
         sql = f"{expr.function_name}()"
@@ -149,14 +151,12 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, ()
 
-
     def format_dense_rank_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``DENSE_RANK()``."""
         sql = f"{expr.function_name}()"
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, ()
-
 
     def format_json_objectagg_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``JSON_OBJECTAGG(key, value)``.
@@ -187,7 +187,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_absolute_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``ABSOLUTE(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -200,7 +199,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_round_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``ROUND(...)`` from the node's own operand list."""
@@ -215,7 +213,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_ceil_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``CEIL(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -228,7 +225,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_floor_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``FLOOR(...)`` from the node's own operand list."""
@@ -243,7 +239,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_truncate_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``TRUNCATE(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -256,7 +251,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_square_root_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SQUARE ROOT(...)`` from the node's own operand list."""
@@ -271,7 +265,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_power_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``POWER(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -284,7 +277,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_exponential_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``EXPONENTIAL(...)`` from the node's own operand list."""
@@ -299,7 +291,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_logarithm_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``LOGARITHM(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -312,7 +303,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_sine_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SINE(...)`` from the node's own operand list."""
@@ -327,7 +317,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_cosine_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``COSINE(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -340,7 +329,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_tangent_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``TANGENT(...)`` from the node's own operand list."""
@@ -355,7 +343,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_modulo_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``MODULO(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -369,7 +356,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_sign_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SIGN(...)`` from the node's own operand list."""
         parts_sql, parts_params = [], []
@@ -382,7 +368,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_array_agg_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``ARRAY_AGG([DISTINCT] operand)``."""
@@ -398,7 +383,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_count_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``COUNT(*)`` or ``COUNT([DISTINCT] operand)``."""
         from rhosocial.activerecord.backend.expression.value_types import RowCountWildcard
@@ -412,7 +396,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
-
 
     def format_sum_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SUM([DISTINCT] operand)``."""
@@ -428,7 +411,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_avg_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``AVG([DISTINCT] operand)``."""
         from rhosocial.activerecord.backend.expression.value_types import RowCountWildcard
@@ -442,7 +424,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
-
 
     def format_min_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``MIN([DISTINCT] operand)``."""
@@ -458,7 +439,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_max_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``MAX([DISTINCT] operand)``."""
         from rhosocial.activerecord.backend.expression.value_types import RowCountWildcard
@@ -473,7 +453,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_upper_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``UPPER(operand)``."""
         operand_sql, operand_params = expr.operand.to_sql()
@@ -482,7 +461,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_lower_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``LOWER(operand)``."""
         operand_sql, operand_params = expr.operand.to_sql()
@@ -490,7 +468,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
-
 
     def format_char_length_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``CHAR_LENGTH(operand)`` — the spelling here is ``LENGTH``.
@@ -508,14 +485,12 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-
     def format_current_user_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``CURRENT_USER``."""
         sql = "CURRENT_USER"
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, ()
-
 
     def format_session_user_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SESSION_USER``."""
@@ -524,14 +499,12 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, ()
 
-
     def format_system_user_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SYSTEM_USER``."""
         sql = "SYSTEM_USER"
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, ()
-
 
     def format_declared_result(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render a declared-result annotation by rendering what it annotates.
@@ -570,7 +543,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_coalesce_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``COALESCE(a, b, ...)``."""
         parts_sql, parts_params = [], []
@@ -583,7 +555,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_substring_expression(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SUBSTRING(text FROM start [FOR length])``.
@@ -606,7 +577,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_overlay_expression(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``OVERLAY(text, replacement, start [, length])``."""
         operands = [expr.target, expr.replacement, expr.start, expr.length]
@@ -622,7 +592,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_position_expression(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render the position of a substring, in whichever spelling was asked.
@@ -663,7 +632,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_initcap_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``INITCAP(text)``."""
         parts_sql, parts_params = [], []
@@ -676,7 +644,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_left_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``LEFT(text, n)``."""
@@ -691,7 +658,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_right_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``RIGHT(text, n)``."""
         parts_sql, parts_params = [], []
@@ -704,7 +670,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_reverse_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``REVERSE(text)``."""
@@ -719,7 +684,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_translate_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``TRANSLATE(text, from, to)``."""
         parts_sql, parts_params = [], []
@@ -732,7 +696,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_space_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``SPACE(n)``."""
@@ -747,7 +710,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_chr_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``CHR(code)``."""
         parts_sql, parts_params = [], []
@@ -760,7 +722,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_ascii_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``ASCII(text)``."""
@@ -775,7 +736,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_octet_length_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``OCTET_LENGTH(text)``."""
         parts_sql, parts_params = [], []
@@ -789,7 +749,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_bit_length_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``BIT_LENGTH(text)``."""
         parts_sql, parts_params = [], []
@@ -802,7 +761,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     # -- nodes with declared operands, rendered by name -----------------------
 
@@ -827,7 +785,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_to_number_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``TO_NUMBER(value[, format])`` -- a number."""
         operands = [expr.target]
@@ -843,7 +800,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_to_date_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``TO_DATE(value[, format])`` -- a **date**.
@@ -866,7 +822,6 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
     def format_unnest_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``UNNEST(array)`` -- one row per element."""
         parts_sql, parts_params = [], []
@@ -879,7 +834,6 @@ class FunctionCallMixin():
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
 
     def format_array_length_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``ARRAY_LENGTH(array[, dimension])`` -- a count."""
@@ -897,8 +851,9 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
-    def format_json_build_object_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
+    def format_json_build_object_function(
+        self, expr: "bases.BaseExpression"
+    ) -> "Tuple[str, tuple]":
         """Render ``JSON_BUILD_OBJECT(key, value, ...)`` -- pairs, in order."""
         parts_sql, parts_params = [], []
         for operand in expr.pairs:
@@ -911,8 +866,9 @@ class FunctionCallMixin():
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
 
-
-    def format_json_array_elements_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
+    def format_json_array_elements_function(
+        self, expr: "bases.BaseExpression"
+    ) -> "Tuple[str, tuple]":
         """Render ``JSON_ARRAY_ELEMENTS(json)`` -- the array's elements, one per row."""
         parts_sql, parts_params = [], []
         for operand in (expr.target,):

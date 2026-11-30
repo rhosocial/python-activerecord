@@ -1,11 +1,11 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/dialect/expressions/test_expr_operators.py
-from rhosocial.activerecord.backend.expression import Column, Parameter
+from rhosocial.activerecord.backend.expression import Column, FunctionCall, Parameter
+from rhosocial.activerecord.backend.expression.functions import current_timestamp
 from rhosocial.activerecord.backend.expression.operators.operators import (
-    SQLOperation,
-    BinaryExpression,
-    UnaryExpression,
-    RawSQL,
     ArithmeticOperation,
+    BinaryExpression,
+    SQLOperation,
+    UnaryExpression,
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
@@ -134,19 +134,24 @@ class TestArithmeticOperation:
         assert params == (10,)
 
 
-class TestRawSQL:
-    """Tests for RawSQL representing raw SQL strings."""
+class TestTypedValueFunctions:
+    """Tests for typed nodes that replace raw timestamp text."""
 
-    def test_raw_sql_basic(self, sqlite_dialect_3_8_0: SQLiteDialect):
-        """Test basic RawSQL."""
-        raw_expr = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
-        sql, params = raw_expr.to_sql()
+    def test_current_timestamp_function(self, sqlite_dialect_3_8_0: SQLiteDialect):
+        """The typed niladic function renders CURRENT_TIMESTAMP."""
+        expr = current_timestamp(sqlite_dialect_3_8_0)
+        sql, params = expr.to_sql()
         assert sql == "CURRENT_TIMESTAMP"
         assert params == ()
 
-    def test_raw_sql_with_params(self, sqlite_dialect_3_8_0: SQLiteDialect):
-        """Test RawSQL with parameters."""
-        raw_expr = RawSQL(sqlite_dialect_3_8_0, "datetime('now', 'localtime')", ())
-        sql, params = raw_expr.to_sql()
-        assert sql == "datetime('now', 'localtime')"
+    def test_datetime_function_with_inline_values(self, sqlite_dialect_3_8_0: SQLiteDialect):
+        """A typed function call renders its inlined values without binding them."""
+        expr = FunctionCall(
+            sqlite_dialect_3_8_0,
+            "datetime",
+            Parameter(sqlite_dialect_3_8_0, "now", inline=True),
+            Parameter(sqlite_dialect_3_8_0, "localtime", inline=True),
+        )
+        sql, params = expr.to_sql()
+        assert sql == "DATETIME('now', 'localtime')"
         assert params == ()

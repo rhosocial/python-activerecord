@@ -106,6 +106,11 @@ Two kinds are left out of a collected mapping by default: `RawSQL` and
 should not be able to choose it. They set `REGISTER_BY_DEFAULT = False`; registering either one is
 the same call as any other, for a caller that trusts its artifacts.
 
+> ⚠️ **Unsafe escape hatch — use with caution.** These two classes render
+> caller-supplied SQL text verbatim and are retained only for backward
+> compatibility. Untrusted input can open **SQL-injection holes**; prefer typed
+> `FieldProxy` expressions (`User.c.field`) instead of reaching for raw text.
+
 Then pass it to the read:
 
 ```python

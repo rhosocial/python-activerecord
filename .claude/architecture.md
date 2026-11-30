@@ -365,10 +365,10 @@ Backend source must obey all of the following:
   §10: §10 forbids inspecting or rewriting *generated SQL* with text machinery
   (regex included), while this ban forbids `re` anywhere in the source tree, even
   for text that is not SQL. Both hold; neither implies the other.
-- **No `RawSQL`/`RawSQLPredicate` built from user data.** Backend source must not
-  construct either type from user-supplied values; values travel as bound params,
-  and the SQL fragment stays developer-authored (`test_no_raw_sql_in_src`). This
-  sharpens the raw-SQL boundary in `code_style.md` for the backend layer.
+- **No `RawSQL`/`RawSQLPredicate` in backend implementation.** These classes are an
+  unsafe caller-vouched boundary kept only for compatibility; backend source must
+  not construct them internally, and user-supplied values must travel as bound
+  params (`test_no_raw_sql_in_src`). See `code_style.md` for the retained boundary.
 - **Formatters are pure concatenation.** A formatter must not inspect, rewrite or
   dispatch on the SQL string it is assembling (`test_no_string_sql_manipulation_in_formatters`).
   This is the source-level enforcement of §10.
@@ -922,7 +922,7 @@ User.configure(config, SQLiteBackend)
 ```
 User.query().where("name = ?", ("John",))
     ↓
-ActiveQuery.where()  # builds a RawSQLPredicate / typed predicate in the WHERE clause
+ActiveQuery.where()  # builds a typed predicate, or a compatibility string condition
     ↓
 ActiveQuery.to_sql()
     ↓

@@ -2,26 +2,30 @@
 """Tests for SQLite generated columns support."""
 
 import pytest
+
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression import (
+    ArithmeticOperation,
+    Column,
+    ConcatenationOperation,
+    Parameter,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
+    ColumnConstraint,
+    ColumnDefinition,
     ColumnGeneratedConstraint,
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
+    CreateTableStatement,
+    GeneratedColumnType,
 )
-from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
     SQLiteIntegerType,
     SQLiteRealType,
     SQLiteTextType,
 )
-from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import RawSQL
-from rhosocial.activerecord.backend.expression.statements import (
-    ColumnDefinition,
-    GeneratedColumnType,
-    CreateTableStatement,
-    ColumnConstraint,
-)
-from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 
 class TestGeneratedColumnsVersionSupport:
@@ -55,12 +59,19 @@ class TestGeneratedColumnsFormatting:
         """Test formatting a VIRTUAL generated column."""
         dialect = SQLiteDialect(version=(3, 31, 0))
 
-        col_def = ColumnDefinition(dialect,
+        col_def = ColumnDefinition(
+            dialect,
             name="full_name",
             data_type=SQLiteTextType(dialect=dialect),
             generated_expression=ColumnGeneratedConstraint(
                 dialect,
-                expression=RawSQL(dialect, '"first_name" || \' \' || "last_name"'),
+                expression=ConcatenationOperation(
+                    dialect,
+                    ConcatenationOperation(
+                        dialect, Column(dialect, "first_name"), Parameter(dialect, " ", inline=True)
+                    ),
+                    Column(dialect, "last_name"),
+                ),
                 storage_type=GeneratedColumnType.VIRTUAL,
             ),
         )
@@ -75,12 +86,15 @@ class TestGeneratedColumnsFormatting:
         """Test formatting a STORED generated column."""
         dialect = SQLiteDialect(version=(3, 31, 0))
 
-        col_def = ColumnDefinition(dialect,
+        col_def = ColumnDefinition(
+            dialect,
             name="total_price",
             data_type=SQLiteRealType(dialect=dialect),
             generated_expression=ColumnGeneratedConstraint(
                 dialect,
-                expression=RawSQL(dialect, '"price" * "quantity"'),
+                expression=ArithmeticOperation(
+                    dialect, "mul", Column(dialect, "price"), Column(dialect, "quantity")
+                ),
                 storage_type=GeneratedColumnType.STORED,
             ),
         )
@@ -95,12 +109,18 @@ class TestGeneratedColumnsFormatting:
         """Test that generated column defaults to VIRTUAL when type not specified."""
         dialect = SQLiteDialect(version=(3, 31, 0))
 
-        col_def = ColumnDefinition(dialect,
+        col_def = ColumnDefinition(
+            dialect,
             name="computed_value",
             data_type=SQLiteIntegerType(dialect),
             generated_expression=ColumnGeneratedConstraint(
                 dialect,
-                expression=RawSQL(dialect, '"base_value" + 1'),
+                expression=ArithmeticOperation(
+                    dialect,
+                    "add",
+                    Column(dialect, "base_value"),
+                    Parameter(dialect, 1, inline=True),
+                ),
             ),
         )
 
@@ -113,13 +133,14 @@ class TestGeneratedColumnsFormatting:
         """Test generated column with additional constraints."""
         dialect = SQLiteDialect(version=(3, 31, 0))
 
-        col_def = ColumnDefinition(dialect,
+        col_def = ColumnDefinition(
+            dialect,
             name="status_code",
             data_type=SQLiteIntegerType(dialect),
             constraints=[ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))],
             generated_expression=ColumnGeneratedConstraint(
                 dialect,
-                expression=RawSQL(dialect, '"raw_status"'),
+                expression=Column(dialect, "raw_status"),
             ),
         )
 
@@ -133,11 +154,13 @@ class TestGeneratedColumnsFormatting:
         """Test that generated column raises error on unsupported version."""
         dialect = SQLiteDialect(version=(3, 30, 0))
 
-        col_def = ColumnDefinition(dialect,
-            name="computed", data_type=SQLiteTextType(dialect=dialect),
+        col_def = ColumnDefinition(
+            dialect,
+            name="computed",
+            data_type=SQLiteTextType(dialect=dialect),
             generated_expression=ColumnGeneratedConstraint(
                 dialect,
-                expression=RawSQL(dialect, '"source"'),
+                expression=Column(dialect, "source"),
             ),
         )
 
@@ -159,24 +182,27 @@ class TestGeneratedColumnsInCreateTable:
                 dialect,
                 name="id",
                 data_type=SQLiteIntegerType(dialect),
-                constraints=[ColumnConstraint(
-                    dialect, branch=ColumnPrimaryKeyConstraint(dialect)
-                )],
+                constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],
             ),
             ColumnDefinition(dialect, name="price", data_type=SQLiteRealType(dialect=dialect)),
             ColumnDefinition(dialect, name="quantity", data_type=SQLiteIntegerType(dialect)),
-            ColumnDefinition(dialect,
+            ColumnDefinition(
+                dialect,
                 name="total",
                 data_type=SQLiteRealType(dialect=dialect),
                 generated_expression=ColumnGeneratedConstraint(
                     dialect,
-                    expression=RawSQL(dialect, '"price" * "quantity"'),
+                    expression=ArithmeticOperation(
+                        dialect, "mul", Column(dialect, "price"), Column(dialect, "quantity")
+                    ),
                     storage_type=GeneratedColumnType.STORED,
                 ),
             ),
         ]
 
-        create_table = CreateTableStatement(dialect=dialect, table=Table(dialect, 'order_items'), columns=columns)
+        create_table = CreateTableStatement(
+            dialect=dialect, table=Table(dialect, "order_items"), columns=columns
+        )
 
         sql, params = create_table.to_sql()
 
@@ -193,18 +219,29 @@ class TestGeneratedColumnsInCreateTable:
             ColumnDefinition(dialect, name="id", data_type=SQLiteIntegerType(dialect)),
             ColumnDefinition(dialect, name="first_name", data_type=SQLiteTextType(dialect=dialect)),
             ColumnDefinition(dialect, name="last_name", data_type=SQLiteTextType(dialect=dialect)),
-            ColumnDefinition(dialect,
+            ColumnDefinition(
+                dialect,
                 name="full_name",
                 data_type=SQLiteTextType(dialect=dialect),
                 generated_expression=ColumnGeneratedConstraint(
                     dialect,
-                    expression=RawSQL(dialect, '"first_name" || \' \' || "last_name"'),
+                    expression=ConcatenationOperation(
+                        dialect,
+                        ConcatenationOperation(
+                            dialect,
+                            Column(dialect, "first_name"),
+                            Parameter(dialect, " ", inline=True),
+                        ),
+                        Column(dialect, "last_name"),
+                    ),
                     storage_type=GeneratedColumnType.VIRTUAL,
                 ),
             ),
         ]
 
-        create_table = CreateTableStatement(dialect=dialect, table=Table(dialect, 'users'), columns=columns)
+        create_table = CreateTableStatement(
+            dialect=dialect, table=Table(dialect, "users"), columns=columns
+        )
 
         sql, params = create_table.to_sql()
 

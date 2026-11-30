@@ -176,8 +176,15 @@ The artifact is **untrusted input** (§4.11.4).
 `BaseExpression.REGISTER_BY_DEFAULT` decides. A node whose rendered SQL is
 caller-vouched text sets it `False` — `RawSQL` and `RawSQLPredicate` do — so a
 payload cannot name a kind whose `to_sql()` emits whatever the payload said.
-That is a *default*, not a prohibition: `register_node` works exactly as it does
-for any other kind, and a caller that trusts its artifacts can opt in.
+
+> ⚠️ **Unsafe escape hatch — use with caution.** `RawSQL` and `RawSQLPredicate`
+> render caller-supplied SQL text verbatim and are retained only for backward
+> compatibility. Untrusted input can open **SQL-injection holes**; prefer typed
+> `FieldProxy` expressions (`User.c.field`) over raw text.
+
+The `False` value is a registry default, not an endorsement of those classes:
+`register_node` still accepts them for a caller that explicitly trusts its own
+artifacts.
 
 ### Failures
 

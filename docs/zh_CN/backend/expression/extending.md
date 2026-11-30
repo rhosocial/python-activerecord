@@ -85,6 +85,8 @@ allowed.register_node(MyExpression)          # kind 为 "my_expression"
 
 有两个 kind 默认不进表：`RawSQL` 与 `RawSQLPredicate`，因为 `to_sql()` 原样输出调用方担保过的文本，而工件不该能选择它。它们设了 `REGISTER_BY_DEFAULT = False`；登记其中任何一个与登记其它 kind 是同一个调用，交给信任自己工件的调用方。
 
+> ⚠️ **不安全的逃生口，务必谨慎使用。** 这两个类会把调用方提供的 SQL 文本原样渲染，仅为向后兼容而保留。不可信输入可能造成 **SQL 注入破口**；请优先使用类型化的 `FieldProxy` 表达式（`User.c.field`），而不是使用原始文本。
+
 然后把它传给读侧：
 
 ```python

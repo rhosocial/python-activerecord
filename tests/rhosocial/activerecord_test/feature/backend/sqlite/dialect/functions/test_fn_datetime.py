@@ -7,18 +7,23 @@ DELETE, and SELECT operations.
 
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Parameter,
-    FunctionCall,
-    RawSQL,
-    QueryStatement,
-    UpdateStatement,
     DeleteStatement,
+    FunctionCall,
     NumericColumn,
+    Parameter,
+    QueryStatement,
     StringColumn,
-    TimestampColumn,)
-from rhosocial.activerecord.backend.expression.statements import InsertStatement, ReturningClause, ValuesSource
-from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+    TimestampColumn,
+    UpdateStatement,
+)
+from rhosocial.activerecord.backend.expression.functions import current_timestamp
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    InsertStatement,
+    ReturningClause,
+    ValuesSource,
+)
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 
 class TestSQLiteDateTimeFunctions:
@@ -26,14 +31,15 @@ class TestSQLiteDateTimeFunctions:
 
     def test_current_timestamp_in_insert(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test CURRENT_TIMESTAMP in INSERT operations."""
-        # Using RawSQL for CURRENT_TIMESTAMP
-        raw_timestamp = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
+        # Typed CURRENT_TIMESTAMP value function
+        timestamp_value = current_timestamp(sqlite_dialect_3_8_0)
 
         insert_expr = InsertStatement(
             sqlite_dialect_3_8_0,
-            into=Table(sqlite_dialect_3_8_0, 'users'),
+            into=Table(sqlite_dialect_3_8_0, "users"),
             source=ValuesSource(
-                sqlite_dialect_3_8_0, values_list=[[Parameter(sqlite_dialect_3_8_0, "john"), raw_timestamp]]
+                sqlite_dialect_3_8_0,
+                values_list=[[Parameter(sqlite_dialect_3_8_0, "john"), timestamp_value]],
             ),
             columns=["username", "created_at"],
         )
@@ -46,12 +52,15 @@ class TestSQLiteDateTimeFunctions:
 
     def test_current_timestamp_in_update(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test CURRENT_TIMESTAMP in UPDATE operations."""
-        raw_timestamp = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
+        timestamp_value = current_timestamp(sqlite_dialect_3_8_0)
 
         update_expr = UpdateStatement(
             sqlite_dialect_3_8_0,
-            table=Table(sqlite_dialect_3_8_0, 'users'),
-            assignments={"updated_at": raw_timestamp, "username": Parameter(sqlite_dialect_3_8_0, "updated_john")},
+            table=Table(sqlite_dialect_3_8_0, "users"),
+            assignments={
+                "updated_at": timestamp_value,
+                "username": Parameter(sqlite_dialect_3_8_0, "updated_john"),
+            },
             where=NumericColumn(sqlite_dialect_3_8_0, "id") == Parameter(sqlite_dialect_3_8_0, 1),
         )
 
@@ -64,8 +73,12 @@ class TestSQLiteDateTimeFunctions:
     def test_datetime_function_in_select(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test datetime functions in SELECT operations."""
         # Using FunctionCall for datetime functions
-        now_func = FunctionCall(sqlite_dialect_3_8_0, "DATETIME", Parameter(sqlite_dialect_3_8_0, "now"))
-        date_func = FunctionCall(sqlite_dialect_3_8_0, "DATE", Parameter(sqlite_dialect_3_8_0, "now"))
+        now_func = FunctionCall(
+            sqlite_dialect_3_8_0, "DATETIME", Parameter(sqlite_dialect_3_8_0, "now")
+        )
+        date_func = FunctionCall(
+            sqlite_dialect_3_8_0, "DATE", Parameter(sqlite_dialect_3_8_0, "now")
+        )
 
         query_expr = QueryStatement(
             sqlite_dialect_3_8_0,
@@ -83,7 +96,10 @@ class TestSQLiteDateTimeFunctions:
         """Test date arithmetic in WHERE clauses."""
         # Using FunctionCall for date arithmetic
         date_func = FunctionCall(
-            sqlite_dialect_3_8_0, "DATE", Parameter(sqlite_dialect_3_8_0, "now"), Parameter(sqlite_dialect_3_8_0, "-1 day")
+            sqlite_dialect_3_8_0,
+            "DATE",
+            Parameter(sqlite_dialect_3_8_0, "now"),
+            Parameter(sqlite_dialect_3_8_0, "-1 day"),
         )
 
         query_expr = QueryStatement(
@@ -103,8 +119,9 @@ class TestSQLiteDateTimeFunctions:
         # Create a table with a timestamp column for audit purposes
         delete_expr = DeleteStatement(
             sqlite_dialect_3_8_0,
-            tables=Table(sqlite_dialect_3_8_0, 'temp_users'),
-            where=StringColumn(sqlite_dialect_3_8_0, "status") == Parameter(sqlite_dialect_3_8_0, "inactive"),
+            tables=Table(sqlite_dialect_3_8_0, "temp_users"),
+            where=StringColumn(sqlite_dialect_3_8_0, "status")
+            == Parameter(sqlite_dialect_3_8_0, "inactive"),
         )
 
         sql, params = delete_expr.to_sql()
@@ -114,19 +131,25 @@ class TestSQLiteDateTimeFunctions:
     def test_multiple_datetime_functions_in_single_query(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test multiple datetime functions in a single query."""
         # Various datetime functions
-        current_timestamp = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
-        now_func = FunctionCall(sqlite_dialect_3_8_0, "DATETIME", Parameter(sqlite_dialect_3_8_0, "now"))
-        today_func = FunctionCall(sqlite_dialect_3_8_0, "DATE", Parameter(sqlite_dialect_3_8_0, "now"))
-        time_func = FunctionCall(sqlite_dialect_3_8_0, "TIME", Parameter(sqlite_dialect_3_8_0, "now"))
+        timestamp_value = current_timestamp(sqlite_dialect_3_8_0)
+        now_func = FunctionCall(
+            sqlite_dialect_3_8_0, "DATETIME", Parameter(sqlite_dialect_3_8_0, "now")
+        )
+        today_func = FunctionCall(
+            sqlite_dialect_3_8_0, "DATE", Parameter(sqlite_dialect_3_8_0, "now")
+        )
+        time_func = FunctionCall(
+            sqlite_dialect_3_8_0, "TIME", Parameter(sqlite_dialect_3_8_0, "now")
+        )
 
         query_expr = QueryStatement(
             sqlite_dialect_3_8_0,
-            select=[current_timestamp, now_func, today_func, time_func],
+            select=[timestamp_value, now_func, today_func, time_func],
             from_="dual",  # Using dual as dummy table
         )
 
         sql, params = query_expr.to_sql()
-        assert "CURRENT_TIMESTAMP" in sql  # RawSQL should appear directly
+        assert "CURRENT_TIMESTAMP" in sql  # the typed function renders directly
         assert "DATETIME(" in sql  # FunctionCall should appear with parameter placeholder
         assert "DATE(" in sql  # FunctionCall should appear with parameter placeholder
         assert "TIME(" in sql  # FunctionCall should appear with parameter placeholder
@@ -136,16 +159,23 @@ class TestSQLiteDateTimeFunctions:
     def test_datetime_with_returning_clause(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test datetime functions with RETURNING clause."""
         if sqlite_dialect_3_8_0.supports_returning_insert():
-            raw_timestamp = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
+            timestamp_value = current_timestamp(sqlite_dialect_3_8_0)
 
             update_expr = UpdateStatement(
                 sqlite_dialect_3_8_0,
-                table=Table(sqlite_dialect_3_8_0, 'users'),
-                assignments={"updated_at": raw_timestamp, "status": Parameter(sqlite_dialect_3_8_0, "active")},
-                where=NumericColumn(sqlite_dialect_3_8_0, "id") == Parameter(sqlite_dialect_3_8_0, 1),
+                table=Table(sqlite_dialect_3_8_0, "users"),
+                assignments={
+                    "updated_at": timestamp_value,
+                    "status": Parameter(sqlite_dialect_3_8_0, "active"),
+                },
+                where=NumericColumn(sqlite_dialect_3_8_0, "id")
+                == Parameter(sqlite_dialect_3_8_0, 1),
                 returning=ReturningClause(
                     sqlite_dialect_3_8_0,
-                    expressions=[Column(sqlite_dialect_3_8_0, "id"), Column(sqlite_dialect_3_8_0, "updated_at")],
+                    expressions=[
+                        Column(sqlite_dialect_3_8_0, "id"),
+                        Column(sqlite_dialect_3_8_0, "updated_at"),
+                    ],
                 ),
             )
 
@@ -165,7 +195,9 @@ class TestSQLiteDateTimeFunctions:
         )
 
         query_expr = QueryStatement(
-            sqlite_dialect_3_8_0, select=[strftime_func, Column(sqlite_dialect_3_8_0, "id")], from_="events"
+            sqlite_dialect_3_8_0,
+            select=[strftime_func, Column(sqlite_dialect_3_8_0, "id")],
+            from_="events",
         )
 
         sql, params = query_expr.to_sql()
@@ -190,10 +222,14 @@ class TestSQLiteDateTimeFunctions:
 
     def test_julianday_function(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test JULIANDAY function in operations."""
-        julianday_func = FunctionCall(sqlite_dialect_3_8_0, "JULIANDAY", Parameter(sqlite_dialect_3_8_0, "now"))
+        julianday_func = FunctionCall(
+            sqlite_dialect_3_8_0, "JULIANDAY", Parameter(sqlite_dialect_3_8_0, "now")
+        )
 
         query_expr = QueryStatement(
-            sqlite_dialect_3_8_0, select=[Column(sqlite_dialect_3_8_0, "id"), julianday_func], from_="calendar_events"
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id"), julianday_func],
+            from_="calendar_events",
         )
 
         sql, params = query_expr.to_sql()

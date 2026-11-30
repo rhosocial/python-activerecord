@@ -661,52 +661,40 @@ def transaction(backend: StorageBackend):
 - [ ] Expression-dialect separation maintained
 - [ ] Expression system module organization followed
 
-### RawSQLPredicate / RawSQL
+### RawSQL / RawSQLPredicate：显式边界，内部禁用
 
-`RawSQL` and `RawSQLPredicate` (`backend/expression/operators.py`) embed a raw SQL
-fragment directly into the query, bypassing the typed expression building mechanism. They are
-**used internally by the core query builder** and therefore are not categorically forbidden.
+`RawSQL` 与 `RawSQLPredicate` 是两个**不安全的转义口**：调用方担保的 SQL 文本会被原样嵌入，
+绕过类型化表达式、能力门与序列化往返。它们保留为**显式的用户边界能力**，但库内部不得把它们
+当实现细节使用。
 
-#### Why the core uses them
+#### 允许保留
 
-The public `where()` API accepts both a typed `SQLPredicate` and a raw SQL placeholder string:
+- 两个类本身的定义（`backend/expression/operators/operators.py`）；
+- 专门测试它们的测试，以及文档中介绍它们的章节——这些文档必须明确写出**不安全、谨慎使用、
+  优先类型化表达式**；
+- 公开导出与使其可渲染的 formatter；
+- 为兼容字符串参数而保留的 `where()` / `having()` / JOIN `on` 字符串重载；这些入口的
+  docstring/注释必须说明其不安全性与使用限制；
+- 接受用户传入这两个类的 API（数据类型、查询谓词等）——**不拒绝**此类入参，不新增
+  `isinstance` 拒绝检查，不收窄公开签名。
 
-```python
-Model.query().where(User.c.age >= 18)          # typed predicate (preferred)
-Model.query().where("age >= ?", (18,))          # raw string + params
-```
+#### 禁止
 
-To implement the second form, `BaseQueryMixin.where()` converts the string into a
-`RawSQLPredicate` (`query/base.py`), converting `?` placeholders to the dialect's native
-format and passing the parameters separately. So any code path that intentionally accepts raw
-SQL fragment strings relies on `RawSQLPredicate` under the hood.
+库内部任何**自己硬编码**或**把这两个类当实现细节**的场景，包括：工厂拼装函数调用、
+`COUNT(*)` / `RETURNING *` 的星号、CTE/集合运算的包装、DDL 默认值与生成列、
+strict 守卫点名类名，以及用它们作为测试夹具去测试其它功能、在文档里用它们演示其它特性。
+一律改为已有的类型化节点；缺节点则新增节点 + `format_*` + 能力门。
 
-#### Security analysis
+#### 安全要求
 
-- **Values are still parameterized.** `RawSQLPredicate`/`RawSQL` bind parameters via
-  a separate params tuple, so values are always sent through placeholders and never
-  naively concatenated. The SQL string itself, however, is embedded verbatim.
-- **The SQL fragment string is trusted input.** The security boundary is: the SQL structure
-  (*identifiers*, operators, keywords) comes from the developer/caller, and only *values* come
-  from user data through `?` placeholders. Concatenating untrusted user input into the SQL
-  string is **SQL injection** and is forbidden.
-- `where()` additionally warns (`UserWarning`) when a string condition contains no `?`
-  placeholder, since such a fragment is a red flag for user-input concatenation.
+- 保留的字符串重载只做占位符转换，**绝不把用户输入拼进 SQL 结构**；值通过独立 params 绑定。
+- 任何保留的公开入口都必须有清晰的警示注释：该接口不安全、仅在类型化表达式无法表达时使用。
+- 向这些类新增功能前，先评估能否用类型化节点 + dialect formatter 覆盖实现。
 
-#### Usage rules
+#### 验收口径
 
-1. **Prefer typed predicates** (`ComparisonPredicate`, `IsNullPredicate`, `Column`,
-   `Literal`, and field-proxy expressions like `User.c.age >= 18`) wherever possible.
-2. When accepting/creating a raw SQL fragment string, **never concatenate user input** into it.
-   Route all user-controlled *values* through `?` placeholders + a params tuple.
-3. Keep raw SQL used by the core builder confined to the query-building layer; do not spread
-   ad-hoc raw SQL across feature/model code. If you find yourself writing a new
-   `RawSQLPredicate` in business logic, prefer a typed predicate instead.
-4. Tests/examples that intentionally exercise raw-SQL APIs are acceptable as long as they
-   demonstrate parameterization (values through placeholders, not concatenation).
-
-Violating rule 2 (concatenating user input into a raw SQL fragment) is the only case that is
-categorically prohibited here — it is a SQL injection vulnerability.
+以「保留清单逐项在、其余不在」为准。`rg` 仅作辅助核对，且必须排除自身测试、介绍文档、
+规则文件与本地 plan 记录；不要以字面命中数为唯一真理。
 
 ### Source-level bans in `src/`
 

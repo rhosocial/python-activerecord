@@ -592,11 +592,16 @@ print(inspect.signature(ArithmeticOperation.__init__))
 
 ### 原始表达式 (Raw Expressions)
 
-**警告**：这些类应谨慎使用，因为它们允许原始 SQL 注入。确保所有输入都是受信任的或已正确清理。
+> ⚠️ **不安全的逃生口，务必谨慎使用。** `RawSQL` 与 `RawSQLPredicate` 会把调用方担保的
+> SQL 文本原样输出，仅为向后兼容而保留。文本中一旦混入不可信输入，就可能造成
+> **SQL 注入破口**。请优先使用 `FieldProxy`（`User.c.field`）或上文的类型化表达式节点构建的
+> 表达式；只有类型化体系确实无法表达该语句时才考虑它们。
 
 #### RawSQL
 
 表示作为值表达式的原始 SQL 字符串。
+
+> ⚠️ 不安全：调用方提供的文本会被原样渲染。请优先使用类型化表达式，参见上方警告。
 
 ```python
 import inspect
@@ -608,6 +613,8 @@ print(inspect.signature(RawSQL.__init__))
 #### RawSQLPredicate
 
 表示作为谓词（布尔条件）的原始 SQL 字符串。
+
+> ⚠️ 不安全：调用方提供的文本会被原样渲染。请优先使用类型化表达式，参见上方警告。
 
 ```python
 from rhosocial.activerecord.backend.expression.operators.operators import RawSQLPredicate

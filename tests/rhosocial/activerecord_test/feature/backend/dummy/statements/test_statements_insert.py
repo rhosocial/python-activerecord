@@ -1,22 +1,24 @@
 # tests/rhosocial/activerecord_test/feature/backend/dummy/statements/test_statements_insert.py
 import pytest
+
 from rhosocial.activerecord.backend.expression import (
+    ArithmeticOperation,
     Column,
-    Parameter,
-    RawSQL,
     ComparisonPredicate,
-    QueryStatement,
-    InsertStatement,
-    ValuesSource,
-    SelectSource,
     DefaultValuesSource,
+    InsertStatement,
     OnConflictClause,
+    Parameter,
+    QueryStatement,
     ReturningClause,
+    SelectSource,
+    ValuesSource,
 )
-from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
-from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
-from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.expression.functions import current_timestamp, lower
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
 class TestInsertStatements:
@@ -32,11 +34,15 @@ class TestInsertStatements:
         with pytest.raises(ValueError, match="'values_list' must be a non-empty list of lists."):
             ValuesSource(dummy_dialect, values_list=[])
         with pytest.raises(ValueError, match="'values_list' must be a non-empty list of lists."):
-            ValuesSource(dummy_dialect, values_list=[Parameter(dummy_dialect, "invalid")])  # Not a list of lists
+            ValuesSource(
+                dummy_dialect, values_list=[Parameter(dummy_dialect, "invalid")]
+            )  # Not a list of lists
 
     def test_values_source_init_error_row_length_mismatch(self, dummy_dialect: DummyDialect):
         """Tests ValuesSource __init__ raises ValueError for values_list with inconsistent row lengths."""
-        with pytest.raises(ValueError, match="All rows in 'values_list' must have the same number of columns."):
+        with pytest.raises(
+            ValueError, match="All rows in 'values_list' must have the same number of columns."
+        ):
             ValuesSource(
                 dummy_dialect,
                 values_list=[
@@ -49,7 +55,9 @@ class TestInsertStatements:
         "conflict_options, error_message",
         [
             pytest.param(
-                dict(do_nothing=True, update_assignments={"name": "test_val"}),  # Using a placeholder for Parameter value
+                dict(
+                    do_nothing=True, update_assignments={"name": "test_val"}
+                ),  # Using a placeholder for Parameter value
                 "Cannot specify both 'do_nothing=True' and 'update_assignments' for ON CONFLICT.",
                 id="do_nothing_with_update",
             ),
@@ -60,13 +68,16 @@ class TestInsertStatements:
             ),
         ],
     )
-    def test_on_conflict_clause_init_errors(self, dummy_dialect: DummyDialect, conflict_options, error_message):
+    def test_on_conflict_clause_init_errors(
+        self, dummy_dialect: DummyDialect, conflict_options, error_message
+    ):
         """Tests validation errors in OnConflictClause.__init__."""
         # The Parameter needs a dialect, so we assign it here if present
         if conflict_options.get("update_assignments"):
             # Create Parameter objects for assignment values using the dialect
             conflict_options["update_assignments"] = {
-                k: Parameter(dummy_dialect, v) for k, v in conflict_options["update_assignments"].items()
+                k: Parameter(dummy_dialect, v)
+                for k, v in conflict_options["update_assignments"].items()
             }
 
         with pytest.raises(ValueError, match=error_message):
@@ -143,7 +154,9 @@ class TestInsertStatements:
                 ["key", "value"],
                 None,
                 OnConflictClause(
-                    None, conflict_target=["key"], update_assignments={"value": Column(None, "value", "excluded")}
+                    None,
+                    conflict_target=["key"],
+                    update_assignments={"value": Column(None, "value", "excluded")},
                 ),
                 1,
                 'INSERT INTO "metrics" ("key", "value") VALUES (?, ?) ON CONFLICT ("key") DO UPDATE SET "value" = "excluded"."value"',  # noqa: E501
@@ -181,13 +194,27 @@ class TestInsertStatements:
                 OnConflictClause(
                     None,
                     conflict_target=["p_id"],
-                    update_assignments={"qty": RawSQL(None, "excluded.qty")},
+                    update_assignments={
+                        "qty": Column(
+                            None,
+                            "qty",
+                            table="excluded",
+                            name_need_quote=False,
+                            table_need_quote=False,
+                        )
+                    },
                     update_where=ComparisonPredicate(
                         None,
                         "<",
                         Column(None, "qty", "products"),
-                        RawSQL(None, "excluded.qty"),
-                    )
+                        Column(
+                            None,
+                            "qty",
+                            table="excluded",
+                            name_need_quote=False,
+                            table_need_quote=False,
+                        ),
+                    ),
                 ),
                 2,
                 'INSERT INTO "products" ("p_id", "qty") VALUES (?, ?), (?, ?) ON CONFLICT ("p_id") DO UPDATE SET "qty" = excluded.qty WHERE "products"."qty" < excluded.qty',  # noqa: E501
@@ -340,13 +367,17 @@ class TestInsertStatements:
             column_names_pattern_escaped = re.escape(expected_column_str_with_parens)
 
             # Find the 'INSERT INTO <table_name> (<column_list>)' pattern
-            match_pattern = rf"INSERT INTO\s+{table_name_pattern_escaped}\s+{column_names_pattern_escaped}"
-            assert re.search(match_pattern, sql) is not None, (
-                f"Column definition '{expected_column_str_with_parens}' not found or incorrectly placed after table '{table_sql_part}' in SQL: {sql}"  # noqa: E501
+            match_pattern = (
+                rf"INSERT INTO\s+{table_name_pattern_escaped}\s+{column_names_pattern_escaped}"
             )
+            assert (
+                re.search(match_pattern, sql) is not None
+            ), f"Column definition '{expected_column_str_with_parens}' not found or incorrectly placed after table '{table_sql_part}' in SQL: {sql}"  # noqa: E501
         else:  # columns_param is None
             # Find the 'INSERT INTO <table_name> DEFAULT VALUES' or 'INSERT INTO <table_name> VALUES' pattern
-            match_pattern_default_values = rf"INSERT INTO\s+{table_name_pattern_escaped}\s+DEFAULT VALUES"
+            match_pattern_default_values = (
+                rf"INSERT INTO\s+{table_name_pattern_escaped}\s+DEFAULT VALUES"
+            )
             match_pattern_values = rf"INSERT INTO\s+{table_name_pattern_escaped}\s+VALUES"
 
             assert (
@@ -388,7 +419,7 @@ class TestInsertStatements:
                 "=",
                 Column(dummy_dialect, "status"),
                 Parameter(dummy_dialect, "active"),
-            )
+            ),
         )
         select_query = QueryStatement(
             dummy_dialect,
@@ -397,7 +428,12 @@ class TestInsertStatements:
             where=where_clause,
         )
         source = SelectSource(dummy_dialect, select_query=select_query)
-        insert_expr = InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'new_users'), columns=["name", "email"], source=source)
+        insert_expr = InsertStatement(
+            dummy_dialect,
+            into=Table(dummy_dialect, "new_users"),
+            columns=["name", "email"],
+            source=source,
+        )
         sql, params = insert_expr.to_sql()
         expected_select = 'SELECT "name", "email" FROM "old_users" WHERE "status" = ?'
         assert sql == f'INSERT INTO "new_users" ("name", "email") {expected_select}'
@@ -406,7 +442,9 @@ class TestInsertStatements:
     def test_insert_with_default_values_source(self, dummy_dialect: DummyDialect):
         """Tests INSERT ... DEFAULT VALUES using DefaultValuesSource."""
         source = DefaultValuesSource(dummy_dialect)
-        insert_expr = InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'settings'), source=source)
+        insert_expr = InsertStatement(
+            dummy_dialect, into=Table(dummy_dialect, "settings"), source=source
+        )
         sql, params = insert_expr.to_sql()
         assert sql == 'INSERT INTO "settings"  DEFAULT VALUES'
         assert params == ()
@@ -415,10 +453,18 @@ class TestInsertStatements:
         """Tests an INSERT statement with a RETURNING clause."""
         source = ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]])
         returning_clause = ReturningClause(
-            dummy_dialect, expressions=[Column(dummy_dialect, "id"), RawSQL(dummy_dialect, "created_at")]
+            dummy_dialect,
+            expressions=[
+                Column(dummy_dialect, "id"),
+                Column(dummy_dialect, "created_at", name_need_quote=False),
+            ],
         )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'users'), columns=["name"], source=source, returning=returning_clause
+            dummy_dialect,
+            into=Table(dummy_dialect, "users"),
+            columns=["name"],
+            source=source,
+            returning=returning_clause,
         )
         sql, params = insert_expr.to_sql()
         assert sql == 'INSERT INTO "users" ("name") VALUES (?) RETURNING "id", created_at'
@@ -426,30 +472,45 @@ class TestInsertStatements:
 
     def test_insert_on_conflict_do_nothing(self, dummy_dialect: DummyDialect):
         """Tests ON CONFLICT DO NOTHING for upsert."""
-        source = ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "test")]])
+        source = ValuesSource(
+            dummy_dialect,
+            values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "test")]],
+        )
         on_conflict = OnConflictClause(dummy_dialect, conflict_target=["id"], do_nothing=True)
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'products'), columns=["id", "name"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "products"),
+            columns=["id", "name"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
-        assert sql == 'INSERT INTO "products" ("id", "name") VALUES (?, ?) ON CONFLICT ("id") DO NOTHING'
+        assert (
+            sql
+            == 'INSERT INTO "products" ("id", "name") VALUES (?, ?) ON CONFLICT ("id") DO NOTHING'
+        )
         assert params == (1, "test")
 
     def test_insert_on_conflict_do_update(self, dummy_dialect: DummyDialect):
         """Tests ON CONFLICT DO UPDATE for upsert."""
         source = ValuesSource(
-            dummy_dialect, values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "Updated Name")]]
+            dummy_dialect,
+            values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "Updated Name")]],
         )
         on_conflict = OnConflictClause(
             dummy_dialect,
             conflict_target=[Column(dummy_dialect, "id")],
             update_assignments={
                 "name": Column(dummy_dialect, "name", "excluded"),
-                "updated_at": RawSQL(dummy_dialect, "CURRENT_TIMESTAMP"),
+                "updated_at": current_timestamp(dummy_dialect),
             },
         )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'products'), columns=["id", "name"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "products"),
+            columns=["id", "name"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
         expected_sql = (
@@ -463,7 +524,8 @@ class TestInsertStatements:
     def test_insert_on_conflict_do_update_with_where(self, dummy_dialect: DummyDialect):
         """Tests ON CONFLICT DO UPDATE with a WHERE condition."""
         source = ValuesSource(
-            dummy_dialect, values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "Updated Name")]]
+            dummy_dialect,
+            values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "Updated Name")]],
         )
         on_conflict = OnConflictClause(
             dummy_dialect,
@@ -474,10 +536,14 @@ class TestInsertStatements:
                 "=",
                 Column(dummy_dialect, "is_active", "products"),
                 Parameter(dummy_dialect, True),
-            )
+            ),
         )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'products'), columns=["id", "name"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "products"),
+            columns=["id", "name"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
         expected_sql = (
@@ -490,24 +556,37 @@ class TestInsertStatements:
 
     def test_insert_validation_error_default_values_with_cols(self, dummy_dialect: DummyDialect):
         """Tests validation for using DefaultValuesSource with columns."""
-        with pytest.raises(ValueError, match="'DEFAULT VALUES' source cannot be used with 'columns'."):
-            InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'settings'), source=DefaultValuesSource(dummy_dialect), columns=["id"])
-
-    def test_insert_validation_error_on_conflict_with_invalid_source(self, dummy_dialect: DummyDialect):
-        """Tests that 'on_conflict' raises an error with an unsupported source like DefaultValuesSource."""
-        with pytest.raises(ValueError, match="'on_conflict' is only supported for 'VALUES' or 'SELECT' sources."):
+        with pytest.raises(
+            ValueError, match="'DEFAULT VALUES' source cannot be used with 'columns'."
+        ):
             InsertStatement(
                 dummy_dialect,
-                into=Table(dummy_dialect, 'settings'),
+                into=Table(dummy_dialect, "settings"),
                 source=DefaultValuesSource(dummy_dialect),
-                on_conflict=OnConflictClause(dummy_dialect, conflict_target=["id"], do_nothing=True),
+                columns=["id"],
+            )
+
+    def test_insert_validation_error_on_conflict_with_invalid_source(
+        self, dummy_dialect: DummyDialect
+    ):
+        """Tests that 'on_conflict' raises an error with an unsupported source like DefaultValuesSource."""
+        with pytest.raises(
+            ValueError, match="'on_conflict' is only supported for 'VALUES' or 'SELECT' sources."
+        ):
+            InsertStatement(
+                dummy_dialect,
+                into=Table(dummy_dialect, "settings"),
+                source=DefaultValuesSource(dummy_dialect),
+                on_conflict=OnConflictClause(
+                    dummy_dialect, conflict_target=["id"], do_nothing=True
+                ),
             )
 
     def test_insert_with_table_expression(self, dummy_dialect: DummyDialect):
         """Tests that 'into' can be a NamedRelationRef."""
         source = ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]])
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'users'), columns=["name"], source=source
+            dummy_dialect, into=Table(dummy_dialect, "users"), columns=["name"], source=source
         )
         sql, params = insert_expr.to_sql()
         assert sql == 'INSERT INTO "users" ("name") VALUES (?)'
@@ -519,7 +598,11 @@ class TestInsertStatements:
         "columns_param, values_data, expected_sql, expected_params",
         [
             pytest.param(
-                ["col1"], [[""]], 'INSERT INTO "test_table" ("col1") VALUES (?)', ("",), id="single_empty_string"
+                ["col1"],
+                [[""]],
+                'INSERT INTO "test_table" ("col1") VALUES (?)',
+                ("",),
+                id="single_empty_string",
             ),
             pytest.param(
                 ["col1", "col2"],
@@ -536,7 +619,12 @@ class TestInsertStatements:
         """Tests inserting empty string values."""
         values_list_expr = [[Parameter(dummy_dialect, val) for val in row] for row in values_data]
         source = ValuesSource(dummy_dialect, values_list=values_list_expr)
-        insert_expr = InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'test_table'), columns=columns_param, source=source)
+        insert_expr = InsertStatement(
+            dummy_dialect,
+            into=Table(dummy_dialect, "test_table"),
+            columns=columns_param,
+            source=source,
+        )
         sql, params = insert_expr.to_sql()
         assert sql == expected_sql
         assert params == expected_params
@@ -545,7 +633,11 @@ class TestInsertStatements:
         "columns_param, values_data, expected_sql, expected_params",
         [
             pytest.param(
-                ["col1"], [[None]], 'INSERT INTO "test_table" ("col1") VALUES (?)', (None,), id="single_null_value"
+                ["col1"],
+                [[None]],
+                'INSERT INTO "test_table" ("col1") VALUES (?)',
+                (None,),
+                id="single_null_value",
             ),
             pytest.param(
                 ["col1", "col2"],
@@ -569,7 +661,12 @@ class TestInsertStatements:
         """Tests inserting explicit NULL values."""
         values_list_expr = [[Parameter(dummy_dialect, val) for val in row] for row in values_data]
         source = ValuesSource(dummy_dialect, values_list=values_list_expr)
-        insert_expr = InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'test_table'), columns=columns_param, source=source)
+        insert_expr = InsertStatement(
+            dummy_dialect,
+            into=Table(dummy_dialect, "test_table"),
+            columns=columns_param,
+            source=source,
+        )
         sql, params = insert_expr.to_sql()
         assert sql == expected_sql
         assert params == expected_params
@@ -588,11 +685,15 @@ class TestInsertStatements:
 
         values_list_expr = [[Parameter(dummy_dialect, val) for val in values]]
         source = ValuesSource(dummy_dialect, values_list=values_list_expr)
-        insert_expr = InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'large_table'), columns=columns, source=source)
+        insert_expr = InsertStatement(
+            dummy_dialect, into=Table(dummy_dialect, "large_table"), columns=columns, source=source
+        )
 
         expected_columns_sql = ", ".join([f'"{c}"' for c in columns])
         expected_placeholders = ", ".join(["?" for _ in range(num_columns)])
-        expected_sql = f'INSERT INTO "large_table" ({expected_columns_sql}) VALUES ({expected_placeholders})'
+        expected_sql = (
+            f'INSERT INTO "large_table" ({expected_columns_sql}) VALUES ({expected_placeholders})'
+        )
         expected_params = tuple(values)
 
         sql, params = insert_expr.to_sql()
@@ -613,7 +714,12 @@ class TestInsertStatements:
 
         values_list_expr = [[Parameter(dummy_dialect, long_string)]]
         source = ValuesSource(dummy_dialect, values_list=values_list_expr)
-        insert_expr = InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'long_string_table'), columns=["text_col"], source=source)
+        insert_expr = InsertStatement(
+            dummy_dialect,
+            into=Table(dummy_dialect, "long_string_table"),
+            columns=["text_col"],
+            source=source,
+        )
 
         expected_sql = 'INSERT INTO "long_string_table" ("text_col") VALUES (?)'
         expected_params = (long_string,)
@@ -631,12 +737,22 @@ class TestInsertStatements:
         source = ValuesSource(
             dummy_dialect,
             values_list=[
-                [Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "user@example.com"), Parameter(dummy_dialect, "John")]
+                [
+                    Parameter(dummy_dialect, 1),
+                    Parameter(dummy_dialect, "user@example.com"),
+                    Parameter(dummy_dialect, "John"),
+                ]
             ],
         )
-        on_conflict = OnConflictClause(dummy_dialect, conflict_target=["col1", "col2"], do_nothing=True)
+        on_conflict = OnConflictClause(
+            dummy_dialect, conflict_target=["col1", "col2"], do_nothing=True
+        )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'users'), columns=["id", "email", "name"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "users"),
+            columns=["id", "email", "name"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
         expected_sql = (
@@ -646,26 +762,31 @@ class TestInsertStatements:
         assert params == (1, "user@example.com", "John")
 
     def test_on_conflict_with_expression_target(self, dummy_dialect: DummyDialect):
-        """Tests ON CONFLICT with an expression as conflict target: ON CONFLICT ((lower(email)))."""
+        """Tests ON CONFLICT with an expression as conflict target: ON CONFLICT (LOWER(email))."""
         source = ValuesSource(
-            dummy_dialect, values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "TEST@EXAMPLE.COM")]]
+            dummy_dialect,
+            values_list=[
+                [Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "TEST@EXAMPLE.COM")]
+            ],
         )
         on_conflict = OnConflictClause(
             dummy_dialect,
-            conflict_target=[
-                RawSQL(dummy_dialect, 'lower("email")')
-            ],  # Using RawSQL for the target
+            conflict_target=[lower(dummy_dialect, Column(dummy_dialect, "email"))],
             do_nothing=True,
         )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'users'), columns=["id", "email"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "users"),
+            columns=["id", "email"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
         # The dialect should format the expression target with parentheses if needed
         expected_sql = (
             'INSERT INTO "users" ("id", "email") VALUES (?, ?) '
-            'ON CONFLICT (lower("email")) DO NOTHING'
-        )  # Dialect is expected to format raw SQL correctly
+            'ON CONFLICT (LOWER("email")) DO NOTHING'
+        )
         assert sql == expected_sql
         assert params == (1, "TEST@EXAMPLE.COM")
 
@@ -673,21 +794,33 @@ class TestInsertStatements:
         """Tests DO UPDATE SET with mixed excluded and table references for multiple columns."""
         source = ValuesSource(
             dummy_dialect,
-            values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "new_name"), Parameter(dummy_dialect, 5)]],
+            values_list=[
+                [
+                    Parameter(dummy_dialect, 1),
+                    Parameter(dummy_dialect, "new_name"),
+                    Parameter(dummy_dialect, 5),
+                ]
+            ],
         )
         on_conflict = OnConflictClause(
             dummy_dialect,
             conflict_target=["id"],
             update_assignments={
                 "name": Column(dummy_dialect, "name", "excluded"),  # col1 = excluded.col1
-                "score": RawSQL(
+                "score": ArithmeticOperation(
                     dummy_dialect,
-                    f"{dummy_dialect.format_identifier('users')}.{dummy_dialect.format_identifier('score')} + {dummy_dialect.format_identifier('excluded')}.{dummy_dialect.format_identifier('new_score')}",  # noqa: E501
+                    "add",
+                    Column(dummy_dialect, "score", table="users"),
+                    Column(dummy_dialect, "new_score", table="excluded"),
                 ),
             },
         )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'users'), columns=["id", "name", "new_score"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "users"),
+            columns=["id", "name", "new_score"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
         # Expecting score = users.score + excluded.new_score
@@ -702,7 +835,13 @@ class TestInsertStatements:
         """Tests DO UPDATE WHERE clause with a complex predicate."""
         source = ValuesSource(
             dummy_dialect,
-            values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "inactive"), Parameter(dummy_dialect, 10)]],
+            values_list=[
+                [
+                    Parameter(dummy_dialect, 1),
+                    Parameter(dummy_dialect, "inactive"),
+                    Parameter(dummy_dialect, 10),
+                ]
+            ],
         )
         on_conflict = OnConflictClause(
             dummy_dialect,
@@ -712,21 +851,29 @@ class TestInsertStatements:
                 "status": Column(dummy_dialect, "status", "excluded"),
                 "priority": Column(dummy_dialect, "priority", "excluded"),
             },
-            update_where=(ComparisonPredicate(
-                dummy_dialect,
-                "=",
-                Column(dummy_dialect, "status", "users"),
-                Parameter(dummy_dialect, "active"))
+            update_where=(
+                ComparisonPredicate(
+                    dummy_dialect,
+                    "=",
+                    Column(dummy_dialect, "status", "users"),
+                    Parameter(dummy_dialect, "active"),
+                )
             )
-            & (ComparisonPredicate(
-                dummy_dialect,
-                ">",
-                Column(dummy_dialect, "priority", "excluded"),
-                Column(dummy_dialect, "priority", "users")
-            ))
+            & (
+                ComparisonPredicate(
+                    dummy_dialect,
+                    ">",
+                    Column(dummy_dialect, "priority", "excluded"),
+                    Column(dummy_dialect, "priority", "users"),
+                )
+            ),
         )
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 'users'), columns=["id", "status", "priority"], source=source, on_conflict=on_conflict
+            dummy_dialect,
+            into=Table(dummy_dialect, "users"),
+            columns=["id", "status", "priority"],
+            source=source,
+            on_conflict=on_conflict,
         )
         sql, params = insert_expr.to_sql()
         expected_sql = (
@@ -744,7 +891,8 @@ class TestInsertStatements:
     def test_insert_multiple_on_conflict_clauses(self, dummy_dialect: DummyDialect):
         """Tests that a list of OnConflictClause objects renders multiple ON CONFLICT clauses."""
         source = ValuesSource(
-            dummy_dialect, values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "test")]]
+            dummy_dialect,
+            values_list=[[Parameter(dummy_dialect, 1), Parameter(dummy_dialect, "test")]],
         )
         clause1 = OnConflictClause(dummy_dialect, conflict_target=["id"], do_nothing=True)
         clause2 = OnConflictClause(
@@ -754,7 +902,7 @@ class TestInsertStatements:
         )
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'products'),
+            into=Table(dummy_dialect, "products"),
             columns=["id", "name"],
             source=source,
             on_conflict=[clause1, clause2],
@@ -777,7 +925,11 @@ class TestInsertStatements:
             OnConflictClause(dummy_dialect, conflict_target=["col_c"], do_nothing=True),
         ]
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 't'), columns=["val"], source=source, on_conflict=clauses
+            dummy_dialect,
+            into=Table(dummy_dialect, "t"),
+            columns=["val"],
+            source=source,
+            on_conflict=clauses,
         )
         sql, params = insert_expr.to_sql()
         assert sql.count("ON CONFLICT") == 3
@@ -804,11 +956,11 @@ class TestInsertStatements:
                 ">",
                 Column(dummy_dialect, "qty", "products"),
                 Column(dummy_dialect, "qty", "excluded"),
-            )
+            ),
         )
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'products'),
+            into=Table(dummy_dialect, "products"),
             columns=["id", "qty"],
             source=source,
             on_conflict=[clause1, clause2],
@@ -828,7 +980,11 @@ class TestInsertStatements:
         source = ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, 1)]])
         clause = OnConflictClause(dummy_dialect, conflict_target=["id"], do_nothing=True)
         insert_expr = InsertStatement(
-            dummy_dialect, into=Table(dummy_dialect, 't'), columns=["val"], source=source, on_conflict=clause
+            dummy_dialect,
+            into=Table(dummy_dialect, "t"),
+            columns=["val"],
+            source=source,
+            on_conflict=clause,
         )
         sql, params = insert_expr.to_sql()
         assert sql == 'INSERT INTO "t" ("val") VALUES (?) ON CONFLICT ("id") DO NOTHING'
@@ -842,7 +998,9 @@ class TestInsertStatements:
     # target, so it is asserted at render time; the remaining parameters below
     # are checked by the expression's own validate().
 
-    def test_insert_expression_invalid_into_type_after_construction(self, dummy_dialect: DummyDialect):
+    def test_insert_expression_invalid_into_type_after_construction(
+        self, dummy_dialect: DummyDialect
+    ):
         """Tests that the INSERT formatter raises TypeError for a non-Table ``into``.
 
         Construction succeeds: the statement keeps what it was given, and the
@@ -860,7 +1018,7 @@ class TestInsertStatements:
         """Tests that InsertStatement raises TypeError for invalid source parameter type."""
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'users'),
+            into=Table(dummy_dialect, "users"),
             source=ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]]),
         )
         # Manually assign invalid type to trigger validation error
@@ -873,41 +1031,53 @@ class TestInsertStatements:
         """Tests that InsertStatement raises TypeError for invalid columns parameter type."""
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'users'),
+            into=Table(dummy_dialect, "users"),
             source=ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]]),
         )
         # Manually assign invalid type to trigger validation error
         insert_expr.columns = "invalid"  # Invalid type - should be list or None
 
-        with pytest.raises(TypeError, match=r"columns must be list of strings or None, got <class 'str'>"):
+        with pytest.raises(
+            TypeError, match=r"columns must be list of strings or None, got <class 'str'>"
+        ):
             insert_expr.validate(strict=True)
 
     def test_insert_expression_invalid_on_conflict_type(self, dummy_dialect: DummyDialect):
         """Tests that InsertStatement raises TypeError for invalid on_conflict parameter type."""
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'users'),
+            into=Table(dummy_dialect, "users"),
             source=ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]]),
         )
         # Manually assign invalid type to trigger validation error
         insert_expr.on_conflict = 789  # Invalid type - should be OnConflictClause
 
-        with pytest.raises(TypeError, match=r"on_conflict must be OnConflictClause or list, got <class 'int'>"):
+        with pytest.raises(
+            TypeError, match=r"on_conflict must be OnConflictClause or list, got <class 'int'>"
+        ):
             insert_expr.validate(strict=True)
 
-    def test_insert_expression_invalid_on_conflict_constructor_type(self, dummy_dialect: DummyDialect):
+    def test_insert_expression_invalid_on_conflict_constructor_type(
+        self, dummy_dialect: DummyDialect
+    ):
         """Tests that InsertStatement raises TypeError when on_conflict is not a clause or list of clauses."""
         source = ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]])
-        with pytest.raises(TypeError, match=r"on_conflict must be OnConflictClause or list of OnConflictClause"):
-            InsertStatement(dummy_dialect, into=Table(dummy_dialect, 'users'), source=source, on_conflict=123)
+        with pytest.raises(
+            TypeError, match=r"on_conflict must be OnConflictClause or list of OnConflictClause"
+        ):
+            InsertStatement(
+                dummy_dialect, into=Table(dummy_dialect, "users"), source=source, on_conflict=123
+            )
 
     def test_insert_expression_invalid_on_conflict_list_item(self, dummy_dialect: DummyDialect):
         """Tests that InsertStatement raises TypeError when a list item is not an OnConflictClause."""
         source = ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]])
-        with pytest.raises(TypeError, match=r"on_conflict\[1\] must be OnConflictClause, got <class 'int'>"):
+        with pytest.raises(
+            TypeError, match=r"on_conflict\[1\] must be OnConflictClause, got <class 'int'>"
+        ):
             InsertStatement(
                 dummy_dialect,
-                into=Table(dummy_dialect, 'users'),
+                into=Table(dummy_dialect, "users"),
                 source=source,
                 on_conflict=[
                     OnConflictClause(dummy_dialect, conflict_target=["id"], do_nothing=True),
@@ -919,20 +1089,22 @@ class TestInsertStatements:
         """Tests that InsertStatement raises TypeError for invalid returning parameter type."""
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'users'),
+            into=Table(dummy_dialect, "users"),
             source=ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]]),
         )
         # Manually assign invalid type to trigger validation error
         insert_expr.returning = 999  # Invalid type - should be ReturningClause
 
-        with pytest.raises(TypeError, match=r"returning must be ReturningClause, got <class 'int'>"):
+        with pytest.raises(
+            TypeError, match=r"returning must be ReturningClause, got <class 'int'>"
+        ):
             insert_expr.validate(strict=True)
 
     def test_insert_expression_validate_with_strict_false(self, dummy_dialect: DummyDialect):
         """Tests that InsertStatement.validate with strict=False skips validation."""
         insert_expr = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'users'),
+            into=Table(dummy_dialect, "users"),
             source=ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "test")]]),
         )
         # Manually assign invalid type that would normally cause an error
@@ -944,7 +1116,7 @@ class TestInsertStatements:
         # Also test with valid parameters and strict=False
         insert_expr_valid = InsertStatement(
             dummy_dialect,
-            into=Table(dummy_dialect, 'products'),
+            into=Table(dummy_dialect, "products"),
             source=ValuesSource(dummy_dialect, values_list=[[Parameter(dummy_dialect, "widget")]]),
         )
         insert_expr_valid.validate(strict=False)  # Should not raise any exception

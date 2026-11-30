@@ -10,22 +10,23 @@ This test module covers:
 
 import types
 from unittest.mock import MagicMock, patch
+
 import pytest
+
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.named_expression.exceptions import (
+    NamedExpressionInvalidParameterError,
+    NamedExpressionInvalidReturnTypeError,
+    NamedExpressionMissingParameterError,
+    NamedExpressionModuleNotFoundError,
+    NamedExpressionNotCallableError,
+    NamedExpressionNotFoundError,
+)
 from rhosocial.activerecord.backend.named_expression.resolver import (
     NamedExpressionResolver,
     list_named_expressions_in_module,
 )
-from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
-
-from rhosocial.activerecord.backend.named_expression.exceptions import (
-    NamedExpressionNotFoundError,
-    NamedExpressionModuleNotFoundError,
-    NamedExpressionInvalidReturnTypeError,
-    NamedExpressionNotCallableError,
-    NamedExpressionMissingParameterError,
-    NamedExpressionInvalidParameterError,
-)
-from rhosocial.activerecord.backend.expression.objects import Table
 
 
 class DummyCallable:
@@ -322,7 +323,9 @@ class TestResolveNamedExpression:
     """Tests for resolve_named_expression convenience function."""
 
     def test_resolve_success(self, mock_dialect):
-        from rhosocial.activerecord.backend.named_expression.resolver import resolve_named_expression
+        from rhosocial.activerecord.backend.named_expression.resolver import (
+            resolve_named_expression,
+        )
 
         module = types.ModuleType("test_queries")
 
@@ -337,7 +340,9 @@ class TestResolveNamedExpression:
                 pass
 
     def test_resolve_module_not_found(self):
-        from rhosocial.activerecord.backend.named_expression.resolver import resolve_named_expression
+        from rhosocial.activerecord.backend.named_expression.resolver import (
+            resolve_named_expression,
+        )
 
         with pytest.raises(NamedExpressionModuleNotFoundError):
             resolve_named_expression("nonexistent.module.func", None)
@@ -361,15 +366,15 @@ class TestClassifyProbeUtilities:
         return SQLiteDialect()
 
     def test_classify_clause(self):
+        from rhosocial.activerecord.backend.expression import Column
         from rhosocial.activerecord.backend.named_expression.resolver import _classify
-        from rhosocial.activerecord.backend.expression import RawSQL
 
-        result = _classify(RawSQL(self._dialect(), "SELECT 1"))
+        result = _classify(Column(self._dialect(), "id"))
         assert result == ["CLAUSE"]
 
     def test_classify_dql(self):
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
         from rhosocial.activerecord.backend.named_expression.resolver import _classify
-        from rhosocial.activerecord.backend.expression import QueryStatement, Parameter
 
         d = self._dialect()
         q = QueryStatement(d, [Parameter(d, 1)])
@@ -377,11 +382,11 @@ class TestClassifyProbeUtilities:
         assert result == ["DQL"]
 
     def test_classify_dml(self):
-        from rhosocial.activerecord.backend.named_expression.resolver import _classify
         from rhosocial.activerecord.backend.expression import InsertStatement, Parameter
+        from rhosocial.activerecord.backend.named_expression.resolver import _classify
 
         d = self._dialect()
-        expr = InsertStatement(d, Table(d, 't'), [Parameter(d, 1)])
+        expr = InsertStatement(d, Table(d, "t"), [Parameter(d, 1)])
         result = _classify(expr)
         assert result == ["DML"]
 
@@ -393,8 +398,8 @@ class TestClassifyProbeUtilities:
         map is therefore only reachable from a dialect-level Executable,
         which test_classify_ddl_by_stubbed_statement_type covers.
         """
-        from rhosocial.activerecord.backend.named_expression.resolver import _classify
         from rhosocial.activerecord.backend.expression import CreateTableStatement
+        from rhosocial.activerecord.backend.named_expression.resolver import _classify
 
         d = self._dialect()
         expr = CreateTableStatement(d, Table(d, "t"), [])
@@ -407,8 +412,8 @@ class TestClassifyProbeUtilities:
         See test_classify_create_table_is_clause; the "TCL" arm of the tag map
         has no core expression reaching it either.
         """
-        from rhosocial.activerecord.backend.named_expression.resolver import _classify
         from rhosocial.activerecord.backend.expression import BeginTransactionStatement
+        from rhosocial.activerecord.backend.named_expression.resolver import _classify
 
         d = self._dialect()
         expr = BeginTransactionStatement(d)
@@ -421,8 +426,8 @@ class TestClassifyProbeUtilities:
         See test_classify_create_table_is_clause; the "CALL" arm of the tag map
         has no core expression reaching it either.
         """
-        from rhosocial.activerecord.backend.named_expression.resolver import _classify
         from rhosocial.activerecord.backend.expression import FunctionCall
+        from rhosocial.activerecord.backend.named_expression.resolver import _classify
 
         d = self._dialect()
         expr = FunctionCall(d, "foo")
@@ -430,11 +435,11 @@ class TestClassifyProbeUtilities:
         assert result == ["CLAUSE"]
 
     def test_classify_explain(self):
-        from rhosocial.activerecord.backend.named_expression.resolver import _classify
         from rhosocial.activerecord.backend.expression import ExplainStatement
+        from rhosocial.activerecord.backend.named_expression.resolver import _classify
 
         d = self._dialect()
-        from rhosocial.activerecord.backend.expression import QueryStatement, Parameter
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
 
         inner = QueryStatement(d, [Parameter(d, 1)])
         expr = ExplainStatement(d, inner)
@@ -487,8 +492,8 @@ class TestClassifyProbeUtilities:
         assert result == ["?"]
 
     def test_probe_tags_success(self):
+        from rhosocial.activerecord.backend.expression import Parameter, QueryStatement
         from rhosocial.activerecord.backend.named_expression.resolver import _probe_tags
-        from rhosocial.activerecord.backend.expression import QueryStatement, Parameter
 
         def f(dialect, x: int = 1):
             return QueryStatement(dialect, [Parameter(dialect, 1)])
@@ -497,11 +502,11 @@ class TestClassifyProbeUtilities:
         assert result == ["DQL"]
 
     def test_probe_tags_returns_clause(self):
+        from rhosocial.activerecord.backend.expression import Column
         from rhosocial.activerecord.backend.named_expression.resolver import _probe_tags
-        from rhosocial.activerecord.backend.expression import RawSQL
 
         def f(dialect, x: int = 1):
-            return RawSQL(dialect, "1")
+            return Column(dialect, "id")
 
         result = _probe_tags(f, dialect=self._dialect())
         assert result == ["CLAUSE"]
@@ -602,29 +607,34 @@ class TestClassifyProbeUtilities:
         assert result == ["DQL"]
 
     def test_probe_tags_returns_clause_by_stubbed_dialect(self):
+        from rhosocial.activerecord.backend.expression import Column
         from rhosocial.activerecord.backend.named_expression.resolver import _probe_tags
-        from rhosocial.activerecord.backend.expression import RawSQL
 
         def f(dialect, x: int = 1):
-            return RawSQL(dialect, "1")
+            return Column(dialect, "id")
 
         from rhosocial.activerecord.backend.dialect import SQLDialectBase
+
         result = _probe_tags(f, dialect=MagicMock(spec=SQLDialectBase))
         assert result == ["CLAUSE"]
 
     def test_classify_param_expression_type(self):
-        from rhosocial.activerecord.backend.named_expression.resolver import _classify_param
         import inspect
 
+        from rhosocial.activerecord.backend.named_expression.resolver import _classify_param
+
         ns = {"BaseExpression": BaseExpression}
-        param = inspect.Parameter("expr", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation="BaseExpression")
+        param = inspect.Parameter(
+            "expr", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation="BaseExpression"
+        )
         kind, annotated = _classify_param(param, ns)
         assert kind == "expression"
         assert annotated is True
 
     def test_ann_str_empty(self):
-        from rhosocial.activerecord.backend.named_expression.resolver import _ann_str
         import inspect
+
+        from rhosocial.activerecord.backend.named_expression.resolver import _ann_str
 
         param = inspect.Parameter("x", inspect.Parameter.POSITIONAL_OR_KEYWORD)
         result = _ann_str(param)

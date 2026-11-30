@@ -2,23 +2,23 @@
 import pytest
 
 from rhosocial.activerecord.backend.expression import (
+    BinaryExpression,
     Column,
-    Parameter,
-    RawSQL,
-    QueryStatement,
-    UpdateStatement,
+    ComparisonPredicate,
     JoinClause,
     LogicalPredicate,
-    ReturningClause,
-    BinaryExpression,
-    ComparisonPredicate,
     NumericColumn,
+    Parameter,
+    QueryStatement,
+    ReturningClause,
     StringColumn,
+    UpdateStatement,
 )
-from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
-from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
-from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.expression.functions import current_timestamp
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
 class TestUpdateStatements:
@@ -26,8 +26,10 @@ class TestUpdateStatements:
 
     def test_update_empty_assignments_raises_error(self, dummy_dialect: DummyDialect):
         """Tests that UpdateStatement raises ValueError for empty assignments."""
-        with pytest.raises(ValueError, match="Assignments cannot be empty for an UPDATE statement."):
-            UpdateStatement(dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={})
+        with pytest.raises(
+            ValueError, match="Assignments cannot be empty for an UPDATE statement."
+        ):
+            UpdateStatement(dummy_dialect, table=Table(dummy_dialect, "users"), assignments={})
 
     @pytest.mark.parametrize(
         "table_param, assignments_param, where_param, returning_param, expected_sql, expected_params, test_id",
@@ -54,7 +56,7 @@ class TestUpdateStatements:
             ),
             pytest.param(
                 Table(None, "orders"),
-                {"status": Parameter(None, "shipped"), "updated_at": RawSQL(None, "CURRENT_TIMESTAMP")},
+                {"status": Parameter(None, "shipped"), "updated_at": current_timestamp(None)},
                 ComparisonPredicate(None, "=", Column(None, "id"), Parameter(None, 1)),
                 None,
                 'UPDATE "orders" SET "status" = ?, "updated_at" = CURRENT_TIMESTAMP WHERE "id" = ?',
@@ -64,7 +66,11 @@ class TestUpdateStatements:
             ),
             pytest.param(
                 Table(None, "items"),
-                {"quantity": BinaryExpression(None, "+", Column(None, "quantity"), Parameter(None, 1))},
+                {
+                    "quantity": BinaryExpression(
+                        None, "+", Column(None, "quantity"), Parameter(None, 1)
+                    )
+                },
                 None,
                 [Column(None, "id"), Column(None, "quantity")],
                 'UPDATE "items" SET "quantity" = "quantity" + ? RETURNING "id", "quantity"',
@@ -138,9 +144,13 @@ class TestUpdateStatements:
                 if expr.from_:
                     if isinstance(expr.from_, list):
                         for f_item in expr.from_:
-                            if isinstance(f_item, bases.BaseExpression):  # Only recurse if it's an expression
+                            if isinstance(
+                                f_item, bases.BaseExpression
+                            ):  # Only recurse if it's an expression
                                 set_dialect_recursive(f_item, dialect)
-                    elif isinstance(expr.from_, bases.BaseExpression):  # Only recurse if it's an expression
+                    elif isinstance(
+                        expr.from_, bases.BaseExpression
+                    ):  # Only recurse if it's an expression
                         set_dialect_recursive(expr.from_, dialect)
                 set_dialect_recursive(expr.where, dialect)
 
@@ -193,7 +203,9 @@ class TestUpdateStatements:
             pytest.param(
                 NamedRelationRef(None, Table(None, "logs"), alias="l"),
                 {"last_login": Column(None, "login_time", "l")},
-                ComparisonPredicate(None, "=", Column(None, "id", "users"), Column(None, "user_id", "l")),
+                ComparisonPredicate(
+                    None, "=", Column(None, "id", "users"), Column(None, "user_id", "l")
+                ),
                 'FROM "logs" AS "l"',
                 'UPDATE "users" SET "last_login" = "l"."login_time" %s WHERE "users"."id" = "l"."user_id"',
                 (),  # No extra params, all from expressions
@@ -207,7 +219,9 @@ class TestUpdateStatements:
                     from_=NamedRelationRef(None, Table(None, "sub_users"), alias="s"),
                 ),
                 {"status": Column(None, "status_val", "s")},
-                ComparisonPredicate(None, "=", Column(None, "id", "users"), Column(None, "id", "s")),
+                ComparisonPredicate(
+                    None, "=", Column(None, "id", "users"), Column(None, "id", "s")
+                ),
                 'FROM (SELECT "s"."id", "s"."status_val" FROM "sub_users" AS "s")',
                 'UPDATE "users" SET "status" = "s"."status_val" %s WHERE "users"."id" = "s"."id"',
                 (),
@@ -215,10 +229,21 @@ class TestUpdateStatements:
                 id="from_subquery",
             ),
             pytest.param(
-                [NamedRelationRef(None, Table(None, "logs"), alias="l"), NamedRelationRef(None, Table(None, "actions"), alias="a")],
+                [
+                    NamedRelationRef(None, Table(None, "logs"), alias="l"),
+                    NamedRelationRef(None, Table(None, "actions"), alias="a"),
+                ],
                 {"activity_count": Column(None, "count", "a")},
-                (ComparisonPredicate(None, "=", Column(None, "id", "users"), Column(None, "user_id", "l")))
-                & (ComparisonPredicate(None, "=", Column(None, "action_id", "l"), Column(None, "id", "a"))),
+                (
+                    ComparisonPredicate(
+                        None, "=", Column(None, "id", "users"), Column(None, "user_id", "l")
+                    )
+                )
+                & (
+                    ComparisonPredicate(
+                        None, "=", Column(None, "action_id", "l"), Column(None, "id", "a")
+                    )
+                ),
                 'FROM "logs" AS "l", "actions" AS "a"',
                 'UPDATE "users" SET "activity_count" = "a"."count" %s WHERE "users"."id" = "l"."user_id" AND "l"."action_id" = "a"."id"',  # noqa: E501
                 (),
@@ -230,7 +255,9 @@ class TestUpdateStatements:
                     None,
                     NamedRelationRef(None, Table(None, "user_data"), alias="ud"),
                     NamedRelationRef(None, Table(None, "users"), alias="u"),
-                    condition=ComparisonPredicate(None, "=", Column(None, "user_id", "ud"), Column(None, "id", "u")),
+                    condition=ComparisonPredicate(
+                        None, "=", Column(None, "user_id", "ud"), Column(None, "id", "u")
+                    ),
                 ),
                 {"value": Parameter(None, 123)},
                 ComparisonPredicate(
@@ -348,7 +375,9 @@ class TestUpdateStatements:
         # Create where_clause if we have a where condition
         where_clause_param = None
         if dialect_where_to_use is not None:
-            from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
+            from rhosocial.activerecord.backend.expression.query_parts.query_parts import (
+                WhereClause,
+            )
 
             where_clause_param = WhereClause(dummy_dialect, condition=dialect_where_to_use)
 
@@ -373,16 +402,24 @@ class TestUpdateStatements:
 
     # endregion FROM Clause Tests
 
-    def test_update_from_unsupported_source_type_raises_type_error(self, dummy_dialect: DummyDialect):
+    def test_update_from_unsupported_source_type_raises_type_error(
+        self, dummy_dialect: DummyDialect
+    ):
         """Tests that UpdateStatement raises TypeError for unsupported FROM source types."""
         unsupported_source = 123  # An integer, not a string or BaseExpression
 
         assignments = {"name": Parameter(dummy_dialect, "New Name")}
-        where = ComparisonPredicate(dummy_dialect, "=", Column(dummy_dialect, "id"), Parameter(dummy_dialect, 1))
+        where = ComparisonPredicate(
+            dummy_dialect, "=", Column(dummy_dialect, "id"), Parameter(dummy_dialect, 1)
+        )
 
         with pytest.raises(TypeError, match=r"Unsupported FROM source type: <class 'int'>"):
             update_expr = UpdateStatement(
-                dummy_dialect, table=Table(dummy_dialect, 'users'), assignments=assignments, from_=unsupported_source, where=where
+                dummy_dialect,
+                table=Table(dummy_dialect, "users"),
+                assignments=assignments,
+                from_=unsupported_source,
+                where=where,
             )
             update_expr.to_sql()
 
@@ -392,7 +429,7 @@ class TestUpdateStatements:
         # Create an UpdateStatement without a WHERE clause
         update_expr = UpdateStatement(
             dummy_dialect,
-            table=Table(dummy_dialect, 'users'),
+            table=Table(dummy_dialect, "users"),
             assignments={"status": Parameter(dummy_dialect, "updated")},  # No where clause provided
         )
         sql, params = update_expr.to_sql()
@@ -409,14 +446,17 @@ class TestUpdateStatements:
         where_clause_obj = WhereClause(
             dummy_dialect,
             condition=ComparisonPredicate(
-                dummy_dialect, "=", Column(dummy_dialect, "status"), Parameter(dummy_dialect, "active"),
+                dummy_dialect,
+                "=",
+                Column(dummy_dialect, "status"),
+                Parameter(dummy_dialect, "active"),
             ),
         )
 
         # Create an UpdateStatement with the WhereClause object
         update_expr = UpdateStatement(
             dummy_dialect,
-            table=Table(dummy_dialect, 'users'),
+            table=Table(dummy_dialect, "users"),
             assignments={"last_updated": Parameter(dummy_dialect, "2023-01-01")},
             where=where_clause_obj,  # Pass WhereClause object directly
         )
@@ -434,7 +474,9 @@ class TestUpdateStatements:
             ("LIKE", "%admin%", '"name" LIKE ?'),  # Contains pattern
         ],
     )
-    def test_update_with_like_condition(self, dummy_dialect: DummyDialect, op, pattern, expected_sql_part):
+    def test_update_with_like_condition(
+        self, dummy_dialect: DummyDialect, op, pattern, expected_sql_part
+    ):
         """Tests UPDATE with LIKE/ILIKE conditions."""
         name_col = StringColumn(dummy_dialect, "name")
         if op == "LIKE":
@@ -446,7 +488,7 @@ class TestUpdateStatements:
 
         update_expr = UpdateStatement(
             dummy_dialect,
-            table=Table(dummy_dialect, 'users'),
+            table=Table(dummy_dialect, "users"),
             assignments={"status": Parameter(dummy_dialect, "active")},
             where=WhereClause(dummy_dialect, condition=like_condition),
         )
@@ -468,7 +510,7 @@ class TestUpdateStatements:
 
         update_expr = UpdateStatement(
             dummy_dialect,
-            table=Table(dummy_dialect, 'users'),
+            table=Table(dummy_dialect, "users"),
             assignments={"last_updated": Parameter(dummy_dialect, "2023-01-01")},
             where=WhereClause(dummy_dialect, condition=combined_condition),
         )
@@ -486,7 +528,9 @@ class TestUpdateStatements:
     def test_update_expression_invalid_assignments_type(self, dummy_dialect: DummyDialect):
         """Tests that UpdateStatement raises TypeError for invalid assignments parameter type."""
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
         # Manually assign invalid type to trigger validation error
         update_expr.assignments = "invalid"  # Invalid type - should be dict
@@ -497,7 +541,9 @@ class TestUpdateStatements:
     def test_update_expression_invalid_from_type(self, dummy_dialect: DummyDialect):
         """Tests that UpdateStatement raises TypeError for invalid from_ parameter type."""
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
         # Manually assign invalid type to trigger validation error
         update_expr.from_ = 456  # Invalid type
@@ -511,29 +557,39 @@ class TestUpdateStatements:
     def test_update_expression_invalid_where_type(self, dummy_dialect: DummyDialect):
         """Tests that UpdateStatement raises TypeError for invalid where parameter type."""
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
         # Manually assign invalid type to trigger validation error
         update_expr.where = 789  # Invalid type - should be WhereClause or SQLPredicate
 
-        with pytest.raises(TypeError, match=r"where must be WhereClause or SQLPredicate, got <class 'int'>"):
+        with pytest.raises(
+            TypeError, match=r"where must be WhereClause or SQLPredicate, got <class 'int'>"
+        ):
             update_expr.validate(strict=True)
 
     def test_update_expression_invalid_returning_type(self, dummy_dialect: DummyDialect):
         """Tests that UpdateStatement raises TypeError for invalid returning parameter type."""
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
         # Manually assign invalid type to trigger validation error
         update_expr.returning = 999  # Invalid type - should be ReturningClause
 
-        with pytest.raises(TypeError, match=r"returning must be ReturningClause, got <class 'int'>"):
+        with pytest.raises(
+            TypeError, match=r"returning must be ReturningClause, got <class 'int'>"
+        ):
             update_expr.validate(strict=True)
 
     def test_update_expression_validate_with_strict_false(self, dummy_dialect: DummyDialect):
         """Tests that UpdateStatement.validate with strict=False skips validation."""
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
         # Manually assign invalid type that would normally cause an error
         update_expr.where = 999  # Invalid type - should be WhereClause or SQLPredicate
@@ -544,14 +600,16 @@ class TestUpdateStatements:
         # Also test with valid parameters and strict=False
         update_expr_valid = UpdateStatement(
             dummy_dialect,
-            table=Table(dummy_dialect, 'products'),
+            table=Table(dummy_dialect, "products"),
             assignments={"price": Parameter(dummy_dialect, 19.99)},
             where=StringColumn(dummy_dialect, "status") == Parameter(dummy_dialect, "active"),
         )
         update_expr_valid.validate(strict=False)  # Should not raise any exception
         assert True  # Just to ensure the test passes
 
-    def test_update_expression_from_complex_type_validation_branches(self, dummy_dialect: DummyDialect):
+    def test_update_expression_from_complex_type_validation_branches(
+        self, dummy_dialect: DummyDialect
+    ):
         """Tests UpdateStatement.from_ parameter validation to cover all branches in the validate method.
 
         This test covers the complex validation logic in UpdateStatement.validate() where:
@@ -560,7 +618,9 @@ class TestUpdateStatements:
         3. The type name check 'from_type_name not in valid_type_names' occurs
         """
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
 
         # Create a mock object that is not in valid_types, not a list, and has a type name not in valid_type_names
@@ -580,7 +640,9 @@ class TestUpdateStatements:
         ):
             update_expr.validate(strict=True)
 
-    def test_update_expression_from_valid_complex_type_validation(self, dummy_dialect: DummyDialect):
+    def test_update_expression_from_valid_complex_type_validation(
+        self, dummy_dialect: DummyDialect
+    ):
         """Tests UpdateStatement.from_ parameter validation for valid complex types.
 
         This test covers the case where:
@@ -590,7 +652,9 @@ class TestUpdateStatements:
         """
         # Create an update expression with valid parameters
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
 
         # Create a mock SetOperation-like class that has a name in valid_type_names
@@ -611,7 +675,7 @@ class TestUpdateStatements:
         """
         update_expr = UpdateStatement(
             dummy_dialect,
-            table=Table(dummy_dialect, 'users'),
+            table=Table(dummy_dialect, "users"),
             assignments={"name": Parameter(dummy_dialect, "test")},
             from_=None,  # Set from_ to None
         )
@@ -627,7 +691,9 @@ class TestUpdateStatements:
         2. isinstance(self.from_, valid_types) is True (so AND expression short-circuits)
         """
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
 
         # Change from_ to a valid type (str)
@@ -644,11 +710,16 @@ class TestUpdateStatements:
         2. isinstance(self.from_, valid_types) is False AND isinstance(self.from_, list) is True
         """
         update_expr = UpdateStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'users'), assignments={"name": Parameter(dummy_dialect, "test")}
+            dummy_dialect,
+            table=Table(dummy_dialect, "users"),
+            assignments={"name": Parameter(dummy_dialect, "test")},
         )
 
         # Change from_ to a list (which is valid)
-        update_expr.from_ = [NamedRelationRef(dummy_dialect, Table(dummy_dialect, "table1")), NamedRelationRef(dummy_dialect, Table(dummy_dialect, "table2"))]
+        update_expr.from_ = [
+            NamedRelationRef(dummy_dialect, Table(dummy_dialect, "table1")),
+            NamedRelationRef(dummy_dialect, Table(dummy_dialect, "table2")),
+        ]
 
         # This should pass validation since it's a list, so the complex validation is skipped
         update_expr.validate(strict=True)  # Should not raise any exception

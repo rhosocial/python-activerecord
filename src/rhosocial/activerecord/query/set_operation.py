@@ -1,12 +1,12 @@
 # src/rhosocial/activerecord/query/set_operation.py
 """SetOperationQuery implementation for building UNION, INTERSECT, and EXCEPT queries."""
 
-from typing import Union, List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional, Union
 
-from ..backend.base import StorageBackend, AsyncStorageBackend
+from ..backend.base import AsyncStorageBackend, StorageBackend
 from ..backend.expression import SetOperation, bases
 from ..backend.options import LogContext
-from ..interface import IQuery, IAsyncQuery, ISetOperationQuery, IAsyncSetOperationQuery
+from ..interface import IAsyncQuery, IAsyncSetOperationQuery, IQuery, ISetOperationQuery
 from ..logging.defaults import _LOGGER_QUERY
 from ..logging.mixin import BackendLoggingMixin
 
@@ -99,7 +99,10 @@ class SetOperationQuery(ISetOperationQuery):
         logger.log(level, msg, *args, **kwargs)
 
     def __init__(
-        self, left: Union[ISetOperationQuery, IQuery], right: Union[ISetOperationQuery, IQuery], operation: str
+        self,
+        left: Union[ISetOperationQuery, IQuery],
+        right: Union[ISetOperationQuery, IQuery],
+        operation: str,
     ):
         self.left = left
         self.right = right
@@ -151,14 +154,16 @@ class SetOperationQuery(ISetOperationQuery):
         # If the query is a SetOperationQuery (which inherits from IQuery), get its underlying expression
         if isinstance(query, SetOperationQuery):
             return query._set_op_expr
-        # If the query implements IQuery (including ActiveQuery), convert it to a
-        # RawSQL to avoid extra parentheses
+        # Prefer the query's typed expression. SetOperation formats its operands
+        # with to_sql(), so a bare (sql, params) pair cannot be used here.
         elif isinstance(query, IQuery):
-            from ..backend.expression.operators import RawSQL
-
-            # Convert the IQuery to SQL first, then create a RawSQL
-            sql, params = query.to_sql()
-            return RawSQL(query.backend().dialect, sql, params)
+            to_expr = getattr(query, "to_query_expression", None)
+            if callable(to_expr):
+                return to_expr()
+            raise TypeError(
+                f"Query type {type(query).__name__} has no typed expression and "
+                "cannot be used as a set-operation operand."
+            )
         else:
             # Fallback: This case might indicate a design issue or missing functionality
             # in how different query types are handled
@@ -236,7 +241,7 @@ class SetOperationQuery(ISetOperationQuery):
             dialect = backend.dialect
 
             # Create the underlying set operation expression
-            from ..backend.expression.statements import ExplainStatement, ExplainOptions
+            from ..backend.expression.statements import ExplainOptions, ExplainStatement
 
             # Create ExplainStatement with the set operation expression and options
             explain_options = ExplainOptions(**self._explain_options)
@@ -384,14 +389,16 @@ class AsyncSetOperationQuery(IAsyncSetOperationQuery):
         # If the query is an AsyncSetOperationQuery (which inherits from IAsyncQuery), get its underlying expression
         if isinstance(query, AsyncSetOperationQuery):
             return query._set_op_expr
-        # If the query implements IAsyncQuery (including AsyncActiveQuery), convert it to a
-        # RawSQL to avoid extra parentheses
+        # Prefer the query's typed expression. SetOperation formats its operands
+        # with to_sql(), so a bare (sql, params) pair cannot be used here.
         elif isinstance(query, IAsyncQuery):
-            from ..backend.expression.operators import RawSQL
-
-            # Convert the IAsyncQuery to SQL first, then create a RawSQL
-            sql, params = query.to_sql()
-            return RawSQL(query.backend().dialect, sql, params)
+            to_expr = getattr(query, "to_query_expression", None)
+            if callable(to_expr):
+                return to_expr()
+            raise TypeError(
+                f"Async query type {type(query).__name__} has no typed expression "
+                "and cannot be used as a set-operation operand."
+            )
         else:
             # Fallback: This case might indicate a design issue or missing functionality
             # in how different query types are handled
@@ -469,7 +476,7 @@ class AsyncSetOperationQuery(IAsyncSetOperationQuery):
             dialect = backend.dialect
 
             # Create the underlying set operation expression
-            from ..backend.expression.statements import ExplainStatement, ExplainOptions
+            from ..backend.expression.statements import ExplainOptions, ExplainStatement
 
             # Create ExplainStatement with the set operation expression and options
             explain_options = ExplainOptions(**self._explain_options)

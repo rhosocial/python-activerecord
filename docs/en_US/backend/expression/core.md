@@ -609,11 +609,19 @@ print(inspect.signature(ArithmeticOperation.__init__))
 
 ### Raw Expressions
 
-**Warning**: These classes should be used with caution as they allow raw SQL injection. Ensure all inputs are trusted or properly sanitized.
+> ⚠️ **Unsafe escape hatch — use with caution.** `RawSQL` and `RawSQLPredicate`
+> emit caller-vouched SQL text verbatim and are retained only for backward
+> compatibility. Untrusted input in that text can open **SQL-injection holes**.
+> Prefer typed expressions built with `FieldProxy` (`User.c.field`) or the typed
+> nodes above, and reach for these classes only when the typed system genuinely
+> cannot express the statement.
 
 #### RawSQL
 
 Represents a raw SQL string as a value expression.
+
+> ⚠️ Unsafe: caller-supplied text is rendered verbatim. Prefer typed expressions;
+> see the warning above.
 
 ```python
 import inspect
@@ -625,6 +633,9 @@ print(inspect.signature(RawSQL.__init__))
 #### RawSQLPredicate
 
 Represents a raw SQL string as a predicate (boolean condition).
+
+> ⚠️ Unsafe: caller-supplied text is rendered verbatim. Prefer typed expressions;
+> see the warning above.
 
 ```python
 from rhosocial.activerecord.backend.expression.operators.operators import RawSQLPredicate

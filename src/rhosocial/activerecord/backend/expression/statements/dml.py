@@ -3,20 +3,26 @@
 
 import abc
 from enum import Enum
-from typing import Dict, List, Optional, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from ..bases.bases import BaseExpression, CategoryBase, SQLPredicate
-from ..sources.subquery import Subquery
-from ..query_parts.query_parts import WhereClause
-from ...schema import StatementType
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 from rhosocial.activerecord.backend.expression.sources.relation import NamedRelationRef
 
+from ...schema import StatementType
+from ..bases.bases import BaseExpression, CategoryBase, SQLPredicate
+from ..query_parts.query_parts import WhereClause
+from ..sources.subquery import Subquery
+
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
-    from .dql import QueryStatement
-    from ..sources.query_sources import ValuesExpression, TableFunctionExpression, LateralExpression, SetOperation
     from ..query_parts.query_parts import JoinClause
+    from ..sources.query_sources import (
+        LateralExpression,
+        SetOperation,
+        TableFunctionExpression,
+        ValuesExpression,
+    )
+    from .dql import QueryStatement
 
 
 # region Merge Statement
@@ -106,7 +112,11 @@ class MergeStatement(BaseExpression):
         dialect: "SQLDialectBase",
         target_table: "Table",
         source: Union[
-            "Subquery", "NamedRelationRef", "ValuesExpression", "TableFunctionExpression", "LateralExpression"
+            "Subquery",
+            "NamedRelationRef",
+            "ValuesExpression",
+            "TableFunctionExpression",
+            "LateralExpression",
         ],
         on_condition: "SQLPredicate",  # The main matching condition
         when_matched: Optional[List[MergeAction]] = None,  # WHEN MATCHED THEN ...
@@ -168,7 +178,7 @@ class ReturningClause(BaseExpression):
         # RETURNING * to return all columns
         returning_clause = ReturningClause(
             dialect,
-            expressions=[RawSQL(dialect, "*")]  # Use RawSQL for asterisk
+            expressions=[AllColumnsWildcard(dialect)]
         )
     """
 
@@ -224,7 +234,9 @@ class DeleteStatement(BaseExpression):
                 ],
             ]
         ] = None,
-        where: Optional[Union["SQLPredicate", "WhereClause"]] = None,  # WHERE condition or clause object
+        where: Optional[
+            Union["SQLPredicate", "WhereClause"]
+        ] = None,  # WHERE condition or clause object
         returning: Optional["ReturningClause"] = None,  # RETURNING clause object
     ):
         super().__init__(dialect)
@@ -355,7 +367,9 @@ class UpdateStatement(BaseExpression):
                 ],
             ]
         ] = None,
-        where: Optional[Union["SQLPredicate", "WhereClause"]] = None,  # WHERE condition or clause object
+        where: Optional[
+            Union["SQLPredicate", "WhereClause"]
+        ] = None,  # WHERE condition or clause object
         returning: Optional["ReturningClause"] = None,  # RETURNING clause object
     ):
         super().__init__(dialect)
@@ -486,7 +500,7 @@ class ValuesSource(InsertDataSource):
 
     Currently, the type hint for these expressions is `BaseExpression`.
     This generic type allows for various expression types (e.g., `Parameter`, `Column`,
-    `RawSQL`, scalar `QueryStatement` as subqueries) to be used as values.
+    scalar `QueryStatement` as subqueries) to be used as values.
     It is a pragmatic choice given the current stage of framework development.
 
     However, it's important to note that statement-level expressions (such as
@@ -553,9 +567,13 @@ class OnConflictClause(BaseExpression):
     ):
         super().__init__(dialect)
         if do_nothing and (update_assignments is not None):
-            raise ValueError("Cannot specify both 'do_nothing=True' and 'update_assignments' for ON CONFLICT.")
+            raise ValueError(
+                "Cannot specify both 'do_nothing=True' and 'update_assignments' for ON CONFLICT."
+            )
         if not do_nothing and update_assignments is None:
-            raise ValueError("Must specify either 'do_nothing=True' or 'update_assignments' for ON CONFLICT.")
+            raise ValueError(
+                "Must specify either 'do_nothing=True' or 'update_assignments' for ON CONFLICT."
+            )
 
         self.conflict_target = conflict_target
         self.do_nothing = do_nothing
@@ -589,7 +607,9 @@ class InsertStatement(BaseExpression):
         columns: Optional[List[str]] = None,
         *,
         on_conflict: Optional[Union[OnConflictClause, List[OnConflictClause]]] = None,
-        returning: Optional["ReturningClause"] = None,  # Using ReturningClause instead of list of expressions
+        returning: Optional[
+            "ReturningClause"
+        ] = None,  # Using ReturningClause instead of list of expressions
         or_replace: bool = False,
         or_ignore: bool = False,
     ):
@@ -637,9 +657,7 @@ class InsertStatement(BaseExpression):
             )
         for idx, item in enumerate(on_conflict):
             if not isinstance(item, OnConflictClause):
-                raise TypeError(
-                    f"on_conflict[{idx}] must be OnConflictClause, got {type(item)}"
-                )
+                raise TypeError(f"on_conflict[{idx}] must be OnConflictClause, got {type(item)}")
         return on_conflict
 
     def validate(self, strict: bool = True) -> None:
@@ -669,7 +687,9 @@ class InsertStatement(BaseExpression):
         # Validate on_conflict parameter
         if self.on_conflict is not None:
             if not isinstance(self.on_conflict, list):
-                raise TypeError(f"on_conflict must be OnConflictClause or list, got {type(self.on_conflict)}")
+                raise TypeError(
+                    f"on_conflict must be OnConflictClause or list, got {type(self.on_conflict)}"
+                )
             for idx, item in enumerate(self.on_conflict):
                 if not isinstance(item, OnConflictClause):
                     raise TypeError(

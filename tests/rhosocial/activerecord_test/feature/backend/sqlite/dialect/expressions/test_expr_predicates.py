@@ -1,16 +1,17 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/dialect/expressions/test_expr_predicates.py
 import pytest
+
 from rhosocial.activerecord.backend.expression import (
-    Column,
-    Parameter,
-    RawSQL,
-    Subquery,
-    ComparisonPredicate,
-    LogicalPredicate,
-    InPredicate,
     BetweenPredicate,
+    Column,
+    ComparisonPredicate,
+    FunctionCall,
+    InPredicate,
     IsNullPredicate,
     LikePredicate,
+    LogicalPredicate,
+    Parameter,
+    Subquery,
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
@@ -26,13 +27,31 @@ class TestPredicateExpressions:
             # `!=` and `<>` are one operation, so the node accepts either and the formatter
             # writes the standard spelling; the operator travels the artifact as
             # the word "ne". See ComparisonOperator.
-            ((Column, ("status",)), "!=", (Parameter, ("inactive",)), '"status" <> ?', ("inactive",)),
-            ((Column, ("status",)), "<>", (Parameter, ("inactive",)), '"status" <> ?', ("inactive",)),
-            ((RawSQL, ("NOW()",)), "<", (Column, ("end_date",)), 'NOW() < "end_date"', ()),
+            (
+                (Column, ("status",)),
+                "!=",
+                (Parameter, ("inactive",)),
+                '"status" <> ?',
+                ("inactive",),
+            ),
+            (
+                (Column, ("status",)),
+                "<>",
+                (Parameter, ("inactive",)),
+                '"status" <> ?',
+                ("inactive",),
+            ),
+            ((FunctionCall, ("NOW",)), "<", (Column, ("end_date",)), 'NOW() < "end_date"', ()),
         ],
     )
     def test_comparison_predicate(
-        self, sqlite_dialect_3_8_0: SQLiteDialect, left_data, operator, right_data, expected_sql, expected_params
+        self,
+        sqlite_dialect_3_8_0: SQLiteDialect,
+        left_data,
+        operator,
+        right_data,
+        expected_sql,
+        expected_params,
     ):
         """Tests comparison predicates (e.g., =, !=, >, <)."""
         left_expr = left_data[0](sqlite_dialect_3_8_0, *left_data[1])
@@ -55,10 +74,16 @@ class TestPredicateExpressions:
     def test_logical_and_predicate(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test logical AND predicate."""
         pred1 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, ">=", Column(sqlite_dialect_3_8_0, "age"), Parameter(sqlite_dialect_3_8_0, 18)
+            sqlite_dialect_3_8_0,
+            ">=",
+            Column(sqlite_dialect_3_8_0, "age"),
+            Parameter(sqlite_dialect_3_8_0, 18),
         )
         pred2 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, "<", Column(sqlite_dialect_3_8_0, "age"), Parameter(sqlite_dialect_3_8_0, 65)
+            sqlite_dialect_3_8_0,
+            "<",
+            Column(sqlite_dialect_3_8_0, "age"),
+            Parameter(sqlite_dialect_3_8_0, 65),
         )
         and_pred = LogicalPredicate(sqlite_dialect_3_8_0, "AND", pred1, pred2)
         sql, params = and_pred.to_sql()
@@ -68,10 +93,16 @@ class TestPredicateExpressions:
     def test_logical_or_predicate(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test logical OR predicate."""
         pred1 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, "=", Column(sqlite_dialect_3_8_0, "status"), Parameter(sqlite_dialect_3_8_0, "active")
+            sqlite_dialect_3_8_0,
+            "=",
+            Column(sqlite_dialect_3_8_0, "status"),
+            Parameter(sqlite_dialect_3_8_0, "active"),
         )
         pred2 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, "=", Column(sqlite_dialect_3_8_0, "status"), Parameter(sqlite_dialect_3_8_0, "pending")
+            sqlite_dialect_3_8_0,
+            "=",
+            Column(sqlite_dialect_3_8_0, "status"),
+            Parameter(sqlite_dialect_3_8_0, "pending"),
         )
         or_pred = LogicalPredicate(sqlite_dialect_3_8_0, "OR", pred1, pred2)
         sql, params = or_pred.to_sql()
@@ -81,7 +112,10 @@ class TestPredicateExpressions:
     def test_logical_not_predicate(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test logical NOT predicate."""
         pred = ComparisonPredicate(
-            sqlite_dialect_3_8_0, "=", Column(sqlite_dialect_3_8_0, "status"), Parameter(sqlite_dialect_3_8_0, "inactive")
+            sqlite_dialect_3_8_0,
+            "=",
+            Column(sqlite_dialect_3_8_0, "status"),
+            Parameter(sqlite_dialect_3_8_0, "inactive"),
         )
         not_pred = LogicalPredicate(sqlite_dialect_3_8_0, "NOT", pred)
         sql, params = not_pred.to_sql()
@@ -91,14 +125,23 @@ class TestPredicateExpressions:
     def test_complex_logical_predicate(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test complex nested logical predicate."""
         pred1 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, ">=", Column(sqlite_dialect_3_8_0, "age"), Parameter(sqlite_dialect_3_8_0, 18)
+            sqlite_dialect_3_8_0,
+            ">=",
+            Column(sqlite_dialect_3_8_0, "age"),
+            Parameter(sqlite_dialect_3_8_0, 18),
         )
         pred2 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, "<", Column(sqlite_dialect_3_8_0, "age"), Parameter(sqlite_dialect_3_8_0, 65)
+            sqlite_dialect_3_8_0,
+            "<",
+            Column(sqlite_dialect_3_8_0, "age"),
+            Parameter(sqlite_dialect_3_8_0, 65),
         )
         and_pred = LogicalPredicate(sqlite_dialect_3_8_0, "AND", pred1, pred2)
         pred3 = ComparisonPredicate(
-            sqlite_dialect_3_8_0, "=", Column(sqlite_dialect_3_8_0, "country"), Parameter(sqlite_dialect_3_8_0, "US")
+            sqlite_dialect_3_8_0,
+            "=",
+            Column(sqlite_dialect_3_8_0, "country"),
+            Parameter(sqlite_dialect_3_8_0, "US"),
         )
         complex_pred = LogicalPredicate(sqlite_dialect_3_8_0, "OR", and_pred, pred3)
         sql, params = complex_pred.to_sql()
@@ -119,7 +162,9 @@ class TestPredicateExpressions:
     def test_in_predicate_with_numbers(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test IN predicate with a list of numbers."""
         pred = InPredicate(
-            sqlite_dialect_3_8_0, Column(sqlite_dialect_3_8_0, "id"), Parameter(sqlite_dialect_3_8_0, [1, 2, 3, 4, 5])
+            sqlite_dialect_3_8_0,
+            Column(sqlite_dialect_3_8_0, "id"),
+            Parameter(sqlite_dialect_3_8_0, [1, 2, 3, 4, 5]),
         )
         sql, params = pred.to_sql()
         assert sql == '"id" IN (?, ?, ?, ?, ?)'
@@ -127,7 +172,9 @@ class TestPredicateExpressions:
 
     def test_in_predicate_with_subquery(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test IN predicate with a subquery."""
-        subquery = Subquery(sqlite_dialect_3_8_0, "SELECT id FROM users WHERE verified = ?", (True,))
+        subquery = Subquery(
+            sqlite_dialect_3_8_0, "SELECT id FROM users WHERE verified = ?", (True,)
+        )
         pred = InPredicate(sqlite_dialect_3_8_0, Column(sqlite_dialect_3_8_0, "user_id"), subquery)
         sql, params = pred.to_sql()
         assert sql == '"user_id" IN (SELECT id FROM users WHERE verified = ?)'
@@ -166,7 +213,9 @@ class TestPredicateExpressions:
 
     def test_is_not_null_predicate(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test IS NOT NULL predicate."""
-        pred = IsNullPredicate(sqlite_dialect_3_8_0, Column(sqlite_dialect_3_8_0, "deleted_at"), is_not=True)
+        pred = IsNullPredicate(
+            sqlite_dialect_3_8_0, Column(sqlite_dialect_3_8_0, "deleted_at"), is_not=True
+        )
         sql, params = pred.to_sql()
         assert sql == '"deleted_at" IS NOT NULL'
         assert params == ()
@@ -174,7 +223,10 @@ class TestPredicateExpressions:
     def test_like_predicate(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test LIKE predicate."""
         pred = LikePredicate(
-            sqlite_dialect_3_8_0, "LIKE", Column(sqlite_dialect_3_8_0, "name"), Parameter(sqlite_dialect_3_8_0, "John%")
+            sqlite_dialect_3_8_0,
+            "LIKE",
+            Column(sqlite_dialect_3_8_0, "name"),
+            Parameter(sqlite_dialect_3_8_0, "John%"),
         )
         sql, params = pred.to_sql()
         assert sql == '"name" LIKE ?'

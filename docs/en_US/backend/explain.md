@@ -61,7 +61,10 @@ Using `pydantic.BaseModel` avoids a reverse dependency from the backend layer ba
 ```python
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.explain import SQLiteExplainResult
-from rhosocial.activerecord.backend.expression import RawSQL
+from rhosocial.activerecord.backend.expression import (
+    AllColumnsWildcard, IntegerColumn, NamedRelationRef, QueryStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 dialect = SQLiteDialect()
@@ -69,8 +72,13 @@ backend = SQLiteBackend(database=":memory:")
 backend.connect()
 backend.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
 
-# Explain the bytecode for a query
-expr = RawSQL(dialect, "SELECT * FROM users WHERE id = 1")
+# Explain the bytecode for a typed query
+expr = QueryStatement(
+    dialect,
+    select=[AllColumnsWildcard(dialect)],
+    from_=NamedRelationRef(dialect, Table(dialect, "users")),
+    where=(IntegerColumn(dialect, "id") == 1),
+)
 result = backend.explain(expr)
 
 assert isinstance(result, SQLiteExplainResult)
@@ -82,7 +90,8 @@ for row in result.rows:
 
 ### Using the Expression Builder
 
-You can pass any `BaseExpression` (except `ExplainStatement` itself):
+You can pass any `BaseExpression` (except `ExplainStatement` itself, which
+`explain()` builds around the expression for you):
 
 ```python
 from rhosocial.activerecord.backend.expression import (
@@ -233,7 +242,11 @@ Returns one of four string labels:
 ### Example: Diagnosing Index Usage
 
 ```python
-from rhosocial.activerecord.backend.expression import RawSQL
+from rhosocial.activerecord.backend.expression import (
+    AllColumnsWildcard, Column, IntegerColumn, NamedRelationRef, QueryStatement,
+    StringColumn,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     ExplainOptions, ExplainType,
 )
@@ -253,14 +266,28 @@ backend.execute(
 )
 
 queries = {
-    "full scan":       "SELECT * FROM orders",
-    "index lookup":    "SELECT * FROM orders WHERE status = 'pending'",
-    "covering index":  "SELECT sku FROM order_items WHERE order_id = 1",
+    "full scan": QueryStatement(
+        dialect,
+        select=[AllColumnsWildcard(dialect)],
+        from_=NamedRelationRef(dialect, Table(dialect, "orders")),
+    ),
+    "index lookup": QueryStatement(
+        dialect,
+        select=[AllColumnsWildcard(dialect)],
+        from_=NamedRelationRef(dialect, Table(dialect, "orders")),
+        where=(StringColumn(dialect, "status") == "pending"),
+    ),
+    "covering index": QueryStatement(
+        dialect,
+        select=[Column(dialect, "sku")],
+        from_=NamedRelationRef(dialect, Table(dialect, "order_items")),
+        where=(IntegerColumn(dialect, "order_id") == 1),
+    ),
 }
 
-for label, sql in queries.items():
+for label, query in queries.items():
     # Bytecode analysis
-    result = backend.explain(RawSQL(dialect, sql))
+    result = backend.explain(query)
     print(f"{label}: {result.analyze_index_usage()}")
     print(f"  is_full_scan={result.is_full_scan}, "
           f"is_index_used={result.is_index_used}, "
@@ -268,7 +295,7 @@ for label, sql in queries.items():
 
     # Query plan analysis (same properties available)
     plan = backend.explain(
-        RawSQL(dialect, sql),
+        query,
         ExplainOptions(type=ExplainType.QUERY_PLAN),
     )
     for row in plan.rows:

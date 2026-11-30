@@ -14,6 +14,7 @@ from rhosocial.activerecord.backend.expression import (
     ComparisonPredicate,
     Parameter,
 )
+from rhosocial.activerecord.backend.expression.objects import Domain, Type
 from rhosocial.activerecord.backend.expression.statements import (
     AddDomainCheckAction,
     AlterDomainStatement,
@@ -25,22 +26,20 @@ from rhosocial.activerecord.backend.expression.statements import (
     DomainValueExpression,
     DropDomainCheckAction,
     DropDomainDefaultAction,
-    DropDomainStatement,
     DropDomainNotNullAction,
+    DropDomainStatement,
     DropTypeStatement,
     RenameDomainAction,
     SetDomainDefaultAction,
     SetDomainNotNullAction,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
+from rhosocial.activerecord.backend.impl.dummy.backend import DummyDialect
 from rhosocial.activerecord.backend.impl.dummy.expression import (
     _DummyTypeAlterAction,
     _DummyTypeDefinition,
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
-from rhosocial.activerecord.backend.impl.dummy.backend import DummyDialect
-from rhosocial.activerecord.backend.expression.objects import Type
-from rhosocial.activerecord.backend.expression.objects import Domain
 
 
 class SchemaDialect(DummyDialect):
@@ -301,10 +300,8 @@ def test_domain_ddl_carries_bind_parameters_the_caller_left(dummy_dialect):
     with a placeholder and carries the value in ``params``.  A value the
     caller marked inline renders as escaped text and binds nothing.
     """
-    from rhosocial.activerecord.backend.expression.operators.operators import RawSQLPredicate
-
     condition = ComparisonPredicate(
-        dummy_dialect, "=", DomainValueExpression(dummy_dialect), RawSQLPredicate(dummy_dialect, "1", (1,))
+        dummy_dialect, "=", DomainValueExpression(dummy_dialect), Parameter(dummy_dialect, 1)
     )
     check = DomainCheckConstraint(dummy_dialect, condition)
     sql, params = check.to_sql()

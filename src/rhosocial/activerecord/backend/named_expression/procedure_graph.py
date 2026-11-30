@@ -31,17 +31,16 @@ Usage:
 
 from enum import Enum, auto
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     Iterator,
     List,
     Optional,
-    TYPE_CHECKING,
     Tuple,
 )
 
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
-
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
@@ -303,7 +302,8 @@ class ProcedureGraph:
 
     Attributes:
         transaction_mode: Transaction mode for execution.
-        strict: Whether to reject RawSQL.
+        strict: Whether to reject caller-vouched expression nodes (nodes that
+            are not admitted to the default expression registry).
         description: Human-readable description.
 
     Example:
@@ -392,12 +392,11 @@ class ProcedureGraph:
                     errors.append(f"Step {node.name!r} depends on unknown {dep!r}")
 
             if self.strict and node.kind == StepKind.EXPRESSION:
-                from rhosocial.activerecord.backend.expression.operators import (
-                    RawSQL,
-                )
-
-                if isinstance(node.expression, RawSQL):
-                    errors.append(f"Step {node.name!r} uses RawSQL (strict=True)")
+                registered_by_default = getattr(type(node.expression), "REGISTER_BY_DEFAULT", True)
+                if registered_by_default is False:
+                    errors.append(
+                        f"Step {node.name!r} uses a caller-vouched expression " "(strict=True)"
+                    )
 
         return errors
 
@@ -408,7 +407,8 @@ class ProcedureGraph:
             "strict": self.strict,
             "description": self.description,
             "waves": [
-                [{"name": n.name, "label": n.label, "depends_on": n.depends_on} for n in wave] for wave in self.waves()
+                [{"name": n.name, "label": n.label, "depends_on": n.depends_on} for n in wave]
+                for wave in self.waves()
             ],
         }
 
@@ -436,7 +436,7 @@ def _template_placeholders(text: str) -> Iterator[Tuple[int, int, str]]:
         if close == start + opener:
             index = start + opener
             continue
-        yield start, close + 1, text[start + opener:close]
+        yield start, close + 1, text[start + opener : close]
         index = close + 1
 
 
