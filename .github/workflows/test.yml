@@ -51,8 +51,8 @@ jobs:
         export PYTHONPATH=src:tests
         python -m pytest tests/rhosocial/activerecord_test/feature/rules -q -p no:warnings
 
-  test-with-coverage:
-    name: Run tests with Python 3.14 and coverage
+  test-python-314:
+    name: Run tests with Python 3.14
     needs: formal-rules
     runs-on: ubuntu-latest
     permissions:
