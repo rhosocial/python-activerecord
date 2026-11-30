@@ -104,9 +104,12 @@ def iter_files(paths: Sequence[str], skips: Iterable[str]) -> Iterable[Tuple[Pat
         for file in root.rglob("*"):
             if not file.is_file():
                 continue
-            if any(part in skip or part.startswith(".venv") for part in file.parts):
+            relative = file.relative_to(root)
+            # Skip relative to the scanned root: scanning a worktree whose
+            # absolute path contains '.worktree' must not skip its files.
+            if any(part in skip or part.startswith(".venv") for part in relative.parts):
                 continue
-            yield file, file.as_posix()
+            yield file, relative.as_posix()
 
 
 def is_allowed(relative: str, extra: Sequence[str]) -> bool:
