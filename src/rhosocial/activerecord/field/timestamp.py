@@ -17,7 +17,7 @@ database backends.
 """
 
 from datetime import datetime, timezone
-from typing import Any, Dict, Set, Union
+from typing import Any, Dict, Set
 
 try:
     from typing import Annotated
@@ -26,10 +26,10 @@ except ImportError:  # Python 3.8
 
 from pydantic import Field, field_validator
 
-from ..base.fields import UseFieldGenerator, UseSqlType
 from ..backend.expression.types import TimestampType
+from ..base.fields import UseSqlType
+from ..interface.base import ModelEvent
 from ..interface.update import IUpdateBehavior
-from ..interface.model import IActiveRecord, IAsyncActiveRecord
 from .field_config import FieldConfigValidationHandler
 
 
@@ -45,26 +45,31 @@ class TimestampMixin(IUpdateBehavior):
 
     _feature_handlers = [FieldConfigValidationHandler]
 
-    @classmethod
-    def field_generators(cls):
-        """Declare generators for the configured timestamp fields.
+    def __init__(self, **data):
+        """Register write-event handlers, as :class:`OptimisticLockMixin` does."""
+        super().__init__(**data)
+        self.on(ModelEvent.BEFORE_INSERT, self._stamp_on_insert)
+        self.on(ModelEvent.BEFORE_UPDATE, self._stamp_on_update)
 
-        The semantics-only mixin declares no fields of its own, so it supplies
-        generators by field name and merges with any other mixin's answers.
+    def _stamp_on_insert(self, instance, *, data=None, now=None, **kwargs) -> None:
+        """One event clock, one value for both timestamp fields."""
+        stamp = now if now is not None else datetime.now(timezone.utc)
+        for field_name in (self.created_at_field(), self.updated_at_field()):
+            setattr(instance, field_name, stamp)
+            if data is not None:
+                data[field_name] = stamp
+
+    def _stamp_on_update(self, instance, *, data=None, now=None, **kwargs) -> None:
+        """One event clock; only ``updated_at`` moves on an update-family write.
+
+        Soft delete and restore are update sub-operations and use this same
+        handler, so ``updated_at`` and the soft-delete marker share ``now``.
         """
-        generators = dict(super().field_generators())
-
-        def now(instance):
-            return datetime.now(timezone.utc)
-
-        generators[cls.created_at_field()] = UseFieldGenerator(before_insert=now)
-        generators[cls.updated_at_field()] = UseFieldGenerator(
-            before_insert=now,
-            before_update=now,
-            before_soft_delete=now,
-            before_restore=now,
-        )
-        return generators
+        stamp = now if now is not None else datetime.now(timezone.utc)
+        field_name = self.updated_at_field()
+        setattr(instance, field_name, stamp)
+        if data is not None:
+            data[field_name] = stamp
 
     @classmethod
     def no_track_fields_from_mixins(cls) -> Set[str]:
@@ -104,35 +109,12 @@ class TimestampMixin(IUpdateBehavior):
                     f"or use DefaultTimestampMixin."
                 )
 
-    def _set_timestamps_on_insert(
-        self, instance: Union["IActiveRecord", "IAsyncActiveRecord"], data: Dict[str, Any] = None, **kwargs
-    ) -> None:
-        """Set both configured timestamp fields for INSERT operations.
-
-        Both timestamps are set to the same UTC value to ensure consistency.
-        """
-        now = datetime.now(timezone.utc)
-        for field_name in (self.created_at_field(), self.updated_at_field()):
-            setattr(instance, field_name, now)
-            if data is not None:
-                data[field_name] = now
-
-    def _set_updated_at(
-        self, instance: Union["IActiveRecord", "IAsyncActiveRecord"], data: Dict[str, Any] = None, **kwargs
-    ) -> None:
-        """Set the configured updated-at field for UPDATE operations."""
-        now = datetime.now(timezone.utc)
-        field_name = self.updated_at_field()
-        setattr(instance, field_name, now)
-        if data is not None:
-            data[field_name] = now
-
     def get_update_conditions(self):
         """No additional WHERE conditions are needed during updates."""
         return []
 
     def get_update_expressions(self) -> Dict[str, Any]:
-        """The updated-at field value is set by ``_set_updated_at``."""
+        """The updated-at value is stamped by the BEFORE_UPDATE handler."""
         return {}
 
 

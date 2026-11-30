@@ -16,17 +16,16 @@ equal footing without mixing execution models.
 """
 
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional, Set
+from typing import Any, Dict, Optional, Set
 
 from pydantic import Field
 
-from ..base.field_generation import apply_field_generators
-from ..base.fields import UseFieldGenerator
-from ..backend.expression.column_types import Column
 from ..backend.expression import ComparisonPredicate, IsNullPredicate, Parameter
-from ..types import WriteOperation
+from ..backend.expression.column_types import Column
+from ..interface.base import ModelEvent
 from ..interface.update import IDeleteBehavior
 from ..query import ActiveQuery
+from ..types import WriteOperation
 from .field_config import FieldConfigValidationHandler
 
 
@@ -41,15 +40,29 @@ class SoftDeleteMixin(IDeleteBehavior):
 
     _feature_handlers = [FieldConfigValidationHandler]
 
-    @classmethod
-    def field_generators(cls):
-        """Generate deleted_at on soft delete and clear it on restore."""
-        generators = dict(super().field_generators())
-        generators[cls.deleted_at_field()] = UseFieldGenerator(
-            before_soft_delete=lambda instance: datetime.now(timezone.utc),
-            before_restore=lambda instance: None,
-        )
-        return generators
+    def __init__(self, **data):
+        """Register the update-family handler for the deletion marker."""
+        super().__init__(**data)
+        self.on(ModelEvent.BEFORE_UPDATE, self._stamp_deleted_at_on_update)
+
+    def _stamp_deleted_at_on_update(
+        self, instance, *, data=None, now=None, operation=None, **kwargs
+    ) -> None:
+        """Set or clear ``deleted_at`` from the event's single clock.
+
+        Soft delete and restore are update sub-operations: they share the
+        ``now`` carried by BEFORE_UPDATE with every timestamp field.
+        """
+        field_name = self.deleted_at_field()
+        if operation is WriteOperation.SOFT_DELETE:
+            stamp = now if now is not None else datetime.now(timezone.utc)
+            setattr(instance, field_name, stamp)
+            if data is not None:
+                data[field_name] = stamp
+        elif operation is WriteOperation.RESTORE:
+            setattr(instance, field_name, None)
+            if data is not None:
+                data[field_name] = None
 
     @classmethod
     def no_track_fields_from_mixins(cls) -> Set[str]:
@@ -94,12 +107,16 @@ class SoftDeleteMixin(IDeleteBehavior):
         setattr(instance, self.deleted_at_field(), datetime.now(timezone.utc))
 
     def prepare_delete(self) -> Dict[str, Any]:
-        """Prepare soft-delete data via the field generators for this operation.
+        """Prepare soft-delete data through the BEFORE_UPDATE event.
 
-        Every field with a ``before_soft_delete`` generator contributes -- the
-        deleted-at marker and, when present, a refreshed ``updated_at``.
+        Soft delete is an update sub-operation; the event carries one clock so
+        ``deleted_at`` and ``updated_at`` cannot drift apart.
         """
-        return apply_field_generators(self.__class__, self, WriteOperation.SOFT_DELETE, {})
+        data: Dict[str, Any] = {}
+        self._trigger_event(
+            ModelEvent.BEFORE_UPDATE, data=data, operation=WriteOperation.SOFT_DELETE
+        )
+        return data
 
     @classmethod
     def query(cls) -> "ActiveQuery":
@@ -149,7 +166,9 @@ class SoftDeleteMixin(IDeleteBehavior):
         else:
             pk_column = Column(dialect, self.primary_key())
             pk_value = getattr(self, self.primary_key())
-            condition_expr = ComparisonPredicate(dialect, "=", pk_column, Parameter(dialect, pk_value))
+            condition_expr = ComparisonPredicate(
+                dialect, "=", pk_column, Parameter(dialect, pk_value)
+            )
 
         return condition_expr
 
@@ -161,10 +180,12 @@ class SoftDeleteMixin(IDeleteBehavior):
 
         from ..backend.options import UpdateOptions
 
-        restore_data = apply_field_generators(self.__class__, self, WriteOperation.RESTORE, {})
+        restore_data: Dict[str, Any] = {}
+        self._trigger_event(
+            ModelEvent.BEFORE_UPDATE, data=restore_data, operation=WriteOperation.RESTORE
+        )
         data = {
-            self.__class__.get_column_name(field): value
-            for field, value in restore_data.items()
+            self.__class__.get_column_name(field): value for field, value in restore_data.items()
         }
         condition_expr = self._build_restore_condition()
         update_options = UpdateOptions(
@@ -185,10 +206,17 @@ class SoftDeleteMixin(IDeleteBehavior):
 class AsyncSoftDeleteMixin(SoftDeleteMixin):
     """Async counterpart of :class:`SoftDeleteMixin`.
 
-    Inherits the semantics (knob, event registration, query classmethods,
-    ``prepare_delete``) from :class:`SoftDeleteMixin` and declares no field;
-    only :meth:`restore` is overridden to ``await`` the backend I/O.
+    Overrides :meth:`prepare_delete` and :meth:`restore` to await the event
+    dispatch and backend I/O; all semantics are inherited.
     """
+
+    async def prepare_delete(self) -> Dict[str, Any]:
+        """Async soft-delete data through the same BEFORE_UPDATE event."""
+        data: Dict[str, Any] = {}
+        await self._trigger_event(
+            ModelEvent.BEFORE_UPDATE, data=data, operation=WriteOperation.SOFT_DELETE
+        )
+        return data
 
     async def restore(self) -> int:
         """Restore a soft-deleted record asynchronously using expression system."""
@@ -198,10 +226,12 @@ class AsyncSoftDeleteMixin(SoftDeleteMixin):
 
         from ..backend.options import UpdateOptions
 
-        restore_data = apply_field_generators(self.__class__, self, WriteOperation.RESTORE, {})
+        restore_data: Dict[str, Any] = {}
+        await self._trigger_event(
+            ModelEvent.BEFORE_UPDATE, data=restore_data, operation=WriteOperation.RESTORE
+        )
         data = {
-            self.__class__.get_column_name(field): value
-            for field, value in restore_data.items()
+            self.__class__.get_column_name(field): value for field, value in restore_data.items()
         }
         condition_expr = self._build_restore_condition()
         update_options = UpdateOptions(
