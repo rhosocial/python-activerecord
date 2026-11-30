@@ -363,7 +363,16 @@ jobs:
         REDIS_DB: 0
       run: |
         export PYTHONPATH=src:tests
-        python -m pytest tests/ -n 8 --dist=loadgroup --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+        python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml
+        flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        name: codecov-core-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        fail_ci_if_error: false
 
   test-free-threaded:
     name: Run tests with Python ${{ matrix.python-version }} free-threaded
@@ -425,7 +434,16 @@ jobs:
         REDIS_DB: 0
       run: |
         export PYTHONPATH=src:tests
-        python -m pytest tests/ -n 8 --dist=loadgroup --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+        python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml
+        flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        name: codecov-core-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        fail_ci_if_error: false
 
   test-python-315:
     name: Run tests with Python ${{ matrix.python-version }}${{ matrix.freethreaded && 't free-threaded' || '' }}
@@ -483,4 +501,13 @@ jobs:
         REDIS_DB: 0
       run: |
         export PYTHONPATH=src:tests
-        python -m pytest tests/ -n 8 --dist=loadgroup --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+        python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml
+        flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        name: codecov-core-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        fail_ci_if_error: false
