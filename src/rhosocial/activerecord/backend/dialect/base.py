@@ -193,6 +193,18 @@ class SQLDialectBase:
         """
         return True
 
+    def validate_microsecond_timestamp_gate(self, expr: object) -> bool:
+        """One check: the engine keeps microsecond precision.
+
+        Lives on the base because every dialect answers this probe here; a
+        backend that overrides the probe inherits the check unchanged.
+        """
+        from .exceptions import UnsupportedFeatureError
+
+        if not self.supports_microsecond_timestamp():
+            raise UnsupportedFeatureError(self.name, "microsecond timestamp")
+        return True
+
     # supports_explain_plan used to live here, and that is what made the explain
     # capability group impossible to see. The kernel attributes a member to the
     # class that first declares it, and this class is the composition skeleton
