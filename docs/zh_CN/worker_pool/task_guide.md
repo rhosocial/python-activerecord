@@ -48,7 +48,7 @@ async def async_query_task(ctx: TaskContext, params: dict) -> dict:
 
     try:
         async with User.async_transaction():
-            user = await User.find_one_async(params['user_id'])
+            user = await User.find_one(params['user_id'])
             return {'status': 'success', 'user_id': user.id}
     finally:
         await User.async_backend().disconnect()
