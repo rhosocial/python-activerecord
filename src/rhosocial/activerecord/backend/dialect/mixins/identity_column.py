@@ -42,6 +42,11 @@ class IdentityColumnMixin:
     name rather than adding a second check beside the formatter.
     """
 
+    #: The group's master gate check. ``validate_identity_clause`` already reads
+    #: ``supports_identity_column`` and the formatter calls it before spelling,
+    #: so it is the gate rather than a second validator beside it.
+    __capability_gate__ = "validate_identity_clause"
+
     def supports_identity_column(self) -> bool:
         """Whether the dialect accepts a ``GENERATED ... AS IDENTITY`` column.
 

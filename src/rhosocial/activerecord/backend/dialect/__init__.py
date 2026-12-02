@@ -157,9 +157,14 @@ from ..expression import ExplainType, ExplainFormat, ExplainOptions
 # answer from the framework rather than from the test suite -- the kernel lived in
 # the testsuite only because the rules needed it first.
 from .capability_surface import (
+    CapabilitySupport,
+    CapabilityUnresolvedError,
+    GroupInfo,
+    capability_support,
     describe_dialect,
     diff_snapshots,
     differences_from_generic,
+    gate_names_for_group,
     group_for_provider,
     group_support,
     snapshot_dialect,
@@ -285,9 +290,14 @@ __all__ = [
     "ExplainFormat",
     "ExplainOptions",
     # Capability surface: support degree and the difference from generic
+    "CapabilitySupport",
+    "CapabilityUnresolvedError",
+    "GroupInfo",
+    "capability_support",
     "describe_dialect",
     "diff_snapshots",
     "differences_from_generic",
+    "gate_names_for_group",
     "group_for_provider",
     "group_support",
     "snapshot_dialect",

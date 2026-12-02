@@ -36,7 +36,8 @@ import inspect
 import re
 import typing
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from enum import Enum
+from typing import Any, Dict, List, Optional, Tuple
 
 #: The implementation package every concrete dialect lives under.
 IMPL_ROOT = "rhosocial.activerecord.backend.impl"
@@ -58,6 +59,60 @@ VALIDATOR_PREFIX = "validate_"
 
 #: A formatter renders a node as SQL.
 FORMATTER_PREFIX = "format_"
+
+#: A gated group's gate validator is named ``validate_<group>_gate``; the suffix
+#: makes the group-level check recognisable without a second registration table.
+GATE_VALIDATOR_SUFFIX = "_gate"
+
+#: A group is either a functional domain or a container. A container holds
+#: members belonging to finer domains and answers no single capability question,
+#: so it never has a master gate.
+DOMAIN_KIND = "domain"
+CONTAINER_KIND = "container"
+
+#: Classification states a snapshot can report for a group. ``unclassified`` is
+#: the migration state: the group has not declared whether it is gated, ungated
+#: or a container yet. The rule layer treats it as a finding, not as "no gate".
+CLASSIFICATION_GATE = "gate"
+CLASSIFICATION_NONE = "none"
+CLASSIFICATION_CONTAINER = "container"
+CLASSIFICATION_UNCLASSIFIED = "unclassified"
+
+#: Marker names a group may declare in its class body. Read from ``vars``/MRO,
+#: never through ``getattr``.
+KIND_MARKER = "__capability_kind__"
+GATE_MARKER = "__capability_gate__"
+
+_MARKER_MISSING = object()
+
+
+def _class_marker(cls: type, name: str) -> Any:
+    """Read a class-body marker without ``getattr``.
+
+    Only the declaring class's own body is read. A marker declared on one mixin
+    must not leak into an unrelated group through a subclass's MRO: a dialect that
+    composes a container mixin is not itself a container.
+    """
+    return vars(cls).get(name, _MARKER_MISSING)
+
+
+@dataclass(frozen=True)
+class GroupInfo:
+    """The gate classification of one resolved feature group.
+
+    ``kind`` separates a functional domain from a container. ``classification``
+    records the declaration: ``gate`` (a gate validator exists), ``none``
+    (explicitly ungated), ``container``, or ``unclassified`` (the migration
+    state). ``gate_switch`` / ``gate_validator`` are the derived names, and
+    ``gate_open`` is the switch's resolved answer for this dialect instance.
+    """
+
+    name: str
+    kind: str = DOMAIN_KIND
+    classification: str = CLASSIFICATION_UNCLASSIFIED
+    gate_validator: Optional[str] = None
+    gate_switch: Optional[str] = None
+    gate_open: Optional[bool] = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +136,7 @@ class DialectSnapshot:
     dialect_class: str
     instance_of: str
     groups: Dict[str, Dict[str, Component]] = field(default_factory=dict)
+    group_info: Dict[str, GroupInfo] = field(default_factory=dict)
     switch_values: Dict[str, bool] = field(default_factory=dict)
 
 
@@ -252,6 +308,23 @@ def group_for_provider(provider: type) -> str:
     if name.endswith("_mixin"):
         name = name[: -len("_mixin")]
     return scope + ":" + name.rstrip("_")
+
+
+def gate_names_for_group(group: str) -> Tuple[str, str]:
+    """Derive the gate switch and gate validator names for a group.
+
+    ``generic:<g>``      -> ``supports_<g>``, ``validate_<g>_gate``
+    ``<backend>:<g>``    -> ``supports_<backend>_<g>``, ``validate_<backend>_<g>_gate``
+
+    The names are derived, never registered. A caller looks for the switch and
+    validator inside the group; a same-named method elsewhere is not the gate.
+    """
+    scope, _, name = group.partition(":")
+    if scope and scope != GENERIC_GROUP_PREFIX:
+        stems = scope + "_" + name
+    else:
+        stems = name
+    return ("supports_" + stems, "validate_" + stems + GATE_VALIDATOR_SUFFIX)
 
 
 def resolve_dialect_class(target: str) -> type:
@@ -430,6 +503,64 @@ def snapshot_dialect(dialect: Any, target: str) -> DialectSnapshot:
             error=error,
         )
         snapshot.groups.setdefault(component.group, {})[name] = component
+
+    for group in snapshot.groups:
+        switch_name, validator_name = gate_names_for_group(group)
+        providers = [
+            cls for cls in mro if is_capability_domain(cls) and group_for_provider(cls) == group
+        ]
+        kind: str = DOMAIN_KIND
+        explicit_gate: Any = _MARKER_MISSING
+        for cls in providers:
+            kind_value = _class_marker(cls, KIND_MARKER)
+            if kind_value is not _MARKER_MISSING:
+                kind = str(kind_value)
+            gate_value = _class_marker(cls, GATE_MARKER)
+            if gate_value is not _MARKER_MISSING:
+                explicit_gate = gate_value
+
+        if kind == CONTAINER_KIND:
+            classification = CLASSIFICATION_CONTAINER
+            gate_validator = None
+        elif explicit_gate is False:
+            classification = CLASSIFICATION_NONE
+            gate_validator = None
+        else:
+            if explicit_gate is True:
+                candidate_validator: Optional[str] = validator_name
+            elif isinstance(explicit_gate, str) and explicit_gate:
+                candidate_validator = explicit_gate
+            else:
+                candidate_validator = None
+            gate_validator = (
+                candidate_validator
+                if candidate_validator is not None
+                and any(candidate_validator in vars(cls) for cls in providers)
+                and any(switch_name in vars(cls) for cls in providers)
+                else None
+            )
+            classification = (
+                CLASSIFICATION_GATE if gate_validator is not None else CLASSIFICATION_UNCLASSIFIED
+            )
+        gate_switch = (
+            switch_name
+            if classification == CLASSIFICATION_GATE
+            and any(switch_name in vars(cls) for cls in providers)
+            else None
+        )
+        gate_open = (
+            snapshot.switch_values.get(gate_switch)
+            if classification == CLASSIFICATION_GATE
+            else None
+        )
+        snapshot.group_info[group] = GroupInfo(
+            name=group,
+            kind=kind,
+            classification=classification,
+            gate_validator=gate_validator,
+            gate_switch=gate_switch,
+            gate_open=gate_open,
+        )
     return snapshot
 
 
@@ -657,6 +788,7 @@ def group_support(
     """
     support: Dict[str, Dict[str, Any]] = {}
     for group, members in snapshot.groups.items():
+        info = snapshot.group_info.get(group)
         counts = {REUSE: 0, OVERRIDE: 0, PROPRIETARY: 0, ABSENT: 0}
         switches = {"yes": 0, "no": 0, "unresolved": 0}
         for component in members.values():
@@ -677,6 +809,11 @@ def group_support(
             "proprietary": counts[PROPRIETARY],
             "absent": counts[ABSENT],
             "switches": switches,
+            "kind": info.kind if info else DOMAIN_KIND,
+            "classification": (info.classification if info else CLASSIFICATION_UNCLASSIFIED),
+            "master_gate": info.gate_switch if info else None,
+            "gate_validator": info.gate_validator if info else None,
+            "gate_open": info.gate_open if info else None,
         }
         if include_member_detail:
             # The diagnostic view, built only when asked for: "why does this
@@ -773,6 +910,61 @@ def describe_dialect(
             "differences": sum(len(v) for v in differences.values()),
         },
     }
+
+
+class CapabilitySupport(Enum):
+    """The four answers to "is this group available on this dialect?".
+
+    A bool cannot carry them: "no" means three different things. The order is
+    fixed -- address, composition, gate -- and each step is a precondition for
+    the next.
+    """
+
+    UNADDRESSABLE = "unaddressable"
+    ABSENT = "absent"
+    GATED = "gated"
+    SUPPORTED = "supported"
+
+
+class CapabilityUnresolvedError(ValueError):
+    """A gated group's gate switch could not be evaluated on this dialect."""
+
+
+def capability_support(
+    dialect: Any,
+    group: str,
+    *,
+    addressable: bool = True,
+    target: Optional[str] = None,
+) -> CapabilitySupport:
+    """Answer the four-valued question for one group on one dialect.
+
+    ``addressable`` is supplied by the caller because only it knows whether the
+    group name belongs to this dialect's capability space (the generic vocabulary
+    plus the backend's own). The kernel can then answer the other three states:
+
+    * not addressable -> ``unaddressable``;
+    * addressable but not composed -> ``absent``;
+    * composed with a closed gate -> ``gated``;
+    * composed with an open gate or no gate -> ``supported``.
+
+    A gate switch that cannot be evaluated raises :class:`CapabilityUnresolvedError`
+    rather than being read as open or closed: both answers would be a claim the
+    probe did not make.
+    """
+    if not addressable:
+        return CapabilitySupport.UNADDRESSABLE
+    snapshot = snapshot_dialect(dialect, target or type(dialect).__name__)
+    info = snapshot.group_info.get(group)
+    if group not in snapshot.groups:
+        return CapabilitySupport.ABSENT
+    if info is None or info.gate_switch is None:
+        return CapabilitySupport.SUPPORTED
+    if info.gate_open is None:
+        raise CapabilityUnresolvedError(
+            "the gate {0} of group {1} could not be evaluated".format(info.gate_switch, group)
+        )
+    return CapabilitySupport.GATED if not info.gate_open else CapabilitySupport.SUPPORTED
 
 
 def _member_answer(detail: Dict[str, Any]) -> str:
