@@ -667,6 +667,23 @@ def group_support(dialect: Any, snapshot: DialectSnapshot) -> Dict[str, Dict[str
             "proprietary": counts[PROPRIETARY],
             "absent": counts[ABSENT],
             "switches": switches,
+            # Member-level detail, kept here because this report doubles as a
+            # debugging tool: "why does this dialect answer that" is a question
+            # about *whose* declaration is in force, and the provider is the
+            # answer. It is deliberately whole -- role, value, provider, the
+            # signature and the unresolved reason -- so a reader can act on it
+            # without going back to the source.
+            "member_detail": {
+                name: {
+                    "role": component.role,
+                    "value": component.value,
+                    "support": member_support(dialect, component),
+                    "provider": component.provider,
+                    "signature": component.signature,
+                    "error": component.error,
+                }
+                for name, component in members.items()
+            },
         }
     return support
 
@@ -740,6 +757,23 @@ def describe_dialect(dialect: Any, target: Optional[str] = None) -> Dict[str, An
     }
 
 
+def _member_answer(detail: Dict[str, Any]) -> str:
+    """How one member answered, in one word, for the debugging view.
+
+    A switch reads ``True`` / ``False``; a probe that raised reads
+    ``unresolved`` with its reason appended, because the reason is the whole
+    point of looking -- a version-dependent probe failing is a fact about the
+    server, and hiding it behind "False" reports a refusal nobody made. A
+    formatter or validator has no answer to give, so it reads ``-``.
+    """
+    if detail.get("role") != "switch":
+        return "-"
+    if detail.get("value") is None:
+        reason = detail.get("error") or "no value"
+        return "unresolved({0})".format(reason[:60])
+    return "True" if detail["value"] else "False"
+
+
 def render_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]:
     """The group-level view as plain lines, so any front end can print it.
 
@@ -800,6 +834,20 @@ def render_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]
                     group.split(":", 1)[1], stats["members"], origin or "-", tally
                 )
             )
+            if verbose >= 2:
+                # The debugging view: whose declaration is in force for each
+                # member, and what it answered. A member whose provider is the
+                # dialect class itself is the shape to watch for -- it means the
+                # answer was written in the composition skeleton rather than in
+                # the domain that owns the question.
+                for name, detail in sorted(stats["member_detail"].items()):
+                    answer = _member_answer(detail)
+                    provider = (detail["provider"] or "").rsplit(".", 1)[-1] or "-"
+                    lines.append(
+                        "        {0:<40} {1:<12} {2:<10} <- {3}".format(
+                            name, answer, detail["support"], provider
+                        )
+                    )
 
     differences = surface.get("differences") or {}
     if not differences:
