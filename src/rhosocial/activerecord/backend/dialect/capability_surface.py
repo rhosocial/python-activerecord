@@ -636,7 +636,11 @@ def member_support(dialect: Any, component: Component) -> str:
     return origin if origin in (REUSE, OVERRIDE, PROPRIETARY, ABSENT) else ABSENT
 
 
-def group_support(dialect: Any, snapshot: DialectSnapshot) -> Dict[str, Dict[str, Any]]:
+def group_support(
+    dialect: Any,
+    snapshot: DialectSnapshot,
+    include_member_detail: bool = False,
+) -> Dict[str, Dict[str, Any]]:
     """Per-group support degree for one resolved dialect.
 
     Each entry carries the group's layer, its member count, how many are reuse /
@@ -644,6 +648,12 @@ def group_support(dialect: Any, snapshot: DialectSnapshot) -> Dict[str, Dict[str
     answers a switch can give: yes, no, and "could not be evaluated" -- a probe
     that raised is a fact about this server, not a missing capability, and
     folding it into "no" would report a refusal nobody made.
+
+    ``include_member_detail`` adds the per-member view, which is what turns this
+    into a diagnostic: whose declaration is in force, and what it answered. It is
+    off by default because it repeats a fully-qualified class name per member,
+    and that is most of the payload -- a summary a caller prints for a human does
+    not need it, while `-vv` does.
     """
     support: Dict[str, Dict[str, Any]] = {}
     for group, members in snapshot.groups.items():
@@ -667,13 +677,14 @@ def group_support(dialect: Any, snapshot: DialectSnapshot) -> Dict[str, Dict[str
             "proprietary": counts[PROPRIETARY],
             "absent": counts[ABSENT],
             "switches": switches,
-            # Member-level detail, kept here because this report doubles as a
-            # debugging tool: "why does this dialect answer that" is a question
-            # about *whose* declaration is in force, and the provider is the
-            # answer. It is deliberately whole -- role, value, provider, the
-            # signature and the unresolved reason -- so a reader can act on it
-            # without going back to the source.
-            "member_detail": {
+        }
+        if include_member_detail:
+            # The diagnostic view, built only when asked for: "why does this
+            # dialect answer that" is a question about *whose* declaration is in
+            # force, and the provider is the answer. Deliberately whole -- role,
+            # value, provider, signature and the unresolved reason -- so a reader
+            # can act on it without going back to the source.
+            support[group]["member_detail"] = {
                 name: {
                     "role": component.role,
                     "value": component.value,
@@ -683,8 +694,7 @@ def group_support(dialect: Any, snapshot: DialectSnapshot) -> Dict[str, Dict[str
                     "error": component.error,
                 }
                 for name, component in members.items()
-            },
-        }
+            }
     return support
 
 
@@ -716,7 +726,11 @@ def differences_from_generic(dialect: Any, snapshot: DialectSnapshot) -> Dict[st
     return differences
 
 
-def describe_dialect(dialect: Any, target: Optional[str] = None) -> Dict[str, Any]:
+def describe_dialect(
+    dialect: Any,
+    target: Optional[str] = None,
+    include_member_detail: bool = False,
+) -> Dict[str, Any]:
     """The support report a reader wants: every group, and the distance from generic.
 
     One call answers what a caller otherwise assembles by hand: which capability
@@ -724,6 +738,10 @@ def describe_dialect(dialect: Any, target: Optional[str] = None) -> Dict[str, An
     is in force for them, and which of those differ from the shared vocabulary.
     ``target`` names the backend in group prefixes; it is derived from the class
     module when omitted.
+
+    ``include_member_detail`` passes through to :func:`group_support`. Leave it
+    off for a summary -- the per-member view repeats a class name per member and
+    dominates the payload -- and turn it on for the diagnostic view.
     """
     if target is None:
         module = type(dialect).__module__
@@ -732,7 +750,7 @@ def describe_dialect(dialect: Any, target: Optional[str] = None) -> Dict[str, An
             module.split(marker)[1].split(".")[0] if marker in module else type(dialect).__name__
         )
     snapshot = snapshot_dialect(dialect, target)
-    support = group_support(dialect, snapshot)
+    support = group_support(dialect, snapshot, include_member_detail)
     differences = differences_from_generic(dialect, snapshot)
 
     generic_groups = sorted(g for g, s in support.items() if s["layer"] == "generic")
@@ -840,14 +858,21 @@ def render_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]
                 # dialect class itself is the shape to watch for -- it means the
                 # answer was written in the composition skeleton rather than in
                 # the domain that owns the question.
-                for name, detail in sorted(stats["member_detail"].items()):
-                    answer = _member_answer(detail)
-                    provider = (detail["provider"] or "").rsplit(".", 1)[-1] or "-"
-                    lines.append(
-                        "        {0:<40} {1:<12} {2:<10} <- {3}".format(
-                            name, answer, detail["support"], provider
+                #
+                # The detail is only present when the caller asked for it, so a
+                # surface built for a summary renders without it; that keeps the
+                # default payload small rather than paying for a diagnostic view
+                # nobody requested.
+                detail_rows = stats.get("member_detail")
+                if detail_rows:
+                    for name, detail in sorted(detail_rows.items()):
+                        answer = _member_answer(detail)
+                        provider = (detail["provider"] or "").rsplit(".", 1)[-1] or "-"
+                        lines.append(
+                            "        {0:<40} {1:<12} {2:<10} <- {3}".format(
+                                name, answer, detail["support"], provider
+                            )
                         )
-                    )
 
     differences = surface.get("differences") or {}
     if not differences:
