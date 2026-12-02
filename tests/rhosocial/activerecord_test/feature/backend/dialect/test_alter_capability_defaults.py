@@ -8,7 +8,7 @@ over-claim a capability again.
 """
 import inspect
 
-from rhosocial.activerecord.backend.dialect.mixins.ddl_table import ConstraintMixin
+from rhosocial.activerecord.backend.dialect.mixins.constraint import ConstraintMixin
 
 
 def test_drop_column_default_is_true():

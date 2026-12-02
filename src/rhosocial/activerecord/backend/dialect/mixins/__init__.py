@@ -31,7 +31,8 @@ from .temporal import TemporalTableMixin
 from .pivot import PivotMixin
 from .set_operation import SetOperationMixin
 from .partition import PartitionMixin
-from .ddl_table import TableMixin, ConstraintMixin
+from .ddl_table import TableMixin
+from .constraint import ConstraintMixin
 from .ddl_comment import CommentMixin
 from .ddl_schema import SchemaMixin
 from .ddl_index import IndexMixin

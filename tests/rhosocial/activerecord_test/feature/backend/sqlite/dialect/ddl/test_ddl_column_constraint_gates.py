@@ -291,7 +291,7 @@ class TestConstraintNamingGates:
             constraint.to_sql()
 
     def test_naming_defaults_true_on_the_shared_mixin(self):
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 
