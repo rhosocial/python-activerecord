@@ -21,7 +21,9 @@
 * [SQLModel](introduction/competitor_analysis/sqlmodel.md)
 * [Peewee](introduction/competitor_analysis/peewee.md)
 * [Tortoise ORM](introduction/competitor_analysis/tortoise_orm.md)
+* [与 Prisma Client Python 对比](introduction/competitor_analysis/prisma.md)
 * [总结](introduction/competitor_analysis/summary.md)
+* [其他 ORM 不具备的独有能力](introduction/competitor_analysis/distinguishing_features.md)
 
 ## 快速入门
 
@@ -146,10 +148,25 @@
 ### SQLite 后端
 
 * [概述](backend/sqlite/README.md)
-* [命令行界面](backend/sqlite/cli/README.md)
-* [Pragma](backend/sqlite/backend_specific_features/pragma.md)
-* [FTS5](backend/sqlite/backend_specific_features/fts5.md)
-* [扩展](backend/sqlite/backend_specific_features/extension.md)
+    * [简介](backend/sqlite/introduction/README.md)
+    * [安装与配置](backend/sqlite/installation_and_configuration/README.md)
+    * [SQLite 特有功能](backend/sqlite/backend_specific_features/README.md)
+        * [Pragma](backend/sqlite/backend_specific_features/pragma.md)
+        * [FTS5](backend/sqlite/backend_specific_features/fts5.md)
+        * [扩展](backend/sqlite/backend_specific_features/extension.md)
+    * [事务支持](backend/sqlite/transaction_support/README.md)
+    * [类型适配器](backend/sqlite/type_adapters/README.md)
+    * [测试](backend/sqlite/testing/README.md)
+    * [故障排除](backend/sqlite/troubleshooting/README.md)
+    * [应用场景](backend/sqlite/scenarios/README.md)
+    * [自定义](backend/sqlite/customization/README.md)
+    * [自定义 SQLite 编译用于测试](backend/sqlite/custom-sqlite-build.md)
+    * [命令行界面](backend/sqlite/cli/README.md)
+
+## 迁移
+
+* [后端迁移系统（运行时）](migration/README.md)
+* [ActiveRecord 层迁移指南](migration/ar-migration-guide.md)
 
 ## 命令行工具
 

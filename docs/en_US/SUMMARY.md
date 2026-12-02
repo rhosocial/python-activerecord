@@ -21,7 +21,9 @@
 * [SQLModel](introduction/competitor_analysis/sqlmodel.md)
 * [Peewee](introduction/competitor_analysis/peewee.md)
 * [Tortoise ORM](introduction/competitor_analysis/tortoise_orm.md)
+* [vs Prisma Client Python](introduction/competitor_analysis/prisma.md)
 * [Summary](introduction/competitor_analysis/summary.md)
+* [Distinguishing Features Not Found in Other ORMs](introduction/competitor_analysis/distinguishing_features.md)
 
 ## Getting Started
 
@@ -146,14 +148,25 @@
 ### SQLite Backend
 
 * [Overview](backend/sqlite/README.md)
-* [Command-Line Interface](backend/sqlite/cli/README.md)
-* [Pragma](backend/sqlite/backend_specific_features/pragma.md)
-* [FTS5](backend/sqlite/backend_specific_features/fts5.md)
-* [Extension](backend/sqlite/backend_specific_features/extension.md)
+    * [Introduction](backend/sqlite/introduction/README.md)
+    * [Installation and Configuration](backend/sqlite/installation_and_configuration/README.md)
+    * [SQLite Specific Features](backend/sqlite/backend_specific_features/README.md)
+        * [Pragma](backend/sqlite/backend_specific_features/pragma.md)
+        * [FTS5](backend/sqlite/backend_specific_features/fts5.md)
+        * [Extension](backend/sqlite/backend_specific_features/extension.md)
+    * [Transaction Support](backend/sqlite/transaction_support/README.md)
+    * [Type Adapters](backend/sqlite/type_adapters/README.md)
+    * [Testing](backend/sqlite/testing/README.md)
+    * [Troubleshooting](backend/sqlite/troubleshooting/README.md)
+    * [Scenarios](backend/sqlite/scenarios/README.md)
+    * [Customization](backend/sqlite/customization/README.md)
+    * [Custom SQLite Build](backend/sqlite/custom-sqlite-build.md)
+    * [Command-Line Interface](backend/sqlite/cli/README.md)
 
 ## Migrations
 
 * [Migration System (Backend Runtime)](migration/README.md)
+* [ActiveRecord-layer Migration Guide](migration/ar-migration-guide.md)
 
 ## Command-Line Interface
 
