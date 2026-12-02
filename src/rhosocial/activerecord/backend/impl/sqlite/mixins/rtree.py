@@ -57,10 +57,6 @@ class SQLiteRTreeMixin(SQLiteExtensionMixin):
         """
 
         self.validate_rtree_gate(expr)
-        if self.version < (3, 6, 0):
-            raise UnsupportedFeatureError(
-                getattr(self, "name", "sqlite"), "R-Tree", "R-Tree requires SQLite 3.6.0 or later."
-            )
 
         id_col = self.format_identifier("id")
         cols = [id_col]

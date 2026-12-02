@@ -61,10 +61,6 @@ class SQLiteGeopolyMixin(SQLiteExtensionMixin):
         """
 
         self.validate_geopoly_gate(expr)
-        if self.version < (3, 26, 0):
-            raise UnsupportedFeatureError(
-                getattr(self, "name", "sqlite"), "Geopoly", "Geopoly requires SQLite 3.26.0 or later."
-            )
 
         table = expr.table.to_sql()[0]
         cols = ", ".join(self.format_identifier(c) for c in expr.extra_columns)
