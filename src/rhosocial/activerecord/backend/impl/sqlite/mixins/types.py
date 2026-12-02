@@ -330,6 +330,6 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     # above is the whole support declaration — the formatter *is* the
     # "supported" answer. Anything this mixin does not render (e.g. enum,
     # uuid, binary) is honestly absent, and covered by
-    # ``substitute_data_types()`` instead.
+    # ``suggest_substitute_types()`` instead.
     # ------------------------------------------------------------------
 

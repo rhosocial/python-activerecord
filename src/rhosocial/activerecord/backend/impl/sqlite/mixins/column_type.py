@@ -163,16 +163,10 @@ SQLITE_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
 }
 
 
-class SQLiteColumnTypeMixin:
-    """SQLite's answer to "which column class does this annotation mean here"."""
-
-    def suggest_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        return ColumnTypeSuggestion(table=dict(SQLITE_COLUMN_TYPES))
-
-
-    def suggest_extra_column_types(self):
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
-
+# The suggestion answer moved to the fixed suggestion namespace
+# (``.suggestion.column_type_suggestion``); the alias keeps existing imports.
+from ..suggestion.column_type_suggestion import (
+    SQLiteColumnTypeSuggestionMixin as SQLiteColumnTypeMixin,
+)
 
 __all__ = ["SQLITE_COLUMN_TYPES", "SQLiteColumnTypeMixin"]

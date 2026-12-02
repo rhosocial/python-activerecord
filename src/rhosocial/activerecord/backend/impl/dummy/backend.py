@@ -2,7 +2,6 @@
 """
 Dummy Backend for SQL generation without a real database connection.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import DataAdapterSuggestion, ExtraDataAdapterSuggestion
 
 
 import logging
@@ -16,6 +15,7 @@ from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 from rhosocial.activerecord.backend.transaction import TransactionManager, AsyncTransactionManager
 
 from .dialect import DummyDialect
+from .suggestion.data_adapter_suggestion import DummyDataAdapterSuggestionMixin
 
 
 # Error message constants
@@ -27,7 +27,7 @@ ASYNC_DUMMY_BACKEND_ERROR_MSG = (
 )
 
 
-class DummyBackend(StorageBackend):
+class DummyBackend(DummyDataAdapterSuggestionMixin, StorageBackend):
     """
     A dummy backend for ActiveRecord that generates SQL without connecting to a real database.
     All operations requiring a database connection will raise NotImplementedError.
@@ -43,16 +43,6 @@ class DummyBackend(StorageBackend):
     def get_type_adapters(self) -> List[SQLTypeAdapter]:
         """Dummy backends provide no adapters: the catalogue is explicitly empty."""
         return []
-
-    def suggest_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """Dummy reuses the portable baseline resolved through its registry."""
-        from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
-        from rhosocial.activerecord.backend.base.type_adaption import merge_adapter_suggestions
-        return DataAdapterSuggestion(table=merge_adapter_suggestions({}, PORTABLE_TYPE_MAPPINGS, self.adapter_registry))
-
-    def suggest_extra_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
 
     @property
     def dialect(self) -> SQLDialectBase:
@@ -101,7 +91,7 @@ class DummyBackend(StorageBackend):
 
 
 # Async Dummy Backend
-class AsyncDummyBackend(AsyncStorageBackend):
+class AsyncDummyBackend(DummyDataAdapterSuggestionMixin, AsyncStorageBackend):
     """
     An async dummy backend for ActiveRecord that generates SQL without connecting to a real database.
     All operations requiring a database connection will raise NotImplementedError.
@@ -117,16 +107,6 @@ class AsyncDummyBackend(AsyncStorageBackend):
     def get_type_adapters(self) -> List[SQLTypeAdapter]:
         """Dummy backends provide no adapters: the catalogue is explicitly empty."""
         return []
-
-    def suggest_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """Dummy reuses the portable baseline resolved through its registry."""
-        from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
-        from rhosocial.activerecord.backend.base.type_adaption import merge_adapter_suggestions
-        return DataAdapterSuggestion(table=merge_adapter_suggestions({}, PORTABLE_TYPE_MAPPINGS, self.adapter_registry))
-
-    def suggest_extra_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
 
     @property
     def dialect(self) -> SQLDialectBase:

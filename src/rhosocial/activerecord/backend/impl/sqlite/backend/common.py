@@ -5,8 +5,7 @@ Common base classes and mixins for SQLite backend implementations.
 This module provides shared functionality between sync and async SQLite backends,
 including type adapters, error handling, and common utilities.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import DataAdapterSuggestion, ExtraDataAdapterSuggestion
-
+from ..suggestion.data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
 
 import logging
 import sqlite3
@@ -24,9 +23,7 @@ from ..adapters import (
     SQLiteUUIDAdapter,
     SQLiteVectorAdapter,
 )
-from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
 from rhosocial.activerecord.backend.base.type_adaption import (
-    merge_adapter_suggestions,
     sort_and_deduplicate_adapters,
 )
 from rhosocial.activerecord.backend.errors import (
@@ -95,7 +92,7 @@ def get_type_mappings():
     ]
 
 
-class SQLiteBackendMixin:
+class SQLiteBackendMixin(SQLiteDataAdapterSuggestionMixin):
     """Mixin providing common SQLite backend functionality."""
 
     _sqlite_version_cache: Optional[Tuple[int, int, int]] = None
@@ -119,28 +116,6 @@ class SQLiteBackendMixin:
                 for db_type in db_types:
                     self.adapter_registry.register(adapter, py_type, db_type, allow_override=True)
         self.logger.debug("Registered SQLite-specific type adapters.")
-
-    def suggest_data_adapters(self) -> Dict[Type, Tuple["SQLTypeAdapter", Type]]:
-        """Provides default type adapter suggestions for SQLite.
-
-        The framework defaults are the base; SQLite merges its own pairs
-        (the neutral families it stores as TEXT) on top of them.
-        """
-        if self._default_suggestions_cache is not None:
-            return DataAdapterSuggestion(table=self._default_suggestions_cache)
-
-        overrides = list(PORTABLE_TYPE_MAPPINGS) + get_type_mappings()
-        suggestions = merge_adapter_suggestions({}, overrides, self.adapter_registry)
-        for py_type, (adapter, db_type) in suggestions.items():
-            if adapter is None:
-                self.logger.debug(f"No adapter found for ({py_type.__name__}, {db_type.__name__}).")
-
-        self._default_suggestions_cache = suggestions
-        return DataAdapterSuggestion(table=suggestions)
-
-    def suggest_extra_data_adapters(self) -> Dict[Type, Tuple['SQLTypeAdapter', Type]]:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.

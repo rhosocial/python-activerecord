@@ -22,6 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..backend.suggestion.definitions import (
         ColumnReorderSuggestion,
         PartitionSchemeChangeSuggestion,
+        PartitionSuggestionOutcome,
         TableConstraintChangeSuggestion,
         TableIndexChangeSuggestion,
     )
@@ -78,52 +79,84 @@ class _SuggestionMixin:
     def _outcome(self, intent: str, strategy: "PartitionByClause", plan: object):
         return partition_suggestion_outcome(self._suggestion_target(), intent, strategy, plan)
 
-    def suggest_partition_build(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_build(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("build", strategy, plan)
 
-    def suggest_partition_build_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_build_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("build", strategy, plan)
 
-    def suggest_partition_table_drop(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_table_drop(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("table_drop", strategy, plan)
 
-    def suggest_partition_table_drop_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_table_drop_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("table_drop", strategy, plan)
 
-    def suggest_partition_table_alter(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_table_alter(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("table_alter", strategy, plan)
 
-    def suggest_partition_table_alter_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_table_alter_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("table_alter", strategy, plan)
 
-    def suggest_partition_add(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_add(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("add", strategy, plan)
 
-    def suggest_partition_add_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_add_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("add", strategy, plan)
 
-    def suggest_partition_drop(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_drop(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("drop", strategy, plan)
 
-    def suggest_partition_drop_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_drop_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("drop", strategy, plan)
 
-    def suggest_partition_split(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_split(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("split", strategy, plan)
 
-    def suggest_partition_split_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_split_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("split", strategy, plan)
 
-    def suggest_partition_merge(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_merge(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("merge", strategy, plan)
 
-    def suggest_partition_merge_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_merge_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("merge", strategy, plan)
 
-    def suggest_partition_retention(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_retention(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> Optional[List["BaseExpression"]]:
         return self._suggest("retention", strategy, plan)
 
-    def suggest_partition_retention_raw(self, strategy: "PartitionByClause", plan: object):
+    def suggest_partition_retention_raw(
+        self, strategy: "PartitionByClause", plan: object
+    ) -> "PartitionSuggestionOutcome":
         return self._outcome("retention", strategy, plan)
 
     def _change_suggestion(self, point: "SuggestionPoint") -> "ResolvedSuggestion":

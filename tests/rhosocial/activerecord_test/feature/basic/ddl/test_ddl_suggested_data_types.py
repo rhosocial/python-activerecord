@@ -142,7 +142,7 @@ def test_the_mixin_withholds_the_suggested_table():
 
     bare = Bare()
     for name in ("suggest_data_types", "suggest_extra_data_types",
-                 "suggest_substitute_types", "suggest_substitute_advice"):
+                 "suggest_substitute_types"):
         assert not hasattr(bare, name), name
 
 

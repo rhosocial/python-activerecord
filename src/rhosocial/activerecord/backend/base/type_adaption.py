@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Type, Union
 from uuid import UUID
 
+from ..suggestion.definitions import DataAdapterSuggestion
 from ..type_adapter import (
     SQLTypeAdapter,
     DateTimeAdapter,
@@ -254,7 +255,7 @@ class TypeAdaptionMixin:
             self.logger.error(f"Error processing result set: {str(e)}", exc_info=True)
             raise
 
-    def suggest_data_adapters(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
+    def suggest_data_adapters(self) -> DataAdapterSuggestion:
         """Backend hook: suggest ``(adapter, driver type)`` per Python type.
 
         Core supplies no default table. A backend implements this by reusing

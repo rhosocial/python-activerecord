@@ -171,7 +171,7 @@ The formatters are the declaration of support: a dialect implements `format_data
 
 ### Cross-Backend Suggestions (suggest_substitute_types)
 
-The suggestion protocols live in `rhosocial.activerecord.backend.suggestion.protocols`, and their return values are frozen dataclasses in `rhosocial.activerecord.backend.suggestion.definitions`. `DataTypeSuggestionSupport.suggest_substitute_types()` is the counterpart for **cross-backend type consistency**: for generic types the dialect does **not** natively support, it suggests replacement classes, returned as `SubstituteTypeSuggestion(mapping={...})`. Its sibling `suggest_substitute_advice(name)` returns a `SubstituteAdviceSuggestion(advice=...)` carrying any caveat for the substitution (empty when lossless).
+The suggestion protocols live in `rhosocial.activerecord.backend.suggestion.protocols`, and their return values are frozen dataclasses in `rhosocial.activerecord.backend.suggestion.definitions`. `DataTypeSuggestionSupport.suggest_substitute_types()` is the counterpart for **cross-backend type consistency**: for generic types the dialect does **not** natively support, it suggests replacement classes, returned as `SubstituteTypeSuggestion(mapping={...})`.
 
 Do not confuse it with `suggest_data_types()`, which returns `DataTypeSuggestion(table=...)` mapping the 26 Python types in
 `FRAMEWORK_PYTHON_TYPES` to `DataType` instances used as the default DDL declaration for bare fields.

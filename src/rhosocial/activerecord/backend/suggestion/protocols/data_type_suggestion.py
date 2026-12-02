@@ -12,7 +12,7 @@ The suggestion is a value (a ``DataType``), not SQL -- formatting stays in the
 capability-side ``DataTypeSupport``.
 """
 from typing import Dict, Optional, Protocol, TYPE_CHECKING, runtime_checkable
-from ..definitions import DataTypeSuggestion, ExtraDataTypeSuggestion, SubstituteAdviceSuggestion, SubstituteTypeSuggestion
+from ..definitions import DataTypeSuggestion, ExtraDataTypeSuggestion, SubstituteTypeSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.types import DataType
@@ -34,10 +34,6 @@ class DataTypeSuggestionSupport(Protocol):
 
     def suggest_substitute_types(self) -> 'SubstituteTypeSuggestion':
         """Concept-name -> class this backend stores when it cannot render the concept."""
-        ...  # pragma: no cover
-
-    def suggest_substitute_advice(self, name: str) -> 'SubstituteAdviceSuggestion':
-        """Extra caveat for a substituted concept (empty when lossless)."""
         ...  # pragma: no cover
 
     def suggest_extra_data_types(self) -> 'ExtraDataTypeSuggestion':

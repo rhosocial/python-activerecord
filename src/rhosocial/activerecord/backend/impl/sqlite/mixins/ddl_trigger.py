@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/sqlite/mixins/trigger.py
+# src/rhosocial/activerecord/backend/impl/sqlite/mixins/ddl_trigger.py
 """
 SQLite-specific Trigger implementation.
 

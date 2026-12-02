@@ -30,16 +30,8 @@ class SubstituteTypeSuggestion:
     mapping: Dict[str, type]
 
 
-@dataclass(frozen=True)
-class SubstituteAdviceSuggestion:
-    """Extra caveat for a substituted concept (empty when lossless)."""
-
-    advice: str
-
-
 __all__ = [
     "DataTypeSuggestion",
     "ExtraDataTypeSuggestion",
     "SubstituteTypeSuggestion",
-    "SubstituteAdviceSuggestion",
 ]

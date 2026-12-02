@@ -543,7 +543,7 @@ SQLServerDialect does not support the generic type 'oracle_varchar2'
 This demonstrates three rules:
 
 1. `DDLSourceMixin` does not validate a backend expression against the active dialect at model import time.
-2. Type support is a capability query (`format_data_type_*` / `supports_data_type_*` naming family), and `suggest_substitute_types()` / `suggest_substitute_advice()` are suggestion queries — neither performs automatic substitution.
+2. Type support is a capability query (`format_data_type_*` / `supports_data_type_*` naming family), and `suggest_substitute_types()` is a suggestion query — neither performs automatic substitution.
 3. If a model has only an incompatible backend expression, the consumer must handle `TypeError`; the source will not silently fall back to `VARCHAR`, `TEXT`, or another core type.
 
 ## Backend-Specific Options

@@ -18,7 +18,6 @@ from .data_adapters import DataAdapterSuggestion, ExtraDataAdapterSuggestion
 from .data_types import (
     DataTypeSuggestion,
     ExtraDataTypeSuggestion,
-    SubstituteAdviceSuggestion,
     SubstituteTypeSuggestion,
 )
 from .general import (
@@ -61,7 +60,6 @@ __all__ = [
     "ExtraDataAdapterSuggestion",
     "DataTypeSuggestion",
     "ExtraDataTypeSuggestion",
-    "SubstituteAdviceSuggestion",
     "SubstituteTypeSuggestion",
     "ConcatenationFunctionSuggestion",
     "IndexStatementSuggestion",

@@ -108,7 +108,7 @@ class RealType(DataType):
     concept at all: the catalog reports the resolved storage (``double``, or
     ``float`` under the mode) and never the word, so a declared ``RealType``
     could not round-trip. Both dialects substitute :class:`DoubleType` and say
-    why in their ``substitute_advice``.
+    why in their ``suggest_substitute_types``.
 
     """
 

@@ -547,7 +547,7 @@ SQLServerDialect does not support the generic type 'oracle_varchar2'
 这个错误说明三件事：
 
 1. `DDLSourceMixin` 不会在模型导入时验证表达式是否属于当前方言。
-2. 类型受支持与否是能力查询（`format_data_type_*` / `supports_data_type_*` 命名族），而 `suggest_substitute_types()` / `suggest_substitute_advice()` 是建议查询——两者都不会自动替换。
+2. 类型受支持与否是能力查询（`format_data_type_*` / `supports_data_type_*` 命名族），而 `suggest_substitute_types()` 是建议查询——两者都不会自动替换。
 3. 如果模型只有不兼容的后端表达式，调用方必须明确处理 `TypeError`；不能期待 source 隐式退回 `VARCHAR`、`TEXT` 或其他通用类型。
 
 ## 后端专属选项的额外注意事项

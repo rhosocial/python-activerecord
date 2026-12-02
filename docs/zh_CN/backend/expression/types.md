@@ -176,7 +176,7 @@ if dialect.supports_data_type_text():
 
 ### 跨后端建议 (suggest_substitute_types)
 
-建议协议位于 `rhosocial.activerecord.backend.suggestion.protocols`，其返回值是 `rhosocial.activerecord.backend.suggestion.definitions` 中的 frozen dataclass。`DataTypeSuggestionSupport.suggest_substitute_types()` 是**跨后端类型一致性**的对应机制：对于方言**不**原生支持的通用类型，它建议替代类，返回 `SubstituteTypeSuggestion(mapping={...})`。同族的 `suggest_substitute_advice(name)` 返回 `SubstituteAdviceSuggestion(advice=...)`，携带该替代的附加说明（无损时为空）。
+建议协议位于 `rhosocial.activerecord.backend.suggestion.protocols`，其返回值是 `rhosocial.activerecord.backend.suggestion.definitions` 中的 frozen dataclass。`DataTypeSuggestionSupport.suggest_substitute_types()` 是**跨后端类型一致性**的对应机制：对于方言**不**原生支持的通用类型，它建议替代类，返回 `SubstituteTypeSuggestion(mapping={...})`。
 
 不要与 `suggest_data_types()` 混淆：后者返回 `DataTypeSuggestion(table=...)`，把 `FRAMEWORK_PYTHON_TYPES` 中的 26 个 Python 类型映射到
 `DataType` 实例，用作裸字段的默认 DDL 声明。

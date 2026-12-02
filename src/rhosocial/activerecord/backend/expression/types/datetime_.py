@@ -277,7 +277,7 @@ class IntervalType(DataType):
     because SQLite has no interval type at all and stores the value as a
     number, so its qualifier has nowhere to live; the remaining backends do not
     render interval at all and name a substitute through
-    ``substitute_data_types()``.
+    ``suggest_substitute_types()``.
     """
 
     name = "interval"

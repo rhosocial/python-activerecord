@@ -8,9 +8,6 @@ conflate. It is the dialect-less default a unit test reads, not a copy of any
 one backend: where a real backend has stated its own answer (sequences as
 JSONColumn, for instance), the dummy keeps the standard-shaped one.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion, ExtraColumnTypeSuggestion
-
-
 import datetime
 import decimal
 import enum
@@ -84,16 +81,10 @@ DUMMY_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
 }
 
 
-class DummyColumnTypeMixin:
-    """The dialect-less baseline table, for tests to read."""
-
-    def suggest_column_types(self) -> Dict[Any, Optional[Type[ColumnBase]]]:
-        return ColumnTypeSuggestion(table=dict(DUMMY_COLUMN_TYPES))
-
-
-    def suggest_extra_column_types(self):
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
-
+# The suggestion answer moved to the fixed suggestion namespace
+# (``.suggestion.column_type_suggestion``); the alias keeps existing imports.
+from .suggestion.column_type_suggestion import (
+    DummyColumnTypeSuggestionMixin as DummyColumnTypeMixin,
+)
 
 __all__ = ["DUMMY_COLUMN_TYPES", "DummyColumnTypeMixin"]

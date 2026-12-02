@@ -11,7 +11,7 @@ A backend that *can* render the type renders the values through its own literal
 formatter, because that is where each dialect's escaping lives: a value holding
 a quote is the case where a hand-rolled f-string of quotes goes wrong.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import SubstituteAdviceSuggestion, SubstituteTypeSuggestion  # noqa: E402
+from rhosocial.activerecord.backend.suggestion.definitions import SubstituteTypeSuggestion  # noqa: E402
 
 
 # tests/rhosocial/activerecord_test/feature/backend/dummy/types/test_data_type_enum_contract.py
@@ -111,20 +111,6 @@ class Suggester(Narrow):
         return SubstituteTypeSuggestion(mapping={"enum": VarCharType})
 
 
-class Lossy(Suggester):
-    """A dialect whose substitute does *not* hold the same meaning.
-
-    Modelled on Firebird, whose ``timetz`` concept stands in for ``TimeType``:
-    Firebird's own reference says ``TIME`` and ``TIMESTAMP`` are synonyms of
-    their WITHOUT TIME ZONE types, so the substitution drops the zone. That is
-    a different value, not another way of writing one, and the caller has to be
-    told so in the error they are already reading.
-    """
-
-    def suggest_substitute_advice(self, name):
-        return SubstituteAdviceSuggestion(advice="Note that this drops the zone.")
-
-
 def test_an_unrenderable_type_is_a_type_error(dialect):
     with pytest.raises(TypeError, match="does not support the generic type 'enum'"):
         Narrow().format_data_type(EnumType(dialect, values=["a"]))
@@ -138,8 +124,8 @@ def test_the_refusal_names_the_substitute(dialect):
     is true for most entries and false for a lossy one -- Firebird's ``timetz``
     stands in for ``TimeType``, which drops the zone -- and a message that is
     usually right is worse than one that never says it, because the caller
-    reads it and stops looking. A backend with something to add puts it in
-    ``suggest_substitute_advice``; the mechanism is exercised below.
+    reads it and stops looking. Whether a substitution is lossy is a fact about
+    the backend, so the message deliberately cannot say it either way.
     """
     with pytest.raises(TypeError) as excinfo:
         Suggester().format_data_type(EnumType(dialect, values=["a"]))
@@ -148,16 +134,6 @@ def test_the_refusal_names_the_substitute(dialect):
     assert "what this backend uses" in message, message
     assert "the same meaning" not in message, (
         "the advice must not claim the substitute is equivalent:\n" + message)
-
-
-def test_a_lossy_substitute_can_say_so(dialect):
-    """The caveat a backend supplies lands in the error the caller reads."""
-    with pytest.raises(TypeError) as excinfo:
-        Lossy().format_data_type(EnumType(dialect, values=["a"]))
-    message = str(excinfo.value)
-    assert "VarCharType" in message, message
-    assert "drops the zone" in message, message
-    assert "the same meaning" not in message, message
 
 
 def test_no_substitute_means_no_advice(dialect):
