@@ -90,8 +90,6 @@ from .drop_sequence_mixin import DropSequenceMixin
 from .create_view_mixin import CreateViewMixin
 from .drop_view_mixin import DropViewMixin
 from .materialized_view_mixin import MaterializedViewMixin
-from .create_schema_mixin import CreateSchemaMixin
-from .drop_schema_mixin import DropSchemaMixin
 from .create_routine_mixin import CreateRoutineMixin
 from .drop_routine_mixin import DropRoutineMixin
 
@@ -204,8 +202,6 @@ __all__ = [
     "RpadMixin",
     "DropRoutineMixin",
     "CreateRoutineMixin",
-    "DropSchemaMixin",
-    "CreateSchemaMixin",
     "MaterializedViewMixin",
     "DropViewMixin",
     "CreateViewMixin",
