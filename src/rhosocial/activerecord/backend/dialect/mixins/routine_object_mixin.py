@@ -2,7 +2,6 @@
 """Object-naming mixin. Members/order/signature mirror the protocol."""
 
 from typing import Tuple
-from .schema_namespace import NamespaceMixin
 from ...expression.objects import Function
 from ...expression.objects import Procedure
 

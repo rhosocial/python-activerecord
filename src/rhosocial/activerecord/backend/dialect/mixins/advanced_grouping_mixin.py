@@ -1,9 +1,10 @@
 # .../mixins/advanced_grouping_mixin.py
 """Per-feature mixin for AdvancedGroupingSupport. Members/order/signature mirror the protocol."""
 
-from typing import TYPE_CHECKING, Any, List, Tuple
-from ...expression.bases.bases import ToSQLProtocol
-from ...expression.query_parts.query_parts import SortDirection
+from typing import TYPE_CHECKING, Tuple
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression import bases
 
 class AdvancedGroupingMixin:
     def supports_rollup(self) -> bool:

@@ -28,7 +28,6 @@ from typing import Any, List, Tuple, Union, TYPE_CHECKING
 from ...expression.bases.bases import BaseExpression
 from ...expression.objects import RelationObject
 from ...expression.sources.query_sources import JSONTableColumn
-from ..protocols.family import FunctionCallSupport, PredicateSupport, DateTimeSupport, RelationSourceSupport
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.sources import (

@@ -3,8 +3,7 @@
 
 from __future__ import annotations
 
-import typing
-from typing import Any, Callable, cast, Dict, Optional, Tuple, TYPE_CHECKING
+from typing import cast, Tuple, TYPE_CHECKING
 
 from ..exceptions import UnsupportedDataTypeError
 
@@ -37,14 +36,14 @@ class DataTypeMixin:
       probe may answer ``False`` there to opt a rendered name out (a
       version-gated feature); without such a probe, rendering *is* support.
 
-    * substituted — ``substitute_data_types()[name]`` names what this backend
+    * substituted — ``suggest_substitute_types().mapping[name]`` names what this backend
       stores instead, for concepts it genuinely cannot spell (XML on SQLite,
       arrays on Snowflake, …).
 
     Silence is the one answer that is not allowed: a caller who asks for an
     undeclared concept is told "unsupported" and nothing more, which is
     indistinguishable from the concept never having been considered. The
-    ``substitute_data_types`` hook exists so that a backend *can* answer without
+    ``suggest_substitute_types`` hook exists so that a backend *can* answer without
     faking a type it does not have, and the error text in
     :meth:`_suggested_type_advice` puts the answer in front of the caller.
 
@@ -78,11 +77,11 @@ class DataTypeMixin:
 
         The **total dispatcher**: routes by ``expr.name`` to the
         ``format_data_type_<name>`` member.  When no member exists the
-        raise appends :meth:`substitute_advice`'s text, so a concept this
+        raise appends :meth:`suggest_substitute_types`'s text, so a concept this
         dialect does not render still comes back as a ``TypeError`` that
         tells the caller what to declare instead — provided the dialect
-        listed the concept in :meth:`substitute_data_types`.  A concept
-        that is neither rendered nor suggested raises with **no advice**:
+        listed the concept in :meth:`suggest_substitute_types`.  A concept
+        that is neither rendered nor suggested raises with **no substitute**:
         that silent hole is exactly what the concept-coverage rule (D9,
         see the protocol) forbids, which is why the suggested map is a
         contract rather than politeness.
@@ -147,7 +146,7 @@ class DataTypeMixin:
         """Name this dialect's substitute for *name*, if it declares one.
 
         A backend that cannot render a generic type says what to use instead
-        through ``substitute_data_types()``, and that is where the answer is
+        through ``suggest_substitute_types()``, and that is where the answer is
         written down. Without it in the message the caller is told the type is
         unsupported and nothing else, which is the same as not knowing.
 
@@ -155,17 +154,16 @@ class DataTypeMixin:
         same meaning. That claim is true for most entries and false for a
         lossy one, and a message that is usually right is worse than one that
         never says it: the caller reads "stores the same meaning" and stops
-        looking. A backend with something to add says it through
-        :meth:`substitute_advice`, which lands in the same error.
+        looking. Whether a substitution loses something is a fact about the
+        backend, not about this mechanism, and there is deliberately no
+        free-text channel for it here -- the substitute class name is the
+        answer, and a caller who needs the reasoning reads the backend's docs.
         """
         _sub = getattr(self, 'suggest_substitute_types', None)
         substitute = (_sub().mapping if _sub else {}).get(name)
         if substitute is None:
             return " Use a type this backend supports."
-        _adv = getattr(self, 'suggest_substitute_advice', None)
-        caveat = (_adv(name).advice if _adv else '').strip()
-        message = f" It suggests {substitute.__name__} instead, which is what this backend uses."
-        return f"{message} {caveat}" if caveat else message
+        return f" It suggests {substitute.__name__} instead, which is what this backend uses."
 
 
 

@@ -38,9 +38,8 @@ class WindowFunctionMixin:
         """
         return False
 
-    def format_window_function_call(self, expr: "WindowFunctionCall") -> Tuple[str, tuple]:
+    def format_window_function_call(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         raise UnsupportedFeatureError(self.name, "format_window_function_call")
-        return window_def, spec_params
 
     def validate_window_spec_has_components(self, expr: "WindowSpecification") -> bool:
         """One check: a window spec carries PARTITION BY, ORDER BY or FRAME.

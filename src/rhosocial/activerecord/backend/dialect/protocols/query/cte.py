@@ -6,7 +6,11 @@ see that package for the full protocol surface and the rules the conformance
 tests enforce.
 """
 
-from typing import Protocol, runtime_checkable, Tuple
+from typing import Protocol, runtime_checkable, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.sources.query_sources import CTEClause, WithStatement
+
 
 @runtime_checkable
 class CTESupport(Protocol):

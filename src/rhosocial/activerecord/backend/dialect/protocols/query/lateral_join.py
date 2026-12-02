@@ -6,9 +6,12 @@ see that package for the full protocol surface and the rules the conformance
 tests enforce.
 """
 
-from typing import Tuple, Protocol, runtime_checkable
+from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 from ....expression import bases
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.sources.query_sources import LateralExpression
 
 @runtime_checkable
 class LateralJoinSupport(Protocol):

@@ -10,7 +10,6 @@ from typing import Tuple
 
 from .schema_namespace import NamespaceMixin
 from ...expression.objects import Schema
-from rhosocial.activerecord.backend.dialect.protocols.object import SchemaNameSupport
 
 __all__ = ["SchemaNameMixin"]
 

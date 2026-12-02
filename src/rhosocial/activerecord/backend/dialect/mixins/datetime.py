@@ -5,7 +5,6 @@ from typing import Tuple
 
 from ...expression import bases
 from ...expression.bases.mixins import AliasableMixin
-from ..protocols.family import FunctionCallSupport, PredicateSupport, DateTimeSupport, RelationSourceSupport
 
 
 class DateTimeMixin():

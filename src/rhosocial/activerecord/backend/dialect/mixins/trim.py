@@ -9,7 +9,6 @@ SQLite does exactly that, because it parses no ``trim(... from ...)`` syntax
 at all.
 """
 
-from rhosocial.activerecord.backend.dialect.protocols.query import TrimSupport
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover

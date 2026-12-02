@@ -1,12 +1,21 @@
 # .../mixins/dml.py
 """Base DML rendering mixin. Returning lives in its own mixin."""
 
-from typing import Tuple, List, Any
+from typing import TYPE_CHECKING, Tuple, List, Any
 from ..exceptions import UnsupportedFeatureError
 from ...expression.bases.bases import BaseExpression
 from ...expression.objects import Table
-from ..protocols.query.dml_support import DMLSupport
 from .returning_mixin import ReturningMixin
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements.dml import (
+        DefaultValuesSource,
+        DeleteStatement,
+        InsertStatement,
+        SelectSource,
+        UpdateStatement,
+        ValuesSource,
+    )
 
 class DMLMixin(ReturningMixin):
         def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:

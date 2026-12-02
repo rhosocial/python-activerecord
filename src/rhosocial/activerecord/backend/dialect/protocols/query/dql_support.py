@@ -1,10 +1,19 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/query/dql_support.py
 """Protocol for base DQL rendering. Pure-format family group (supports empty)."""
 
-from typing import TYPE_CHECKING, Any, List, Tuple
-from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
-from rhosocial.activerecord.backend.expression.query_parts import SortDirection
+from typing import TYPE_CHECKING, List, Tuple
 from typing import runtime_checkable, Protocol
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.query_parts.query_parts import (
+        GroupByHavingClause,
+        LimitOffsetClause,
+        OrderByClause,
+        OrderByItem,
+        WhereClause,
+    )
+    from ....expression.statements.dql import QueryStatement
+
 
 @runtime_checkable
 class DQLSupport(Protocol):

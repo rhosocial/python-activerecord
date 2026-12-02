@@ -6,10 +6,8 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 
 from ...expression.bases.bases import BaseExpression, ToSQLProtocol
-from ...expression.objects import Index, Table
+from ...expression.objects import Index
 from ...expression.value_types.parameter import Parameter
-from ..protocols.ddl.ddl_column_support import DDLColumnSupport
-from .ddl_table import normalize_foreign_key_match_type
 
 # src/rhosocial/activerecord/backend/dialect/mixins/ddl_column.py
 """DDL column formatting: column references, definitions, constraints, and
@@ -22,7 +20,6 @@ if TYPE_CHECKING:  # pragma: no cover
         AddIndexAction,
         AddTableConstraintAction,
         AlterColumnAction,
-        AlterConstraintAction,
         ChangeColumnAction,
         DropColumnAction,
         DropIndexAction,
@@ -30,18 +27,15 @@ if TYPE_CHECKING:  # pragma: no cover
         ModifyColumnAction,
         RenameColumnAction,
         RenameTableAction,
-        ValidateConstraintAction,
     )
     from ...expression.statements.ddl_table import (
         CharacterSetClause,
         CollationClause,
         ColumnCheckConstraint,
-        ColumnClause,
         ColumnCommentClause,
         ColumnConstraint,
         ColumnDefaultConstraint,
         ColumnDefinition,
-        ColumnForeignKeyConstraint,
         ColumnGeneratedConstraint,
         ColumnNotNullConstraint,
         ColumnNullableConstraint,
@@ -49,7 +43,6 @@ if TYPE_CHECKING:  # pragma: no cover
         ColumnUniqueConstraint,
         DefaultValueClause,
         IndexDefinition,
-        ReferencesClause,
         StorageOptionsExpression,
         TableCheckConstraint,
         TableConstraint,

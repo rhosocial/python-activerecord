@@ -10,10 +10,6 @@ exactly that -- rather than the factory assembling a SQL string no hook could
 ever reach.
 """
 from typing import Tuple, TYPE_CHECKING
-from rhosocial.activerecord.backend.dialect.protocols.query import LpadSupport
-from rhosocial.activerecord.backend.dialect.protocols.query import RepeatSupport
-from rhosocial.activerecord.backend.dialect.protocols.query import RpadSupport
-from rhosocial.activerecord.backend.dialect.protocols.query import TrimSupport
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.functions.advanced_functions import (

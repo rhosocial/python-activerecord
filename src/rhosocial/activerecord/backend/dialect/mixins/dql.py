@@ -9,7 +9,16 @@ from .advanced_grouping_mixin import AdvancedGroupingMixin
 from .locking_mixin import LockingMixin
 from .qualify_clause_mixin import QualifyClauseMixin
 
-from ..protocols.query.dql_support import DQLSupport
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.query_parts.query_parts import (
+        GroupByHavingClause,
+        LimitOffsetClause,
+        OrderByClause,
+        OrderByItem,
+        WhereClause,
+    )
+    from ...expression.statements.dql import QueryStatement
+
 
 class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClauseMixin):
     def build_limit_offset(self, limit=None, offset=None) -> Tuple[str, List]:

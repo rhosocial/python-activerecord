@@ -13,8 +13,8 @@ if TYPE_CHECKING:  # pragma: no cover
         WindowClause,
         WindowDefinition,
         WindowFrameSpecification,
-        WindowFunctionCall,
         WindowSpecification,
+        bases,
     )
 
 
@@ -30,7 +30,7 @@ class WindowFunctionSupport(Protocol):
         """Whether window frame clauses (ROWS/RANGE) are supported."""
         ...  # pragma: no cover
 
-    def format_window_function_call(self, expr: "WindowFunctionCall") -> Tuple[str, tuple]:
+    def format_window_function_call(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         """Format window function expr."""
         ...  # pragma: no cover
 

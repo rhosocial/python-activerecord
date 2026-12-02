@@ -11,7 +11,6 @@ from typing import Tuple
 
 from .schema_namespace import NamespaceMixin
 from ...expression.objects import PropertyGraph
-from rhosocial.activerecord.backend.dialect.protocols.object import PropertyGraphNameSupport
 
 __all__ = ["PropertyGraphNameMixin"]
 

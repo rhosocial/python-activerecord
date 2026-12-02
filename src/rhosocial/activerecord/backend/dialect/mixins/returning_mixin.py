@@ -1,10 +1,12 @@
 # .../mixins/returning_mixin.py
 """Mixin for ReturningSupport. Members/order/signature mirror the protocol."""
 
-from typing import Any, List, Tuple
+from typing import Any, List, Tuple, TYPE_CHECKING
 
-from ...expression.sources.subquery import Subquery
 from ..exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.statements.dml import ReturningClause
 
 
 class ReturningMixin:

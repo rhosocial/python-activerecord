@@ -19,12 +19,6 @@ from ...expression.predicates.predicates import (
     LikePredicate,
     LogicalPredicate,
 )
-from ..protocols.family import (
-    FunctionCallSupport,
-    PredicateSupport,
-    DateTimeSupport,
-    RelationSourceSupport,
-)
 
 if TYPE_CHECKING:  # pragma: no cover
     pass

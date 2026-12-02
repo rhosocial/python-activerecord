@@ -1,9 +1,10 @@
 # .../mixins/qualify_clause_mixin.py
 """Per-feature mixin for QualifyClauseSupport. Members/order/signature mirror the protocol."""
 
-from typing import TYPE_CHECKING, Any, List, Tuple
-from ...expression.bases.bases import ToSQLProtocol
-from ...expression.query_parts.query_parts import SortDirection
+from typing import TYPE_CHECKING, Tuple
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.query_parts.query_parts import QualifyClause
 
 class QualifyClauseMixin:
     def supports_qualify_clause(self) -> bool:

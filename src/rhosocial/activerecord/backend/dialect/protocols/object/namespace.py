@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/namespace.py
 """The namespace levels every named object may carry."""
 
-from typing import Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable, Tuple
 from ....expression.objects import SchemaObject
 
 __all__ = ["NamespaceSupport"]

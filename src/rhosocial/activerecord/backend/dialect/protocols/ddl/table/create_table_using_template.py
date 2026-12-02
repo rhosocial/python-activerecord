@@ -31,11 +31,15 @@ class CreateTableUsingTemplateSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def validate_create_table_using_template_supported(self, expr: "CreateTableFromTemplateStatement") -> bool:
+    def validate_create_table_using_template_supported(
+        self, expr: "CreateTableFromTemplateStatement"
+    ) -> bool:
         """One check: CREATE TABLE ... USING TEMPLATE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
-    def format_create_table_from_template_statement(self, expr: "CreateTableFromTemplateStatement") -> Tuple[str, tuple]:
+    def format_create_table_from_template_statement(
+        self, expr: "CreateTableFromTemplateStatement"
+    ) -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateTableFromTemplateStatement`.
 
         Raises rather than emitting an unsupported form: a statement the

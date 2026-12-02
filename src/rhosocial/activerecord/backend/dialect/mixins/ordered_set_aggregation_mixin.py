@@ -1,23 +1,10 @@
 # .../mixins/ordered_set_aggregation_mixin.py
 """Per-feature mixin for OrderedSetAggregationSupport. Members/order/signature mirror the protocol."""
 
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Tuple
 
-from ...expression import bases
-from ...expression.bases.mixins import AliasableMixin
-from ...expression.functions.cast_expression import CastExpression
-from ...expression.objects.qualified_identifier import QualifiedIdentifier
-from ...expression.operators.operators import (
-    ArithmeticOperation,
-    BinaryExpression,
-    ConcatenationOperation,
-    SQLOperation,
-    UnaryExpression,
-)
-from ...expression.sources.subquery import Subquery
-from ...expression.value_types.literals import Identifier
-from ...expression.value_types.wildcards import AllColumnsWildcard
-from .function_call import FunctionCallMixin
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.functions.advanced_functions import OrderedSetAggregation
 
 
 class OrderedSetAggregationMixin:

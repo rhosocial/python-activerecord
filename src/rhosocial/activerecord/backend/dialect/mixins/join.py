@@ -182,7 +182,6 @@ class JoinMixin:
 
     def supports_explicit_inner_join(self) -> bool:
         return False  # default: not supported
-        return sql, tuple(all_params)
 
     def supports_straight_join(self) -> bool:
         """Whether MySQL STRAIGHT_JOIN is supported. Defaults to False."""

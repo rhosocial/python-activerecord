@@ -11,7 +11,6 @@ from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import (
         AlterConstraintAction,
-        ColumnConstraint,
         ColumnForeignKeyConstraint,
         ReferencesClause,
         TableConstraint,

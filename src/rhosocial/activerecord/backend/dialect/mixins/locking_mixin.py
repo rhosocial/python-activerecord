@@ -1,9 +1,11 @@
 # .../mixins/locking_mixin.py
 """Per-feature mixin for LockingSupport. Members/order/signature mirror the protocol."""
 
-from typing import TYPE_CHECKING, Any, List, Tuple
+from typing import TYPE_CHECKING, Tuple
 from ...expression.bases.bases import ToSQLProtocol
-from ...expression.query_parts.query_parts import SortDirection
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.query_parts.query_parts import ForUpdateClause
 
 class LockingMixin:
     def supports_for_update(self) -> bool:

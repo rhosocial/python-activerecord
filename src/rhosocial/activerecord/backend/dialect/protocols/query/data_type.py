@@ -6,7 +6,7 @@ see that package for the full protocol surface and the rules the conformance
 tests enforce.
 """
 
-from typing import Dict, Optional, Protocol, TYPE_CHECKING, Tuple, runtime_checkable, Any
+from typing import Protocol, TYPE_CHECKING, Tuple, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.types._base import DataType

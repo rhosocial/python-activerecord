@@ -1,7 +1,48 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/ddl/ddl_column_support.py
 """Protocol for base DDL column/action rendering. Pure-format family group."""
 
-from typing import runtime_checkable, Protocol, Tuple, List, Dict, Any, Optional
+from typing import runtime_checkable, Protocol, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.bases.bases import BaseExpression
+    from ....expression.column_types.column import Column
+    from ....expression.statements.ddl_alter import (
+        AddColumnAction,
+        AddIndexAction,
+        AddTableConstraintAction,
+        AlterColumnAction,
+        ChangeColumnAction,
+        DropColumnAction,
+        DropIndexAction,
+        DropTableConstraintAction,
+        ModifyColumnAction,
+        RenameColumnAction,
+        RenameTableAction,
+    )
+    from ....expression.statements.ddl_table import (
+        CharacterSetClause,
+        CollationClause,
+        ColumnCheckConstraint,
+        ColumnCommentClause,
+        ColumnConstraint,
+        ColumnDefaultConstraint,
+        ColumnDefinition,
+        ColumnGeneratedConstraint,
+        ColumnNotNullConstraint,
+        ColumnNullableConstraint,
+        ColumnPrimaryKeyConstraint,
+        ColumnUniqueConstraint,
+        DefaultValueClause,
+        IndexDefinition,
+        StorageOptionsExpression,
+        TableCheckConstraint,
+        TableConstraint,
+        TableExcludeConstraint,
+        TableForeignKeyConstraint,
+        TablePrimaryKeyConstraint,
+        TableUniqueConstraint,
+    )
+
 
 @runtime_checkable
 class DDLColumnSupport(Protocol):

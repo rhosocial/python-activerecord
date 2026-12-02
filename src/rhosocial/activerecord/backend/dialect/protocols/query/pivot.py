@@ -6,7 +6,12 @@ have them, and they differ in how the aggregated columns are named, so both
 are separate switches rather than one.
 """
 
-from typing import Protocol, runtime_checkable, Tuple, Union
+from typing import Protocol, runtime_checkable, Tuple, Union, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.bases.bases import BaseExpression
+    from ....expression.query_parts.pivot import Pivot, Unpivot
+
 
 @runtime_checkable
 class PivotSupport(Protocol):

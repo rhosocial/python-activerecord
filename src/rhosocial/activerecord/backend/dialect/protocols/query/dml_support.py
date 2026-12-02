@@ -1,7 +1,18 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/query/dml_support.py
 """Protocol for base DML statement rendering. Pure-format family group."""
 
-from typing import runtime_checkable, Protocol, Tuple, List, Any
+from typing import runtime_checkable, Protocol, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.statements.dml import (
+        DefaultValuesSource,
+        DeleteStatement,
+        InsertStatement,
+        SelectSource,
+        UpdateStatement,
+        ValuesSource,
+    )
+
 
 @runtime_checkable
 class DMLSupport(Protocol):
