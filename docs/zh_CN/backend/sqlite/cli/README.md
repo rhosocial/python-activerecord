@@ -132,7 +132,14 @@ rhosocial-activerecord-sqlite query --executescript --file dump.sql
 
 # JSON 输出
 rhosocial-activerecord-sqlite query -o json "SELECT * FROM users;"
+
+# 通过异步后端执行
+rhosocial-activerecord-sqlite query --async "SELECT 1;"
 ```
+
+默认走同步执行。`--async` 会切换到 `AsyncSQLiteBackend`，使用其异步
+`execute()` 路径，多语句脚本则使用其异步 `executescript()`，因此
+`--executescript` 也可与 `--async` 一起使用。
 
 ### introspect
 
@@ -159,7 +166,13 @@ rhosocial-activerecord-sqlite introspect foreign-keys posts --db-file my.db
 
 # 某张表的触发器
 rhosocial-activerecord-sqlite introspect triggers posts --db-file my.db
+
+# 通过异步后端执行
+rhosocial-activerecord-sqlite introspect tables --db-file my.db --async
 ```
+
+默认走同步执行。使用 `--async` 时，所有自省类型都由后端的异步内省器作答，
+NAME 规则与退出码保持不变。
 
 #### 自省类型
 
@@ -204,6 +217,9 @@ rhosocial-activerecord-sqlite status config -v --db-file my.db
 
 # JSON 输出
 rhosocial-activerecord-sqlite status -o json --db-file my.db
+
+# 通过异步后端执行
+rhosocial-activerecord-sqlite status all --async --db-file my.db
 ```
 
 状态类型：
@@ -217,6 +233,9 @@ rhosocial-activerecord-sqlite status -o json --db-file my.db
 | `databases` | 已附加数据库 |
 
 `all` 类型输出的是嵌套结构，因此对它的 `csv`、`tsv` 请求会回退为 `json`。
+
+默认走同步执行。`--async` 会让异步状态内省器回答同样的问题，`all` 的渲染
+方式及其 `csv`/`tsv` 回退行为保持不变。
 
 ## 核心继承命令
 
@@ -358,7 +377,7 @@ SQLite 使用基于文件的连接，因此连接参数与客户端-服务器数
 | `--file` | 要执行的 SQL 文件 |
 | `--named-connection` | 使用命名连接配置 |
 | `--conn-param` | 附加连接参数 |
-| `--async` | 使用异步后端 |
+| `--async` | 通过异步后端执行（默认：同步） |
 | `--log-level` | 设置日志级别（DEBUG、INFO、WARNING、ERROR） |
 
 ## 全局选项

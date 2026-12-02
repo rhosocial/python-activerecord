@@ -132,7 +132,15 @@ rhosocial-activerecord-sqlite query --executescript --file dump.sql
 
 # JSON output
 rhosocial-activerecord-sqlite query -o json "SELECT * FROM users;"
+
+# Run through the async backend
+rhosocial-activerecord-sqlite query --async "SELECT 1;"
 ```
+
+Synchronous execution is the default. `--async` switches the command to
+`AsyncSQLiteBackend`, including its async `execute()` path and its
+`executescript()` for multi-statement scripts, so `--executescript` works with
+`--async` as well.
 
 ### introspect
 
@@ -159,7 +167,14 @@ rhosocial-activerecord-sqlite introspect foreign-keys posts --db-file my.db
 
 # The triggers of one table
 rhosocial-activerecord-sqlite introspect triggers posts --db-file my.db
+
+# Run through the async backend
+rhosocial-activerecord-sqlite introspect tables --db-file my.db --async
 ```
+
+Synchronous execution is the default. With `--async`, every introspection type
+is answered by the backend's async introspector, and the NAME rules and exit
+codes are unchanged.
 
 #### Introspection Types
 
@@ -204,6 +219,9 @@ rhosocial-activerecord-sqlite status config -v --db-file my.db
 
 # JSON output
 rhosocial-activerecord-sqlite status -o json --db-file my.db
+
+# Run through the async backend
+rhosocial-activerecord-sqlite status all --async --db-file my.db
 ```
 
 Status types:
@@ -217,6 +235,10 @@ Status types:
 | `databases` | Attached databases |
 
 The `all` type renders a nested structure, so `csv` and `tsv` requests fall back to `json` for it.
+
+Synchronous execution is the default. `--async` asks the async status
+introspector for the same questions, including the `all` rendering and its
+`csv`/`tsv` fallback.
 
 ## Core Inherited Commands
 
@@ -358,7 +380,7 @@ SQLite uses file-based connections, so the connection arguments differ from clie
 | `--file` | SQL file to execute |
 | `--named-connection` | Use a named connection configuration |
 | `--conn-param` | Additional connection parameters |
-| `--async` | Use async backend |
+| `--async` | Run over the async backend (default: synchronous) |
 | `--log-level` | Set logging level (DEBUG, INFO, WARNING, ERROR) |
 
 ## Global Options

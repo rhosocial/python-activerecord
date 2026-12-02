@@ -54,10 +54,13 @@ def create_connection_parent_parser():
     """
     parser = argparse.ArgumentParser(add_help=False)
     add_connection_args(parser)
+
+    from .output import OUTPUT_CHOICES
+
     parser.add_argument(
         "-o",
         "--output",
-        choices=["table", "json", "csv", "tsv"],
+        choices=OUTPUT_CHOICES,
         default="table",
         help='Output format. Defaults to "table" if rich is installed.',
     )
@@ -189,6 +192,30 @@ def create_backend_factory(args) -> Callable[[], SQLiteBackend]:
         return backend
 
     return factory
+
+
+async def create_async_backend(args):
+    """Create, connect and adapt an async backend.
+
+    The async counterpart of :func:`create_backend`, shared by introspect and
+    status. The caller is responsible for awaiting ``backend.disconnect()`` in a
+    finally block.
+
+    Args:
+        args: Parsed command-line arguments
+
+    Returns:
+        Connected and adapted AsyncSQLiteBackend instance
+    """
+    from rhosocial.activerecord.backend.impl.sqlite.backend.async_backend import (
+        AsyncSQLiteBackend,
+    )
+
+    config = resolve_connection_config_from_args(args)
+    backend = AsyncSQLiteBackend(connection_config=config)
+    await backend.connect()
+    await backend.introspect_and_adapt()
+    return backend
 
 
 def create_async_backend_factory(args) -> Callable:

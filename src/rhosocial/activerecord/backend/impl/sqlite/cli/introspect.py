@@ -12,11 +12,12 @@ a type the dialect refuses is never offered.
 """
 
 import argparse
+import asyncio
 import sys
 from dataclasses import asdict, is_dataclass
 from enum import Enum
 
-from .connection import add_connection_args, create_backend
+from .connection import add_connection_args, create_async_backend, create_backend
 from .output import OUTPUT_CHOICES, create_provider
 
 #: The single place a type name maps to the dialect capability that decides
@@ -181,6 +182,14 @@ def handle(args):
     # support switch below answers for the SQLite in front of us.
     _validate_name(args)
 
+    if getattr(args, "is_async", False):
+        asyncio.run(_handle_introspect_async(args, provider))
+    else:
+        _handle_introspect_sync(args, provider)
+
+
+def _handle_introspect_sync(args, provider):
+    """Handle the introspect subcommand synchronously."""
     backend = create_backend(args)
 
     try:
@@ -308,6 +317,137 @@ def handle(args):
         sys.exit(1)
     finally:
         backend.disconnect()
+
+
+async def _handle_introspect_async(args, provider):
+    """Handle the introspect subcommand asynchronously."""
+    backend = await create_async_backend(args)
+
+    try:
+        _require_capability(args, backend)
+        _refuse_unused_arguments(args)
+        introspector = backend.introspector
+
+        if args.type == "tables":
+            tables = await introspector.list_tables(include_system=args.include_system)
+            data = [_serialize_for_output(t) for t in tables]
+            provider.display_results(data, title="Tables")
+
+        elif args.type == "views":
+            if args.name:
+                view = await introspector.get_view_info(args.name)
+                if view is None:
+                    print(f"Error: View '{args.name}' not found", file=sys.stderr)
+                    sys.exit(1)
+                data = [_serialize_for_output(view)]
+                provider.display_results(data, title=f"View {args.name}")
+            else:
+                views = await introspector.list_views()
+                data = [_serialize_for_output(v) for v in views]
+                provider.display_results(data, title="Views")
+
+        elif args.type == "columns":
+            columns = await introspector.list_columns(args.name)
+            data = [_serialize_for_output(c) for c in columns]
+            provider.display_results(data, title=f"Columns of {args.name}")
+
+        elif args.type == "indexes":
+            indexes = await introspector.list_indexes(args.name)
+            data = [_serialize_for_output(i) for i in indexes]
+            provider.display_results(data, title=f"Indexes of {args.name}")
+
+        elif args.type == "foreign-keys":
+            fks = await introspector.list_foreign_keys(args.name)
+            data = [_serialize_for_output(f) for f in fks]
+            provider.display_results(data, title=f"Foreign Keys of {args.name}")
+
+        elif args.type == "triggers":
+            triggers = await introspector.list_triggers(table_name=args.name)
+            data = [_serialize_for_output(t) for t in triggers]
+            provider.display_results(data, title="Triggers")
+
+        elif args.type == "database":
+            info = await introspector.get_database_info()
+            data = [_serialize_for_output(info)]
+            provider.display_results(data, title="Database Info")
+
+        # ---- the data families ------------------------------------------
+        # These read the rows rather than the catalogue, so every figure they
+        # print is an exact count paid for with a scan. Each row carries how it
+        # was produced, which is why the profile listing projects ``source``:
+        # a consumer comparing a SQLite profile with a PostgreSQL estimate has
+        # to be able to tell the two apart without knowing which engine it
+        # asked.
+
+        elif args.type == "column-profiles":
+            if not args.name:
+                print(
+                    "Error: Table name is required for 'column-profiles' introspection",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            profiles = await introspector.list_column_data_profiles(args.name)
+            data = _serialize_for_output(profiles)
+            provider.display_results(data, title=f"Column profiles of {args.name}")
+
+        elif args.type == "value-samples":
+            if not args.name:
+                print(
+                    "Error: Table name is required for 'value-samples' introspection",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            if not args.column:
+                print(
+                    "Error: --column is required for 'value-samples' introspection",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            samples = await introspector.sample_column_values(args.name, args.column)
+            data = _serialize_for_output(samples)
+            provider.display_results(data, title=f"Values of {args.name}.{args.column}")
+
+        elif args.type == "join-coverage":
+            if not args.name:
+                print(
+                    "Error: Left table name is required for 'join-coverage' introspection",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            if not args.column:
+                print(
+                    "Error: --column is required for 'join-coverage' introspection",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            if not args.right_table or not args.right_column:
+                print(
+                    "Error: --right-table and --right-column are required for "
+                    "'join-coverage' introspection",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            coverage = await introspector.estimate_join_coverage(
+                args.name, args.column, args.right_table, args.right_column
+            )
+            if coverage is None:
+                # A column with nothing to match answers "no measurement",
+                # which is not zero overlap; printing a row of nulls would
+                # read as a measured zero.
+                print(
+                    f"Error: no coverage could be measured for {args.name}.{args.column} "
+                    f"and {args.right_table}.{args.right_column}",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            data = _serialize_for_output([coverage])
+            provider.display_results(data, title="Join Coverage")
+
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        await backend.disconnect()
 
 
 # ---------------------------------------------------------------------------

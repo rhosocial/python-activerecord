@@ -2,6 +2,7 @@
 """status subcommand - Display database status."""
 
 import argparse
+import asyncio
 import json
 import sys
 from dataclasses import asdict, is_dataclass
@@ -9,7 +10,7 @@ from enum import Enum
 
 from rhosocial.activerecord.backend.introspection.status import StatusCategory
 
-from .connection import add_connection_args, create_backend
+from .connection import add_connection_args, create_async_backend, create_backend
 from .output import OUTPUT_CHOICES, RICH_AVAILABLE, create_provider
 
 STATUS_TYPES = ["all", "config", "performance", "storage", "databases"]
@@ -82,6 +83,15 @@ def create_parser(subparsers):
 def handle(args):
     """Handle the status subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
+
+    if getattr(args, "is_async", False):
+        asyncio.run(_handle_status_async(args, provider))
+    else:
+        _handle_status_sync(args, provider)
+
+
+def _handle_status_sync(args, provider):
+    """Handle the status subcommand synchronously."""
     backend = create_backend(args)
 
     try:
@@ -121,6 +131,51 @@ def handle(args):
         sys.exit(1)
     finally:
         backend.disconnect()
+
+
+async def _handle_status_async(args, provider):
+    """Handle the status subcommand asynchronously."""
+    backend = await create_async_backend(args)
+
+    try:
+        status_introspector = backend.introspector.status
+        status_type = args.type
+
+        if status_type == "all":
+            status = await status_introspector.get_overview()
+            # 'all' type outputs nested structure; csv/tsv not suitable, fall back to json
+            effective_output = args.output
+            if effective_output in ("csv", "tsv"):
+                effective_output = "json"
+
+            if effective_output == "json" or not RICH_AVAILABLE:
+                print(json.dumps(status.to_dict(), indent=2))
+            else:
+                _display_status_rich(status, args.verbose)
+        elif status_type == "config":
+            config_items = await status_introspector.list_configuration(
+                StatusCategory.CONFIGURATION
+            )
+            data = [_serialize_for_output(item) for item in config_items]
+            provider.display_results(data, title="Configuration")
+        elif status_type == "performance":
+            perf_items = await status_introspector.list_configuration(StatusCategory.PERFORMANCE)
+            data = [_serialize_for_output(item) for item in perf_items]
+            provider.display_results(data, title="Performance")
+        elif status_type == "storage":
+            storage_info = await status_introspector.get_storage_info()
+            data = [_serialize_for_output(storage_info)]
+            provider.display_results(data, title="Storage")
+        elif status_type == "databases":
+            databases = await status_introspector.list_databases()
+            data = [_serialize_for_output(db) for db in databases]
+            provider.display_results(data, title="Databases")
+
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        await backend.disconnect()
 
 
 # ---------------------------------------------------------------------------
