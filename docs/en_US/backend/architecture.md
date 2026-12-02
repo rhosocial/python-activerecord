@@ -147,6 +147,21 @@ classDiagram
   always prefixed with the backend name (`SQLitePragmaMixin`, `SQLiteFTS5Mixin`, ...), so
   different backends never collide.
 
+Two rules govern which mixin answers a question, and they are worth knowing before
+adding one:
+
+- **A domain lives in a module named after itself.** The capability group a member
+  belongs to is read from the module the declaring class sits in, so `mixins/cte.py`
+  answers `generic:cte` and `impl.sqlite.mixins.explain` answers `sqlite:explain`.
+  Moving a class between modules renames its group.
+- **An answer belongs to the domain the question is about.** A member declared on
+  the dialect class itself resolves to `sqlite:dialect` — the composition
+  skeleton — and one declared on a base that is not a capability domain is dropped
+  from the resolved surface entirely, even though it answers correctly when called.
+
+The full model — selective composition, the four provenance states, and how to ask
+a dialect what it answers — is in **[The Generic and Specific Layers](capability-surface.md)**.
+
 ## Data Flow: From Expression to Result
 
 ```mermaid
