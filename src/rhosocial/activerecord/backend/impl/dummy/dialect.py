@@ -113,16 +113,27 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DMLMixin,
     DDLColumnMixin,
     ColumnAttributeMixin,
-    AlterTableModifierMixin,
     DataTypeMixin,
     UserDefinedTypeMixin,
     DomainMixin,
     TransactionControlMixin,
 )
 from .column_type import DummyColumnTypeMixin
-from .data_type_suggestions import DummyDataTypeSuggestionsMixin
-from .index_suggestion import DummyIndexSuggestionMixin
-from .general_suggestions import (DummyCreateTableLayoutSuggestionMixin, DummyJSONSuggestionMixin,
+from .suggestion.data_type_suggestions import DummyDataTypeSuggestionsMixin
+from .suggestion.index_suggestion import DummyIndexSuggestionMixin
+from .suggestion.generated_value_suggestion import DummyGeneratedValueSuggestionMixin
+from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
+from .suggestion.partition_suggestion import (
+    DummyPartitionBuildSuggestionMixin,
+    DummyPartitionAddSuggestionMixin,
+    DummyPartitionDropSuggestionMixin,
+    DummyPartitionSplitSuggestionMixin,
+    DummyPartitionMergeSuggestionMixin,
+    DummyPartitionRetentionSuggestionMixin,
+    DummyPartitionTableAlterSuggestionMixin,
+    DummyPartitionTableDropSuggestionMixin,
+)
+from .suggestion.general_suggestions import (DummyCreateTableLayoutSuggestionMixin, DummyJSONSuggestionMixin,
     DummyStringConcatenationSuggestionMixin, DummyUpsertSuggestionMixin)
 from .expression import _DummyTypeAlterAction, _DummyTypeDefinition
 from rhosocial.activerecord.backend.expression.statements import (
@@ -155,6 +166,19 @@ from rhosocial.activerecord.backend.suggestion.definitions import FunctionSugges
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.functions import CollateFunction
     from rhosocial.activerecord.backend.expression.statements import ColumnDefinition
+    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
+    from rhosocial.activerecord.backend.expression.types import DataType
+    from rhosocial.activerecord.backend.suggestion.definitions import (
+        GeneratedValueSuggestion,
+        PartitionAddSuggestion,
+        PartitionBuildSuggestion,
+        PartitionDropSuggestion,
+        PartitionMergeSuggestion,
+        PartitionRetentionSuggestion,
+        PartitionSplitSuggestion,
+        PartitionTableAlterSuggestion,
+        PartitionTableDropSuggestion,
+    )
     from rhosocial.activerecord.backend.expression.statements import (
         BeginTransactionStatement,
         CommitStatement,
@@ -258,13 +282,22 @@ class DummyDialect(
     DummyJSONSuggestionMixin,
     DummyUpsertSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
+    DummyGeneratedValueSuggestionMixin,
+    DummyPartitionRetentionSuggestionMixin,
+    DummyPartitionBuildSuggestionMixin,
+    DummyPartitionAddSuggestionMixin,
+    DummyPartitionDropSuggestionMixin,
+    DummyPartitionTableDropSuggestionMixin,
+    DummyPartitionTableAlterSuggestionMixin,
+    DummyPartitionSplitSuggestionMixin,
+    DummyPartitionMergeSuggestionMixin,
+    DummyFunctionsSuggestionMixin,
     DataTypeMixin,
     DummyColumnTypeMixin,
     UserDefinedTypeMixin,
     DomainMixin,
     DDLColumnMixin,
     ColumnAttributeMixin,
-    AlterTableModifierMixin,
     TransactionControlMixin,
     # Protocols for type checking
     # DDL Protocols
@@ -1256,70 +1289,6 @@ class DummyDialect(
     def supports_auto_increment_column(self) -> bool:
         return True
 
-    def suggest_generated_value(self, default_type):
-        """Decline a generated value (the dummy renders no real DDL).
-
-        ``no-action`` keeps the portable column baseline plain for inferred
-        ``Optional[int]`` PKs; an explicitly declared identity still fails
-        loudly in the deriver (decision-graph step 5).
-        """
-        from rhosocial.activerecord.backend.suggestion import GeneratedValueSuggestion
-
-        return GeneratedValueSuggestion(state="no-action")
-
-    def suggest_partition_retention(self, strategy, plan):
-        """Decline partition-retention suggestions, keeping the portable baseline plain.
-
-        Dummy implements the protocol but returns the "no action" state; it is
-        the safe default, not a real backend answer. Concrete backends override
-        with their own retention action chain.
-        """
-        from rhosocial.activerecord.backend.suggestion import PartitionRetentionSuggestion
-
-        return PartitionRetentionSuggestion(None)
-
-    def suggest_partition_build(self, strategy, plan):
-        """Decline partition-build suggestions, keeping the portable baseline plain."""
-        from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
-
-        return PartitionBuildSuggestion(None)
-
-    def suggest_partition_add(self, strategy, plan):
-        """Decline partition-add suggestions, keeping the portable baseline plain."""
-        from rhosocial.activerecord.backend.suggestion import PartitionAddSuggestion
-
-        return PartitionAddSuggestion(None)
-
-    def suggest_partition_drop(self, strategy, plan):
-        """Decline partition-drop suggestions, keeping the portable baseline plain."""
-        from rhosocial.activerecord.backend.suggestion import PartitionDropSuggestion
-
-        return PartitionDropSuggestion(None)
-
-    def suggest_partition_table_drop(self, strategy, plan):
-        """Decline partition table drop suggestions (portable baseline)."""
-        from rhosocial.activerecord.backend.suggestion import PartitionTableDropSuggestion
-
-        return PartitionTableDropSuggestion(None)
-
-    def suggest_partition_table_alter(self, strategy, plan):
-        """Decline partition table alter suggestions (portable baseline)."""
-        from rhosocial.activerecord.backend.suggestion import PartitionTableAlterSuggestion
-
-        return PartitionTableAlterSuggestion(None)
-
-    def suggest_partition_split(self, strategy, plan):
-        """Decline partition split suggestions (portable baseline)."""
-        from rhosocial.activerecord.backend.suggestion import PartitionSplitSuggestion
-
-        return PartitionSplitSuggestion(None)
-
-    def suggest_partition_merge(self, strategy, plan):
-        """Decline partition merge suggestions (portable baseline)."""
-        from rhosocial.activerecord.backend.suggestion import PartitionMergeSuggestion
-
-        return PartitionMergeSuggestion(None)
-
     def supports_database_assigned_integer_column(self) -> bool:
         return True
 
@@ -1418,28 +1387,6 @@ class DummyDialect(
     # endregion
 
     # region Transaction Control Support
-
-    def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the SQL function catalogue this dialect renders.
-
-        Dummy dialect includes all core functions from:
-        rhosocial.activerecord.backend.expression.functions
-
-        It does NOT include any backend-specific functions (like sqlite or mysql)
-        since it represents an abstract/standard SQL dialect.
-
-        Returns:
-            Dict mapping function names to True (supported) or False.
-        """
-        from rhosocial.activerecord.backend.expression.functions import (
-            __all__ as core_functions,
-        )
-
-        result = {}
-        for func_name in core_functions:
-            result[func_name] = True
-
-        return FunctionSuggestion(result)
 
     def supports_transaction_mode(self) -> bool:
         """Dummy backend supports all transaction modes."""

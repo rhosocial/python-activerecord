@@ -5,7 +5,7 @@ SQLite backend SQL dialect implementation.
 This dialect implements only the protocols for features that SQLite actually supports,
 based on the SQLite version provided at initialization.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import SubstituteTypeSuggestion
+
 
 
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
@@ -70,7 +70,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DateTimeMixin,
     DDLColumnMixin,
     ColumnAttributeMixin,
-    AlterTableModifierMixin,
     UserDefinedTypeMixin,
     DomainMixin,
     DMLMixin,
@@ -293,7 +292,6 @@ class SQLiteDialect(
     DateTimeMixin,
     DDLColumnMixin,
     ColumnAttributeMixin,
-    AlterTableModifierMixin,
     DMLMixin,
     TransactionControlMixin,
     ViewMixin,
@@ -365,40 +363,6 @@ class SQLiteDialect(
         )
 
         return SQLiteSchemaDiffer()
-
-    def suggest_substitute_types(self) -> Dict[str, type]:
-        """Cross-backend type-consistency suggestions for SQLite.
-
-        Values are the suggested replacement DataType **classes** (same
-        value type as :meth:`supports_data_types`). Suggestions reflect
-        SQLite's real storage model:
-
-        - ``uuid`` / ``enum`` / ``xml``: no native types — ``uuid`` and ``enum``
-          degrade to TEXT affinity, and SQLite stores an XML document as text
-          with no validation, so all three are suggested as ``SQLiteTextType``.
-        - ``binary`` / ``varbinary``: no fixed/variable-length byte-string
-          types — everything is BLOB affinity (the same mapping
-          ``parse_type`` applies to ``BINARY`` / ``VARBINARY`` type
-          strings), so the suggested replacement is ``SQLiteBlobType``.
-        - ``array``: SQLite has no array type. An array column is stored as
-          text (or as a JSON document in it), so ``SQLiteTextType`` is what
-          this backend actually stores.
-
-        Types the type mixin does render (``json``, ``jsonb``, ``varchar``,
-        ``date``, …) are deliberately absent: they already have a rendering
-        path here, so there is nothing to suggest (suggested keys and
-        supported keys are disjoint by contract).
-        """
-        from .expression.types.types import SQLiteBlobType, SQLiteTextType
-
-        return SubstituteTypeSuggestion(mapping={
-            "uuid": SQLiteTextType,
-            "enum": SQLiteTextType,
-            "xml": SQLiteTextType,
-            "array": SQLiteTextType,
-            "binary": SQLiteBlobType,
-            "varbinary": SQLiteBlobType,
-        })
 
     # region Protocol Support Checks based on version
     def supports_basic_cte(self) -> bool:
