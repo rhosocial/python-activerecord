@@ -7,7 +7,7 @@ This module provides the SQLiteFunctionMixin class.
 
 from typing import Tuple, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
+from ..suggestion.function_suggestion import SQLiteFunctionSuggestionMixin
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression import bases
@@ -19,7 +19,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..expression.functions.json import SQLiteJsonExtractFunction
 
 
-class SQLiteFunctionMixin:
+class SQLiteFunctionMixin(SQLiteFunctionSuggestionMixin):
     """SQLite function version support detection."""
 
     _SQLITE_FUNCTION_VERSIONS = {
@@ -97,45 +97,6 @@ class SQLiteFunctionMixin:
         "changes": (None, None),
         "iif": ((3, 32, 0), None),
     }
-
-    def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the SQL function catalogue this dialect renders."""
-        from rhosocial.activerecord.backend.expression.functions import (
-            __all__ as core_functions,
-        )
-        from rhosocial.activerecord.backend.impl.sqlite import functions as sqlite_functions
-
-        expression_constructors = {
-            "xmlagg", "xmlattributes", "xmlcomment", "xmlconcat", "xmlelement",
-            "xmlexists", "xmlforest", "xmlparse", "xmlpi", "xmlquery",
-            "xmlroot", "xmlserialize", "xmltable",
-        }
-        result = {}
-        for func_name in core_functions:
-            if func_name not in expression_constructors:
-                result[func_name] = self._is_sqlite_function_supported(func_name)
-
-        sqlite_funcs = getattr(sqlite_functions, "__all__", [])
-        for func_name in sqlite_funcs:
-            result[func_name] = self._is_sqlite_function_supported(func_name)
-
-        return FunctionSuggestion(result)
-
-    def _is_sqlite_function_supported(self, func_name: str) -> bool:
-        """Check if a SQLite-specific function is supported based on version."""
-        version_range = self._SQLITE_FUNCTION_VERSIONS.get(func_name)
-        if version_range is None:
-            return True
-
-        min_version, max_version = version_range
-
-        if min_version is not None and self.version < min_version:
-            return False
-
-        if max_version is not None and self.version > max_version:
-            return False
-
-        return True
 
     #: The min column of ``_SQLITE_FUNCTION_VERSIONS``: the earliest SQLite
     #: that knows each gated function. One table, read two ways --
@@ -280,7 +241,7 @@ class SQLiteFunctionMixin:
         """
         import copy
 
-        from rhosocial.activerecord.backend.dialect.mixins.function import (
+        from rhosocial.activerecord.backend.dialect.mixins.function_call import (
             FunctionCallMixin,
         )
         from rhosocial.activerecord.backend.expression.functions import FunctionCall

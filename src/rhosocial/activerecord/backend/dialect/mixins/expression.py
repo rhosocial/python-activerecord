@@ -17,7 +17,7 @@ from ...expression.operators.operators import (
     ConcatenationOperation,
     UnaryExpression,
 )
-from .function import FunctionCallMixin
+from .function_call import FunctionCallMixin
 from .filter_clause_mixin import FilterClauseMixin
 from .ordered_set_aggregation_mixin import OrderedSetAggregationMixin
 from .wildcard_mixin import WildcardMixin

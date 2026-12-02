@@ -1,30 +1,18 @@
-# src/rhosocial/activerecord/backend/dialect/mixins/function.py
-"""Composition base for FunctionMixin. Feature groups live in per-statement mixins."""
+# src/rhosocial/activerecord/backend/dialect/mixins/function_call.py
+"""Function-call expression formatting.
 
-from typing import TYPE_CHECKING, Any, Dict, List, Tuple
+Scalar and aggregate calls are a value-expression concern, not a schema object:
+the standard has no function-call object category, so this is not part of the
+SQL routine DDL domain. Separated from ddl_routine so the two do not share a
+group name.
+"""
 
-from rhosocial.activerecord.backend.expression.objects import Function
+from typing import Any, List, Tuple
 
-from ..protocols.family import FunctionCallSupport
-from .create_routine_mixin import CreateRoutineMixin
-from .drop_routine_mixin import DropRoutineMixin
-
-
-class FunctionMixin(CreateRoutineMixin, DropRoutineMixin):
-    """Composition of CreateRoutineMixin and DropRoutineMixin. No own members."""
-
-    pass
+from rhosocial.activerecord.backend.expression import bases
 
 
 class FunctionCallMixin:
-    """Mixin for formatting scalar and aggregate function call expressions.
-
-    Distinct from :class:`FunctionMixin`, which covers SQL/PSM function DDL
-    (``CREATE FUNCTION`` / ``DROP FUNCTION``). Call formatting is a query
-    expression concern and is therefore composed into
-    :class:`~.expression.ExpressionMixin`.
-    """
-
     def format_function_call(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Format a function call expression, scalar or aggregate.
 
@@ -132,10 +120,6 @@ class FunctionCallMixin:
             func_call_sql = f"{func_call_sql} AS {self.format_identifier(expr.alias)}"
 
         return func_call_sql, tuple(all_params)
-
-    # ------------------------------------------------------------------
-    # Standard function nodes (catalog §3.4): one entry point per node kind.
-    # ------------------------------------------------------------------
 
     def format_row_number_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``ROW_NUMBER()``."""
@@ -761,8 +745,6 @@ class FunctionCallMixin:
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(parts_params)
-
-    # -- nodes with declared operands, rendered by name -----------------------
 
     def format_to_char_function(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Render ``TO_CHAR(value[, format])`` -- text.

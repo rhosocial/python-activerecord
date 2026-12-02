@@ -38,7 +38,6 @@ from .ddl_index import IndexMixin
 from .ddl_sequence import SequenceMixin
 from .ilike import ILIKEMixin
 from .ddl_trigger import TriggerMixin
-from .function import FunctionMixin, FunctionCallMixin
 from .generated_column import GeneratedColumnMixin
 from .auto_increment import AutoIncrementColumnMixin
 from .identity_column import IdentityColumnMixin
@@ -55,6 +54,8 @@ from .introspection import (
     AsyncIntrospectionMixin,
 )
 from .predicate import PredicateMixin
+from .ddl_routine import FunctionMixin
+from .function_call import FunctionCallMixin
 from .expression import ExpressionMixin
 from .relation_source import RelationSourceMixin
 from .schema_namespace import NamespaceMixin
@@ -81,8 +82,6 @@ from .ddl_domain import DomainMixin
 from .ddl_database import DatabaseMixin
 from .transaction import TransactionControlMixin
 
-from .create_routine_mixin import CreateRoutineMixin
-from .drop_routine_mixin import DropRoutineMixin
 
 from .type_object_mixin import TypeObjectMixin
 from .routine_object_mixin import RoutineObjectMixin
@@ -140,8 +139,6 @@ __all__ = [
     "SequenceMixin",
     "ILIKEMixin",
     "TriggerMixin",
-    "FunctionMixin",
-    "FunctionCallMixin",
     "GeneratedColumnMixin",
     "AutoIncrementColumnMixin",
     "IdentityColumnMixin",
@@ -185,8 +182,6 @@ __all__ = [
     "LpadMixin",
     "RepeatMixin",
     "RpadMixin",
-    "DropRoutineMixin",
-    "CreateRoutineMixin",
     "CreateTableUsingTemplateMixin",
     "CreateTableCloneMixin",
     "CreateTableLikeMixin",

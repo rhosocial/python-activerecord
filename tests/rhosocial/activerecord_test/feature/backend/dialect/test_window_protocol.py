@@ -14,7 +14,7 @@ from rhosocial.activerecord.backend.dialect import (
     WindowFunctionSupport,
     UnsupportedFeatureError,
 )
-from rhosocial.activerecord.backend.dialect.mixins.function import FunctionCallMixin
+from rhosocial.activerecord.backend.dialect.mixins.function_call import FunctionCallMixin
 
 
 class NoWindowDialect(SQLDialectBase, FunctionCallMixin, WindowFunctionMixin, WindowFunctionSupport):

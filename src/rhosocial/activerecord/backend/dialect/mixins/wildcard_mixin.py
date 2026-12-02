@@ -17,7 +17,7 @@ from ...expression.operators.operators import (
 from ...expression.sources.subquery import Subquery
 from ...expression.value_types.literals import Identifier
 from ...expression.value_types.wildcards import AllColumnsWildcard
-from .function import FunctionCallMixin
+from .function_call import FunctionCallMixin
 
 
 class WildcardMixin:
