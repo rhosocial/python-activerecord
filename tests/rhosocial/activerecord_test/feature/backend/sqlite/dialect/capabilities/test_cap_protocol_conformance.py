@@ -90,13 +90,9 @@ def get_own_protocol_methods(proto: type) -> set:
 
 SQLITE_PROTOCOLS = [
 
-    # Introspection is four families, each with an async twin; SQLite answers
-    # every family (some as "not supported here", which is still an answer),
-    # so both the sync and async forms belong in the positive list.
-    dialect_protocols.AsyncStructureIntrospectionSupport,
-    dialect_protocols.AsyncOperationalStatsIntrospectionSupport,
-    dialect_protocols.AsyncDataProfileIntrospectionSupport,
-    dialect_protocols.AsyncDdlExtractionIntrospectionSupport,
+    # Introspection is four families and SQLite answers every one (some as "not
+    # supported here", which is still an answer), so all four belong in the
+    # positive list.
     dialect_protocols.DQLSupport,
     dialect_protocols.DMLSupport,
     dialect_protocols.DDLColumnSupport,
@@ -494,20 +490,8 @@ class TestProtocolNonOverlap:
         for name, members in member_map.items():
             assert len(members) > 0, f"Protocol {name} has no members defined"
 
-        # The async introspection twins are Python-specific mirrors of the
-        # sync families (same feature group, sync/async forms). Their identical
-        # interfaces are intentional — see formal description §7.
-        excluded_overlaps = {
-            ("AsyncStructureIntrospectionSupport", "StructureIntrospectionSupport"),
-            ("AsyncOperationalStatsIntrospectionSupport", "OperationalStatsIntrospectionSupport"),
-            ("AsyncDataProfileIntrospectionSupport", "DataProfileIntrospectionSupport"),
-            ("AsyncDdlExtractionIntrospectionSupport", "DdlExtractionIntrospectionSupport"),
-        }
-
         violations = []
         for (name_a, members_a), (name_b, members_b) in combinations(member_map.items(), 2):
-            if (name_a, name_b) in excluded_overlaps:
-                continue
             overlap = members_a & members_b
             if overlap:
                 violations.append(f"{name_a} ∩ {name_b} = {overlap}")

@@ -6,11 +6,9 @@ per-table storage -- and never the objects' data. :mod:`...data_profile` asks
 the other question; :mod:`...operational_stats` asks how the objects have
 behaved; :mod:`...ddl_extraction` asks for the text that would recreate one.
 
-The async twin declares the same members in the same order: the ``format_*``
-methods are synchronous even beside an async manager because they build a
-query string without database I/O. ``AsyncStructureIntrospectionSupport``
-exists so the async mixin has a same-stem protocol, exactly as the strict
-pairing tests require.
+The ``format_*`` methods are synchronous even beside an async manager, because
+they build a query string without database I/O; there is no async twin of this
+protocol, and none is needed.
 """
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
