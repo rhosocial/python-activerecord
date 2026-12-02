@@ -44,14 +44,14 @@ async def async_query_task(ctx: TaskContext, params: dict) -> dict:
     from myapp.models import User
 
     config = SQLiteConnectionConfig(database=params['db_path'])
-    await User.async_configure(config, SQLiteBackend)
+    await User.configure(config, SQLiteBackend)
 
     try:
-        async with User.async_transaction():
+        async with User.transaction():
             user = await User.find_one(params['user_id'])
             return {'status': 'success', 'user_id': user.id}
     finally:
-        await User.async_backend().disconnect()
+        await User.backend().disconnect()
 
 # 在同步和异步模式进程池中都能工作
 with WorkerPool(n_workers=4) as pool:
