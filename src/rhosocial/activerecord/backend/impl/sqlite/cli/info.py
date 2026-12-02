@@ -12,7 +12,10 @@ import json
 from typing import Dict, List, Any
 
 from rhosocial.activerecord.backend.dialect import capabilities as _cap
-from rhosocial.activerecord.backend.dialect.capability_surface import describe_dialect
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect,
+    render_support_lines,
+)
 from rhosocial.activerecord.backend.impl.sqlite.pragma import get_all_pragma_infos, PragmaCategory
 from rhosocial.activerecord.backend.impl.sqlite.protocols import SQLiteExtensionSupport, SQLitePragmaSupport
 from rhosocial.activerecord.backend.dialect.protocols import (
@@ -494,70 +497,25 @@ def _display_info_rich(
 
 
 def _display_capability_surface(console, surface, verbose: int) -> None:
-    """The group-level view: every capability group, and the distance from generic.
+    """Print the shared group-level view, in this console's styling.
 
-    Two sections, because they answer different questions. The first lists the
-    groups with their support degree -- how many members, and whether the answer
-    in force is generic's own (reuse), a replacement of generic's (override), or
-    vocabulary generic never declared (proprietary). The second lists only the
-    differences, which is what a reader comparing this dialect against the
-    framework actually needs; it is omitted when there is nothing to say.
+    The layout lives in the framework (``render_support_lines``) rather than here,
+    because every backend's ``info`` needs the same one and nine copies of it are
+    the kind of thing that drifts. This function decides only how a line is
+    styled: a section heading bold, the alignment body printed literally so the
+    columns survive.
     """
-    if not surface:
+    lines = render_support_lines(surface, verbose)
+    if not lines:
         return
-
-    totals = surface["totals"]
-    console.print("\n[bold green]Capability Groups (support degree):[/bold green]")
-    console.print(
-        "  [dim]{0} groups ({1} generic, {2} specific); {3} members: "
-        "{4} reuse, {5} override, {6} proprietary; {7} answers differ from the "
-        "shared vocabulary[/dim]".format(
-            totals["groups"],
-            totals["generic_groups"],
-            totals["specific_groups"],
-            totals["members"],
-            totals["reuse"],
-            totals["override"],
-            totals["proprietary"],
-            totals["differences"],
-        )
-    )
-
-    for layer, keys in (("generic", surface["generic_groups"]),
-                        ("specific", surface["specific_groups"])):
-        if not keys:
-            continue
-        console.print("\n  [bold underline]{0}[/bold underline] [dim]({1} layer)[/dim]".format(
-            "Shared vocabulary" if layer == "generic" else "This backend's own vocabulary",
-            layer,
-        ))
-        for group in keys:
-            stats = surface["groups"][group]
-            short = group.split(":", 1)[1]
-            switches = stats["switches"]
-            tally = "yes={0} no={1}".format(switches["yes"], switches["no"])
-            if switches["unresolved"]:
-                # A probe that raised is a fact about this server, not a missing
-                # capability. Reporting it apart keeps it from reading as a refusal.
-                tally += " unresolved={0}".format(switches["unresolved"])
-            origin = []
-            for label in ("reuse", "override", "proprietary"):
-                if stats[label]:
-                    origin.append("{0} {1}".format(stats[label], label))
-            console.print(
-                "    [bold]{0:34}[/bold] {1:>4} members  [dim]({2})[/dim]  [dim]{3}[/dim]".format(
-                    short, stats["members"], ", ".join(origin) or "-", tally
-                )
-            )
-
-    differences = surface.get("differences") or {}
-    if not differences:
-        return
-    console.print("\n[bold green]Differences from the shared vocabulary:[/bold green]")
-    for group, members in sorted(differences.items()):
-        console.print("  [bold]{0}[/bold] [dim]({1})[/dim]".format(group, len(members)))
-        if verbose >= 1:
-            for member in members:
-                console.print("      [dim]{0}[/dim]".format(member))
-    if verbose == 0:
-        console.print("  [dim]Pass -v to list each differing member.[/dim]")
+    console.print()
+    for line in lines:
+        stripped = line.strip()
+        if stripped.endswith(":") and not stripped.startswith("Pass"):
+            console.print("  [bold green]" + stripped + "[/bold green]")
+        elif stripped.startswith("Shared vocabulary") or stripped.startswith(
+            "This backend's"
+        ):
+            console.print("  [bold underline]" + stripped + "[/bold underline]")
+        else:
+            console.print(line, markup=False)

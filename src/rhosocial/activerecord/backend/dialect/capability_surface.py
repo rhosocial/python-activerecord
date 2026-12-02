@@ -740,6 +740,81 @@ def describe_dialect(dialect: Any, target: Optional[str] = None) -> Dict[str, An
     }
 
 
+def render_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]:
+    """The group-level view as plain lines, so any front end can print it.
+
+    Deliberately free of markup and of any console dependency: the backends' CLIs
+    do not share a rendering layer, and nine copies of this layout would drift.
+    A caller with a styled console feeds these lines through it; a caller writing
+    JSON ignores this function and reads ``describe_dialect`` directly.
+
+    Two sections, because they answer different questions. The first lists every
+    group with its support degree: how many members, and whether the answer in
+    force is generic's own, a replacement of generic's, or vocabulary generic never
+    declared. The second lists only the differences, which is what a reader
+    comparing this dialect against the framework actually needs.
+    """
+    if not surface:
+        return []
+
+    totals = surface["totals"]
+    lines = [
+        "Capability Groups (support degree):",
+        "  {0} groups ({1} generic, {2} specific); {3} members: "
+        "{4} reuse, {5} override, {6} proprietary; {7} answers differ from the "
+        "shared vocabulary".format(
+            totals["groups"],
+            totals["generic_groups"],
+            totals["specific_groups"],
+            totals["members"],
+            totals["reuse"],
+            totals["override"],
+            totals["proprietary"],
+            totals["differences"],
+        ),
+    ]
+
+    for layer, keys, title in (
+        ("generic", surface["generic_groups"], "Shared vocabulary"),
+        ("specific", surface["specific_groups"], "This backend's own vocabulary"),
+    ):
+        if not keys:
+            continue
+        lines.append("")
+        lines.append("  {0} ({1} layer)".format(title, layer))
+        for group in keys:
+            stats = surface["groups"][group]
+            switches = stats["switches"]
+            tally = "yes={0} no={1}".format(switches["yes"], switches["no"])
+            if switches["unresolved"]:
+                # A probe that raised is a fact about this server, not a missing
+                # capability; reporting it apart keeps it from reading as a refusal.
+                tally += " unresolved={0}".format(switches["unresolved"])
+            origin = ", ".join(
+                "{0} {1}".format(stats[label], label)
+                for label in ("reuse", "override", "proprietary")
+                if stats[label]
+            )
+            lines.append(
+                "    {0:<34} {1:>4} members  ({2})  {3}".format(
+                    group.split(":", 1)[1], stats["members"], origin or "-", tally
+                )
+            )
+
+    differences = surface.get("differences") or {}
+    if not differences:
+        return lines
+    lines.append("")
+    lines.append("Differences from the shared vocabulary:")
+    for group, members in sorted(differences.items()):
+        lines.append("  {0} ({1})".format(group, len(members)))
+        if verbose >= 1:
+            lines.extend("      {0}".format(member) for member in members)
+    if verbose == 0:
+        lines.append("  Pass -v to list each differing member.")
+    return lines
+
+
 __all__ = [
     "ABSENT",
     "Component",
@@ -758,6 +833,7 @@ __all__ = [
     "is_capability_domain",
     "member_support",
     "render_member_difference",
+    "render_support_lines",
     "requires_arguments",
     "resolve_dialect_class",
     "result_to_dict",
