@@ -26,6 +26,9 @@ from .types import SQLiteTypeSupportMixin
 from .literal import LiteralValueMixin
 from .column_type import SQLiteColumnTypeMixin
 from .object_name import SQLiteObjectNameMixin
+from .explain import SQLiteExplainMixin
+from .database_assigned_column import SQLiteDatabaseAssignedColumnMixin
+from .transactional_d_d_l import SQLiteTransactionalDDLMixin
 
 __all__ = [
     'SQLiteExtensionMixin',
@@ -46,6 +49,9 @@ __all__ = [
     'SQLiteGeopolyMixin',
     'SQLiteTypeSupportMixin',
     'SQLiteObjectNameMixin',
+    'SQLiteExplainMixin',
+    'SQLiteDatabaseAssignedColumnMixin',
+    'SQLiteTransactionalDDLMixin',
     'LiteralValueMixin',
     'SQLiteColumnTypeMixin',
 ]

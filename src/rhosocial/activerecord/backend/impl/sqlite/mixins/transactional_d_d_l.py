@@ -1,0 +1,25 @@
+# src/rhosocial/activerecord/backend/impl/sqlite/mixins/transactional_d_d_l.py
+"""Whether DDL runs inside a transaction.
+
+The generic answer is ``False``, which is right for the engines whose DDL
+autocommits and cannot be rolled back. SQLite is the other case: schema changes
+are ordinary statements in the same transaction as the data they accompany, so a
+migration that fails halfway is rolled back whole rather than left half-applied.
+
+The module leaf matches the generic module's spelling so the two groups differ
+only in their prefix -- ``sqlite:transactional_d_d_l`` beside
+``generic:transactional_d_d_l`` -- rather than in how the domain is spelled.
+"""
+
+
+class SQLiteTransactionalDDLMixin:
+
+    def supports_transactional_ddl(self) -> bool:
+        """SQLite runs DDL inside the surrounding transaction.
+
+        ``CREATE``, ``ALTER`` and ``DROP`` are ordinary statements the engine
+        executes in the open transaction, so a failed migration rolls back with
+        the data it touched. This is also why the framework's migration runner
+        can treat a SQLite migration as one atomic group.
+        """
+        return True

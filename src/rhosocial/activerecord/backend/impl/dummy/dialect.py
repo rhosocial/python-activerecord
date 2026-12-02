@@ -92,6 +92,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     SchemaMixin,
     IndexMixin,
     SequenceMixin,
+    DatabaseAssignedColumnMixin,
+    TransactionalDDLMixin,
     TriggerMixin,
     FunctionMixin,
     GeneratedColumnMixin,
@@ -148,6 +150,12 @@ from rhosocial.activerecord.backend.expression.types import (
 )
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
+from .mixins import (
+    DummyDatabaseAssignedColumnMixin,
+    DummyILIKEMixin,
+    DummySequenceMixin,
+    DummyTransactionalDDLMixin,
+)
 from rhosocial.activerecord.backend.textscan import is_identifier
 from typing import Tuple, Type, TYPE_CHECKING
 
@@ -241,6 +249,10 @@ class DummyDialect(
     GraphTableMixin,
     JoinMixin,
     SetOperationMixin,
+    # Dummy answers yes where the generic layer answers no; those answers live
+    # in the domain modules so their groups form, rather than on the class body
+    # where they would land in dummy:dialect.
+    DummyILIKEMixin,
     ILIKEMixin,
     # DDL Mixins
     TableMixin,
@@ -251,7 +263,12 @@ class DummyDialect(
     TruncateMixin,
     SchemaMixin,
     IndexMixin,
+    DummySequenceMixin,
     SequenceMixin,
+    DummyDatabaseAssignedColumnMixin,
+    DatabaseAssignedColumnMixin,
+    DummyTransactionalDDLMixin,
+    TransactionalDDLMixin,
     TriggerMixin,
     FunctionMixin,
     GeneratedColumnMixin,
@@ -829,8 +846,6 @@ class DummyDialect(
     def supports_except(self) -> bool:
         return True
 
-    def supports_ilike(self) -> bool:
-        return True
 
     def supports_offset_without_limit(self) -> bool:
         return True
@@ -862,8 +877,6 @@ class DummyDialect(
     def supports_if_exists_table(self) -> bool:
         return True
 
-    def supports_transactional_ddl(self) -> bool:
-        return True
 
     # The generic TableMixin provides reusable renderings for the CREATE
     # TABLE family (AS / LIKE / CLONE / USING TEMPLATE); Dummy advertises them
@@ -1135,8 +1148,6 @@ class DummyDialect(
     # endregion
 
     # region Sequence DDL Support
-    def supports_sequence(self) -> bool:
-        return True
 
     def supports_create_sequence(self) -> bool:
         return True
@@ -1287,8 +1298,6 @@ class DummyDialect(
     def supports_auto_increment_column(self) -> bool:
         return True
 
-    def supports_database_assigned_integer_column(self) -> bool:
-        return True
 
     # endregion
 

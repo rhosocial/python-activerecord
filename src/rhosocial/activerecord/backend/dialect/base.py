@@ -193,14 +193,13 @@ class SQLDialectBase:
         """
         return True
 
-    def supports_explain_plan(self) -> bool:
-        """Whether the backend supports an EXPLAIN statement that returns rows.
-
-        SQLite (``EXPLAIN QUERY PLAN``), MySQL/MariaDB, PostgreSQL, Oracle
-        (``EXPLAIN PLAN``) and SQL Server all provide one. Firebird has no
-        equivalent DSQL statement and overrides this to return ``False``.
-        """
-        return True
+    # supports_explain_plan used to live here, and that is what made the explain
+    # capability group impossible to see. The kernel attributes a member to the
+    # class that first declares it, and this class is the composition skeleton
+    # rather than a capability domain, so the declaration was un-attributable:
+    # the member vanished from the resolved surface while every dialect still
+    # answered it. The answer now lives in the explain domain, where the group
+    # forms; see dialect/mixins/explain.py.
 
     def create_schema_differ(self) -> "SchemaDiffer":
         """Return a schema differ for this dialect's comparison rules.

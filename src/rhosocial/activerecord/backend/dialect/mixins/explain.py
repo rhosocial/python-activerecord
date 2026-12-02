@@ -20,8 +20,23 @@ class ExplainMixin:
     """
 
     def supports_explain_plan(self) -> bool:
-        """Whether EXPLAIN of any form is supported (defaults to False)."""
-        return False
+        """Whether this engine has an EXPLAIN statement that returns rows.
+
+        True, because nearly every engine does: SQLite (``EXPLAIN QUERY
+        PLAN``), MySQL and MariaDB, PostgreSQL, Oracle (``EXPLAIN PLAN``)
+        and SQL Server each provide one. The two that do not say so here --
+        BigQuery has no equivalent statement, and Firebird's DSQL has no
+        such verb -- rather than inheriting a default they have to override.
+
+        This answer used to live in ``SQLDialectBase``, the composition
+        skeleton. The kernel attributes a member to the class that first
+        declares it and drops a declaration it cannot attribute to a capability
+        domain, so the switch answered correctly at runtime while vanishing
+        from the resolved surface -- and with it the whole explain group, which
+        then existed nowhere. An answer belongs to the domain it is an answer
+        about.
+        """
+        return True
 
     def supports_explain_analyze(self) -> bool:
         """Whether EXPLAIN ANALYZE is supported (defaults to False)."""

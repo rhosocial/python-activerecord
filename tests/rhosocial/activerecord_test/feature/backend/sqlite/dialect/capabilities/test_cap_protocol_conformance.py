@@ -114,6 +114,11 @@ SQLITE_PROTOCOLS = [
     dialect_protocols.PredicateSupport,
     dialect_protocols.DateTimeSupport,
     dialect_protocols.RelationSourceSupport,
+    # ILIKE is composed because the generic mixin is a portable fallback, not a
+    # refusal: with supports_ilike() False it renders LOWER(col) LIKE
+    # LOWER(pattern), which SQLite executes. The statement works rather than
+    # being left unrenderable, which is why this protocol is met here.
+    dialect_protocols.ILIKESupport,
 
     sqlite_protocols.SQLiteVirtualTableSupport,
 
@@ -380,7 +385,6 @@ SQLITE_NOT_IMPLEMENTED = [
     # SQLite has no CREATE FUNCTION, but that is a different question, and
     # CreateRoutineSupport / DropRoutineSupport below are where it is asked.
     dialect_protocols.GraphTableSupport,
-    dialect_protocols.ILIKESupport,
     dialect_protocols.SQLXMLSupport,
     dialect_protocols.SQLXMLParsingSupport,
     dialect_protocols.SQLXMLSerializationSupport,
