@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/family/PredicateSupport.py
 """Protocol mirror of PredicateMixin (family-level feature group). Members/order/signatures identical."""
 
-from typing import TYPE_CHECKING, Any, List, Tuple
+from typing import Tuple
 from rhosocial.activerecord.backend.expression.functions import (
     AllPredicate,
     AnyPredicate,

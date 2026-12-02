@@ -3,9 +3,19 @@
 
 from typing import Any, List, Tuple, Union, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.objects import RelationObject
 from rhosocial.activerecord.backend.expression.sources import JSONTableColumn
 from typing import runtime_checkable, Protocol
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.bases.bases import BaseExpression
+    from ....expression.functions.xml import XMLTableColumn
+    from ....expression.sources.base import TableSource
+    from ....expression.sources.derived import DerivedTableSource, ValuesTableSource
+    from ....expression.sources.functions import TableFunctionSource
+    from ....expression.sources.graph import GraphTableSource
+    from ....expression.sources.json import JsonTableSource
+    from ....expression.sources.relation import NamedRelationRef
+    from ....expression.sources.xml import XmlTableSource
 
 
 @runtime_checkable
