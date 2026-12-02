@@ -38,7 +38,7 @@ from .ddl_schema import SchemaMixin
 from .ddl_index import IndexMixin
 from .ddl_sequence import SequenceMixin
 from .ilike import ILIKEMixin
-from .trigger import TriggerMixin
+from .ddl_trigger import TriggerMixin
 from .function import FunctionMixin, FunctionCallMixin
 from .generated_column import GeneratedColumnMixin
 from .auto_increment import AutoIncrementColumnMixin
@@ -81,9 +81,6 @@ from .ddl_domain import DomainMixin
 from .ddl_database import DatabaseMixin
 from .transaction import TransactionControlMixin
 
-from .create_database_mixin import CreateDatabaseMixin
-from .alter_database_mixin import AlterDatabaseMixin
-from .drop_database_mixin import DropDatabaseMixin
 from .create_domain_mixin import CreateDomainMixin
 from .alter_domain_mixin import AlterDomainMixin
 from .drop_domain_mixin import DropDomainMixin
@@ -93,8 +90,6 @@ from .drop_sequence_mixin import DropSequenceMixin
 from .create_view_mixin import CreateViewMixin
 from .drop_view_mixin import DropViewMixin
 from .materialized_view_mixin import MaterializedViewMixin
-from .create_trigger_mixin import CreateTriggerMixin
-from .drop_trigger_mixin import DropTriggerMixin
 from .create_schema_mixin import CreateSchemaMixin
 from .drop_schema_mixin import DropSchemaMixin
 from .create_routine_mixin import CreateRoutineMixin
@@ -211,8 +206,6 @@ __all__ = [
     "CreateRoutineMixin",
     "DropSchemaMixin",
     "CreateSchemaMixin",
-    "DropTriggerMixin",
-    "CreateTriggerMixin",
     "MaterializedViewMixin",
     "DropViewMixin",
     "CreateViewMixin",
@@ -222,9 +215,6 @@ __all__ = [
     "DropDomainMixin",
     "AlterDomainMixin",
     "CreateDomainMixin",
-    "DropDatabaseMixin",
-    "AlterDatabaseMixin",
-    "CreateDatabaseMixin",
     "DropTypeMixin",
     "AlterTypeMixin",
     "CreateTypeMixin",
