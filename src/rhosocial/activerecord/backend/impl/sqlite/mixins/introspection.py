@@ -11,14 +11,13 @@ from typing import Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.introspection import (
-    StructureIntrospectionMixin,
+    IntrospectionMixin,
 )
 from rhosocial.activerecord.backend.introspection.types import ProfileSource
 from rhosocial.activerecord.backend.textscan import is_simple_name
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.introspection import (
-        IntrospectionExpression,
         ColumnDataProfileQueryStatement,
         ColumnInfoQueryStatement,
         ColumnValueSampleQueryStatement,
@@ -82,10 +81,12 @@ def _dbstat_compiled_in() -> bool:
 
 
 class SQLiteIntrospectionCapabilityMixin(
-    StructureIntrospectionMixin
+    IntrospectionMixin
 ):
     # The one-check validate_* methods come from the core mixins above; SQLite
     # owns only its version-gated supports_* answers and its own spelling.
+    # Composing the aggregate means every family's group exists on the surface,
+    # so a family SQLite refuses is reported as an answer rather than absence.
 
     """SQLite introspection capability declaration.
 
@@ -108,8 +109,20 @@ class SQLiteIntrospectionCapabilityMixin(
 
     # ========== Capability Detection ==========
 
-    def supports_introspection(self) -> bool:
-        """SQLite supports introspection."""
+    # supports_introspection is the container's OR of the four domain umbrellas;
+    # SQLite answers two of them True, so the container answers True without a
+    # second local declaration shadowing the generic container group.
+
+    def supports_structure(self) -> bool:
+        """SQLite answers structure introspection."""
+        return True
+
+    def supports_operational_stats(self) -> bool:
+        """SQLite keeps no operational statistic to report."""
+        return False
+
+    def supports_data_profile(self) -> bool:
+        """SQLite profiles column data by aggregating the rows."""
         return True
 
     def supports_database_info(self) -> bool:

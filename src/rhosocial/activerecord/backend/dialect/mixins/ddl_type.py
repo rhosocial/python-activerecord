@@ -19,6 +19,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class TypeMixin:
+    __capability_kind__ = "container"
+
     def supports_type_objects(self) -> bool:
         """Whether user-defined type objects are supported."""
         return False

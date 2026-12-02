@@ -43,6 +43,7 @@ from .generated_column import GeneratedColumnMixin
 from .auto_increment import AutoIncrementColumnMixin
 from .identity_column import IdentityColumnMixin
 from .introspection import (
+    IntrospectionContainerMixin,
     StructureIntrospectionMixin,
     OperationalStatsIntrospectionMixin,
     DataProfileIntrospectionMixin,
@@ -93,7 +94,13 @@ from .filter_clause_mixin import FilterClauseMixin
 from .transactional_d_d_l_mixin import TransactionalDDLMixin
 from .timestamp_mixin import TimestampMixin
 from .database_assigned_column_mixin import DatabaseAssignedColumnMixin
-from .returning_mixin import ReturningMixin
+from .returning_mixin import (
+    ReturningDeleteMixin,
+    ReturningInsertMixin,
+    ReturningMixin,
+    ReturningOptionsMixin,
+    ReturningUpdateMixin,
+)
 from .column_attribute_mixin import ColumnAttributeMixin
 
 __all__ = [
@@ -133,6 +140,7 @@ __all__ = [
     "GeneratedColumnMixin",
     "AutoIncrementColumnMixin",
     "IdentityColumnMixin",
+    "IntrospectionContainerMixin",
     "IntrospectionMixin",
     "StructureIntrospectionMixin",
     "OperationalStatsIntrospectionMixin",
@@ -179,7 +187,11 @@ __all__ = [
     "TransactionalDDLMixin",
     "TimestampMixin",
     "DatabaseAssignedColumnMixin",
+    "ReturningDeleteMixin",
+    "ReturningInsertMixin",
     "ReturningMixin",
+    "ReturningOptionsMixin",
+    "ReturningUpdateMixin",
     "ColumnAttributeMixin",
     "FunctionMixin",
     "FunctionCallMixin",

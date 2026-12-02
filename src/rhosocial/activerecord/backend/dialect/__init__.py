@@ -58,7 +58,11 @@ from .protocols import (
     WindowFunctionSupport,
     CTESupport,
     AdvancedGroupingSupport,
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
     ReturningSupport,
+    ReturningUpdateSupport,
     UpsertSupport,
     LateralJoinSupport,
     ArraySupport,
@@ -102,6 +106,7 @@ from .protocols import (
     ColumnAttributeSupport,
     AlterTableModifierSupport,
     # Introspection and sessions
+    IntrospectionContainerSupport,
     StructureIntrospectionSupport,
     OperationalStatsIntrospectionSupport,
     DataProfileIntrospectionSupport,
@@ -147,6 +152,11 @@ from .mixins import (
     UserDefinedTypeMixin,
     DomainMixin,
     RelationSourceMixin,
+    ReturningDeleteMixin,
+    ReturningInsertMixin,
+    ReturningMixin,
+    ReturningOptionsMixin,
+    ReturningUpdateMixin,
 )
 
 # Import Explain types from expression module to make them available in dialect module
@@ -184,7 +194,11 @@ __all__ = [
     "WindowFunctionSupport",
     "CTESupport",
     "AdvancedGroupingSupport",
+    "ReturningDeleteSupport",
+    "ReturningInsertSupport",
+    "ReturningOptionsSupport",
     "ReturningSupport",
+    "ReturningUpdateSupport",
     "UpsertSupport",
     "LateralJoinSupport",
     "ArraySupport",
@@ -241,6 +255,7 @@ __all__ = [
     "CreateSchemaSupport",
     "DropSchemaSupport",
     # Introspection and sessions
+    "IntrospectionContainerSupport",
     "StructureIntrospectionSupport",
     "OperationalStatsIntrospectionSupport",
     "DataProfileIntrospectionSupport",
@@ -285,6 +300,11 @@ __all__ = [
     "UserDefinedTypeMixin",
     "DomainMixin",
     "RelationSourceMixin",
+    "ReturningDeleteMixin",
+    "ReturningInsertMixin",
+    "ReturningMixin",
+    "ReturningOptionsMixin",
+    "ReturningUpdateMixin",
     # Re-exported types from expression module
     "ExplainType",
     "ExplainFormat",

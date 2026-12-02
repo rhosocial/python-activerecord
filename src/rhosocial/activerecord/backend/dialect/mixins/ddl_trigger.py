@@ -18,6 +18,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class TriggerMixin:
+    __capability_kind__ = "container"
+
     def supports_trigger(self) -> bool:
         """Whether triggers are supported.
 

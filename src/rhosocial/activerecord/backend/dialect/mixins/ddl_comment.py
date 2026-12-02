@@ -20,6 +20,8 @@ if TYPE_CHECKING:  # pragma: no cover
 class CommentMixin:
     """Standalone ``COMMENT ON`` capability check and generic formatter."""
 
+    __capability_kind__ = "container"
+
     def supports_comment_on(self) -> bool:
         """Whether standalone ``COMMENT ON`` statements are supported.
 

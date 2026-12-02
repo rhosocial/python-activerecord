@@ -21,6 +21,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClauseMixin):
+    __capability_kind__ = "container"
+
     def build_limit_offset(self, limit=None, offset=None) -> Tuple[str, List]:
             """Build a LIMIT/OFFSET fragment from raw values.
 

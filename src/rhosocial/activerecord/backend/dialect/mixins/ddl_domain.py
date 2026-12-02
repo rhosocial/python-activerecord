@@ -21,6 +21,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DomainMixin:
+    __capability_kind__ = "container"
+
     def supports_domains(self) -> bool:
         """Whether domain objects are supported."""
         return False

@@ -17,15 +17,27 @@ if TYPE_CHECKING:  # pragma: no cover
     from ....expression.introspection.introspection import (
         ColumnDataProfileQueryStatement,
         ColumnValueSampleQueryStatement,
+        IntrospectionExpression,
         JoinCoverageQueryStatement,
     )
 
 
 @runtime_checkable
 class DataProfileIntrospectionSupport(Protocol):
-    """Protocol for column data profiling capability declaration."""
+    """Protocol for column data profiling capability declaration.
+
+    The group is ``data_profile``; its master gate reads
+    ``supports_data_profile``.
+    """
+
+    __capability_group__ = "data_profile"
+    __capability_gate__ = True
 
     # ========== Capability Detection ==========
+
+    def supports_data_profile(self) -> bool:
+        """Whether column data profiling is supported at all."""
+        ...  # pragma: no cover
 
     def supports_column_data_profile(self) -> bool:
         """Whether a column's *data* can be profiled, not just its declaration.
@@ -61,6 +73,12 @@ class DataProfileIntrospectionSupport(Protocol):
         sample may have been used -- which is why both fractions are reported
         rather than one similarity score.
         """
+        ...  # pragma: no cover
+
+    # ========== Validation ==========
+
+    def validate_data_profile_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: column data profiling is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     # ========== Query Formatting ==========

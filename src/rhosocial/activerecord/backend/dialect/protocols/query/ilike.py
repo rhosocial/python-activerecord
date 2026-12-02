@@ -25,8 +25,15 @@ class ILIKESupport(Protocol):
     - Oracle: Uses UPPER() or LOWER() with LIKE
     """
 
+    __capability_group__ = "ilike"
+    __capability_gate__ = True
+
     def supports_ilike(self) -> bool:
         """Whether ILIKE operator is supported."""
+        ...  # pragma: no cover
+
+    def validate_ilike_gate(self, expr: "ILikePredicate") -> bool:
+        """One check: ILIKE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_ilike_predicate(self, expr: "ILikePredicate") -> Tuple[str, Tuple]:

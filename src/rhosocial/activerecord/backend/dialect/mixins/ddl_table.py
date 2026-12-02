@@ -29,6 +29,8 @@ from ..exceptions import UnsupportedFeatureError
 
 
 class TableMixin:
+    __capability_kind__ = "container"
+
     def _ddl_bind_parameter_reason(self, feature: str) -> str:
         """Why this dialect does not carry bind parameters in a CTAS body.
 

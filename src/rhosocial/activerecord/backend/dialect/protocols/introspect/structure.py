@@ -44,12 +44,17 @@ class StructureIntrospectionSupport(Protocol):
     - Expressions collect parameters (table_name, schema, options, etc.)
     - Dialects generate SQL from expression parameters
     - Backends execute SQL and parse results
+
+    The group is ``structure``; its master gate reads ``supports_structure``.
     """
+
+    __capability_group__ = "structure"
+    __capability_gate__ = True
 
     # ========== Capability Detection ==========
 
-    def supports_introspection(self) -> bool:
-        """Whether introspection is supported."""
+    def supports_structure(self) -> bool:
+        """Whether structure introspection is supported at all."""
         ...  # pragma: no cover
 
     def supports_database_info(self) -> bool:
@@ -114,6 +119,10 @@ class StructureIntrospectionSupport(Protocol):
         ...  # pragma: no cover
 
     # ========== Validation ==========
+
+    def validate_structure_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: structure introspection is supported. Returns True or raises."""
+        ...  # pragma: no cover
 
     def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
         """One check: database info queries are supported. Returns True or raises."""

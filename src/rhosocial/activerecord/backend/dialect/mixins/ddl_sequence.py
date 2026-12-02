@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/ddl_sequence.py
 """Sequence DDL: the capability switches, validators, and formatters of one domain."""
 
-from typing import Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING, Union
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Sequence
@@ -13,8 +13,22 @@ if TYPE_CHECKING:  # pragma: no cover
         DropSequenceStatement,
     )
 
+SequenceStatement = Union["CreateSequenceStatement", "AlterSequenceStatement", "DropSequenceStatement"]
+
 
 class SequenceMixin:
+    """Sequence DDL: one capability group named ``sequence``.
+
+    The group's stable id is declared explicitly because the module is spelled
+    ``ddl_sequence`` while the capability it owns is simply ``sequence``. The
+    gate is :meth:`validate_create_sequence_supported`, which reads
+    :meth:`supports_sequence`, and each formatter in the group calls it before
+    rendering.
+    """
+
+    __capability_group__ = "sequence"
+    __capability_gate__ = "validate_create_sequence_supported"
+
     def supports_sequence(self) -> bool:
         """Whether sequence objects are supported.
 
@@ -97,11 +111,17 @@ class SequenceMixin:
         """
         return False
 
-    def validate_create_sequence_supported(self, expr: "CreateSequenceStatement") -> bool:
-        """One check: the dialect has a sequence object to create. Returns True or raises."""
+    def validate_create_sequence_supported(self, expr: SequenceStatement) -> bool:
+        """One check: the dialect has a sequence object. Returns True or raises.
+
+        This is the group's master gate: CREATE, ALTER and DROP all call it
+        before rendering, because a dialect without a sequence object cannot
+        express any of the three. The wording stays statement-neutral so the
+        refusal reads correctly whichever formatter raised it.
+        """
         if not self.supports_sequence():
             raise UnsupportedFeatureError(
-                self.name, "CREATE SEQUENCE", f"{self.name} has no sequence object to create."
+                self.name, "SEQUENCE", f"{self.name} has no sequence object."
             )
         return True
 
@@ -478,6 +498,7 @@ class SequenceMixin:
                 f"AlterSequenceStatement.sequence must be a Sequence, "
                 f"got {type(expr.sequence).__name__}"
             )
+        self.validate_create_sequence_supported(expr)
         self.validate_alter_sequence_supported(expr)
         parts = [f"ALTER SEQUENCE {expr.sequence.to_sql()[0]}"]
 
@@ -577,6 +598,7 @@ class SequenceMixin:
                 f"DropSequenceStatement.sequence must be a Sequence, "
                 f"got {type(expr.sequence).__name__}"
             )
+        self.validate_create_sequence_supported(expr)
         self.validate_drop_sequence_supported(expr)
         self.validate_drop_sequence_if_exists_supported(expr)
         parts = ["DROP SEQUENCE"]

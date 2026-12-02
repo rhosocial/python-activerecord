@@ -16,8 +16,17 @@ if TYPE_CHECKING:  # pragma: no cover
 class OrderedSetAggregationSupport(Protocol):
     """Protocol for ordered-set aggregate function support (WITHIN GROUP (ORDER BY ...))."""
 
+    __capability_group__ = "ordered_set_aggregation"
+    __capability_gate__ = True
+
     def supports_ordered_set_aggregation(self) -> bool:
         """Whether ordered-set aggregate functions are supported."""
+        ...  # pragma: no cover
+
+    def validate_ordered_set_aggregation_gate(
+        self, expr: "OrderedSetAggregation"
+    ) -> bool:
+        """One check: ordered-set aggregates are supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_ordered_set_aggregation(self, expr: "OrderedSetAggregation") -> "Tuple[str, tuple]":

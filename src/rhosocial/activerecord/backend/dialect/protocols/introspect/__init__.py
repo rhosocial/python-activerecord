@@ -1,7 +1,9 @@
 """Reading the catalogue, and controlling transactions.
 
 Introspection is split into four families, each a same-stem protocol/mixin
-pair whose stem is the family name ending in ``Introspection``:
+pair whose stem is the family name ending in ``Introspection``. The umbrella
+switch sits in :mod:`~.container`, whose group is the ``introspection``
+container rather than a fifth family:
 
 * :mod:`~.structure` -- what the catalogue declares an object to be;
 * :mod:`~.operational_stats` -- how the objects have behaved;
@@ -18,6 +20,7 @@ dialect can answer one without claiming the others.
 the session rather than a statement about objects.
 """
 
+from .container import IntrospectionContainerSupport
 from .structure import StructureIntrospectionSupport
 from .operational_stats import (
     OperationalStatsIntrospectionSupport,
@@ -27,6 +30,7 @@ from .ddl_extraction import DdlExtractionIntrospectionSupport
 from .transaction import TransactionControlSupport
 
 __all__ = [
+    "IntrospectionContainerSupport",
     "StructureIntrospectionSupport",
     "OperationalStatsIntrospectionSupport",
     "DataProfileIntrospectionSupport",

@@ -69,8 +69,12 @@ backend/introspection/
 | 数据剖面 | 一列的行长什么样 | `DataProfileIntrospectionSupport` / `AsyncDataProfileIntrospectionSupport` | `DataProfileIntrospectionMixin` / `AsyncDataProfileIntrospectionMixin` |
 | DDL 取回 | 重建对象所需的文本 | `DdlExtractionIntrospectionSupport` / `AsyncDdlExtractionIntrospectionSupport` | `DdlExtractionIntrospectionMixin` / `AsyncDdlExtractionIntrospectionMixin` |
 
-`IntrospectionMixin` 与 `AsyncIntrospectionMixin` 是四者的**纯组合聚合**：它们
-自己不声明任何成员，所以组合了其中一个的 dialect 会继承每个家族的答案，方言中
+总开关 `supports_introspection()` 位于 `IntrospectionContainerSupport` /
+`IntrospectionContainerMixin`，属于名为 `introspection` 的容器组。容器不回答
+单一能力问题，因此不设主门控；格式化方法只调用四个家族各自的门控。
+
+`IntrospectionMixin` 是容器与四个家族的**纯组合聚合**：它自己不声明任何成员，
+所以组合了它的 dialect 会继承每个家族的答案，方言中
 任何位置的方法名覆盖也仍然生效。拆分为四族，是为了让 dialect 能回答一个问题
 ——声明、行为、数据、留存文本——而不声称其余三个。
 

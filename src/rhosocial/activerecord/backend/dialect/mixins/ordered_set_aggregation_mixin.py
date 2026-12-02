@@ -3,11 +3,16 @@
 
 from typing import TYPE_CHECKING, Tuple
 
+from ..exceptions import UnsupportedFeatureError
+
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.functions.advanced_functions import OrderedSetAggregation
 
 
 class OrderedSetAggregationMixin:
+    __capability_group__ = "ordered_set_aggregation"
+    __capability_gate__ = True
+
     def supports_ordered_set_aggregation(self) -> bool:
         """Whether ordered-set aggregate functions are supported.
 
@@ -15,6 +20,14 @@ class OrderedSetAggregationMixin:
         to return True.
         """
         return False
+
+    def validate_ordered_set_aggregation_gate(
+        self, expr: "OrderedSetAggregation"
+    ) -> bool:
+        """One check: ordered-set aggregates are supported. Returns True or raises."""
+        if not self.supports_ordered_set_aggregation():
+            raise UnsupportedFeatureError(self.name, "ordered-set aggregate functions")
+        return True
 
     def format_ordered_set_aggregation(self, expr: "OrderedSetAggregation") -> "Tuple[str, tuple]":
         """Format an ordered-set aggregate function call.
@@ -29,10 +42,7 @@ class OrderedSetAggregationMixin:
             UnsupportedFeatureError: If the dialect does not support ordered-set
                 aggregate functions.
         """
-        from ..exceptions import UnsupportedFeatureError
-
-        if not self.supports_ordered_set_aggregation():
-            raise UnsupportedFeatureError(self.name, "ordered-set aggregate functions")
+        self.validate_ordered_set_aggregation_gate(expr)
 
         # Format function arguments
         func_args_sql, func_args_params = [], []

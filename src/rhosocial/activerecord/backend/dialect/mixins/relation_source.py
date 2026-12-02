@@ -48,6 +48,8 @@ __all__ = ["RelationSourceMixin"]
 class RelationSourceMixin():
     """Renders a ``FROM`` clause reference to any kind of row source."""
 
+    __capability_gate__ = False
+
     def supports_derived_table(self) -> bool:
         """Whether a parenthesised subquery is usable as a row source.
 

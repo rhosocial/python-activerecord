@@ -76,8 +76,14 @@ that declares the same members, and a dialect mixin with the same member list:
 | Data profile | What the rows in a column look like | `DataProfileIntrospectionSupport` / `AsyncDataProfileIntrospectionSupport` | `DataProfileIntrospectionMixin` / `AsyncDataProfileIntrospectionMixin` |
 | DDL extraction | The text that would recreate an object | `DdlExtractionIntrospectionSupport` / `AsyncDdlExtractionIntrospectionSupport` | `DdlExtractionIntrospectionMixin` / `AsyncDdlExtractionIntrospectionMixin` |
 
-`IntrospectionMixin` and `AsyncIntrospectionMixin` are **composition-only**
-aggregates of the four: they declare no members of their own, so a dialect that
+The umbrella switch `supports_introspection()` lives in
+`IntrospectionContainerSupport` / `IntrospectionContainerMixin`, a container
+group named `introspection`. A container answers no single capability question,
+so it declares no master gate; the four family gates are the ones a formatter
+consults.
+
+`IntrospectionMixin` is a **composition-only** aggregate of the container and
+the four families: it declares no members of its own, so a dialect that
 composes one inherits every family's answer, and a method-name override
 anywhere in the dialect keeps winning. The split exists so a dialect can answer
 one question — declaration, behaviour, data, retained text — without claiming

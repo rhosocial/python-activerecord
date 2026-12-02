@@ -7,6 +7,7 @@ from typing import Tuple, TYPE_CHECKING
 
 from ...expression import bases
 from ...expression.bases.bases import ToSQLProtocol
+from ..exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import OnConflictClause
@@ -15,12 +16,21 @@ if TYPE_CHECKING:  # pragma: no cover
 class UpsertMixin:
     """Mixin providing UPSERT conflict handling support."""
 
+    __capability_group__ = "upsert"
+    __capability_gate__ = True
+
     def supports_upsert(self) -> bool:
         """Whether UPSERT is supported.
 
         Defaults to False; dialects that support it override this.
         """
         return False
+
+    def validate_upsert_gate(self, expr: "OnConflictClause") -> bool:
+        """One check: UPSERT is supported. Returns True or raises."""
+        if not self.supports_upsert():
+            raise UnsupportedFeatureError(self.name, "UPSERT")
+        return True
 
     def supports_on_conflict_clause(self) -> bool:
         """
@@ -50,6 +60,7 @@ class UpsertMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        self.validate_upsert_gate(expr)
         all_params = []
 
         # Start with ON CONFLICT

@@ -100,7 +100,13 @@ from .query.locking import LockingSupport
 from .query.merge import MergeSupport
 from .query.ordered_set_aggregation import OrderedSetAggregationSupport
 from .query.qualify import QualifyClauseSupport
-from .query.returning import ReturningSupport
+from .query.returning import (
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
+    ReturningSupport,
+    ReturningUpdateSupport,
+)
 from .query.set_operation import SetOperationSupport
 from .query.temporal import TemporalTableSupport
 from .query.upsert import UpsertSupport
@@ -112,6 +118,7 @@ from .query.window import WindowFunctionSupport
 # Four families, each with an async twin: structure (declarations),
 # operational statistics (measured behaviour), data profile (row contents),
 # and DDL extraction (retained object text).
+from .introspect.container import IntrospectionContainerSupport
 from .introspect.structure import StructureIntrospectionSupport
 from .introspect.operational_stats import (
     OperationalStatsIntrospectionSupport,
@@ -194,6 +201,7 @@ __all__ = [
     "ILIKESupport",
     "IdentityColumnSupport",
     "IndexObjectSupport",
+    "IntrospectionContainerSupport",
     "StructureIntrospectionSupport",
     "OperationalStatsIntrospectionSupport",
     "DataProfileIntrospectionSupport",
@@ -210,7 +218,11 @@ __all__ = [
     "PartitionSupport",
     "PivotSupport",
     "QualifyClauseSupport",
+    "ReturningDeleteSupport",
+    "ReturningInsertSupport",
+    "ReturningOptionsSupport",
     "ReturningSupport",
+    "ReturningUpdateSupport",
     "RoutineObjectSupport",
     "SQLXMLAggregationSupport",
     "SQLXMLConstructionSupport",

@@ -7,6 +7,7 @@ dialects that lack a native ILIKE operator.
 from typing import Tuple, TYPE_CHECKING
 
 from ...expression.bases.bases import ToSQLProtocol
+from ..exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.predicates.predicates import ILikePredicate
@@ -17,12 +18,22 @@ class ILIKEMixin:
 
     Dialects with a native ILIKE operator override
     :meth:`format_ilike_predicate`; the default emits a LOWER()-based
-    comparison.
+    comparison. The group is ``ilike`` and its gate is
+    :meth:`validate_ilike_gate`.
     """
+
+    __capability_group__ = "ilike"
+    __capability_gate__ = True
 
     def supports_ilike(self) -> bool:
         """Whether ILIKE operator is supported. Defaults to False."""
         return False
+
+    def validate_ilike_gate(self, expr: "ILikePredicate") -> bool:
+        """One check: ILIKE is supported. Returns True or raises."""
+        if not self.supports_ilike():
+            raise UnsupportedFeatureError(self.name, "ILIKE")
+        return True
 
     def format_ilike_predicate(self, expr: "ILikePredicate") -> Tuple[str, Tuple]:
         """Format an ILIKE expression (case-insensitive pattern matching).
@@ -43,10 +54,7 @@ class ILIKEMixin:
         Raises:
             UnsupportedFeatureError: If the dialect does not support ILIKE.
         """
-        if not self.supports_ilike():
-            from ..exceptions import UnsupportedFeatureError
-
-            raise UnsupportedFeatureError(self.name, "ILIKE")
+        self.validate_ilike_gate(expr)
 
         # Default implementation for databases without native ILIKE
         # Uses LOWER(column) LIKE LOWER(pattern)

@@ -15,7 +15,13 @@ from .cte import CTESupport
 from .window import WindowFunctionSupport
 from .wildcard import WildcardSupport
 from .advanced_grouping import AdvancedGroupingSupport
-from .returning import ReturningSupport
+from .returning import (
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
+    ReturningSupport,
+    ReturningUpdateSupport,
+)
 from .upsert import UpsertSupport
 from .lateral_join import LateralJoinSupport
 from .join import JoinSupport
@@ -59,7 +65,11 @@ __all__ = [
     "MergeSupport",
     "OrderedSetAggregationSupport",
     "QualifyClauseSupport",
+    "ReturningDeleteSupport",
+    "ReturningInsertSupport",
+    "ReturningOptionsSupport",
     "ReturningSupport",
+    "ReturningUpdateSupport",
     "SetOperationSupport",
     "TemporalTableSupport",
     "UpsertSupport",

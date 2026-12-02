@@ -17,6 +17,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class FunctionMixin:
+    __capability_kind__ = "container"
+
     def supports_function(self) -> bool:
         """Whether user-defined functions are supported (defaults to False)."""
         return False

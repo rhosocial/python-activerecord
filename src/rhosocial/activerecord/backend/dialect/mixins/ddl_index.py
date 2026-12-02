@@ -18,6 +18,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class IndexMixin:
+    __capability_kind__ = "container"
+
     def supports_create_index(self) -> bool:
         """Whether CREATE INDEX is supported.
 

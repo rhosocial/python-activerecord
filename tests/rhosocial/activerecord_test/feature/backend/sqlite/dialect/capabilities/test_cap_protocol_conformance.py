@@ -153,6 +153,10 @@ SQLITE_PROTOCOLS = [
 
 
     dialect_protocols.ReturningSupport,
+    dialect_protocols.ReturningOptionsSupport,
+    dialect_protocols.ReturningInsertSupport,
+    dialect_protocols.ReturningUpdateSupport,
+    dialect_protocols.ReturningDeleteSupport,
 
 
     dialect_protocols.AdvancedGroupingSupport,
@@ -245,6 +249,7 @@ SQLITE_PROTOCOLS = [
     dialect_protocols.GeneratedColumnSupport,
 
 
+    dialect_protocols.IntrospectionContainerSupport,
     dialect_protocols.StructureIntrospectionSupport,
     dialect_protocols.OperationalStatsIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
@@ -482,6 +487,12 @@ class TestSQLiteDialectProtocolConformance:
 
 
 
+#: Compatibility aggregates that deliberately declare no members of their own.
+#: They inherit their vocabulary from the domain protocols, so the
+#: "every protocol has a member" guard has nothing to measure on them.
+AGGREGATE_PROTOCOLS = {"ReturningSupport"}
+
+
 class TestProtocolNonOverlap:
     """Assert protocols do not have overlapping method names."""
 
@@ -489,7 +500,11 @@ class TestProtocolNonOverlap:
         """No two protocols should share the same method name."""
         # Own members only: the named-object protocols share NamespaceSupport by
         # design, and shared base members are not a collision.
-        member_map = {proto.__name__: get_own_protocol_methods(proto) for proto in SQLITE_PROTOCOLS}
+        member_map = {
+            proto.__name__: get_own_protocol_methods(proto)
+            for proto in SQLITE_PROTOCOLS
+            if proto.__name__ not in AGGREGATE_PROTOCOLS
+        }
 
         for name, members in member_map.items():
             assert len(members) > 0, f"Protocol {name} has no members defined"

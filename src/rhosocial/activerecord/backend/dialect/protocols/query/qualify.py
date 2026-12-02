@@ -16,8 +16,15 @@ if TYPE_CHECKING:  # pragma: no cover
 class QualifyClauseSupport(Protocol):
     """Protocol for QUALIFY clause support."""
 
+    __capability_group__ = "qualify_clause"
+    __capability_gate__ = True
+
     def supports_qualify_clause(self) -> bool:
         """Whether QUALIFY clause is supported."""
+        ...  # pragma: no cover
+
+    def validate_qualify_clause_gate(self, expr: "QualifyClause") -> bool:
+        """One check: the QUALIFY clause is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_qualify_clause(self, expr: "QualifyClause") -> Tuple[str, tuple]:

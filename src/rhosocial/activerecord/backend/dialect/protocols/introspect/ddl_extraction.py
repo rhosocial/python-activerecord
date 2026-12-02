@@ -13,7 +13,10 @@ stays synchronous because it performs no I/O.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.introspection.introspection import DDLStatementQueryStatement
+    from ....expression.introspection.introspection import (
+        DDLStatementQueryStatement,
+        IntrospectionExpression,
+    )
 
 
 @runtime_checkable
@@ -25,7 +28,13 @@ class DdlExtractionIntrospectionSupport(Protocol):
     exist only in the engine's own retained text. ``native`` on the answer
     says whether that text came from the engine or was assembled here, and
     assembly is lossy -- the caller decides which to trust.
+
+    The group is ``ddl_extraction``; its master gate reads
+    ``supports_ddl_extraction``.
     """
+
+    __capability_group__ = "ddl_extraction"
+    __capability_gate__ = True
 
     # ========== Capability Detection ==========
 
@@ -35,6 +44,12 @@ class DdlExtractionIntrospectionSupport(Protocol):
 
     def supports_ddl_extraction_native(self) -> bool:
         """Whether native DDL extraction is supported (False means assembly required)."""
+        ...  # pragma: no cover
+
+    # ========== Validation ==========
+
+    def validate_ddl_extraction_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: DDL extraction is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     # ========== Query Formatting ==========

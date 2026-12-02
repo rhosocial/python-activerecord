@@ -24,6 +24,8 @@ from .wildcard_mixin import WildcardMixin
 
 
 class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregationMixin, WildcardMixin):
+    __capability_gate__ = False
+
     def format_identifier_expression(self, expr: Identifier) -> Tuple[str, tuple]:
             """Format an :class:`~...expression.value_types.literals.Identifier` node.
 

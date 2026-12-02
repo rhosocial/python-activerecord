@@ -56,6 +56,8 @@ if TYPE_CHECKING:  # pragma: no cover
 class DDLColumnMixin:
     """Mixin for DDL column definition and ALTER TABLE action formatting."""
 
+    __capability_kind__ = "container"
+
     def validate_column_comment(self, expr: "ColumnCommentClause") -> bool:
         """One check: inline COLUMN COMMENT is supported. Returns True or raises."""
         from ..exceptions import UnsupportedFeatureError

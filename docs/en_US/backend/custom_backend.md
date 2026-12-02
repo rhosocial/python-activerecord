@@ -359,9 +359,12 @@ When saving new records (INSERT), the framework needs to retrieve the database-g
 
 **If the database supports RETURNING clause** (e.g., PostgreSQL, SQLite 3.35+, MariaDB 10.5+):
 
-The `ReturningMixin` methods are provided by the generic `DMLMixin`; a backend
-only overrides the `supports_returning_*()` probes for the statement types it
-supports (and, optionally, the generic support switches below).
+`ReturningMixin` composes three statement domains (`ReturningInsertMixin`,
+`ReturningUpdateMixin`, `ReturningDeleteMixin`), and the generic `DMLMixin`
+inherits it. A backend only overrides the `supports_returning_*()` probes for
+the statement types it supports (and, optionally, the generic support switches
+below); the corresponding `format_*_returning_clause()` formatters gate on
+those probes.
 
 ```python
 from rhosocial.activerecord.backend.dialect.mixins import DMLMixin

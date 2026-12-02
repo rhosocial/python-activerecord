@@ -1,23 +1,26 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/introspection.py
 """Dialect mixins for database introspection capability declaration.
 
-The introspection surface is split into four families, each a same-stem pair
+The introspection surface is split into four domains, each a same-stem pair
 with its protocol in :mod:`...protocols.introspect`:
 
 * :class:`StructureIntrospectionMixin` -- what the catalogue declares
-  (:mod:`...protocols.introspect.structure`);
+  (:mod:`...protocols.introspect.structure`, group ``structure``);
 * :class:`OperationalStatsIntrospectionMixin` -- how objects have behaved
-  (:mod:`...protocols.introspect.operational_stats`);
+  (:mod:`...protocols.introspect.operational_stats`, group
+  ``operational_stats``);
 * :class:`DataProfileIntrospectionMixin` -- what the rows look like
-  (:mod:`...protocols.introspect.data_profile`);
+  (:mod:`...protocols.introspect.data_profile`, group ``data_profile``);
 * :class:`DdlExtractionIntrospectionMixin` -- the text that recreates an object
-  (:mod:`...protocols.introspect.ddl_extraction`).
+  (:mod:`...protocols.introspect.ddl_extraction`, group ``ddl_extraction``).
 
-:class:`IntrospectionMixin` and :class:`AsyncIntrospectionMixin` are
-composition-only aggregates of the four: they declare no members of their own,
-so a dialect that composes one keeps every family's answer and every
-method-name override. The async families declare the ``format_*`` methods
-synchronously for the same reason: formatting SQL performs no I/O.
+:class:`IntrospectionContainerMixin` owns the ``introspection`` container group
+and the umbrella switch; it has no master gate because it answers no single
+capability question. :class:`IntrospectionMixin` is the composition-only
+aggregate of the container and the four domains: it declares no members of its
+own, so a dialect that composes it keeps every family's answer and every
+method-name override. The ``format_*`` methods stay synchronous because
+formatting SQL performs no I/O.
 
 Dialects declare capabilities (``supports_*``) and format the corresponding
 metadata queries; query execution and result parsing live in the backend layer.
@@ -65,12 +68,20 @@ class StructureIntrospectionMixin:
     This base implementation returns False for all supports_* methods,
     indicating structure introspection is not supported by default. The
     format_* methods raise UnsupportedFeatureError when called.
+
+    The group is ``structure`` and its master gate is
+    :meth:`validate_structure_gate`, which reads
+    :meth:`supports_structure`. Every structure formatter calls that gate
+    before rendering.
     """
+
+    __capability_group__ = "structure"
+    __capability_gate__ = True
 
     # ========== Capability Detection ==========
 
-    def supports_introspection(self) -> bool:
-        """Whether introspection is supported. Defaults to False."""
+    def supports_structure(self) -> bool:
+        """Whether structure introspection is supported at all. Defaults to False."""
         return False
 
     def supports_database_info(self) -> bool:
@@ -120,6 +131,12 @@ class StructureIntrospectionMixin:
         return False
 
     # ========== Validation ==========
+
+    def validate_structure_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: structure introspection is supported. Returns True or raises."""
+        if not self.supports_structure():
+            raise UnsupportedFeatureError(self.name, "structure introspection")
+        return True
 
     def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
         """One check: database info queries are supported. Returns True or raises."""
@@ -192,6 +209,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If database info query is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_database_info_support(expr)
         raise NotImplementedError("Subclass must implement format_database_info_query_statement")
 
@@ -210,6 +228,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If table introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_table_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_table_list_query_statement")
 
@@ -228,6 +247,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If table introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_table_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_table_info_query_statement")
 
@@ -246,6 +266,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If column introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_column_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_column_info_query_statement")
 
@@ -264,6 +285,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If index introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_index_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_index_info_query_statement")
 
@@ -282,6 +304,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If foreign key introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_foreign_key_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_foreign_key_query_statement")
 
@@ -298,6 +321,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If view introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_view_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_view_list_query_statement")
 
@@ -314,6 +338,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If view introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_view_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_view_info_query_statement")
 
@@ -332,6 +357,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If trigger introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_trigger_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_trigger_list_query_statement")
 
@@ -350,6 +376,7 @@ class StructureIntrospectionMixin:
         Raises:
             UnsupportedFeatureError: If trigger introspection is not supported.
         """
+        self.validate_structure_gate(expr)
         self.validate_trigger_introspection_support(expr)
         raise NotImplementedError("Subclass must implement format_trigger_info_query_statement")
 
@@ -362,9 +389,20 @@ class OperationalStatsIntrospectionMixin:
     dependency graph -- rather than declared structure. This base answers
     False for all of them and refuses the formatters, so a dialect that keeps
     no statistic says so rather than returning an empty answer.
+
+    The group is ``operational_stats`` and its master gate is
+    :meth:`validate_operational_stats_gate`, which reads
+    :meth:`supports_operational_stats`. Every formatter calls that gate.
     """
 
+    __capability_group__ = "operational_stats"
+    __capability_gate__ = True
+
     # ========== Capability Detection ==========
+
+    def supports_operational_stats(self) -> bool:
+        """Whether operational statistics introspection is supported. Defaults to False."""
+        return False
 
     def supports_runtime_stats(self) -> bool:
         """Whether runtime statistics introspection is supported. Defaults to False."""
@@ -392,31 +430,44 @@ class OperationalStatsIntrospectionMixin:
         """Whether object dependencies introspection is supported. Defaults to False."""
         return False
 
+    # ========== Validation ==========
+
+    def validate_operational_stats_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: operational statistics introspection is supported. Returns True or raises."""
+        if not self.supports_operational_stats():
+            raise UnsupportedFeatureError(self.name, "operational stats introspection")
+        return True
+
     # ========== Query Formatting ==========
 
     def format_unused_indexes_query_statement(
         self, expr: "UnusedIndexesQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_operational_stats_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_unused_indexes_query_statement")
 
     def format_table_usage_stats_query_statement(
         self, expr: "TableUsageStatsQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_operational_stats_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_table_usage_stats_query_statement")
 
     def format_runtime_metrics_query_statement(
         self, expr: "RuntimeMetricsQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_operational_stats_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_runtime_metrics_query_statement")
 
     def format_index_usage_stats_query_statement(
         self, expr: "IndexUsageStatsQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_operational_stats_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_index_usage_stats_query_statement")
 
     def format_object_dependency_query_statement(
         self, expr: "ObjectDependencyQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_operational_stats_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_object_dependency_query_statement")
 
 
@@ -426,9 +477,20 @@ class DataProfileIntrospectionMixin:
 
     These questions read the rows rather than the declaration. This base
     answers False for all of them and refuses the formatters.
+
+    The group is ``data_profile`` and its master gate is
+    :meth:`validate_data_profile_gate`, which reads
+    :meth:`supports_data_profile`. Every formatter calls that gate.
     """
 
+    __capability_group__ = "data_profile"
+    __capability_gate__ = True
+
     # ========== Capability Detection ==========
+
+    def supports_data_profile(self) -> bool:
+        """Whether column data profiling is supported at all. Defaults to False."""
+        return False
 
     def supports_column_data_profile(self) -> bool:
         """Whether a column's *data* can be profiled. Defaults to False.
@@ -459,21 +521,32 @@ class DataProfileIntrospectionMixin:
         """
         return False
 
+    # ========== Validation ==========
+
+    def validate_data_profile_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: column data profiling is supported. Returns True or raises."""
+        if not self.supports_data_profile():
+            raise UnsupportedFeatureError(self.name, "column data profiling")
+        return True
+
     # ========== Query Formatting ==========
 
     def format_column_data_profile_query_statement(
         self, expr: "ColumnDataProfileQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_data_profile_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_column_data_profile_query_statement")
 
     def format_column_value_sample_query_statement(
         self, expr: "ColumnValueSampleQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_data_profile_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_column_value_sample_query_statement")
 
     def format_join_coverage_query_statement(
         self, expr: "JoinCoverageQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_data_profile_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_join_coverage_query_statement")
 
 
@@ -484,7 +557,14 @@ class DdlExtractionIntrospectionMixin:
     An engine answers this only if it can return the statement text that
     recreates an object, or assemble one from the catalogue. This base
     answers False and refuses the formatter.
+
+    The group is ``ddl_extraction`` and its master gate is
+    :meth:`validate_ddl_extraction_gate`, which reads
+    :meth:`supports_ddl_extraction`. The formatter calls that gate.
     """
+
+    __capability_group__ = "ddl_extraction"
+    __capability_gate__ = True
 
     # ========== Capability Detection ==========
 
@@ -499,21 +579,56 @@ class DdlExtractionIntrospectionMixin:
         """
         return False
 
+    # ========== Validation ==========
+
+    def validate_ddl_extraction_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: DDL extraction is supported. Returns True or raises."""
+        if not self.supports_ddl_extraction():
+            raise UnsupportedFeatureError(self.name, "DDL extraction")
+        return True
+
     # ========== Query Formatting ==========
 
     def format_ddl_statement_query_statement(
         self, expr: "DDLStatementQueryStatement"
     ) -> Tuple[str, tuple]:
+        self.validate_ddl_extraction_gate(expr)
         raise UnsupportedFeatureError(self.name, "format_ddl_statement_query_statement")
 
 
+class IntrospectionContainerMixin:
+    """The ``introspection`` container: the umbrella switch over four families.
+
+    A container answers no single capability question and therefore has no
+    master gate. The umbrella switch is kept for callers that ask
+    "does this dialect introspect at all"; it is the OR of the four domain
+    umbrellas, so a dialect that answers any family ``True`` also answers the
+    container ``True``.
+    """
+
+    __capability_kind__ = "container"
+    __capability_group__ = "introspection"
+
+    def supports_introspection(self) -> bool:
+        """Whether any introspection family is supported. Defaults to False."""
+        return any(
+            (
+                self.supports_structure(),
+                self.supports_operational_stats(),
+                self.supports_data_profile(),
+                self.supports_ddl_extraction(),
+            )
+        )
+
+
 class IntrospectionMixin(
+    IntrospectionContainerMixin,
     StructureIntrospectionMixin,
     OperationalStatsIntrospectionMixin,
     DataProfileIntrospectionMixin,
     DdlExtractionIntrospectionMixin,
 ):
-    """Composition-only aggregate of the four introspection capability mixins.
+    """Composition-only aggregate of the container and the four domains.
 
     Declares no members of its own: a dialect composes this to answer every
     introspection family, and every method it resolves is a family's answer,

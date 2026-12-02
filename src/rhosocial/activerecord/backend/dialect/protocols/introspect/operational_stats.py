@@ -18,6 +18,7 @@ from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.introspection.introspection import (
         IndexUsageStatsQueryStatement,
+        IntrospectionExpression,
         ObjectDependencyQueryStatement,
         RuntimeMetricsQueryStatement,
         TableUsageStatsQueryStatement,
@@ -27,9 +28,20 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class OperationalStatsIntrospectionSupport(Protocol):
-    """Protocol for operational statistics capability declaration."""
+    """Protocol for operational statistics capability declaration.
+
+    The group is ``operational_stats``; its master gate reads
+    ``supports_operational_stats``.
+    """
+
+    __capability_group__ = "operational_stats"
+    __capability_gate__ = True
 
     # ========== Capability Detection ==========
+
+    def supports_operational_stats(self) -> bool:
+        """Whether operational statistics introspection is supported at all."""
+        ...  # pragma: no cover
 
     def supports_runtime_stats(self) -> bool:
         """Whether the engine's live runtime measurements are answerable.
@@ -87,6 +99,12 @@ class OperationalStatsIntrospectionSupport(Protocol):
         catalog records as depending on what, and ``kind`` / ``action`` carry
         the relation and the drop behaviour in the engine's own vocabulary.
         """
+        ...  # pragma: no cover
+
+    # ========== Validation ==========
+
+    def validate_operational_stats_gate(self, expr: "IntrospectionExpression") -> bool:
+        """One check: operational statistics introspection is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     # ========== Query Formatting ==========

@@ -66,6 +66,8 @@ class PredicateMixin:
     alias and rendered a bare boolean.
     """
 
+    __capability_gate__ = False
+
     def _with_predicate_alias(self, sql: str, expr: Any) -> str:
         """Append ``AS <alias>`` when *expr* carries one.
 

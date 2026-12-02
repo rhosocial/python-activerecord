@@ -20,6 +20,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class ViewMixin:
+    __capability_kind__ = "container"
+
     def supports_create_view(self) -> bool:
         """Whether CREATE VIEW is supported (defaults to True)."""
         return True

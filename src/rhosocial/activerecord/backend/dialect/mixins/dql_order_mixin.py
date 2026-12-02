@@ -3,6 +3,8 @@
 
 
 class DqlOrderMixin:
+    __capability_gate__ = False
+
     def supports_nulls_first_last(self) -> bool:
             """Whether ``ORDER BY ... NULLS FIRST`` / ``NULLS LAST`` is supported.
 

@@ -22,7 +22,10 @@ class DropSequenceSupport(Protocol):
 
     One protocol per statement expression: the ``format_*`` methods below are
     the counterparts of the ``format_method`` those expressions declare.
+    All three sequence protocols share the stable group id ``sequence``.
     """
+
+    __capability_group__ = "sequence"
 
     def supports_drop_sequence(self) -> bool:
         """Whether the engine accepts the form ``drop_sequence``.

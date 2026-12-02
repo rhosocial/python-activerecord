@@ -82,6 +82,7 @@ CLASSIFICATION_UNCLASSIFIED = "unclassified"
 #: never through ``getattr``.
 KIND_MARKER = "__capability_kind__"
 GATE_MARKER = "__capability_gate__"
+GROUP_MARKER = "__capability_group__"
 
 _MARKER_MISSING = object()
 
@@ -292,9 +293,16 @@ def _derive_group(provider: type) -> str:
 
 
 def group_for_provider(provider: type) -> str:
-    """Derive a group name, normalising the spellings a module cannot avoid.
+    """Derive a group name, honouring an explicit ``__capability_group__``.
 
-    Two spellings are the class's role, not part of the address:
+    A group may declare its stable id in the class body. That is how a module
+    carrying several domains (``introspection``), a group being renamed
+    (``sequence``), or a split (``returning_insert``) states its address without
+    relying on the module filename. The marker is read from ``vars``; the
+    generic/specific prefix is still derived from where the provider is declared.
+
+    Without the marker the address is derived from the provider, normalising the
+    spellings a module cannot avoid:
 
     * a module spelled ``ddl_type_.py`` keeps its trailing underscore so it does
       not shadow a builtin, but a group name is an address, not an identifier --
@@ -304,6 +312,16 @@ def group_for_provider(provider: type) -> str:
       protocol for that domain must land on the same group: ``returning_mixin``
       and ``returning`` are one group, not two.
     """
+    explicit = _class_marker(provider, GROUP_MARKER)
+    if explicit is not _MARKER_MISSING and explicit:
+        module = provider.__module__ or ""
+        parts = module.split(".")
+        if "impl" in parts:
+            impl_index = parts.index("impl")
+            if impl_index + 1 < len(parts):
+                return parts[impl_index + 1] + ":" + str(explicit)
+        return GENERIC_GROUP_PREFIX + ":" + str(explicit)
+
     scope, _, name = _derive_group(provider).partition(":")
     if name.endswith("_mixin"):
         name = name[: -len("_mixin")]
@@ -314,17 +332,17 @@ def gate_names_for_group(group: str) -> Tuple[str, str]:
     """Derive the gate switch and gate validator names for a group.
 
     ``generic:<g>``      -> ``supports_<g>``, ``validate_<g>_gate``
-    ``<backend>:<g>``    -> ``supports_<backend>_<g>``, ``validate_<backend>_<g>_gate``
+    ``<backend>:<g>``    -> ``supports_<g>``, ``validate_<g>_gate``
 
-    The names are derived, never registered. A caller looks for the switch and
-    validator inside the group; a same-named method elsewhere is not the gate.
+    The backend scope is part of the group's address, not of its member names.
+    A backend declares ``supports_fts5`` on its own dialect, not
+    ``supports_sqlite_fts5``; the scope already keeps the two vocabularies
+    apart, so re-spelling it into the member name would invent a method no
+    dialect has. The names are derived, never registered, and a caller looks
+    for them inside the group: a same-named method elsewhere is not the gate.
     """
-    scope, _, name = group.partition(":")
-    if scope and scope != GENERIC_GROUP_PREFIX:
-        stems = scope + "_" + name
-    else:
-        stems = name
-    return ("supports_" + stems, "validate_" + stems + GATE_VALIDATOR_SUFFIX)
+    _, _, name = group.partition(":")
+    return ("supports_" + name, "validate_" + name + GATE_VALIDATOR_SUFFIX)
 
 
 def resolve_dialect_class(target: str) -> type:

@@ -359,8 +359,10 @@ JSONTableExpression(
 
 **如果数据库支持 RETURNING 子句**（如 PostgreSQL、SQLite 3.35+、MariaDB 10.5+）：
 
-`ReturningMixin` 的方法已并入通用 `DMLMixin`；后端只需为自身支持的语句类型
-覆盖 `supports_returning_*()` 探测方法（并可选地覆盖下列通用支持开关）。
+`ReturningMixin` 组合了三个语句域（`ReturningInsertMixin`、`ReturningUpdateMixin`、
+`ReturningDeleteMixin`），通用 `DMLMixin` 继承它。后端只需为自身支持的语句类型
+覆盖 `supports_returning_*()` 探测方法（并可选地覆盖下列通用支持开关）；
+对应的 `format_*_returning_clause()` 格式化方法以这些探测方法为门控。
 
 ```python
 from rhosocial.activerecord.backend.dialect.mixins import DMLMixin

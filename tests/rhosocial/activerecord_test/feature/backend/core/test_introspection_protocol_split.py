@@ -36,7 +36,7 @@ pytestmark = [pytest.mark.feature, pytest.mark.backend]
 
 STRUCTURE_MEMBERS = [
     # Capability detection
-    "supports_introspection",
+    "supports_structure",
     "supports_database_info",
     "supports_table_introspection",
     "supports_column_introspection",
@@ -47,6 +47,7 @@ STRUCTURE_MEMBERS = [
     "supports_extensions",
     "supports_table_storage_introspection",
     # Validation
+    "validate_structure_gate",
     "validate_database_info_support",
     "validate_table_introspection_support",
     "validate_column_introspection_support",
@@ -69,11 +70,14 @@ STRUCTURE_MEMBERS = [
 
 OPERATIONAL_STATS_MEMBERS = [
     # Capability detection
+    "supports_operational_stats",
     "supports_runtime_stats",
     "supports_index_stats",
     "supports_table_stats",
     "supports_unused_indexes_detection",
     "supports_object_dependencies",
+    # Validation
+    "validate_operational_stats_gate",
     # Query formatting
     "format_unused_indexes_query_statement",
     "format_table_usage_stats_query_statement",
@@ -84,9 +88,12 @@ OPERATIONAL_STATS_MEMBERS = [
 
 DATA_PROFILE_MEMBERS = [
     # Capability detection
+    "supports_data_profile",
     "supports_column_data_profile",
     "supports_column_value_sample",
     "supports_join_coverage",
+    # Validation
+    "validate_data_profile_gate",
     # Query formatting
     "format_column_data_profile_query_statement",
     "format_column_value_sample_query_statement",
@@ -97,6 +104,8 @@ DDL_EXTRACTION_MEMBERS = [
     # Capability detection
     "supports_ddl_extraction",
     "supports_ddl_extraction_native",
+    # Validation
+    "validate_ddl_extraction_gate",
     # Query formatting
     "format_ddl_statement_query_statement",
 ]
@@ -177,11 +186,19 @@ def test_no_async_twin_survives():
         assert not hasattr(mixins, name), f"{name} was reintroduced"
 
 
-def test_aggregators_declare_no_members_and_compose_the_four():
+def test_container_protocol_matches_its_mixin():
+    """The umbrella switch lives in a same-stem container pair, not a family."""
+    members = ["supports_introspection"]
+    assert _own_members(protocols.IntrospectionContainerSupport) == members
+    assert _own_members(mixins.IntrospectionContainerMixin) == members
+
+
+def test_aggregators_declare_no_members_and_compose_the_container_and_four():
     """``IntrospectionMixin`` is composition-only."""
     assert _own_members(mixins.IntrospectionMixin) == []
 
     assert mixins.IntrospectionMixin.__bases__ == (
+        mixins.IntrospectionContainerMixin,
         mixins.StructureIntrospectionMixin,
         mixins.OperationalStatsIntrospectionMixin,
         mixins.DataProfileIntrospectionMixin,

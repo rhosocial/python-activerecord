@@ -18,6 +18,8 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 class DMLMixin(ReturningMixin):
+        __capability_kind__ = "container"
+
         def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
             """Format an INSERT statement.
 
@@ -62,7 +64,9 @@ class DMLMixin(ReturningMixin):
                         "RETURNING clause in INSERT",
                         "This dialect does not support RETURNING in INSERT statements.",
                     )
-                returning_sql, returning_params = self.format_returning_clause(expr.returning)
+                returning_sql, returning_params = self.format_insert_returning_clause(
+                    expr.returning
+                )
                 sql += f" {returning_sql}"
                 all_params.extend(returning_params)
             return sql, tuple(all_params)
@@ -235,7 +239,9 @@ class DMLMixin(ReturningMixin):
                         "RETURNING clause in UPDATE",
                         "This dialect does not support RETURNING in UPDATE statements.",
                     )
-                returning_sql, returning_params = self.format_returning_clause(expr.returning)
+                returning_sql, returning_params = self.format_update_returning_clause(
+                    expr.returning
+                )
                 current_sql += f" {returning_sql}"
                 all_params.extend(returning_params)
             return current_sql, tuple(all_params)
@@ -316,7 +322,9 @@ class DMLMixin(ReturningMixin):
                         "RETURNING clause in DELETE",
                         "This dialect does not support RETURNING in DELETE statements.",
                     )
-                returning_sql, returning_params = self.format_returning_clause(expr.returning)
+                returning_sql, returning_params = self.format_delete_returning_clause(
+                    expr.returning
+                )
                 current_sql += f" {returning_sql}"
                 all_params.extend(returning_params)
             return current_sql, tuple(all_params)

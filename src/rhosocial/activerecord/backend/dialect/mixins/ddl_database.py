@@ -18,6 +18,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DatabaseMixin:
+    __capability_kind__ = "container"
+
     def supports_database(self) -> bool:
         """Whether the backend has a DATABASE concept at all.
 

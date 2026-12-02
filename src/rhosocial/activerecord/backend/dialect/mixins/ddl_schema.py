@@ -11,6 +11,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class SchemaMixin:
+    __capability_kind__ = "container"
+
     def supports_schema(self) -> bool:
         """Whether the database models named schema namespaces at all.
 

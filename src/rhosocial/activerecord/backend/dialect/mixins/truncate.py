@@ -17,6 +17,8 @@ class TruncateMixin:
     IDENTITY, CASCADE) default to unsupported and are overridden as needed.
     """
 
+    __capability_gate__ = "validate_truncate_support"
+
     def supports_truncate(self) -> bool:
         """Whether TRUNCATE is supported (defaults to True)."""
         return True

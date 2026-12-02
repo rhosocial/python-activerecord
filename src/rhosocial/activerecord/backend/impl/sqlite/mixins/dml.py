@@ -79,7 +79,9 @@ class SQLiteDMLMixin:
                     "RETURNING clause in INSERT",
                     "This SQLite version does not support RETURNING in INSERT statements.",
                 )
-            returning_sql, returning_params = self.format_returning_clause(expr.returning)
+            returning_sql, returning_params = self.format_insert_returning_clause(
+                expr.returning
+            )
             sql += f" {returning_sql}"
             all_params.extend(returning_params)
 

@@ -59,15 +59,12 @@ SQLITE_SIGNATURE_BASELINE: Tuple[str, ...] = ()
 #: Generic member names a specific class repeats without composing the generic
 #: class that declares them, measured. Each is a case where "the dialect answers
 #: yes" and "the dialect has no such group" are true at once -- the situation
-#: GRP-08 exists to name. All nineteen are the introspection domain: its protocol
-#: declares every query-statement formatter and the profile switches, and both
-#: built-in dialects answer them from their own classes rather than composing the
-#: mixin. Pinned rather than fixed here, because composing that domain into the
-#: built-in dialects is a decision about which groups those dialects own.
-#: This list shrank from 26 to 19 when the ILIKE, sequence, database-assigned and
-#: transactional-DDL answers moved out of the dialect class bodies into domain
-#: modules and those domains were composed; the four names that left are gone
-#: from here too, and the reverse assertion below makes a stale entry fail.
+#: GRP-08 exists to name. This list shrank from 26 to 19 when the ILIKE, sequence,
+#: database-assigned and transactional-DDL answers moved out of the dialect class
+#: bodies into domain modules and those domains were composed; it shrank again
+#: when SQLite began composing the whole introspection aggregate, so the
+#: introspection names are no longer borrowings. The reverse assertion below
+#: makes a stale entry fail.
 SQLITE_BORROWING_NAMES: Tuple[str, ...] = (
     # The sequence master switch alone, and this one is deliberate rather than
     # debt: SQLite answers False while composing no SequenceMixin, because the
@@ -77,26 +74,6 @@ SQLITE_BORROWING_NAMES: Tuple[str, ...] = (
     # ``test_sequence_capability_conformance`` pins that pairing directly, and
     # GRP-04 exempts a switch-only answer for the same reason.
     "supports_sequence",
-    # The introspection domain: its protocol declares every query-statement
-    "format_column_data_profile_query_statement",
-    "format_column_value_sample_query_statement",
-    "format_ddl_statement_query_statement",
-    "format_index_usage_stats_query_statement",
-    "format_join_coverage_query_statement",
-    "format_object_dependency_query_statement",
-    "format_runtime_metrics_query_statement",
-    "format_table_usage_stats_query_statement",
-    "format_unused_indexes_query_statement",
-    "supports_column_data_profile",
-    "supports_column_value_sample",
-    "supports_ddl_extraction",
-    "supports_ddl_extraction_native",
-    "supports_index_stats",
-    "supports_join_coverage",
-    "supports_object_dependencies",
-    "supports_runtime_stats",
-    "supports_table_stats",
-    "supports_unused_indexes_detection",
 )
 
 
