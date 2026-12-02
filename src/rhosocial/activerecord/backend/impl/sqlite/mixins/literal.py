@@ -22,6 +22,10 @@ from typing import Any
 
 class LiteralValueMixin:
     """SQLite's tier-2 branches of :meth:`format_literal`."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def format_literal(self, expr: Any) -> str:
         """Render *expr* as inline SQL text, SQLite's spelling where it has one.

@@ -20,10 +20,14 @@ import pytest
 from rhosocial.activerecord.backend.dialect import snapshot_dialect
 from rhosocial.activerecord.backend.dialect.capability_surface import group_for_provider
 from rhosocial.activerecord.backend.dialect.mixins import (
+    AutoIncrementColumnMixin,
+    ConstraintMixin,
     DMLMixin,
     FilterClauseMixin,
     ILIKEMixin,
     IntrospectionMixin,
+    JoinMixin,
+    MergeMixin,
     OrderedSetAggregationMixin,
     PredicateMixin,
     QualifyClauseMixin,
@@ -31,6 +35,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     ReturningMixin,
     SequenceMixin,
     TableMixin,
+    TemporalTableMixin,
+    TransactionalDDLMixin,
     TruncateMixin,
     UpsertMixin,
 )
@@ -225,3 +231,54 @@ def test_named_gated_groups_resolve_a_one_check_validator():
         assert info.gate_validator == "validate_" + group.split(":")[1] + "_gate"
         assert info.gate_switch == "supports_" + group.split(":")[1]
         assert info.gate_open is True
+
+
+class RenamedGateProbe(
+    AutoIncrementColumnMixin, MergeMixin, TemporalTableMixin, TransactionalDDLMixin
+):
+    name = "renamed-gate-probe"
+
+    def supports_auto_increment_column(self) -> bool:
+        return True
+
+    def supports_merge_statement(self) -> bool:
+        return True
+
+    def supports_temporal_tables(self) -> bool:
+        return True
+
+    def supports_transactional_ddl(self) -> bool:
+        return True
+
+
+def test_groups_are_addressed_by_the_probe_they_gate():
+    """A renamed group's id is the probe's own name, so the derived gate matches."""
+    snapshot = snapshot_dialect(RenamedGateProbe(), "probe")
+
+    expectations = (
+        ("generic:auto_increment_column", "supports_auto_increment_column"),
+        ("generic:merge_statement", "supports_merge_statement"),
+        ("generic:temporal_tables", "supports_temporal_tables"),
+        ("generic:transactional_ddl", "supports_transactional_ddl"),
+    )
+    for group, switch in expectations:
+        info = snapshot.group_info[group]
+        assert info.classification == "gate"
+        assert info.gate_switch == switch
+        assert info.gate_validator.startswith("validate_")
+        assert info.gate_open is True
+
+
+class UngatedDomainProbe(ConstraintMixin, JoinMixin):
+    name = "ungated-domain-probe"
+
+
+def test_multi_switch_domains_declare_no_group_gate():
+    """A domain whose members answer independently has no one master gate."""
+    snapshot = snapshot_dialect(UngatedDomainProbe(), "probe")
+
+    for group in ("generic:constraint", "generic:join"):
+        info = snapshot.group_info[group]
+        assert info.classification == "none"
+        assert info.gate_switch is None
+        assert info.gate_validator is None

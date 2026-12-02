@@ -16,6 +16,10 @@ if TYPE_CHECKING:
 
 class SQLiteTriggerMixin:
     """SQLite trigger DDL formatting."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def supports_trigger(self) -> bool:
         """SQLite supports triggers."""

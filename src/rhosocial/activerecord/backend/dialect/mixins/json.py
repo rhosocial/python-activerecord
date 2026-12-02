@@ -20,6 +20,9 @@ class JSONMixin:
     probes and control formatting through :meth:`format_json_expression`,
     which dispatches to arrow-operator or function-based SQL.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_json_type(self) -> bool:
         """Whether JSON type is supported. Defaults to False."""

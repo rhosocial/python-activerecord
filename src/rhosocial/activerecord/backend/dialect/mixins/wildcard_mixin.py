@@ -10,6 +10,9 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class WildcardMixin:
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def format_all_columns_wildcard(self, expr: "AllColumnsWildcard") -> "Tuple[str, tuple]":
         """Format a :class:`~...expression.value_types.wildcards.AllColumnsWildcard`.
 

@@ -21,6 +21,10 @@ class SQLiteMaintenanceMixin:
     Implements the SQLiteMaintenanceSupport protocol, providing capability
     detection and SQL formatting methods for database-maintenance statements.
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def supports_vacuum(self) -> bool:
         """VACUUM is supported since SQLite 3.0."""

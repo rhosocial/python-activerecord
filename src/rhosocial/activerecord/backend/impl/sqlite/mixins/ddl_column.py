@@ -33,6 +33,10 @@ class SQLiteDDLColumnMixin:
     probes default to the answers SQLite gives, so the shared formatters
     refuse those qualifiers without a per-dialect copy.
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def format_column_primary_key_constraint(
         self, expr: "ColumnPrimaryKeyConstraint"

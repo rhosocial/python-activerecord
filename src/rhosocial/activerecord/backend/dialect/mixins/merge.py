@@ -22,6 +22,9 @@ class MergeMixin:
     WHEN clause to :meth:`format_merge_action`.
     """
 
+    __capability_group__ = "merge_statement"
+    __capability_gate__ = "validate_merge_statement_supported"
+
     def supports_merge_statement(self) -> bool:
         """Whether MERGE statement is supported. Defaults to False."""
         return False
@@ -101,6 +104,7 @@ class MergeMixin:
         """
         from ...expression.statements import MergeActionType
 
+        self.validate_merge_statement_supported(expr)
         all_params: List[Any] = []
         parts = [expr.matched]
         if expr.condition is not None:

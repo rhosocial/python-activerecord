@@ -27,6 +27,10 @@ class SQLiteGeopolyMixin(SQLiteExtensionMixin):
     Provides version-gated capability detection and SQL formatting
     for Geopoly virtual tables, point-in-polygon queries, and area calculations.
     """
+    
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_geopoly(self) -> bool:
         """Whether Geopoly virtual table is supported.
@@ -37,6 +41,12 @@ class SQLiteGeopolyMixin(SQLiteExtensionMixin):
         if compile_options:
             return "ENABLE_GEOPOLY" in compile_options
         return self.version_at_least((3, 26, 0))
+
+    def validate_geopoly_gate(self, expr: object) -> bool:
+        """One check: Geopoly is available. Returns True or raises."""
+        if not self.supports_geopoly():
+            raise UnsupportedFeatureError(self.name, "Geopoly")
+        return True
 
     # ========== SQL Formatting ==========
 
@@ -49,6 +59,8 @@ class SQLiteGeopolyMixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_geopoly_gate(expr)
         if self.version < (3, 26, 0):
             raise UnsupportedFeatureError(
                 getattr(self, "name", "sqlite"), "Geopoly", "Geopoly requires SQLite 3.26.0 or later."
@@ -71,6 +83,8 @@ class SQLiteGeopolyMixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_geopoly_gate(expr)
         table = expr.table.to_sql()[0]
         sql = f"SELECT * FROM {table} WHERE geopoly_contains_point(_shape, {self.p()}, {self.p()})"
         return sql, (expr.longitude, expr.latitude)
@@ -84,6 +98,8 @@ class SQLiteGeopolyMixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_geopoly_gate(expr)
         table = expr.table.to_sql()[0]
         sql = f"SELECT *, geopoly_area(_shape) as area FROM {table}"
         return sql, ()

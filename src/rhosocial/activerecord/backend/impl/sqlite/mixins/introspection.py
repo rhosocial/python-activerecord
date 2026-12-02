@@ -106,6 +106,10 @@ class SQLiteIntrospectionCapabilityMixin(
     - PRAGMA index_xinfo: SQLite 3.9.0+ (extended index column info)
     - PRAGMA foreign_key_list: SQLite 3.6.19+
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     # ========== Capability Detection ==========
 

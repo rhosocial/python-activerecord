@@ -12,6 +12,10 @@ if TYPE_CHECKING:
 
 class SQLiteTransactionMixin:
     """SQLite transaction control formatting."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_transaction_mode(self) -> bool:
         """SQLite does not support READ ONLY transactions."""

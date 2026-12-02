@@ -35,6 +35,9 @@ class GraphMixin:
     Capability probes default to ``False`` and are overridden by dialects that
     support graph queries.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_graph_match(self) -> bool:
         """Whether the graph query MATCH clause is supported (defaults to False)."""

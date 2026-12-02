@@ -15,6 +15,12 @@ everything declared there under ``sqlite:dialect``.
 
 
 class SQLiteDatabaseAssignedColumnMixin:
+    
+    #: The group is addressed by the capability the probe names, not by the module spelling.
+    __capability_group__ = "database_assigned_integer_column"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_database_assigned_integer_column(self) -> bool:
         """SQLite's ``INTEGER PRIMARY KEY`` is the rowid alias.
@@ -23,4 +29,12 @@ class SQLiteDatabaseAssignedColumnMixin:
         ``last_insert_rowid()`` reads it back -- the same arrangement the
         identity/sequence engines provide, reached through a different spelling.
         """
+        return True
+
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: the engine assigns the integer primary key. Returns True or raises."""
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+        if not self.supports_database_assigned_integer_column():
+            raise UnsupportedFeatureError(self.name, "database-assigned integer column")
         return True

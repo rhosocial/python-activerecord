@@ -12,6 +12,9 @@ class CTEMixin:
     Covers basic, recursive, and materialized CTEs as well as rendering of a
     complete ``WITH`` clause.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_basic_cte(self) -> bool:
         """Whether basic CTEs are supported.

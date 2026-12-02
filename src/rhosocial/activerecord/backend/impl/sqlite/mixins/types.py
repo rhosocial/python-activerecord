@@ -54,6 +54,10 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     NUMERIC, INTEGER, REAL, BLOB).  This mixin maps the standard SQL types
     to their SQLite representation.
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def _refuse_unsigned_integer(self, data_type, word: str) -> None:
         """Refuse ``unsigned=True``, because SQLite has no unsigned integer.

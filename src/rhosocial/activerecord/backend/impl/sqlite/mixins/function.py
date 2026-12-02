@@ -21,6 +21,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SQLiteFunctionMixin(SQLiteFunctionSuggestionMixin):
     """SQLite function version support detection."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     _SQLITE_FUNCTION_VERSIONS = {
         # The JSON1 functions have existed since SQLite 3.9.0 behind a

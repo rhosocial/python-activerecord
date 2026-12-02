@@ -18,6 +18,10 @@ class SQLiteReindexMixin:
     Implements the SQLiteReindexSupport protocol, providing methods for
     REINDEX capability detection and SQL formatting.
     """
+    
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_reindex(self) -> bool:
         """SQLite supports REINDEX statement."""
@@ -26,6 +30,12 @@ class SQLiteReindexMixin:
     def supports_reindex_expressions(self) -> bool:
         """SQLite 3.53.0+ supports REINDEX EXPRESSIONS."""
         return self.version_at_least((3, 53, 0))
+
+    def validate_reindex_gate(self, expr: object) -> bool:
+        """One check: REINDEX is available. Returns True or raises."""
+        if not self.supports_reindex():
+            raise UnsupportedFeatureError(self.name, "REINDEX")
+        return True
 
     def format_reindex_statement(self, expr: "SQLiteReindexStatement") -> Tuple[str, tuple]:
         """Format REINDEX statement for SQLite.
@@ -46,6 +56,8 @@ class SQLiteReindexMixin:
             UnsupportedFeatureError: If REINDEX EXPRESSIONS is requested on
                 SQLite versions below 3.53.0.
         """
+
+        self.validate_reindex_gate(expr)
         if expr.expressions:
             if not self.supports_reindex_expressions():
                 raise UnsupportedFeatureError(

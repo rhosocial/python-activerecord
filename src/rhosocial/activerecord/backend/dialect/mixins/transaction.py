@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 
 class TransactionControlMixin:
     """Mixin providing transaction control statement formatting."""
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_transaction_mode(self) -> bool:
         return False  # default: not supported

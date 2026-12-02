@@ -30,6 +30,9 @@ class PartitionMixin:
       supports_table_partitioning()
     - format_partition_clause() raises UnsupportedFeatureError by default
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_table_partitioning(self) -> bool:
         """Whether table partitioning is supported at the database level.

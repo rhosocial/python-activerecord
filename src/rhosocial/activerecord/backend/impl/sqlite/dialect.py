@@ -349,6 +349,10 @@ class SQLiteDialect(
     - JSON operations (with JSON1 extension, since 3.38.0)
     - FILTER clause (since 3.10.0)
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def __init__(self, version: Optional[Tuple[int, int, int]] = None):
         """

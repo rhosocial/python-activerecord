@@ -179,6 +179,9 @@ class JoinMixin:
     ``supports_*_join`` probes, and :meth:`format_join_clause` renders the
     clause while validating that support.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_explicit_inner_join(self) -> bool:
         return False  # default: not supported

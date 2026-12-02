@@ -13,6 +13,9 @@ from rhosocial.activerecord.backend.expression import bases
 
 
 class FunctionCallMixin:
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def format_function_call(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Format a function call expression, scalar or aggregate.
 

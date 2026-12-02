@@ -23,6 +23,10 @@ _SUGGESTION_MATERIALIZED_VIEW = "SQLite does not support materialized views."
 
 class SQLiteViewMixin:
     """SQLite view DDL formatting (basic views, no materialized views)."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def supports_create_view(self) -> bool:
         """SQLite supports CREATE VIEW."""

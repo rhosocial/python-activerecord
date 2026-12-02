@@ -29,6 +29,9 @@ class UUIDMixin:
     claimed, and rendering raises with a suggestion pointing at the field
     mixin, which generates UUIDs in Python and needs no database function.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     #: SQL text for each operation. ``generation`` and ``cast`` map to a
     #: format string (``{inner}`` is the operand for a cast); ``constant``

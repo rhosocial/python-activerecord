@@ -15,6 +15,12 @@ class CollationMixin:
     ``<expr> COLLATE <collation>`` form.
     """
 
+    #: No group-level master gate: ``format_collation_name`` is a spelling hook
+    #: that dialects override independently of whether COLLATE itself exists,
+    #: so the domain's capability is answered at the expression entry
+    #: (``validate_collate_expression``) rather than by one group switch.
+    __capability_gate__ = False
+
     def supports_collate_expression(self) -> bool:
         """Whether expression-level COLLATE is supported.
 

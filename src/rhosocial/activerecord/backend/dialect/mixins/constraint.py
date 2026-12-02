@@ -29,6 +29,9 @@ class ConstraintMixin:
     to validate the full constraint implementation. Actual backends
     override methods as needed to reflect their real capabilities.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_constraint_novalidate(self) -> bool:
         return False

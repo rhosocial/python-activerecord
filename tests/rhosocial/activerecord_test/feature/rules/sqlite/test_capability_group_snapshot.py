@@ -87,3 +87,76 @@ def test_introspection_container_and_four_domain_classifications():
         assert info.gate_open is open_value
 
     assert "sqlite:introspection" in snapshot.groups
+
+
+def test_extension_groups_gate_on_their_own_feature_probe():
+    """Each SQLite extension answers one question; that probe is its gate."""
+    snapshot = _snapshot()
+
+    for group, validator in (
+        ("sqlite:fts5", "validate_fts5_gate"),
+        ("sqlite:geopoly", "validate_geopoly_gate"),
+        ("sqlite:rtree", "validate_rtree_gate"),
+        ("sqlite:reindex", "validate_reindex_gate"),
+    ):
+        info = snapshot.group_info[group]
+        assert info.classification == "gate"
+        assert info.gate_switch == "supports_" + group.split(":")[1]
+        assert info.gate_validator == validator
+
+
+def test_renamed_sqlite_domains_resolve_their_derived_gate():
+    """The group id is the probe's name, so no alias switch is needed."""
+    snapshot = _snapshot()
+
+    expectations = (
+        (
+            "sqlite:database_assigned_integer_column",
+            "supports_database_assigned_integer_column",
+            "validate_database_assigned_integer_column_gate",
+        ),
+        (
+            "sqlite:transactional_ddl",
+            "supports_transactional_ddl",
+            "validate_transactional_ddl_gate",
+        ),
+    )
+    for group, switch, validator in expectations:
+        info = snapshot.group_info[group]
+        assert info.classification == "gate"
+        assert info.gate_switch == switch
+        assert info.gate_validator == validator
+
+
+def test_sqlite_statement_modules_are_containers():
+    """Catch-all statement modules hold finer domains and answer no single gate."""
+    snapshot = _snapshot()
+
+    for group in (
+        "sqlite:dialect",
+        "sqlite:introspection",
+        "sqlite:ddl_view",
+        "sqlite:dml",
+        "sqlite:types",
+        "sqlite:maintenance",
+    ):
+        info = snapshot.group_info[group]
+        assert info.kind == "container"
+        assert info.classification == "container"
+        assert info.gate_switch is None
+
+
+def test_sqlite_multi_option_domains_declare_no_group_gate():
+    """No single probe answers these domains; members answer independently."""
+    snapshot = _snapshot()
+
+    for group in (
+        "sqlite:datetime",
+        "sqlite:virtual_table",
+        "sqlite:explain",
+        "sqlite:transaction",
+    ):
+        info = snapshot.group_info[group]
+        assert info.classification == "none"
+        assert info.gate_switch is None
+        assert info.gate_validator is None

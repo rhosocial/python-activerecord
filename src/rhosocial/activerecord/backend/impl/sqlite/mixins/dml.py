@@ -14,6 +14,10 @@ if TYPE_CHECKING:
 
 class SQLiteDMLMixin:
     """SQLite-specific INSERT and RETURNING formatting."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
         """Format INSERT statement with SQLite-specific OR REPLACE / OR IGNORE support.

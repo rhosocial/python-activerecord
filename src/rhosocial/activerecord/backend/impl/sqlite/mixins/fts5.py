@@ -29,6 +29,10 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
     Provides version-gated capability detection and SQL formatting
     for FTS5 virtual tables, MATCH predicates, ranking, highlight, and snippet.
     """
+    
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_fts5(self) -> bool:
         """Whether FTS5 virtual table is supported.
@@ -39,6 +43,12 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
         if compile_options:
             return "ENABLE_FTS5" in compile_options
         return self.version_at_least((3, 9, 0))
+
+    def validate_fts5_gate(self, expr: object) -> bool:
+        """One check: FTS5 is available. Returns True or raises."""
+        if not self.supports_fts5():
+            raise UnsupportedFeatureError(self.name, "FTS5")
+        return True
 
     def supports_fts5_bm25(self) -> bool:
         """Whether BM25 ranking function is supported (available since FTS5 was introduced)."""
@@ -72,6 +82,8 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_fts5_gate(expr)
         if expr.negate:
             raise ValueError(
                 "FTS5 does not support NOT MATCH syntax. Use query-level negation instead (e.g., 'python NOT java')."
@@ -94,10 +106,8 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
-        if not self.supports_fts5():
-            raise UnsupportedFeatureError(
-                getattr(self, "name", "sqlite"), "FTS5", "FTS5 full-text search requires SQLite 3.9.0 or later."
-            )
+
+        self.validate_fts5_gate(expr)
 
         def esc(value: str) -> str:
             return value.replace("'", "''")
@@ -144,6 +154,8 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
             Tuple of (SQL string, parameters tuple)
         """
 
+        self.validate_fts5_gate(expr)
+
         def esc(value: str) -> str:
             return value.replace("'", "''")
 
@@ -177,6 +189,8 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_fts5_gate(expr)
         sql = (
             f"highlight({expr.table.to_sql()[0]}, "
             f"{self.format_identifier(expr.column)}, {self.p()}, {self.p()})"
@@ -192,6 +206,8 @@ class SQLiteFTS5Mixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_fts5_gate(expr)
         sql = (
             f"snippet({expr.table.to_sql()[0]}, "
             f"{self.format_identifier(expr.column)}, {self.p()}, {self.p()}, {self.p()}, {self.p()})"

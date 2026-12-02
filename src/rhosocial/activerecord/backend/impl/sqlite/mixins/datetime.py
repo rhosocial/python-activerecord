@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 
 class SQLiteDateTimeMixin:
     """SQLite-specific date/time expression formatting."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     _DATETIME_EXTRACT_FORMATS = {
         "year": "%Y",

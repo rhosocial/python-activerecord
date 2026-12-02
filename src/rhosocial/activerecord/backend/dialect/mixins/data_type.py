@@ -71,6 +71,9 @@ class DataTypeMixin:
     already loaded them, and a bug that only shows up before they are loaded is
     invisible to it.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_data_type(self, expr: DataType) -> Tuple[str, tuple]:
         """Render a :class:`DataType` through the dialect's type family.

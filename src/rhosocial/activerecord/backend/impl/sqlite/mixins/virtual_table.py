@@ -27,6 +27,10 @@ class SQLiteVirtualTableMixin(SQLiteExtensionMixin):
     Version requirements:
     - Virtual tables (CREATE VIRTUAL TABLE): SQLite 3.8.8+
     """
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     # ========== Capability Detection ==========
 

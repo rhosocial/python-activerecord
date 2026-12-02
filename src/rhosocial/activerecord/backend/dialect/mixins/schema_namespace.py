@@ -52,6 +52,9 @@ class NamespaceMixin:
     :meth:`validate_namespace` accepts or refuses, and the per-kind
     ``format_*_object`` asks :meth:`format_qualified_name` for the text.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     separator: str = "."
 

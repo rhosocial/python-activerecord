@@ -8,6 +8,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements.ddl_table import ColumnClause
 
 class ColumnAttributeMixin:
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_column_attribute(self, expr: "ColumnClause") -> "Tuple[str, tuple]":
             """Render one expression-layer column clause as a definition fragment.

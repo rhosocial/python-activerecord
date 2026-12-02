@@ -23,6 +23,9 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class WindowFunctionMixin:
     """Mixin providing window function and WINDOW clause support."""
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_window_functions(self) -> bool:
         """Whether window functions are supported.

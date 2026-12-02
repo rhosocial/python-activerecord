@@ -16,6 +16,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class MergeSupport(Protocol):
     """Protocol for MERGE statement support."""
 
+    __capability_group__ = "merge_statement"
+    __capability_gate__ = "validate_merge_statement_supported"
+
     def supports_merge_statement(self) -> bool:
         """Whether MERGE statement is supported."""
         ...  # pragma: no cover

@@ -18,6 +18,9 @@ class ExplainMixin:
     The generic formatter appends only the options a backend recognizes;
     dialects may override the probes to enable ANALYZE or specific formats.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_explain_plan(self) -> bool:
         """Whether this engine has an EXPLAIN statement that returns rows.
