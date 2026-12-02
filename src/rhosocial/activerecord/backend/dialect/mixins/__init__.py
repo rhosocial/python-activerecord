@@ -75,7 +75,6 @@ from .dql import DQLMixin
 from .dml import DMLMixin
 from .ddl_column import DDLColumnMixin
 from .data_type import DataTypeMixin
-from .ddl_type import DataTypeMixin
 from .user_defined_type import UserDefinedTypeMixin
 from .ddl_domain import DomainMixin
 from .ddl_database import DatabaseMixin
@@ -93,9 +92,6 @@ from .materialized_view_mixin import MaterializedViewMixin
 from .create_routine_mixin import CreateRoutineMixin
 from .drop_routine_mixin import DropRoutineMixin
 
-from .drop_type_mixin import DropTypeMixin
-from .alter_type_mixin import AlterTypeMixin
-from .create_type_mixin import CreateTypeMixin
 from .fulltext_index_mixin import FulltextIndexMixin
 from .drop_index_mixin import DropIndexMixin
 from .create_index_mixin import CreateIndexMixin
@@ -211,9 +207,6 @@ __all__ = [
     "DropDomainMixin",
     "AlterDomainMixin",
     "CreateDomainMixin",
-    "DropTypeMixin",
-    "AlterTypeMixin",
-    "CreateTypeMixin",
     "FulltextIndexMixin",
     "DropIndexMixin",
     "CreateIndexMixin",
