@@ -7,6 +7,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...expression import bases
 
 class AdvancedGroupingMixin:
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_rollup(self) -> bool:
             """Whether ROLLUP grouping is supported. Defaults to False."""
             return False

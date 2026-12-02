@@ -13,6 +13,10 @@ class ArrayMixin:
     Covers the ``ARRAY[...]`` constructor and subscript access, each toggled
     by its own ``supports_*`` capability probe.
     """
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_array_type(self) -> bool:
         """Whether array types are supported.

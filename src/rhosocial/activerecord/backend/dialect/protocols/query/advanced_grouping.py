@@ -13,6 +13,10 @@ from ....expression import bases
 @runtime_checkable
 class AdvancedGroupingSupport(Protocol):
     """Protocol for advanced grouping operations (ROLLUP, CUBE, GROUPING SETS)."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_rollup(self) -> bool:
         """Whether ROLLUP is supported."""

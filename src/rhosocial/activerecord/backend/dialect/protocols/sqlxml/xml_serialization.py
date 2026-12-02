@@ -15,6 +15,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class SQLXMLSerializationSupport(Protocol):
     """Protocol for SQL/XML serialization support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlserialize(self) -> bool:
         """Whether SQL/XML XMLSERIALIZE is supported."""

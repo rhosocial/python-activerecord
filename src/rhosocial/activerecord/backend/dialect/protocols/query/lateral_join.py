@@ -16,6 +16,12 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class LateralJoinSupport(Protocol):
     """Protocol for LATERAL join support."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "join"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_lateral_join(self) -> bool:
         """Whether LATERAL joins are supported."""

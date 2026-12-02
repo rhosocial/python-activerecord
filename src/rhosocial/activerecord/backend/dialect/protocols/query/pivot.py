@@ -16,6 +16,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class PivotSupport(Protocol):
     """PIVOT and UNPIVOT support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_pivot(self) -> bool:
         """Whether PIVOT is supported."""

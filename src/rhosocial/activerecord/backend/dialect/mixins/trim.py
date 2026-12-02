@@ -17,6 +17,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class TrimMixin():
     """Mixin rendering the standard TRIM expression."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, Tuple]:
         """Format a ``TRIM`` node in the standard SQL form.

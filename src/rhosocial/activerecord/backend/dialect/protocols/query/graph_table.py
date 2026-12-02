@@ -24,6 +24,12 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class GraphTableSupport(Protocol):
     """Protocol for GRAPH_TABLE query expression support (SQL/PGQ)."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "graph"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_graph_table(self) -> bool:
         """Whether GRAPH_TABLE expression is supported."""

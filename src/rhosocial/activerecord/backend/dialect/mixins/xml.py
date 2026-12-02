@@ -30,6 +30,12 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SQLXMLParsingMixin:
     """Mixin providing SQL/XML XMLPARSE support."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "xml_parsing"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlparse(self) -> bool:
         """Whether SQL/XML XMLPARSE is supported.
@@ -70,6 +76,12 @@ class SQLXMLParsingMixin:
 
 class SQLXMLSerializationMixin:
     """Mixin providing SQL/XML XMLSERIALIZE support."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "xml_serialization"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlserialize(self) -> bool:
         """Whether SQL/XML XMLSERIALIZE is supported.
@@ -116,6 +128,12 @@ class SQLXMLConstructionMixin:
     Covers XMLELEMENT, XMLATTRIBUTES, XMLFOREST, XMLCONCAT, XMLCOMMENT,
     XMLPI, and XMLROOT.
     """
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "xml_construction"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlelement(self) -> bool:
         """Whether SQL/XML XMLELEMENT is supported.
@@ -400,6 +418,12 @@ class SQLXMLConstructionMixin:
 
 class SQLXMLAggregationMixin:
     """Mixin providing SQL/XML aggregation support (XMLAGG)."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "xml_aggregation"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlagg(self) -> bool:
         """Whether SQL/XML XMLAGG is supported.
@@ -442,6 +466,12 @@ class SQLXMLQueryingMixin:
 
     Covers XMLQUERY, XMLEXISTS, and XMLTABLE.
     """
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "xml_querying"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlquery(self) -> bool:
         """Whether SQL/XML XMLQUERY is supported.
@@ -621,3 +651,7 @@ class SQLXMLMixin(
     SQLXMLQueryingMixin,
 ):
     """Mixin combining all SQL/XML standard capability mixins."""
+    
+    #: Aggregates finer domains; it answers no single capability question.
+    __capability_kind__ = "container"
+

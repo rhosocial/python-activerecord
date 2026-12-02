@@ -15,6 +15,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class ArraySupport(Protocol):
     """Protocol for array type support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_array_type(self) -> bool:
         """Whether array types are supported."""

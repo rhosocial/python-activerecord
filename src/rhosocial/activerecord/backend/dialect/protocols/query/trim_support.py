@@ -9,5 +9,9 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class TrimSupport(Protocol):
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, Tuple]:
         ...  # pragma: no cover

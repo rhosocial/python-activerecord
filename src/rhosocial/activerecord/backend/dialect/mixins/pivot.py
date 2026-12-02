@@ -19,6 +19,10 @@ class PivotMixin:
     ``supports_pivot()`` / ``supports_unpivot()`` default to False; dialects
     that support them (SQL Server, Oracle 11g+, Snowflake, ...) override.
     """
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_pivot(self) -> bool:
         """Whether the PIVOT clause is supported. Defaults to False."""

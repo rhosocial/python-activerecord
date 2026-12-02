@@ -21,6 +21,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class RepeatMixin():
     """Mixin rendering ``REPEAT(expr, count)`` in the common spelling."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_repeat_expression(self, expr: "RepeatFunction") -> Tuple[str, tuple]:
         """Format a repeat node as ``REPEAT(expr, count)``.
@@ -41,6 +45,10 @@ class RepeatMixin():
 
 class LpadMixin():
     """Mixin rendering ``LPAD(expr, length, pad)`` in the common spelling."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_lpad_expression(self, expr: "LpadFunction") -> Tuple[str, tuple]:
         """Format a left-pad node as ``LPAD(expr, length, pad)``.
@@ -63,6 +71,10 @@ class LpadMixin():
 
 class RpadMixin():
     """Mixin rendering ``RPAD(expr, length, pad)`` in the common spelling."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_rpad_expression(self, expr: "RpadFunction") -> Tuple[str, tuple]:
         """Format a right-pad node as ``RPAD(expr, length, pad)``.

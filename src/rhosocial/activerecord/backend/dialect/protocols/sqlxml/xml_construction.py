@@ -23,6 +23,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class SQLXMLConstructionSupport(Protocol):
     """Protocol for SQL/XML construction support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlelement(self) -> bool:
         """Whether SQL/XML XMLELEMENT is supported."""

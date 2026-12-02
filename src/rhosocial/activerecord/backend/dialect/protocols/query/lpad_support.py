@@ -9,5 +9,11 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class LpadSupport(Protocol):
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "string_ops"
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def format_lpad_expression(self, expr: "LpadFunction") -> Tuple[str, tuple]:
         ...  # pragma: no cover

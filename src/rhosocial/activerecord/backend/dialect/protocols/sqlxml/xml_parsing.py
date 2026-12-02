@@ -15,6 +15,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class SQLXMLParsingSupport(Protocol):
     """Protocol for SQL/XML parsing support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlparse(self) -> bool:
         """Whether SQL/XML XMLPARSE is supported."""

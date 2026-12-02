@@ -34,6 +34,12 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class DatabaseAssignedColumnSupport(Protocol):
     """Whether the engine assigns an integer column's value on INSERT."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "database_assigned_integer_column"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_database_assigned_integer_column(self) -> bool:
         """``True`` when omitting the value makes the database supply one.
@@ -41,4 +47,8 @@ class DatabaseAssignedColumnSupport(Protocol):
         Not a spelling probe: a dialect answers yes however it spells the
         mechanism (column marker, pseudo-type, identity clause).
         """
+        ...  # pragma: no cover
+
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: the engine assigns the integer primary key."""
         ...  # pragma: no cover

@@ -26,6 +26,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class SQLXMLQueryingSupport(Protocol):
     """Protocol for SQL/XML querying support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlquery(self) -> bool:
         """Whether SQL/XML XMLQUERY is supported."""
