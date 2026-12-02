@@ -33,7 +33,6 @@ from .set_operation import SetOperationMixin
 from .partition import PartitionMixin
 from .ddl_table import TableMixin, ConstraintMixin
 from .ddl_comment import CommentMixin
-from .ddl_view import ViewMixin, TruncateMixin
 from .ddl_schema import SchemaMixin
 from .ddl_index import IndexMixin
 from .ddl_sequence import SequenceMixin
@@ -72,6 +71,8 @@ from .object_trigger_name import TriggerObjectMixin
 from .object_synonym_name import SynonymObjectMixin
 from .datetime import DateTimeMixin
 from .dql import DQLMixin
+from .ddl_view import ViewMixin
+from .truncate import TruncateMixin
 from .dml import DMLMixin
 from .ddl_column import DDLColumnMixin
 from .data_type import DataTypeMixin
@@ -80,21 +81,9 @@ from .ddl_domain import DomainMixin
 from .ddl_database import DatabaseMixin
 from .transaction import TransactionControlMixin
 
-from .create_domain_mixin import CreateDomainMixin
-from .alter_domain_mixin import AlterDomainMixin
-from .drop_domain_mixin import DropDomainMixin
-from .create_sequence_mixin import CreateSequenceMixin
-from .alter_sequence_mixin import AlterSequenceMixin
-from .drop_sequence_mixin import DropSequenceMixin
-from .create_view_mixin import CreateViewMixin
-from .drop_view_mixin import DropViewMixin
-from .materialized_view_mixin import MaterializedViewMixin
 from .create_routine_mixin import CreateRoutineMixin
 from .drop_routine_mixin import DropRoutineMixin
 
-from .fulltext_index_mixin import FulltextIndexMixin
-from .drop_index_mixin import DropIndexMixin
-from .create_index_mixin import CreateIndexMixin
 from .type_object_mixin import TypeObjectMixin
 from .routine_object_mixin import RoutineObjectMixin
 
@@ -198,18 +187,6 @@ __all__ = [
     "RpadMixin",
     "DropRoutineMixin",
     "CreateRoutineMixin",
-    "MaterializedViewMixin",
-    "DropViewMixin",
-    "CreateViewMixin",
-    "DropSequenceMixin",
-    "AlterSequenceMixin",
-    "CreateSequenceMixin",
-    "DropDomainMixin",
-    "AlterDomainMixin",
-    "CreateDomainMixin",
-    "FulltextIndexMixin",
-    "DropIndexMixin",
-    "CreateIndexMixin",
     "CreateTableUsingTemplateMixin",
     "CreateTableCloneMixin",
     "CreateTableLikeMixin",
