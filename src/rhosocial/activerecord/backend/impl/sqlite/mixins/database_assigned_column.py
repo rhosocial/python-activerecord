@@ -7,10 +7,11 @@ spelling this framework recognises -- ``INTEGER PRIMARY KEY`` *is* the rowid
 alias, so the engine assigns it, and a model that declares its key that way
 needs no value supplied on insert.
 
-The module name is the domain, so this answer lands in
-``sqlite:database_assigned_column`` beside ``generic:database_assigned_column``
-rather than on the dialect class, which is the composition skeleton and groups
-everything declared there under ``sqlite:dialect``.
+The module name is the domain, and the group is addressed by the probe it
+answers: ``sqlite:database_assigned_integer_column`` beside
+``generic:database_assigned_integer_column`` rather than on the dialect class,
+which is the composition skeleton and groups everything declared there under
+``sqlite:dialect``.
 """
 
 

@@ -238,7 +238,7 @@ def _derive_group(provider: type) -> str:
 
     if backend is None:
         if GENERIC_MIXIN_PREFIX in module:
-            # generic:array, generic:auto_increment, generic:cte, ...
+            # generic:array, generic:auto_increment_column, generic:cte, ...
             return (
                 GENERIC_GROUP_PREFIX
                 + ":"

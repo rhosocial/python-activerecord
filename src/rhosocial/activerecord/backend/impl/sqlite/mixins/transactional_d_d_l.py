@@ -6,9 +6,9 @@ autocommits and cannot be rolled back. SQLite is the other case: schema changes
 are ordinary statements in the same transaction as the data they accompany, so a
 migration that fails halfway is rolled back whole rather than left half-applied.
 
-The module leaf matches the generic module's spelling so the two groups differ
-only in their prefix -- ``sqlite:transactional_d_d_l`` beside
-``generic:transactional_d_d_l`` -- rather than in how the domain is spelled.
+The group is addressed by the probe's name rather than by the module leaf: the
+SQLite group is ``sqlite:transactional_ddl`` beside ``generic:transactional_ddl``
+rather than the spelling the file would produce.
 """
 
 
