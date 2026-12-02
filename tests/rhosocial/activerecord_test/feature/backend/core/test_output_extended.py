@@ -6,7 +6,15 @@ import datetime
 import decimal
 from unittest.mock import MagicMock
 from rhosocial.activerecord.backend.output import JsonOutputProvider, CsvOutputProvider, TsvOutputProvider
-from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+except ImportError:  # rich is optional; without it the CLI falls back to JSON
+    RichOutputProvider = None
+
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the rich provider does not exist",
+)
 
 
 def _capture_logger_output(func, logger_name="rhosocial.activerecord.backend.output"):
@@ -136,6 +144,7 @@ class TestCsvTsvOutputProviderExtended:
             assert "Output format set to TSV." in output
 
 
+@requires_rich
 class TestRichOutputProviderExtended:
     @pytest.fixture
     def mock_console(self):

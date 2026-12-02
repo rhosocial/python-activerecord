@@ -6,7 +6,15 @@ import io as _io
 import logging
 from unittest.mock import MagicMock
 from rhosocial.activerecord.backend.output import JsonOutputProvider, CsvOutputProvider, TsvOutputProvider
-from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+except ImportError:  # rich is optional; without it the CLI falls back to JSON
+    RichOutputProvider = None
+
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the rich provider does not exist",
+)
 
 
 def _capture_output_logger(func, logger_name="rhosocial.activerecord.backend.output"):
@@ -115,6 +123,7 @@ class TestTsvOutputProvider:
         assert "No data returned for TSV output." in output
 
 
+@requires_rich
 class TestRichOutputProvider:
     @pytest.fixture
     def mock_console(self):
