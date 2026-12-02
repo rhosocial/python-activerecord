@@ -1,0 +1,60 @@
+# src/rhosocial/activerecord/backend/impl/sqlite/suggestion/function_suggestion.py
+"""SQLite's function-catalogue answer.
+
+The catalogue this dialect renders is a *suggestion* -- which spellings exist
+here -- so it belongs in the fixed suggestion namespace. The version table
+itself is data that also feeds the version gate, and stays with the function
+mixin that declares it; the gate helper reads it lazily so this module never
+imports the mixin package at import time.
+"""
+from rhosocial.activerecord.backend.suggestion import FunctionSuggestion
+
+__all__ = ["SQLiteFunctionSuggestionMixin"]
+
+
+class SQLiteFunctionSuggestionMixin:
+    """SQLite's answer to "which function names does this dialect render"."""
+
+    def suggest_functions(self) -> "FunctionSuggestion":
+        """Return the SQL function catalogue this dialect renders."""
+        from rhosocial.activerecord.backend.expression.functions import (
+            __all__ as core_functions,
+        )
+        from rhosocial.activerecord.backend.impl.sqlite import functions as sqlite_functions
+
+        expression_constructors = {
+            "xmlagg", "xmlattributes", "xmlcomment", "xmlconcat", "xmlelement",
+            "xmlexists", "xmlforest", "xmlparse", "xmlpi", "xmlquery",
+            "xmlroot", "xmlserialize", "xmltable",
+        }
+        result = {}
+        for func_name in core_functions:
+            if func_name not in expression_constructors:
+                result[func_name] = self._is_sqlite_function_supported(func_name)
+
+        sqlite_funcs = getattr(sqlite_functions, "__all__", [])
+        for func_name in sqlite_funcs:
+            result[func_name] = self._is_sqlite_function_supported(func_name)
+
+        return FunctionSuggestion(result)
+
+    def _is_sqlite_function_supported(self, func_name: str) -> bool:
+        """Check if a SQLite-specific function is supported based on version."""
+        # The version table is a class attribute of the function mixin and is
+        # read through it, so this module imports no mixin name at module level
+        # (that would close an import cycle through ``sqlite.mixins``).
+        from ..mixins.function import SQLiteFunctionMixin
+
+        version_range = SQLiteFunctionMixin._SQLITE_FUNCTION_VERSIONS.get(func_name)
+        if version_range is None:
+            return True
+
+        min_version, max_version = version_range
+
+        if min_version is not None and self.version < min_version:
+            return False
+
+        if max_version is not None and self.version > max_version:
+            return False
+
+        return True

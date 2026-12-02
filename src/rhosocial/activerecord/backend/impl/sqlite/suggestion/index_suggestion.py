@@ -8,11 +8,11 @@ from rhosocial.activerecord.backend.suggestion.protocols import IndexSuggestionS
 
 
 class SQLiteIndexSuggestionMixin(IndexSuggestionSupport):
-    def suggest_index_types(self) -> List[str]:
+    def suggest_index_types(self) -> IndexTypeSuggestion:
         return IndexTypeSuggestion(types=["BTREE"])
 
-    def suggest_create_index_statement(self):
+    def suggest_create_index_statement(self) -> IndexStatementSuggestion:
         return IndexStatementSuggestion(statement=None)
 
-    def suggest_drop_index_statement(self):
+    def suggest_drop_index_statement(self) -> IndexStatementSuggestion:
         return IndexStatementSuggestion(statement=None)
