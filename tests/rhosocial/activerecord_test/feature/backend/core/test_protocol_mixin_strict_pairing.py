@@ -1,12 +1,22 @@
 # tests/rhosocial/activerecord_test/feature/backend/core/test_protocol_mixin_strict_pairing.py
-"""Strict Support(Protocol) <-> Mixin 1:1 conformance for the generic dialect layer.
+"""Strict Support(Protocol) <-> Mixin conformance for the generic dialect layer.
 
 This is the executable form of the rule in the formal description:
   - naming.md §5 / backend-expression-dialect.md §6: naming injectivity
     (one entity, one name; no aliases, no duplicate names).
   - backend-expression-dialect.md §7 (Python form, non-contract):
-    each feature group is a same-stem pair XxxSupport / XxxMixin whose
+    each capability group is a same-stem pair XxxSupport / XxxMixin whose
     members, declaration order and signatures are identical.
+
+The pair is same-stem only where the two layers use the same stem. The protocol
+layer splits by statement -- CreateTableLikeSupport apart from CreateTableSupport
+-- because leaving out a protocol is how an engine says it has none of that form,
+which is stronger than a switch inside its neighbour. The mixin layer composes by
+domain -- TableMixin carrying every table statement's members -- because a domain
+is what a capability question is asked of. The two splits are therefore different
+shapes describing one vocabulary, and the check that holds across both is that the
+declared member sets agree: no member belongs to a protocol without a mixin
+implementation, and none to a mixin without a protocol requiring it.
 
 After the Phase 0–6 refactoring every assertion passes (feature-group pairs strict 1:1; pure-interface
 protocols are exempt).
@@ -171,7 +181,13 @@ def test_no_duplicate_class_names():
 
 
 def test_every_protocol_has_matching_mixin_and_vice_versa():
-    """[P] Stem sets of protocols and non-composition mixins are equal.
+    """[P] Protocol members and mixin members cover the same vocabulary.
+
+    The two layers split differently on purpose: protocols by statement, mixins by
+    domain. So the bijection is over the members each side declares, not over their
+    names. A protocol member with no mixin implementation is a contract nothing
+    ships; a mixin member with no protocol requiring it is an implementation of an
+    unstated contract. Both are defects even though the stems never meet.
 
     Mixins with zero own members are composition bases (they only aggregate
     per-statement mixins), not feature groups, and are excluded.
@@ -188,10 +204,32 @@ def test_every_protocol_has_matching_mixin_and_vice_versa():
         if len(_members(o)) == 0:
             continue
         mstems.add(_stem(n))
-    assert pstems == mstems, (
-        f"protocol-only stems: {sorted(pstems - mstems)}\n"
-        f"mixin-only stems: {sorted(mstems - pstems)}"
+
+    # The stem sets are not required to be equal: a protocol split by statement and
+    # a mixin composed by domain name the same members through different names.
+    # What must hold is that the declared member sets are the same set.
+    pmembers = _declared_members(protocols, pstems)
+    mmembers = _declared_members(mixins, None)
+    assert pmembers == mmembers, (
+        f"protocol-only members: {sorted(pmembers - mmembers)}\n"
+        f"mixin-only members: {sorted(mmembers - pmembers)}"
     )
+
+
+def _declared_members(mod, stems):
+    """Every public member declared by the classes in *mod* whose stem is in *stems*.
+
+    ``stems`` is ``None`` to take every class the module owns: the mixin side is
+    compared as a whole, because a domain mixin's stem names the domain while the
+    protocol side's stems name its statements, so filtering the mixin side by any
+    stem set would drop exactly the classes whose spellings differ.
+    """
+    found = set()
+    for n, o in _unique_by_identity(mod).values():
+        if stems is not None and _stem(n) not in stems:
+            continue
+        found.update(_members(o))
+    return found
 
 
 def test_paired_members_are_identical():

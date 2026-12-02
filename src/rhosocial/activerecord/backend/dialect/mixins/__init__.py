@@ -72,6 +72,7 @@ from .truncate import TruncateMixin
 from .dml import DMLMixin
 from .ddl_column import DDLColumnMixin
 from .data_type import DataTypeMixin
+from .ddl_type import TypeMixin
 from .user_defined_type import UserDefinedTypeMixin
 from .ddl_domain import DomainMixin
 from .ddl_database import DatabaseMixin
@@ -158,6 +159,7 @@ __all__ = [
     "DMLMixin",
     "DDLColumnMixin",
     "DataTypeMixin",
+    "TypeMixin",
     "UserDefinedTypeMixin",
     "DomainMixin",
     "DatabaseMixin",
