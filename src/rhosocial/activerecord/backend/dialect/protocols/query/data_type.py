@@ -94,7 +94,7 @@ class DataTypeSupport(Protocol):
       the dialect models but cannot express every declaration of; that is
       a refusal answer, not an absence.)
     * the concept is **substituted** — an entry in
-      :meth:`substitute_data_types` names the class this dialect really
+      :meth:`suggest_substitute_types` names the class this dialect really
       stores for it, so the caller reads the substitution instead of a
       bare ``TypeError``.
 

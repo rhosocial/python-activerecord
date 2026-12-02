@@ -1,4 +1,3 @@
-# src/rhosocial/activerecord/backend/dialect/protocols/introspect/ddl_extraction.py
 """DDL extraction: the text that would recreate an object.
 
 No catalogue of structure can reconstruct this: CHECK expressions,
@@ -57,20 +56,4 @@ class DdlExtractionIntrospectionSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        ...  # pragma: no cover
-
-
-@runtime_checkable
-class AsyncDdlExtractionIntrospectionSupport(Protocol):
-    """Async twin of :class:`DdlExtractionIntrospectionSupport`."""
-
-    def supports_ddl_extraction(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_ddl_extraction_native(self) -> bool:
-        ...  # pragma: no cover
-
-    def format_ddl_statement_query_statement(
-        self, expr: "DDLStatementQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
+        ...

@@ -103,13 +103,9 @@ from .protocols import (
     AlterTableModifierSupport,
     # Introspection and sessions
     StructureIntrospectionSupport,
-    AsyncStructureIntrospectionSupport,
     OperationalStatsIntrospectionSupport,
-    AsyncOperationalStatsIntrospectionSupport,
     DataProfileIntrospectionSupport,
-    AsyncDataProfileIntrospectionSupport,
     DdlExtractionIntrospectionSupport,
-    AsyncDdlExtractionIntrospectionSupport,
     TransactionControlSupport,
 )
 from .mixins import (
@@ -228,13 +224,9 @@ __all__ = [
     "DropSchemaSupport",
     # Introspection and sessions
     "StructureIntrospectionSupport",
-    "AsyncStructureIntrospectionSupport",
     "OperationalStatsIntrospectionSupport",
-    "AsyncOperationalStatsIntrospectionSupport",
     "DataProfileIntrospectionSupport",
-    "AsyncDataProfileIntrospectionSupport",
     "DdlExtractionIntrospectionSupport",
-    "AsyncDdlExtractionIntrospectionSupport",
     "TransactionControlSupport",
     # Mixins
     "WindowFunctionMixin",

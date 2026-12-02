@@ -6,13 +6,22 @@ dialect can answer one question -- declarations, behaviour, data, retained text
 -- without claiming the others. This test pins the split itself:
 
 * each family declares exactly its members, in order;
-* its async twin declares the same members;
-* the sync and async mixin of each family declare the same members;
-* the two composition-only aggregates declare none and inherit the four;
+* the sync mixin of each family declares the same members;
+* the composition-only aggregate declares none and inherits the four;
+* no async twin exists -- introspection asks what a dialect can report, which is
+  a dialect fact, not a call shape, so a sync/async split has nothing to divide;
 * the old single-name and ``supports_partition_info`` are gone from ``src``
   and from ``docs``, and so are the deleted ``list_partitions`` and
   ``TriggerState`` -- the docs are the half of the surface a source-only scan
   misses, so each tree gets its own case-sensitive check.
+
+An earlier revision of this file asserted that each family had an async twin
+declaring the same members. That was the connection layer's split leaking into
+the dialect layer: every one of the 46 ``Async*`` methods was a plain ``def``
+with not one ``async def`` among them, so the twin divided nothing and existed
+only so the sync stem and its twin would pair. The assertion was wrong and the
+classes it protected were deleted; the rule now asserts their absence so a
+reintroduction fails here.
 """
 
 import re
@@ -96,30 +105,22 @@ DDL_EXTRACTION_MEMBERS = [
 FAMILIES = [
     (
         "StructureIntrospectionSupport",
-        "AsyncStructureIntrospectionSupport",
         "StructureIntrospectionMixin",
-        "AsyncStructureIntrospectionMixin",
         STRUCTURE_MEMBERS,
     ),
     (
         "OperationalStatsIntrospectionSupport",
-        "AsyncOperationalStatsIntrospectionSupport",
         "OperationalStatsIntrospectionMixin",
-        "AsyncOperationalStatsIntrospectionMixin",
         OPERATIONAL_STATS_MEMBERS,
     ),
     (
         "DataProfileIntrospectionSupport",
-        "AsyncDataProfileIntrospectionSupport",
         "DataProfileIntrospectionMixin",
-        "AsyncDataProfileIntrospectionMixin",
         DATA_PROFILE_MEMBERS,
     ),
     (
         "DdlExtractionIntrospectionSupport",
-        "AsyncDdlExtractionIntrospectionSupport",
         "DdlExtractionIntrospectionMixin",
-        "AsyncDdlExtractionIntrospectionMixin",
         DDL_EXTRACTION_MEMBERS,
     ),
 ]
@@ -136,49 +137,55 @@ def _own_members(cls: type) -> list:
     return out
 
 
-@pytest.mark.parametrize("sync_proto,async_proto,sync_mixin,async_mixin,members", FAMILIES)
-def test_family_protocols_declare_exactly_their_members(
-    sync_proto, async_proto, sync_mixin, async_mixin, members
-):
+@pytest.mark.parametrize("proto,mixin,members", FAMILIES)
+def test_family_protocols_declare_exactly_their_members(proto, mixin, members):
     """Each family protocol declares its members, in order, and nothing else."""
-    protocol = getattr(protocols, sync_proto)
-    assert _own_members(protocol) == members
+    assert _own_members(getattr(protocols, proto)) == members
 
 
-@pytest.mark.parametrize("sync_proto,async_proto,sync_mixin,async_mixin,members", FAMILIES)
-def test_async_twins_mirror_the_family_members(
-    sync_proto, async_proto, sync_mixin, async_mixin, members
-):
-    """The async protocol exists and declares the same members as its sync twin."""
-    async_twin = getattr(protocols, async_proto)
-    assert _own_members(async_twin) == members
+@pytest.mark.parametrize("proto,mixin,members", FAMILIES)
+def test_each_mixin_matches_its_protocol(proto, mixin, members):
+    """The mixin of a family declares exactly the protocol's member list."""
+    assert _own_members(getattr(mixins, mixin)) == members
 
 
-@pytest.mark.parametrize("sync_proto,async_proto,sync_mixin,async_mixin,members", FAMILIES)
-def test_each_mixin_matches_its_protocol(
-    sync_proto, async_proto, sync_mixin, async_mixin, members
-):
-    """Both mixins of a family declare exactly the protocol's member list."""
-    assert _own_members(getattr(mixins, sync_mixin)) == members
-    assert _own_members(getattr(mixins, async_mixin)) == members
+ASYNC_STEMS = (
+    "AsyncStructureIntrospectionSupport",
+    "AsyncOperationalStatsIntrospectionSupport",
+    "AsyncDataProfileIntrospectionSupport",
+    "AsyncDdlExtractionIntrospectionSupport",
+    "AsyncStructureIntrospectionMixin",
+    "AsyncOperationalStatsIntrospectionMixin",
+    "AsyncDataProfileIntrospectionMixin",
+    "AsyncDdlExtractionIntrospectionMixin",
+    "AsyncIntrospectionMixin",
+    "AsyncIntrospectionSupport",
+)
+
+
+def test_no_async_twin_survives():
+    """Introspection has no sync/async split to divide a dialect by call shape.
+
+    Each family's 46 introspection questions ask what a dialect can report, which
+    is a fact about the dialect rather than about how it is called. An earlier
+    revision kept an ``Async*`` twin of every family so the stems would pair, and
+    every one of the twin's methods was a plain ``def``; the twin divided nothing.
+    Reintroducing one fails here rather than re-splitting the layer.
+    """
+    for name in ASYNC_STEMS:
+        assert not hasattr(protocols, name), f"{name} was reintroduced"
+        assert not hasattr(mixins, name), f"{name} was reintroduced"
 
 
 def test_aggregators_declare_no_members_and_compose_the_four():
-    """``IntrospectionMixin`` and its async twin are composition-only."""
+    """``IntrospectionMixin`` is composition-only."""
     assert _own_members(mixins.IntrospectionMixin) == []
-    assert _own_members(mixins.AsyncIntrospectionMixin) == []
 
     assert mixins.IntrospectionMixin.__bases__ == (
         mixins.StructureIntrospectionMixin,
         mixins.OperationalStatsIntrospectionMixin,
         mixins.DataProfileIntrospectionMixin,
         mixins.DdlExtractionIntrospectionMixin,
-    )
-    assert mixins.AsyncIntrospectionMixin.__bases__ == (
-        mixins.AsyncStructureIntrospectionMixin,
-        mixins.AsyncOperationalStatsIntrospectionMixin,
-        mixins.AsyncDataProfileIntrospectionMixin,
-        mixins.AsyncDdlExtractionIntrospectionMixin,
     )
 
 

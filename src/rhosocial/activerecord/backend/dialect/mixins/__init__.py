@@ -47,11 +47,6 @@ from .introspection import (
     DataProfileIntrospectionMixin,
     DdlExtractionIntrospectionMixin,
     IntrospectionMixin,
-    AsyncStructureIntrospectionMixin,
-    AsyncOperationalStatsIntrospectionMixin,
-    AsyncDataProfileIntrospectionMixin,
-    AsyncDdlExtractionIntrospectionMixin,
-    AsyncIntrospectionMixin,
 )
 from .predicate import PredicateMixin
 from .ddl_routine import FunctionMixin
@@ -98,11 +93,13 @@ from .timestamp_mixin import TimestampMixin
 from .database_assigned_column_mixin import DatabaseAssignedColumnMixin
 from .returning_mixin import ReturningMixin
 from .column_attribute_mixin import ColumnAttributeMixin
+
 __all__ = [
     "SQLXMLParsingMixin",
     "SQLXMLSerializationMixin",
     "SQLXMLConstructionMixin",
-    "SQLXMLAggregationMixin",    "SQLXMLQueryingMixin",
+    "SQLXMLAggregationMixin",
+    "SQLXMLQueryingMixin",
     "SQLXMLMixin",
     "CollationMixin",
     "WindowFunctionMixin",
@@ -135,15 +132,10 @@ __all__ = [
     "AutoIncrementColumnMixin",
     "IdentityColumnMixin",
     "IntrospectionMixin",
-    "AsyncIntrospectionMixin",
     "StructureIntrospectionMixin",
     "OperationalStatsIntrospectionMixin",
     "DataProfileIntrospectionMixin",
     "DdlExtractionIntrospectionMixin",
-    "AsyncStructureIntrospectionMixin",
-    "AsyncOperationalStatsIntrospectionMixin",
-    "AsyncDataProfileIntrospectionMixin",
-    "AsyncDdlExtractionIntrospectionMixin",
     "PredicateMixin",
     "ExpressionMixin",
     "NamespaceMixin",
@@ -186,4 +178,6 @@ __all__ = [
     "DatabaseAssignedColumnMixin",
     "ReturningMixin",
     "ColumnAttributeMixin",
+    "FunctionMixin",
+    "FunctionCallMixin",
 ]

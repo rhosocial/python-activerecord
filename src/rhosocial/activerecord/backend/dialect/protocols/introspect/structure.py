@@ -1,4 +1,3 @@
-# src/rhosocial/activerecord/backend/dialect/protocols/introspect/structure.py
 """Structure introspection: what the catalogue says a declared object is.
 
 The questions here read the engine's catalogue of declared objects -- tables,
@@ -138,9 +137,7 @@ class StructureIntrospectionSupport(Protocol):
         """One check: index introspection is supported. Returns True or raises."""
         ...  # pragma: no cover
 
-    def validate_foreign_key_introspection_support(
-        self, expr: "ForeignKeyQueryStatement"
-    ) -> bool:
+    def validate_foreign_key_introspection_support(self, expr: "ForeignKeyQueryStatement") -> bool:
         """One check: foreign key introspection is supported. Returns True or raises."""
         ...  # pragma: no cover
 
@@ -246,9 +243,7 @@ class StructureIntrospectionSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_view_list_query_statement(
-        self, expr: "ViewListQueryStatement"
-    ) -> Tuple[str, tuple]:
+    def format_view_list_query_statement(self, expr: "ViewListQueryStatement") -> Tuple[str, tuple]:
         """
         Format view list query.
 
@@ -260,9 +255,7 @@ class StructureIntrospectionSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_view_info_query_statement(
-        self, expr: "ViewInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
+    def format_view_info_query_statement(self, expr: "ViewInfoQueryStatement") -> Tuple[str, tuple]:
         """
         Format single view information query.
 
@@ -300,137 +293,4 @@ class StructureIntrospectionSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        ...  # pragma: no cover
-
-
-@runtime_checkable
-class AsyncStructureIntrospectionSupport(Protocol):
-    """Async twin of :class:`StructureIntrospectionSupport`.
-
-    The members are synchronous for the same reason the async mixin's are:
-    formatting a row of structure SQL performs no I/O.
-    """
-
-    def supports_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_database_info(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_table_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_column_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_index_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_foreign_key_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_view_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_trigger_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_extensions(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_table_storage_introspection(self) -> bool:
-        ...  # pragma: no cover
-
-    # ========== Validation ==========
-
-    def validate_database_info_support(self, expr: "DatabaseInfoQueryStatement") -> bool:
-        """One check: database info queries are supported. Returns True or raises."""
-        ...  # pragma: no cover
-
-    def validate_table_introspection_support(self, expr: "IntrospectionExpression") -> bool:
-        """One check: table introspection is supported. Returns True or raises.
-
-        Shared by the table list and table info formatters; the common base is
-        the annotation both callers satisfy.
-        """
-        ...  # pragma: no cover
-
-    def validate_column_introspection_support(self, expr: "ColumnInfoQueryStatement") -> bool:
-        """One check: column introspection is supported. Returns True or raises."""
-        ...  # pragma: no cover
-
-    def validate_index_introspection_support(self, expr: "IndexInfoQueryStatement") -> bool:
-        """One check: index introspection is supported. Returns True or raises."""
-        ...  # pragma: no cover
-
-    def validate_foreign_key_introspection_support(
-        self, expr: "ForeignKeyQueryStatement"
-    ) -> bool:
-        """One check: foreign key introspection is supported. Returns True or raises."""
-        ...  # pragma: no cover
-
-    def validate_view_introspection_support(self, expr: "IntrospectionExpression") -> bool:
-        """One check: view introspection is supported. Returns True or raises.
-
-        Shared by the view list and view info formatters; the common base is
-        the annotation both callers satisfy.
-        """
-        ...  # pragma: no cover
-
-    def validate_trigger_introspection_support(self, expr: "IntrospectionExpression") -> bool:
-        """One check: trigger introspection is supported. Returns True or raises.
-
-        Shared by the trigger list and trigger info formatters; the common base
-        is the annotation both callers satisfy.
-        """
-        ...  # pragma: no cover
-
-    def format_database_info_query_statement(
-        self, expr: "DatabaseInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_table_list_query_statement(
-        self, expr: "TableListQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_table_info_query_statement(
-        self, expr: "TableInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_column_info_query_statement(
-        self, expr: "ColumnInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_index_info_query_statement(
-        self, expr: "IndexInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_foreign_key_query_statement(
-        self, expr: "ForeignKeyQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_view_list_query_statement(
-        self, expr: "ViewListQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_view_info_query_statement(
-        self, expr: "ViewInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_trigger_list_query_statement(
-        self, expr: "TriggerListQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_trigger_info_query_statement(
-        self, expr: "TriggerInfoQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
+        ...

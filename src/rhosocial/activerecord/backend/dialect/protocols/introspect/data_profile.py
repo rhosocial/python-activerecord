@@ -1,4 +1,3 @@
-# src/rhosocial/activerecord/backend/dialect/protocols/introspect/data_profile.py
 """Data profiling: what the rows in a column actually look like.
 
 Structure introspection reads what a column is *declared* to be; these
@@ -118,33 +117,4 @@ class DataProfileIntrospectionSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        ...  # pragma: no cover
-
-
-@runtime_checkable
-class AsyncDataProfileIntrospectionSupport(Protocol):
-    """Async twin of :class:`DataProfileIntrospectionSupport`."""
-
-    def supports_column_data_profile(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_column_value_sample(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_join_coverage(self) -> bool:
-        ...  # pragma: no cover
-
-    def format_column_data_profile_query_statement(
-        self, expr: "ColumnDataProfileQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_column_value_sample_query_statement(
-        self, expr: "ColumnValueSampleQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_join_coverage_query_statement(
-        self, expr: "JoinCoverageQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
+        ...

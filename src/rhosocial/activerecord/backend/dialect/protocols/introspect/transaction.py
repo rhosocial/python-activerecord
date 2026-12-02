@@ -100,7 +100,9 @@ class TransactionControlSupport(Protocol):
 
     # ========== SQL Formatting ==========
 
-    def format_begin_transaction_statement(self, expr: "BeginTransactionStatement") -> Tuple[str, tuple]:
+    def format_begin_transaction_statement(
+        self, expr: "BeginTransactionStatement"
+    ) -> Tuple[str, tuple]:
         """
         Format BEGIN TRANSACTION statement.
 
@@ -162,7 +164,9 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_release_savepoint_statement(self, expr: "ReleaseSavepointStatement") -> Tuple[str, tuple]:
+    def format_release_savepoint_statement(
+        self, expr: "ReleaseSavepointStatement"
+    ) -> Tuple[str, tuple]:
         """
         Format RELEASE SAVEPOINT statement.
 
@@ -174,7 +178,9 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_set_transaction_statement(self, expr: "SetTransactionStatement") -> Tuple[str, tuple]:
+    def format_set_transaction_statement(
+        self, expr: "SetTransactionStatement"
+    ) -> Tuple[str, tuple]:
         """
         Format SET TRANSACTION statement.
 

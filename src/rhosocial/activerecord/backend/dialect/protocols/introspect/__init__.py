@@ -18,23 +18,18 @@ dialect can answer one without claiming the others.
 the session rather than a statement about objects.
 """
 
-from .structure import StructureIntrospectionSupport, AsyncStructureIntrospectionSupport
+from .structure import StructureIntrospectionSupport
 from .operational_stats import (
     OperationalStatsIntrospectionSupport,
-    AsyncOperationalStatsIntrospectionSupport,
 )
-from .data_profile import DataProfileIntrospectionSupport, AsyncDataProfileIntrospectionSupport
-from .ddl_extraction import DdlExtractionIntrospectionSupport, AsyncDdlExtractionIntrospectionSupport
+from .data_profile import DataProfileIntrospectionSupport
+from .ddl_extraction import DdlExtractionIntrospectionSupport
 from .transaction import TransactionControlSupport
 
 __all__ = [
     "StructureIntrospectionSupport",
-    "AsyncStructureIntrospectionSupport",
     "OperationalStatsIntrospectionSupport",
-    "AsyncOperationalStatsIntrospectionSupport",
     "DataProfileIntrospectionSupport",
-    "AsyncDataProfileIntrospectionSupport",
     "DdlExtractionIntrospectionSupport",
-    "AsyncDdlExtractionIntrospectionSupport",
     "TransactionControlSupport",
 ]

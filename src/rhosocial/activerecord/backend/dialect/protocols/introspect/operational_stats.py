@@ -1,4 +1,3 @@
-# src/rhosocial/activerecord/backend/dialect/protocols/introspect/operational_stats.py
 """Operational statistics: how the engine says its objects have behaved.
 
 These questions read counters rather than declarations -- how often an index
@@ -181,49 +180,4 @@ class OperationalStatsIntrospectionSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        ...  # pragma: no cover
-
-
-@runtime_checkable
-class AsyncOperationalStatsIntrospectionSupport(Protocol):
-    """Async twin of :class:`OperationalStatsIntrospectionSupport`."""
-
-    def supports_runtime_stats(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_index_stats(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_table_stats(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_unused_indexes_detection(self) -> bool:
-        ...  # pragma: no cover
-
-    def supports_object_dependencies(self) -> bool:
-        ...  # pragma: no cover
-
-    def format_unused_indexes_query_statement(
-        self, expr: "UnusedIndexesQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_table_usage_stats_query_statement(
-        self, expr: "TableUsageStatsQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_runtime_metrics_query_statement(
-        self, expr: "RuntimeMetricsQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_index_usage_stats_query_statement(
-        self, expr: "IndexUsageStatsQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
-
-    def format_object_dependency_query_statement(
-        self, expr: "ObjectDependencyQueryStatement"
-    ) -> Tuple[str, tuple]:
-        ...  # pragma: no cover
+        ...

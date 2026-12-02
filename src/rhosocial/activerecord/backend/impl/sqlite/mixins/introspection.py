@@ -12,7 +12,6 @@ from typing import Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.introspection import (
     StructureIntrospectionMixin,
-    AsyncStructureIntrospectionMixin,
 )
 from rhosocial.activerecord.backend.introspection.types import ProfileSource
 from rhosocial.activerecord.backend.textscan import is_simple_name
@@ -83,7 +82,7 @@ def _dbstat_compiled_in() -> bool:
 
 
 class SQLiteIntrospectionCapabilityMixin(
-    StructureIntrospectionMixin, AsyncStructureIntrospectionMixin
+    StructureIntrospectionMixin
 ):
     # The one-check validate_* methods come from the core mixins above; SQLite
     # owns only its version-gated supports_* answers and its own spelling.

@@ -100,7 +100,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DatabaseMixin,
     # Introspection Mixin
     IntrospectionMixin,
-    AsyncIntrospectionMixin,
     # New Mixins
     PredicateMixin,
     TrimMixin,
@@ -261,7 +260,6 @@ class DummyDialect(
     DatabaseMixin,
     # Introspection Mixin
     IntrospectionMixin,
-    AsyncIntrospectionMixin,
     # New Mixins
     PredicateMixin,
     TrimMixin,
