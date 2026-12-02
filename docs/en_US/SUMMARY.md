@@ -1,4 +1,4 @@
-# Summary
+# Table of Contents
 
 * [rhosocial-activerecord Documentation](README.md)
 
