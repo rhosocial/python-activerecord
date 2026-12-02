@@ -99,7 +99,14 @@ class TestTheTypeSurface:
         """A type with no branch prints nothing and exits 0 -- the worst shape."""
         import inspect
 
-        source = inspect.getsource(introspect_cli.handle)
+        source = "".join(
+            inspect.getsource(handler)
+            for handler in (
+                introspect_cli.handle,
+                introspect_cli._handle_introspect_sync,
+                introspect_cli._handle_introspect_async,
+            )
+        )
         for name in introspect_cli.INTROSPECT_TYPES:
             assert f'args.type == "{name}"' in source, name
 
