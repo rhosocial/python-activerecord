@@ -47,8 +47,16 @@ jobs:
       # Pure source and signature audits: no database, no service, no shard.
       # Every other job needs this one, so a structural break is reported in
       # about a minute instead of after a full database suite.
+      #
+      # ACTIVERECORD_CORE_TESTS names the tree the rule registry may point into.
+      # An entry written ``core-not-mirrored::<file>`` says the enforcing module
+      # lives in this repository, which the installed testsuite cannot see on its
+      # own: the annotation check scans the testsuite package plus whatever tree
+      # this variable offers, so without it every rule enforced here reads as
+      # unbacked while the file is right beside the test.
       run: |
         export PYTHONPATH=src:tests
+        export ACTIVERECORD_CORE_TESTS="$PWD/tests/rhosocial/activerecord_test"
         python -m pytest tests/rhosocial/activerecord_test/feature/rules -q -p no:warnings
 
   test-python-314:
