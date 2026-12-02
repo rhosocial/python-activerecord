@@ -13,6 +13,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.cli import status as mod
 from rhosocial.activerecord.backend.introspection.status import ServerOverview
 
@@ -202,3 +204,10 @@ class TestDisplayStatusRich:
         mod._display_status_rich(ov, verbose=1)
         # At minimum the console was driven with more than the bare header.
         assert len(_FakeConsole.printed) >= 3
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

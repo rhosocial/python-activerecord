@@ -59,6 +59,18 @@ jobs:
         export ACTIVERECORD_CORE_TESTS="$PWD/tests/rhosocial/activerecord_test"
         python -m pytest tests/rhosocial/activerecord_test/feature/rules -q -p no:warnings
 
+    - name: Rich rendering smoke
+      # rich is optional, and requirements-dev deliberately does not install it:
+      # the main suite therefore exercises the JSON fallback, which is the
+      # deliverable every user has. That leaves the rich path unexecuted anywhere,
+      # so this one step installs it and runs the smoke set that asserts a table
+      # reached the console. The content assertions stay on the no-rich side, so
+      # the two runs divide the coverage instead of repeating it.
+      run: |
+        python -m pip install rich
+        export PYTHONPATH=src:tests
+        python -m pytest tests/rhosocial/activerecord_test/feature/backend/sqlite/cli/test_cli_rich_smoke.py -q -p no:warnings
+
   test-python-314:
     name: Run tests with Python 3.14
     needs: formal-rules

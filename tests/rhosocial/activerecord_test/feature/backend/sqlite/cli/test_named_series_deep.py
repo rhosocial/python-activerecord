@@ -25,6 +25,8 @@ from contextlib import redirect_stderr, redirect_stdout
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.__main__ import main
 
 NS = "rhosocial.activerecord_test.feature.backend.sqlite.cli.named_series"
@@ -490,3 +492,10 @@ class TestProgression:
             )
             assert exc is None, err
         assert not db_has_table(db, "users") and not db_has_table(db, "posts")
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

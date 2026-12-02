@@ -21,6 +21,8 @@ import sqlite3
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.__main__ import main
 
 
@@ -268,3 +270,10 @@ def test_the_cli_refuses_a_family_the_dialect_cannot_answer(db_file, monkeypatch
 
     assert code == 2
     assert "not supported by this server" in err
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

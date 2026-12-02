@@ -19,6 +19,8 @@ what these assertions say about them:
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.cli.info import (
     DIALECT_SPECIFIC_GROUPS,
     PROTOCOL_FAMILY_GROUPS,
@@ -47,3 +49,10 @@ def test_a_family_group_names_protocols_the_info_command_can_measure(group):
             f"{group}: {protocol.__name__} offers no supports_* method, so the "
             f"info command can report nothing about it"
         )
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

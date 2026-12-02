@@ -14,6 +14,8 @@ from contextlib import redirect_stderr, redirect_stdout
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.__main__ import main
 
 COMMANDS = [
@@ -167,3 +169,10 @@ class TestNamedConnection:
         )
         assert proc.returncode == 0
         assert "Resolved Configuration" in proc.stdout or "Resolved Configuration" in proc.stderr
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

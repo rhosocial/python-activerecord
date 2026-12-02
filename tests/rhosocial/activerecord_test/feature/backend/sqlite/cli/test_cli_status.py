@@ -19,6 +19,8 @@ import argparse
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.cli.status import (
     STATUS_TYPES,
@@ -96,3 +98,10 @@ def test_the_networked_status_kinds_stay_unoffered():
     """
     assert "connections" not in STATUS_TYPES
     assert "users" not in STATUS_TYPES
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich
