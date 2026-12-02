@@ -152,6 +152,19 @@ from .mixins import (
 # Import Explain types from expression module to make them available in dialect module
 from ..expression import ExplainType, ExplainFormat, ExplainOptions
 
+# The capability-surface API: what a dialect answers, and where that differs from
+# the shared vocabulary. Re-exported here because it is how a caller reaches the
+# answer from the framework rather than from the test suite -- the kernel lived in
+# the testsuite only because the rules needed it first.
+from .capability_surface import (
+    describe_dialect,
+    diff_snapshots,
+    differences_from_generic,
+    group_for_provider,
+    group_support,
+    snapshot_dialect,
+)
+
 __all__ = [
     # Base classes
     "SQLDialectBase",
@@ -271,4 +284,11 @@ __all__ = [
     "ExplainType",
     "ExplainFormat",
     "ExplainOptions",
+    # Capability surface: support degree and the difference from generic
+    "describe_dialect",
+    "diff_snapshots",
+    "differences_from_generic",
+    "group_for_provider",
+    "group_support",
+    "snapshot_dialect",
 ]

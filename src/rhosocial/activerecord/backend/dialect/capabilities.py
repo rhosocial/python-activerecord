@@ -56,8 +56,18 @@ def suggestion_protocols() -> List[type]:
 # origin classification (method level)
 # ---------------------------------------------------------------------------
 def _is_real_implementation(cls: type) -> bool:
-    """Protocol bodies are ``...``; skip them when looking for implementors."""
-    return Protocol not in getattr(cls, "__mro__", ())
+    """A class that implements the members, rather than declaring them.
+
+    ``typing`` marks a protocol with ``_is_protocol = True`` and sets it to
+    ``False`` on a class that merely inherits one. Testing ``Protocol in
+    cls.__mro__`` instead would look equivalent and is not: a real implementation
+    is often written as ``class XxxMixin(GenericMixin, XxxSupport)`` -- mixin plus
+    the protocol it satisfies -- so the protocol is in its MRO while the class
+    implements every member. Skipping it made every member of such a class read as
+    ``absent``, which is how a dialect's own data-type renderers came to look
+    like nothing declared them.
+    """
+    return not getattr(cls, "_is_protocol", False)
 
 
 def _owner_of(cls: type, method_name: str) -> Optional[type]:
