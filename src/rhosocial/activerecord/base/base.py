@@ -30,6 +30,7 @@ from ..backend.errors import (
 )
 from ..backend.errors import ValidationError as DBValidationError
 from ..backend.suggestion.definitions import DMLOperation, FollowUpTiming, ReturningResult
+from .deleted_snapshot import AsyncDeletedSnapshotMixin, DeletedSnapshotMixin
 from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
 from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
@@ -77,6 +78,7 @@ class BaseActiveRecord(
     LoggingMixin,
     DMLReturningMixin,
     DMLFollowUpMixin,
+    DeletedSnapshotMixin,
     IActiveRecord,
 ):
     """
@@ -996,14 +998,16 @@ class BaseActiveRecord(
         if not self.is_new_record and not self.is_dirty:
             return 0
         try:
-            return self._save_internal()
+            result = self._save_internal()
+            self._clear_deleted_snapshot()
+            return result
         except DatabaseError:
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")
             raise DatabaseError(str(e)) from e
 
-    def delete(self) -> int:
+    def delete(self, *, keep_snapshot: bool = False) -> int:
         """
         Delete the record from database.
 
@@ -1015,6 +1019,12 @@ class BaseActiveRecord(
         and updates the internal state of the record. If the model has a 'prepare_delete' method,
         a soft delete is performed by updating the record instead of removing it.
 
+        Args:
+            keep_snapshot: When true, read the full row before the write and keep it as
+                ``deleted_snapshot`` after the delete succeeds. The snapshot is frozen,
+                full-column and all-or-nothing; a backend that cannot supply every
+                mapped column refuses the delete instead of storing a partial row.
+
         Returns:
             int: Number of affected rows in the database
                  - Returns 1 if the record was successfully deleted
@@ -1025,10 +1035,13 @@ class BaseActiveRecord(
                           the database
             ValueError: If the record doesn't have a valid primary key value
             ReadOnlyError: If the model is read-only
+            UnsupportedFeatureError: If ``keep_snapshot`` is requested but the full
+                          row cannot be read back
         """
         self.refuse_read_only("delete")
         if not self.backend():
             raise DatabaseError("No backend configured")
+        self._clear_deleted_snapshot()
         if self.is_new_record:
             return 0
         self._trigger_event(ModelEvent.BEFORE_DELETE)
@@ -1036,31 +1049,32 @@ class BaseActiveRecord(
         pk_value = self._get_pk_value()
         where_predicate = self._build_pk_where_predicate(pk_value)
         is_soft_delete = isinstance(self, IDeleteBehavior)
-        if is_soft_delete:
-            self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
-            data = self.prepare_delete()
-            update_opts = UpdateOptions(
-                table=self.table_name(),
-                schema_name=self.schema_name(),
-                data=data,
-                where=where_predicate,
-                log_context=LogContext(
-                    model=self.__class__,
-                    operation="soft_delete",
-                    object_name=self.table_name(),
-                    schema=self.schema_name(),
-                ),
-            )
-            result = backend.update(update_opts)
-        else:
+
+        def _run_delete():
+            if is_soft_delete:
+                self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
+                data = self.prepare_delete()
+                update_opts = UpdateOptions(
+                    table=self.table_name(),
+                    schema_name=self.schema_name(),
+                    data=data,
+                    where=where_predicate,
+                    log_context=LogContext(
+                        model=self.__class__,
+                        operation="soft_delete",
+                        object_name=self.table_name(),
+                        schema=self.schema_name(),
+                    ),
+                )
+                return backend.update(update_opts)
+
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
             # DELETE only needs affected_rows; a returned row is not consumed here.
-            returning_columns = None
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
                 where=where_predicate,
-                returning_columns=returning_columns,
+                returning_columns=None,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
@@ -1068,8 +1082,22 @@ class BaseActiveRecord(
                     schema=self.schema_name(),
                 ),
             )
-            result = backend.delete(delete_opts)
-        affected_rows = result.affected_rows
+            return backend.delete(delete_opts)
+
+        if keep_snapshot:
+            with self._snapshot_transaction():
+                snapshot_row = self._read_snapshot_row()
+                result = _run_delete()
+                affected_rows = result.affected_rows
+                if affected_rows > 0 and snapshot_row is not None:
+                    self._deleted_snapshot = self._build_deleted_snapshot(
+                        snapshot_row,
+                        deleted_at=datetime.now(timezone.utc),
+                    )
+        else:
+            result = _run_delete()
+            affected_rows = result.affected_rows
+
         if affected_rows > 0:
             if not is_soft_delete:
                 for pk_field in self.__class__.primary_key_fields():
@@ -1154,6 +1182,7 @@ class AsyncBaseActiveRecord(
     LoggingMixin,
     DMLReturningMixin,
     AsyncDMLFollowUpMixin,
+    AsyncDeletedSnapshotMixin,
     IAsyncActiveRecord,
 ):
     """
@@ -2084,14 +2113,16 @@ class AsyncBaseActiveRecord(
         if not self.is_new_record and not self.is_dirty:
             return 0
         try:
-            return await self._save_internal()
+            result = await self._save_internal()
+            self._clear_deleted_snapshot()
+            return result
         except DatabaseError:
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")
             raise DatabaseError(str(e)) from e
 
-    async def delete(self) -> int:
+    async def delete(self, *, keep_snapshot: bool = False) -> int:
         """
         Delete the record from database asynchronously.
 
@@ -2103,6 +2134,10 @@ class AsyncBaseActiveRecord(
         and updates the internal state of the record. If the model has a 'prepare_delete' method,
         a soft delete is performed by updating the record instead of removing it.
 
+        Args:
+            keep_snapshot: When true, read the full row before the write and keep it as
+                ``deleted_snapshot`` after the delete succeeds.
+
         Returns:
             int: Number of affected rows in the database
                  - Returns 1 if the record was successfully deleted
@@ -2113,10 +2148,13 @@ class AsyncBaseActiveRecord(
                           the database
             ValueError: If the record doesn't have a valid primary key value
             ReadOnlyError: If the model is read-only
+            UnsupportedFeatureError: If ``keep_snapshot`` is requested but the full
+                          row cannot be read back
         """
         self.refuse_read_only("delete")
         if not self.backend():
             raise DatabaseError("No backend configured")
+        self._clear_deleted_snapshot()
         if self.is_new_record:
             return 0
         await self._trigger_event(ModelEvent.BEFORE_DELETE)
@@ -2124,33 +2162,34 @@ class AsyncBaseActiveRecord(
         pk_value = self._get_pk_value()
         where_predicate = self._build_pk_where_predicate(pk_value)
         is_soft_delete = isinstance(self, IDeleteBehavior)
-        if is_soft_delete:
-            self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
-            data = self.prepare_delete()
-            if inspect.isawaitable(data):
-                data = await data
-            update_opts = UpdateOptions(
-                table=self.table_name(),
-                schema_name=self.schema_name(),
-                data=data,
-                where=where_predicate,
-                log_context=LogContext(
-                    model=self.__class__,
-                    operation="soft_delete",
-                    object_name=self.table_name(),
-                    schema=self.schema_name(),
-                ),
-            )
-            result = await backend.update(update_opts)
-        else:
+
+        async def _run_delete():
+            if is_soft_delete:
+                self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
+                data = self.prepare_delete()
+                if inspect.isawaitable(data):
+                    data = await data
+                update_opts = UpdateOptions(
+                    table=self.table_name(),
+                    schema_name=self.schema_name(),
+                    data=data,
+                    where=where_predicate,
+                    log_context=LogContext(
+                        model=self.__class__,
+                        operation="soft_delete",
+                        object_name=self.table_name(),
+                        schema=self.schema_name(),
+                    ),
+                )
+                return await backend.update(update_opts)
+
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
             # DELETE only needs affected_rows; a returned row is not consumed here.
-            returning_columns = None
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
                 where=where_predicate,
-                returning_columns=returning_columns,
+                returning_columns=None,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
@@ -2158,8 +2197,22 @@ class AsyncBaseActiveRecord(
                     schema=self.schema_name(),
                 ),
             )
-            result = await backend.delete(delete_opts)
-        affected_rows = result.affected_rows
+            return await backend.delete(delete_opts)
+
+        if keep_snapshot:
+            async with self._snapshot_transaction():
+                snapshot_row = await self._read_snapshot_row()
+                result = await _run_delete()
+                affected_rows = result.affected_rows
+                if affected_rows > 0 and snapshot_row is not None:
+                    self._deleted_snapshot = self._build_deleted_snapshot(
+                        snapshot_row,
+                        deleted_at=datetime.now(timezone.utc),
+                    )
+        else:
+            result = await _run_delete()
+            affected_rows = result.affected_rows
+
         if affected_rows > 0:
             if not is_soft_delete:
                 for pk_field in self.__class__.primary_key_fields():

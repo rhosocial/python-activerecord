@@ -1,6 +1,7 @@
 # src/rhosocial/activerecord/base/bulk_operations.py
 """Bulk operations mixin for ActiveRecord models."""
 
+from datetime import datetime, timezone
 from typing import List, Optional, TYPE_CHECKING
 
 from ..backend.errors import (
@@ -298,12 +299,21 @@ class BulkOperationsMixin:
         return total_affected
 
     @classmethod
-    def bulk_delete(cls, records: List["BaseActiveRecord"]) -> int:
+    def bulk_delete(
+        cls,
+        records: List["BaseActiveRecord"],
+        *,
+        keep_snapshot: bool = False,
+    ) -> int:
         """
         Bulk delete multiple existing records in a single operation.
 
         Args:
             records: List of existing model instances to delete.
+            keep_snapshot: When true, read every record's full row before the write
+                and keep a frozen ``deleted_snapshot`` on each record that is
+                confirmed deleted. A partial batch leaves unconfirmed records
+                without a snapshot.
 
         Returns:
             Number of affected rows.
@@ -311,6 +321,8 @@ class BulkOperationsMixin:
         Raises:
             BulkStateError: If any record is a new record.
             ReadOnlyError: If the model is read-only.
+            UnsupportedFeatureError: If ``keep_snapshot`` is requested but the
+                full rows cannot be read back.
         """
         cls.refuse_read_only("bulk_delete")
         if not records:
@@ -329,9 +341,11 @@ class BulkOperationsMixin:
                 )
 
         for record in records:
+            record._clear_deleted_snapshot()
             record._trigger_event(ModelEvent.BEFORE_DELETE)
 
         is_soft_delete = hasattr(records[0], "prepare_delete")
+        pk_fields = cls.primary_key_fields()
 
         if not cls.is_composite_pk():
             pk_column = cls.primary_key()
@@ -341,65 +355,59 @@ class BulkOperationsMixin:
             dialect = backend.dialect
             pk_col_expr = Column(dialect, pk_column)
             where_predicate = InPredicate(dialect, pk_col_expr, Parameter(dialect, pk_values))
-
-            with backend.transaction():
-                if is_soft_delete:
-                    data = records[0].prepare_delete()
-                    update_opts = UpdateOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        data=data,
-                        where=where_predicate,
-                    )
-                    result = backend.update(update_opts)
-                else:
-                    delete_opts = DeleteOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        where=where_predicate,
-                    )
-                    result = backend.delete(delete_opts)
-
-            affected_rows = result.affected_rows
-            if affected_rows > 0:
-                for record in records:
-                    if not is_soft_delete:
-                        setattr(record, pk_field, None)
-                    record.reset_tracking()
-                    record._trigger_event(ModelEvent.AFTER_DELETE)
         else:
             predicates = [cls._build_pk_where_predicate(r._get_pk_value()) for r in records]
             combined = predicates[0]
-            for p in predicates[1:]:
-                combined = combined | p
+            for predicate in predicates[1:]:
+                combined = combined | predicate
             where_predicate = combined
 
-            with backend.transaction():
-                if is_soft_delete:
-                    data = records[0].prepare_delete()
-                    update_opts = UpdateOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        data=data,
-                        where=where_predicate,
-                    )
-                    result = backend.update(update_opts)
-                else:
-                    delete_opts = DeleteOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        where=where_predicate,
-                    )
-                    result = backend.delete(delete_opts)
+        with backend.transaction():
+            snapshot_rows = None
+            if keep_snapshot:
+                rows = cls.query().where(where_predicate).all()
+                snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
+
+            if is_soft_delete:
+                data = records[0].prepare_delete()
+                update_opts = UpdateOptions(
+                    table=cls.table_name(),
+                    schema_name=cls.schema_name(),
+                    data=data,
+                    where=where_predicate,
+                )
+                result = backend.update(update_opts)
+            else:
+                delete_opts = DeleteOptions(
+                    table=cls.table_name(),
+                    schema_name=cls.schema_name(),
+                    where=where_predicate,
+                )
+                result = backend.delete(delete_opts)
 
             affected_rows = result.affected_rows
-            if affected_rows > 0:
+            if keep_snapshot and affected_rows == len(records):
+                deleted_at = datetime.now(timezone.utc)
                 for record in records:
-                    if not is_soft_delete:
-                        for pk_field in cls.primary_key_fields():
-                            setattr(record, pk_field, None)
-                    record.reset_tracking()
-                    record._trigger_event(ModelEvent.AFTER_DELETE)
+                    row = snapshot_rows.get(record._snapshot_identity())
+                    if row is None:
+                        raise UnsupportedFeatureError(
+                            cls.__name__,
+                            "full-row delete snapshot",
+                            "the pre-read row is missing for a confirmed deletion",
+                        )
+                    record._deleted_snapshot = record._build_deleted_snapshot(
+                        row,
+                        deleted_at=deleted_at,
+                    )
+
+        if affected_rows > 0:
+            for record in records:
+                if not is_soft_delete:
+                    for field in pk_fields:
+                        setattr(record, field, None)
+                record.reset_tracking()
+                record._trigger_event(ModelEvent.AFTER_DELETE)
 
         return affected_rows
 
@@ -670,12 +678,21 @@ class AsyncBulkOperationsMixin:
         return total_affected
 
     @classmethod
-    async def bulk_delete(cls, records: List["AsyncBaseActiveRecord"]) -> int:
+    async def bulk_delete(
+        cls,
+        records: List["AsyncBaseActiveRecord"],
+        *,
+        keep_snapshot: bool = False,
+    ) -> int:
         """
         Bulk delete multiple existing records asynchronously in a single operation.
 
         Args:
             records: List of existing model instances to delete.
+            keep_snapshot: When true, read every record's full row before the write
+                and keep a frozen ``deleted_snapshot`` on each record that is
+                confirmed deleted. A partial batch leaves unconfirmed records
+                without a snapshot.
 
         Returns:
             Number of affected rows.
@@ -683,6 +700,8 @@ class AsyncBulkOperationsMixin:
         Raises:
             BulkStateError: If any record is a new record.
             ReadOnlyError: If the model is read-only.
+            UnsupportedFeatureError: If ``keep_snapshot`` is requested but the
+                full rows cannot be read back.
         """
         cls.refuse_read_only("bulk_delete")
         if not records:
@@ -701,9 +720,11 @@ class AsyncBulkOperationsMixin:
                 )
 
         for record in records:
+            record._clear_deleted_snapshot()
             await record._trigger_event(ModelEvent.BEFORE_DELETE)
 
         is_soft_delete = hasattr(records[0], "prepare_delete")
+        pk_fields = cls.primary_key_fields()
 
         if not cls.is_composite_pk():
             pk_column = cls.primary_key()
@@ -713,64 +734,58 @@ class AsyncBulkOperationsMixin:
             dialect = backend.dialect
             pk_col_expr = Column(dialect, pk_column)
             where_predicate = InPredicate(dialect, pk_col_expr, Parameter(dialect, pk_values))
-
-            async with backend.transaction():
-                if is_soft_delete:
-                    data = records[0].prepare_delete()
-                    update_opts = UpdateOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        data=data,
-                        where=where_predicate,
-                    )
-                    result = await backend.update(update_opts)
-                else:
-                    delete_opts = DeleteOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        where=where_predicate,
-                    )
-                    result = await backend.delete(delete_opts)
-
-            affected_rows = result.affected_rows
-            if affected_rows > 0:
-                for record in records:
-                    if not is_soft_delete:
-                        setattr(record, pk_field, None)
-                    record.reset_tracking()
-                    await record._trigger_event(ModelEvent.AFTER_DELETE)
         else:
             predicates = [cls._build_pk_where_predicate(r._get_pk_value()) for r in records]
             combined = predicates[0]
-            for p in predicates[1:]:
-                combined = combined | p
+            for predicate in predicates[1:]:
+                combined = combined | predicate
             where_predicate = combined
 
-            async with backend.transaction():
-                if is_soft_delete:
-                    data = records[0].prepare_delete()
-                    update_opts = UpdateOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        data=data,
-                        where=where_predicate,
-                    )
-                    result = await backend.update(update_opts)
-                else:
-                    delete_opts = DeleteOptions(
-                        table=cls.table_name(),
-                        schema_name=cls.schema_name(),
-                        where=where_predicate,
-                    )
-                    result = await backend.delete(delete_opts)
+        async with backend.transaction():
+            snapshot_rows = None
+            if keep_snapshot:
+                rows = await cls.query().where(where_predicate).all()
+                snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
+
+            if is_soft_delete:
+                data = records[0].prepare_delete()
+                update_opts = UpdateOptions(
+                    table=cls.table_name(),
+                    schema_name=cls.schema_name(),
+                    data=data,
+                    where=where_predicate,
+                )
+                result = await backend.update(update_opts)
+            else:
+                delete_opts = DeleteOptions(
+                    table=cls.table_name(),
+                    schema_name=cls.schema_name(),
+                    where=where_predicate,
+                )
+                result = await backend.delete(delete_opts)
 
             affected_rows = result.affected_rows
-            if affected_rows > 0:
+            if keep_snapshot and affected_rows == len(records):
+                deleted_at = datetime.now(timezone.utc)
                 for record in records:
-                    if not is_soft_delete:
-                        for pk_field in cls.primary_key_fields():
-                            setattr(record, pk_field, None)
-                    record.reset_tracking()
-                    await record._trigger_event(ModelEvent.AFTER_DELETE)
+                    row = snapshot_rows.get(record._snapshot_identity())
+                    if row is None:
+                        raise UnsupportedFeatureError(
+                            cls.__name__,
+                            "full-row delete snapshot",
+                            "the pre-read row is missing for a confirmed deletion",
+                        )
+                    record._deleted_snapshot = record._build_deleted_snapshot(
+                        row,
+                        deleted_at=deleted_at,
+                    )
+
+        if affected_rows > 0:
+            for record in records:
+                if not is_soft_delete:
+                    for field in pk_fields:
+                        setattr(record, field, None)
+                record.reset_tracking()
+                await record._trigger_event(ModelEvent.AFTER_DELETE)
 
         return affected_rows

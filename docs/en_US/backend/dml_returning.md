@@ -106,6 +106,28 @@ from the model's own declarations and builds the SELECT with its query
 builder. A `FOLLOW_UP` suggestion without a plan is rejected when the value is
 constructed, and a `NON-follow-up` suggestion cannot carry one.
 
+## Delete snapshots
+
+`delete(keep_snapshot=True)` and `bulk_delete(records, keep_snapshot=True)` keep
+a frozen `DeletedRecordSnapshot` on the instance after a successful delete. The
+default `False` leaves the old return value and write path unchanged.
+
+- Before the write, ActiveRecord reads the full mapped row with its query
+  builder and opens one transaction when the backend has transactions.
+- The snapshot includes every mapped column (ordinary, identity,
+  generated/computed). Relations and derived fields are not columns and are
+  excluded.
+- All-or-nothing: if any mapped column cannot be read, the delete is refused
+  with `UnsupportedFeatureError`; no partial snapshot is stored.
+- It is set only when `affected_rows > 0`. A missing row or a failed delete
+  leaves `deleted_snapshot = None`.
+- `DeletedRecordSnapshot` is frozen: `model_name`, `primary_key`, `fields`
+  (read-only mappings), and `deleted_at` (UTC, microsecond precision).
+- Bulk delete stores one snapshot per record and shares one `deleted_at` for the
+  batch. A partial batch does not claim snapshots for unconfirmed records.
+- A later successful `save()` clears the reference; the frozen value remains
+  valid if the caller kept it.
+
 ## Bulk `bulk_create()`
 
 ```mermaid

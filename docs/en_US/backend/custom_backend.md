@@ -431,6 +431,9 @@ limitations (all default optimistically):
   consistency); ActiveRecord executes the SELECT with its query builder.
 - For UPDATE, a follow-up reads after the write; for DELETE it reads before the
   write and answers `NONE` when no key or pre-read is available.
+- `delete(keep_snapshot=True)` and `bulk_delete(records, keep_snapshot=True)`
+  use a normal pre-read SELECT of every mapped column; they do not require the
+  DELETE statement itself to support `RETURNING`.
 - Otherwise return `NONE`: the row is writable, but the generated key cannot be
   read back. Do not leave the key silently `NULL`.
 

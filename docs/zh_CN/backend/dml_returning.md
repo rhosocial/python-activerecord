@@ -95,6 +95,25 @@ flowchart TD
 自己的声明解析键，并用查询构建器生成 SELECT。构造 `FOLLOW_UP` 建议时缺少
 配方会直接拒绝；非 follow-up 建议也不能携带配方。
 
+## 删除快照
+
+`delete(keep_snapshot=True)` 与 `bulk_delete(records, keep_snapshot=True)` 在删除
+成功后把 frozen `DeletedRecordSnapshot` 保存在实例上。默认 `False` 不改变原有
+返回值与写路径。
+
+- 写前用查询构建器读取完整映射行；后端有事务时，读取与写入放在同一事务；
+- 快照包含全部映射列（普通列、identity、生成/计算列）；关系字段与派生字段不是
+  表列，不进入快照；
+- 全有或全无：任一映射列读不到就抛 `UnsupportedFeatureError`，不删除、不产生
+  部分快照；
+- 只有 `affected_rows > 0` 才设置快照；行不存在或删除失败时
+  `deleted_snapshot = None`；
+- `DeletedRecordSnapshot` 为 frozen：`model_name`、`primary_key`、`fields`
+  （只读映射）、`deleted_at`（UTC，微秒精度）；
+- 批量删除为每个 record 保存各自快照，整批共享同一 `deleted_at`；部分成功时
+  不给未确认的 record 设置快照；
+- 后续成功 `save()` 会清空实例上的引用；如果调用方已持有 frozen 值，它仍然有效。
+
 ## 批量 `bulk_create()`
 
 ```mermaid

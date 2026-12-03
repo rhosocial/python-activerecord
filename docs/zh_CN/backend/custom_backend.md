@@ -428,6 +428,8 @@ class MyDMLReturningSuggestionMixin:
   构建器执行 SELECT。
 - UPDATE 的 follow-up 在写后读取；DELETE 在写前读取，没有键或无法预读时返回
   `NONE`。
+- `delete(keep_snapshot=True)` 与 `bulk_delete(records, keep_snapshot=True)` 使用
+  普通预读 SELECT 读取全部映射列，不要求 DELETE 语句本身支持 `RETURNING`。
 - 否则返回 `NONE`：行可写，但生成键读不回来；不要让键静默为 `NULL`。
 
 ### 兼容性矩阵

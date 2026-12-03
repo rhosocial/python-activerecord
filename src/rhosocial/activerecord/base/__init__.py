@@ -2,6 +2,7 @@
 """Base ActiveRecord implementation providing core functionality."""
 
 from .base import BaseActiveRecord, AsyncBaseActiveRecord
+from .deleted_snapshot import DeletedRecordSnapshot
 from .query_mixin import QueryMixin, AsyncQueryMixin
 from .field_proxy import FieldProxy, FieldAccessor, ColumnTypeResolutionError
 from .column_name_mixin import ColumnNameMixin, ColumnNameAnnotationHandler
@@ -45,6 +46,7 @@ from .migration_mixin import MigrationMixin, AsyncMigrationMixin
 __all__ = [
     "BaseActiveRecord",
     "AsyncBaseActiveRecord",
+    "DeletedRecordSnapshot",
     "QueryMixin",
     "AsyncQueryMixin",
     "FieldProxy",
