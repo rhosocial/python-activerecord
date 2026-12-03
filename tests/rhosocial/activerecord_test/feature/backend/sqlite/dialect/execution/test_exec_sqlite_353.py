@@ -91,7 +91,7 @@ class TestSQLite353DialectCapabilities:
 
         dialect = sqlite_backend._dialect
         funcs = dialect.suggest_functions().functions
-        assert funcs.get("json_array_insert") is True
+        assert "json_array_insert" in funcs
 
     def test_jsonb_array_insert_function_available(self, sqlite_backend: SQLiteBackend):
         """Test that jsonb_array_insert function is marked as available."""
@@ -99,7 +99,7 @@ class TestSQLite353DialectCapabilities:
 
         dialect = sqlite_backend._dialect
         funcs = dialect.suggest_functions().functions
-        assert funcs.get("jsonb_array_insert") is True
+        assert "jsonb_array_insert" in funcs
 
 
 class TestSQLite353ExpressionSQLGeneration:

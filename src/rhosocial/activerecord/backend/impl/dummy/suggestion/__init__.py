@@ -11,6 +11,7 @@ from .substitute_type_suggestion import DummySubstituteTypeSuggestionMixin
 from .data_adapter_suggestion import DummyDataAdapterSuggestionMixin
 from .specific_data_adapter_suggestion import DummySpecificDataAdapterSuggestionMixin
 from .generated_value_suggestion import DummyGeneratedValueSuggestionMixin
+from .generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .function_suggestion import DummyFunctionsSuggestionMixin
 from .partition_suggestion import (
@@ -45,6 +46,7 @@ __all__ = [
     "DummyStringConcatenationSuggestionMixin",
     "DummyUpsertSuggestionMixin",
     "DummyGeneratedValueSuggestionMixin",
+    "DummyGeneratedKeySuggestionMixin",
     "DummyDMLReturningSuggestionMixin",
     "DummyFunctionsSuggestionMixin",
     "DummyPartitionAddSuggestionMixin",

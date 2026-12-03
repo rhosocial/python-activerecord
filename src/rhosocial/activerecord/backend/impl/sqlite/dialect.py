@@ -102,6 +102,7 @@ if TYPE_CHECKING:
 from .reserved_words import SQLITE_RESERVED_WORDS
 from .suggestion import (
     SQLiteIndexSuggestionMixin,
+    SQLiteGeneratedKeySuggestionMixin,
     SQLiteGeneratedValueSuggestionMixin,
     SQLiteDMLReturningSuggestionMixin,
     SQLitePartitionRetentionSuggestionMixin,
@@ -168,6 +169,7 @@ class SQLiteDialect(
     SQLiteIntrospectionSuggestionMixin,
     SQLiteStringConcatenationSuggestionMixin,
     SQLiteIndexSuggestionMixin,
+    SQLiteGeneratedKeySuggestionMixin,
     SQLiteGeneratedValueSuggestionMixin,
     SQLiteDMLReturningSuggestionMixin,
     SQLitePartitionRetentionSuggestionMixin,

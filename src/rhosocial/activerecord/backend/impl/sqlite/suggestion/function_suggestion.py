@@ -27,16 +27,19 @@ class SQLiteFunctionSuggestionMixin:
             "xmlexists", "xmlforest", "xmlparse", "xmlpi", "xmlquery",
             "xmlroot", "xmlserialize", "xmltable",
         }
-        result = {}
+        supported = set()
         for func_name in core_functions:
-            if func_name not in expression_constructors:
-                result[func_name] = self._is_sqlite_function_supported(func_name)
+            if func_name in expression_constructors:
+                continue
+            if self._is_sqlite_function_supported(func_name):
+                supported.add(func_name)
 
         sqlite_funcs = getattr(sqlite_functions, "__all__", [])
         for func_name in sqlite_funcs:
-            result[func_name] = self._is_sqlite_function_supported(func_name)
+            if self._is_sqlite_function_supported(func_name):
+                supported.add(func_name)
 
-        return FunctionSuggestion(result)
+        return FunctionSuggestion(frozenset(supported))
 
     def _is_sqlite_function_supported(self, func_name: str) -> bool:
         """Check if a SQLite-specific function is supported based on version."""

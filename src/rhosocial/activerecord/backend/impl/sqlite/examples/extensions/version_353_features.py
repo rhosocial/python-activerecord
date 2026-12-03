@@ -65,8 +65,8 @@ print()
 
 print("--- JSON Functions (3.53.0+) ---")
 funcs = dialect.suggest_functions().functions
-print(f"  json_array_insert: {funcs.get('json_array_insert')}")
-print(f"  jsonb_array_insert: {funcs.get('jsonb_array_insert')}")
+print(f"  json_array_insert: {'json_array_insert' in funcs}")
+print(f"  jsonb_array_insert: {'jsonb_array_insert' in funcs}")
 print()
 
 print("--- Runtime Detection Parameters ---")

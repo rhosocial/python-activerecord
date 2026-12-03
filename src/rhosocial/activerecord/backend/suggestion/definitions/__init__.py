@@ -31,6 +31,19 @@ from .general import (
     UpsertSyntaxSuggestion,
 )
 from .generated_value import GeneratedValueSuggestion
+from .generated_key import (
+    GeneratedKeyAction,
+    GeneratedKeyOptionReport,
+    GeneratedKeyOptions,
+    GeneratedKeyOrigin,
+    GeneratedKeyPreference,
+    GeneratedKeyRequest,
+    GeneratedKeySequencePlan,
+    GeneratedKeySuggestion,
+    GeneratedMechanism,
+    accepted_option_values,
+    option_reports,
+)
 from .dml_returning import (
     DMLOperation,
     DMLReturningRequest,
@@ -87,6 +100,17 @@ __all__ = [
     "CreateTableLayoutSuggestion",
     "UpsertSyntaxSuggestion",
     "GeneratedValueSuggestion",
+    "GeneratedKeyAction",
+    "GeneratedKeyOptionReport",
+    "GeneratedKeyOptions",
+    "GeneratedKeyOrigin",
+    "GeneratedKeyPreference",
+    "GeneratedKeyRequest",
+    "GeneratedKeySequencePlan",
+    "GeneratedKeySuggestion",
+    "GeneratedMechanism",
+    "option_reports",
+    "accepted_option_values",
     "DMLReturningRequest",
     "DMLReturningSuggestion",
     "DMLOperation",

@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/suggestion/protocols/data_type_suggestion.py
 """DataTypeSuggestionSupport -- the DDL-side type suggestion (second layer).
 
-The core declares only the shape of the answer: a table keyed by the 24
+The core declares only the shape of the answer: a table keyed by the 26
 framework-modelled Python types (``FRAMEWORK_PYTHON_TYPES``), each mapped to
 the ``DataType`` a bare field should be declared with. Every key must be
 answered -- the framework promises a bare field always has a declaration.
@@ -22,7 +22,7 @@ class DataTypeSuggestionSupport(Protocol):
     def suggest_data_types(self) -> 'DataTypeSuggestion':
         """The declaration suggested for each framework-modelled type.
 
-        Keys must cover ``FRAMEWORK_PYTHON_TYPES`` (24 entries); every key must
+        Keys must cover ``FRAMEWORK_PYTHON_TYPES`` (26 entries); every key must
         be answered. Values are ``DataType`` instances carrying the parameters
         a column needs. Return a fresh dict; values are read-only templates.
         """

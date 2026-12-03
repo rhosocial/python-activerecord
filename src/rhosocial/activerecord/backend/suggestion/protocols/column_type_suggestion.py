@@ -25,11 +25,12 @@ class ColumnTypeSuggestionSupport(Protocol):
         (:data:`...base.framework_types.FRAMEWORK_PYTHON_TYPES`): the common
         scalars -- ``bool``, ``int``, ``float``, ``decimal.Decimal``, ``str``,
         ``bytes``, ``bytearray``, ``datetime.date``, ``datetime.time``,
-        ``datetime.datetime``, ``datetime.timedelta``, ``uuid.UUID``,
-        ``dict``, ``list``, ``tuple``, ``set``, ``frozenset``, ``enum.Enum`` --
+        ``datetime.datetime``, ``AwareDatetime``, ``datetime.timedelta``,
+        ``uuid.UUID``, ``dict``, ``list``, ``tuple``, ``set``, ``frozenset``,
+        ``enum.Enum`` --
         followed by the complex families the framework defines as its own value
         classes: ``Geometry``, ``Vector``, ``BitString``, ``Range``,
-        ``Multirange``, ``MacAddress``. ``Geometry`` is one key for the whole
+        ``Multirange``, ``MacAddress``, ``IPAddress``. ``Geometry`` is one key for the whole
         family because the lookup walks subclasses in key order.
         **Every key must be answered.** A value is a
         :class:`~...expression.column_types.column_types.ColumnBase` subclass, or ``None``

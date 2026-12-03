@@ -8,23 +8,16 @@ class DummyFunctionsSuggestionMixin:
     """Dummy renders every core function and no backend-specific one."""
 
     def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the SQL function catalogue this dialect renders.
+        """Return the SQL functions this dialect renders.
 
-        Dummy dialect includes all core functions from:
-        rhosocial.activerecord.backend.expression.functions
-
-        It does NOT include any backend-specific functions (like sqlite or mysql)
-        since it represents an abstract/standard SQL dialect.
-
-        Returns:
-            Dict mapping function names to True (supported) or False.
+        Dummy includes every core function from
+        ``rhosocial.activerecord.backend.expression.functions`` and no
+        backend-specific function, because it represents an abstract,
+        standard-SQL dialect. The answer is the supported set itself, so no
+        name carries a False entry.
         """
         from rhosocial.activerecord.backend.expression.functions import (
             __all__ as core_functions,
         )
 
-        result = {}
-        for func_name in core_functions:
-            result[func_name] = True
-
-        return FunctionSuggestion(result)
+        return FunctionSuggestion(frozenset(core_functions))

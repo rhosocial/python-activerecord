@@ -248,7 +248,7 @@ def test_the_query_surface_and_the_gate_answer_the_same_thing():
     for version, expected in ((3, 52, 0), False), ((3, 53, 0), True):
         dialect = SQLiteDialect()
         dialect.version = version
-        assert dialect.suggest_functions().functions["json_array_insert"] is expected
+        assert ("json_array_insert" in dialect.suggest_functions().functions) is expected
         call = _gated_call(dialect, "json_array_insert")
         if expected:
             assert call.to_sql() == ("JSON_ARRAY_INSERT(?)", ("x",))

@@ -19,7 +19,11 @@ from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
     UnsupportedFeatureError,
 )
-from ..backend.suggestion.protocols import GeneratedValueSuggestionSupport
+from ..backend.suggestion.protocols import (
+    GeneratedKeySuggestionSupport,
+    GeneratedValueSuggestionSupport,
+)
+from ..backend.suggestion.definitions import GeneratedKeyOptions, GeneratedKeyRequest
 from ..backend.expression.bases import BaseExpression
 from ..backend.expression.objects import Index, Table
 from ..backend.expression.statements import (
@@ -207,26 +211,59 @@ def build_column_definitions(
         identity = _has_identity(source, field, data_type)
         auto_increment = None
         if identity:
-            suggestion = None
-            if isinstance(dialect, GeneratedValueSuggestionSupport):
-                suggestion = dialect.suggest_generated_value(data_type)
-            actionable = suggestion is not None and suggestion.state not in (
-                "unsupported",
-                "no-action",
-            )
-            if actionable:
-                if suggestion.storage_type is not None:
-                    data_type = suggestion.storage_type
-                if suggestion.clause is not None:
-                    auto_increment = suggestion.clause
-            elif declared_identity:
-                state = suggestion.state if suggestion is not None else "no-protocol"
-                raise ValueError(
-                    f"{source.table_name()}.{field} is explicitly declared as a "
-                    f"database-generated key, but {type(dialect).__name__} reports "
-                    f"'{state}'. Cancel the auto-increment marker or declare the "
-                    f"mechanism explicitly."
+            if isinstance(dialect, GeneratedKeySuggestionSupport):
+                request = GeneratedKeyRequest(
+                    default_type=data_type,
+                    options=_generated_key_options(source, field),
+                    declared=declared_identity,
+                    namespace=source.schema_name(),
+                    owner=f"{source.table_name()}.{source.column_name(field)}",
                 )
+                answer = dialect.suggest_generated_key(request)
+                refused = [option for option in answer.options if not option.honoured]
+                if refused and declared_identity:
+                    names = ", ".join(
+                        f"{option.name}={option.value} ({option.reason})"
+                        for option in refused
+                    )
+                    raise ValueError(
+                        f"{source.table_name()}.{field} requests generated-key "
+                        f"options {type(dialect).__name__} cannot honour: {names}. "
+                        f"Declare a supported option or cancel the marker."
+                    )
+                if answer.actionable:
+                    if answer.storage_type is not None:
+                        data_type = answer.storage_type
+                    if answer.clause is not None:
+                        auto_increment = answer.clause
+                elif declared_identity:
+                    raise ValueError(
+                        f"{source.table_name()}.{field} is explicitly declared as a "
+                        f"database-generated key, but {type(dialect).__name__} reports "
+                        f"'{answer.action.value}'. Cancel the auto-increment marker "
+                        f"or declare the mechanism explicitly."
+                    )
+            else:
+                suggestion = None
+                if isinstance(dialect, GeneratedValueSuggestionSupport):
+                    suggestion = dialect.suggest_generated_value(data_type)
+                actionable = suggestion is not None and suggestion.state not in (
+                    "unsupported",
+                    "no-action",
+                )
+                if actionable:
+                    if suggestion.storage_type is not None:
+                        data_type = suggestion.storage_type
+                    if suggestion.clause is not None:
+                        auto_increment = suggestion.clause
+                elif declared_identity:
+                    state = suggestion.state if suggestion is not None else "no-protocol"
+                    raise ValueError(
+                        f"{source.table_name()}.{field} is explicitly declared as a "
+                        f"database-generated key, but {type(dialect).__name__} reports "
+                        f"'{state}'. Cancel the auto-increment marker or declare the "
+                        f"mechanism explicitly."
+                    )
 
         attributes = _translated_column_attributes(source, field, dialect)
         if auto_increment is not None:
@@ -525,6 +562,28 @@ def _has_declared_identity(source: ModelDDLDeclaration, field: str) -> bool:
     )
 
 
+def _generated_key_options(
+    source: ModelDDLDeclaration, field: str
+) -> "GeneratedKeyOptions":
+    """The identity options a declared ``IdentityAttribute`` asks for.
+
+    An inferred key declares no attribute, so its request carries the defaults;
+    an explicit key carries exactly what the author wrote, and a dialect that
+    cannot honour an option reports it rather than dropping it.
+    """
+    for attribute in source.column_attributes(field):
+        if isinstance(attribute, IdentityAttribute):
+            return GeneratedKeyOptions(
+                generation=attribute.generation,
+                start=attribute.start,
+                increment=attribute.increment,
+                minvalue=attribute.minvalue,
+                maxvalue=attribute.maxvalue,
+                cycle=attribute.cycle,
+            )
+    return GeneratedKeyOptions()
+
+
 # -- indexes ---------------------------------------------------------------
 
 
@@ -778,8 +837,14 @@ def partition_suggestion_operations(
 
 def integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
     """Return ``(storage type, auto-increment attributes)`` for a bare int field."""
-    from ..backend.suggestion.protocols import GeneratedValueSuggestionSupport
-
+    if isinstance(dialect, GeneratedKeySuggestionSupport):
+        answer = dialect.suggest_generated_key(
+            GeneratedKeyRequest(default_type=data_type)
+        )
+        if answer.actionable:
+            attributes = [answer.clause] if answer.clause is not None else []
+            return answer.storage_type or data_type, attributes
+        return data_type, []
     if not isinstance(dialect, GeneratedValueSuggestionSupport):
         return data_type, []
     suggestion = dialect.suggest_generated_value(data_type)

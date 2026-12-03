@@ -68,7 +68,7 @@ def _process_requires_functions(item, backend):
 
     dialect = backend.dialect
     supported = dialect.suggest_functions().functions
-    unsupported = [fn for fn in required_functions if not supported.get(fn, False)]
+    unsupported = [fn for fn in required_functions if fn not in supported]
     if unsupported:
         pytest.skip(
             f"Skipping test - backend dialect does not support "

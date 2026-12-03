@@ -122,6 +122,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
 from .column_type import DummyColumnTypeMixin
 from .suggestion.data_type_suggestions import DummyDataTypeSuggestionsMixin
 from .suggestion.index_suggestion import DummyIndexSuggestionMixin
+from .suggestion.generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .suggestion.generated_value_suggestion import DummyGeneratedValueSuggestionMixin
 from .suggestion.dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
@@ -298,6 +299,7 @@ class DummyDialect(
     DummyJSONSuggestionMixin,
     DummyUpsertSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
+    DummyGeneratedKeySuggestionMixin,
     DummyGeneratedValueSuggestionMixin,
     DummyDMLReturningSuggestionMixin,
     DummyPartitionRetentionSuggestionMixin,

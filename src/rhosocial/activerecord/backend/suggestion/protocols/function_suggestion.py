@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/suggestion/protocols/function_suggestion.py
-"""FunctionSuggestionSupport -- the SQL function catalogue a backend renders."""
+"""FunctionSuggestionSupport -- the SQL functions a backend renders."""
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -10,11 +10,18 @@ if TYPE_CHECKING:  # pragma: no cover
 class FunctionSuggestionSupport(Protocol):
     """A dialect's SQL function catalogue.
 
-    This answers "which functions can I call here, and which are available",
-    which is a value, not a capability flag -- hence a suggestion rather than
-    a ``supports_*`` switch.
+    The answer is the **supported set**: the names this dialect can render
+    here. A name absent from the set is not claimed, and there is no per-name
+    availability flag in the value. A backend that tracks version windows or
+    extension availability keeps that reasoning in its own probe; the
+    suggestion value only says which names survive it.
+
+    ``state`` still separates a published catalogue (``"actions"``) from a
+    backend that deliberately keeps none (``"no-protocol"``), so a
+    function-gated test can skip instead of reading an empty set as "renders
+    nothing".
     """
 
     def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the function catalogue this dialect renders."""
+        """Return the set of function names this dialect renders."""
         ...  # pragma: no cover
