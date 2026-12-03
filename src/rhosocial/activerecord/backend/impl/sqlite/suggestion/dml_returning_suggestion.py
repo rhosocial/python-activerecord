@@ -15,7 +15,6 @@ from typing import Optional
 from ....suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
-    DMLReturningSuggestionSupport,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -92,7 +91,7 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
     )
 
 
-class SQLiteDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class SQLiteDMLReturningSuggestionMixin:
     """Suggest SQLite's insert-return plan for the configured version."""
 
     def suggest_dml_returning(

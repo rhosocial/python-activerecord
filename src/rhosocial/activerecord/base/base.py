@@ -21,6 +21,7 @@ from typing import (
 
 from ..backend.base import AsyncStorageBackend, StorageBackend
 from ..backend.config import ConnectionConfig
+from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.errors import (
     DatabaseError,
     IntegrityError,
@@ -28,6 +29,11 @@ from ..backend.errors import (
     UnaddressableRecordError,
 )
 from ..backend.errors import ValidationError as DBValidationError
+from ..backend.suggestion.definitions import ReturningResult
+from .dml_returning import (
+    IMMEDIATE_RETURNING_MECHANISMS,
+    build_dml_returning_request,
+)
 from ..backend.expression import (
     Column,
     ColumnBase,
@@ -275,10 +281,28 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             prepared_data = {k: v for k, v in prepared_data.items() if k not in generated}
         self.log_data(logging.DEBUG, "Data with database column names", prepared_data)
         self.log(logging.DEBUG, f"Inserting new {self.__class__.__name__}")
-        supports_returning = self.backend().dialect.supports_returning_insert()
+        backend = self.backend()
+        pk_columns = self.primary_key_columns()
+        caller_key = bool(pk_columns) and all(
+            column in prepared_data and prepared_data[column] is not None
+            for column in pk_columns
+        )
+        plan = backend.dialect.suggest_dml_returning(
+            build_dml_returning_request(
+                self.__class__, bulk=False, caller_key=caller_key
+            )
+        )
+        if not plan.writable:
+            raise UnsupportedFeatureError(
+                self.__class__.__name__,
+                f"{self.table_name()} is a view and is not writable",
+            )
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
+        if (
+            plan.result is ReturningResult.ROW
+            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+        ):
+            returning_columns = list(pk_columns)
 
         insert_options = InsertOptions(
             table=self.table_name(),
@@ -443,10 +467,8 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             logging.DEBUG,
             f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied",
         )
-        supports_returning = backend.dialect.supports_returning_update()
+        # UPDATE only needs affected_rows; a returned row is not consumed here.
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
             schema_name=self.schema_name(),
@@ -1010,10 +1032,8 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             result = backend.update(update_opts)
         else:
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
-            supports_returning = backend.dialect.supports_returning_delete()
+            # DELETE only needs affected_rows; a returned row is not consumed here.
             returning_columns = None
-            if supports_returning:
-                returning_columns = list(self.primary_key_columns())
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
@@ -1326,10 +1346,28 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             prepared_data = {k: v for k, v in prepared_data.items() if k not in generated}
         self.log_data(logging.DEBUG, "Data with database column names", prepared_data)
         self.log(logging.DEBUG, f"Inserting new {self.__class__.__name__}")
-        supports_returning = self.backend().dialect.supports_returning_insert()
+        backend = self.backend()
+        pk_columns = self.primary_key_columns()
+        caller_key = bool(pk_columns) and all(
+            column in prepared_data and prepared_data[column] is not None
+            for column in pk_columns
+        )
+        plan = backend.dialect.suggest_dml_returning(
+            build_dml_returning_request(
+                self.__class__, bulk=False, caller_key=caller_key
+            )
+        )
+        if not plan.writable:
+            raise UnsupportedFeatureError(
+                self.__class__.__name__,
+                f"{self.table_name()} is a view and is not writable",
+            )
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
+        if (
+            plan.result is ReturningResult.ROW
+            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+        ):
+            returning_columns = list(pk_columns)
 
         insert_options = InsertOptions(
             table=self.table_name(),
@@ -1494,10 +1532,8 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             logging.DEBUG,
             f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied",
         )
-        supports_returning = backend.dialect.supports_returning_update()
+        # UPDATE only needs affected_rows; a returned row is not consumed here.
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
             schema_name=self.schema_name(),
@@ -2064,10 +2100,8 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             result = await backend.update(update_opts)
         else:
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
-            supports_returning = backend.dialect.supports_returning_delete()
+            # DELETE only needs affected_rows; a returned row is not consumed here.
             returning_columns = None
-            if supports_returning:
-                returning_columns = list(self.primary_key_columns())
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),

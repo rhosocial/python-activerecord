@@ -12,7 +12,6 @@ from typing import Optional
 from ....suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
-    DMLReturningSuggestionSupport,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -89,7 +88,7 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
     )
 
 
-class DummyDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class DummyDMLReturningSuggestionMixin:
     """Suggest the dummy dialect's insert-return plan."""
 
     def suggest_dml_returning(

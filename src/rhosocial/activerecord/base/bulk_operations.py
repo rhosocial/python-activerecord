@@ -9,10 +9,16 @@ from ..backend.errors import (
     DatabaseError,
     UnaddressableRecordError,
 )
+from ..backend.dialect.exceptions import UnsupportedFeatureError
+from ..backend.suggestion.definitions import ReturningMechanism, ReturningResult
 from ..backend.expression import Column, Parameter
 from ..backend.expression.predicates import InPredicate
 from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
 from ..interface import ModelEvent
+from .dml_returning import (
+    IMMEDIATE_RETURNING_MECHANISMS,
+    build_dml_returning_request,
+)
 
 if TYPE_CHECKING:
     from .base import BaseActiveRecord, AsyncBaseActiveRecord
@@ -85,12 +91,27 @@ class BulkOperationsMixin:
             mapped = cls._map_fields_to_columns(cls._adapt_fields_for_write(data))
             rows.append([mapped.get(col) for col in columns])
 
-        supports_returning = backend.dialect.supports_returning_insert()
         is_composite = cls.is_composite_pk()
         addressable = cls.addressable()
+        pk_columns = tuple(cls.primary_key_columns())
+        caller_key = bool(pk_columns) and all(column in columns for column in pk_columns)
+        plan = backend.dialect.suggest_dml_returning(
+            build_dml_returning_request(cls, bulk=True, caller_key=caller_key)
+        )
+        if not plan.writable:
+            raise UnsupportedFeatureError(
+                cls.__name__,
+                f"{cls.table_name()} is a view and is not writable",
+            )
+        returns_rows = (
+            plan.result is ReturningResult.ROW
+            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and addressable
+        )
         # A keyless model has no column to read back, so ask the backend for
         # no returning columns and skip the identity bookkeeping below.
-        returning_columns = list(cls.primary_key_columns()) if supports_returning and addressable else None
+        returning_columns = list(pk_columns) if returns_rows else None
+        uses_last_insert_id = plan.mechanism is ReturningMechanism.LAST_INSERT_ID
 
         def _do_batch(batch_rows, batch_records):
             opts = BulkInsertOptions(
@@ -105,7 +126,7 @@ class BulkOperationsMixin:
             result = backend.bulk_insert(opts)
             cls._adapt_result_rows(result)
 
-            if supports_returning and addressable and result.data:
+            if returns_rows and result.data:
                 if not is_composite:
                     pk_field = cls._get_field_name(cls.primary_key())
                     for j, row_data in enumerate(result.data):
@@ -119,7 +140,7 @@ class BulkOperationsMixin:
                                 field = cls._get_field_name(col)
                                 if field in row_data:
                                     setattr(batch_records[j], field, row_data[field])
-            elif result.last_insert_id is not None and not is_composite and addressable:
+            elif uses_last_insert_id and result.last_insert_id is not None and not is_composite and addressable:
                 pk_field = cls._get_field_name(cls.primary_key())
                 for j, rec in enumerate(batch_records):
                     if getattr(rec, pk_field, None) is None:
@@ -424,12 +445,27 @@ class AsyncBulkOperationsMixin:
             mapped = cls._map_fields_to_columns(cls._adapt_fields_for_write(data))
             rows.append([mapped.get(col) for col in columns])
 
-        supports_returning = backend.dialect.supports_returning_insert()
         is_composite = cls.is_composite_pk()
         addressable = cls.addressable()
+        pk_columns = tuple(cls.primary_key_columns())
+        caller_key = bool(pk_columns) and all(column in columns for column in pk_columns)
+        plan = backend.dialect.suggest_dml_returning(
+            build_dml_returning_request(cls, bulk=True, caller_key=caller_key)
+        )
+        if not plan.writable:
+            raise UnsupportedFeatureError(
+                cls.__name__,
+                f"{cls.table_name()} is a view and is not writable",
+            )
+        returns_rows = (
+            plan.result is ReturningResult.ROW
+            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and addressable
+        )
         # A keyless model has no column to read back, so ask the backend for
         # no returning columns and skip the identity bookkeeping below.
-        returning_columns = list(cls.primary_key_columns()) if supports_returning and addressable else None
+        returning_columns = list(pk_columns) if returns_rows else None
+        uses_last_insert_id = plan.mechanism is ReturningMechanism.LAST_INSERT_ID
 
         async def _do_batch(batch_rows, batch_records):
             opts = BulkInsertOptions(
@@ -444,7 +480,7 @@ class AsyncBulkOperationsMixin:
             result = await backend.bulk_insert(opts)
             cls._adapt_result_rows(result)
 
-            if supports_returning and addressable and result.data:
+            if returns_rows and result.data:
                 if not is_composite:
                     pk_field = cls._get_field_name(cls.primary_key())
                     for j, row_data in enumerate(result.data):
@@ -458,7 +494,7 @@ class AsyncBulkOperationsMixin:
                                 field = cls._get_field_name(col)
                                 if field in row_data:
                                     setattr(batch_records[j], field, row_data[field])
-            elif result.last_insert_id is not None and not is_composite and addressable:
+            elif uses_last_insert_id and result.last_insert_id is not None and not is_composite and addressable:
                 pk_field = cls._get_field_name(cls.primary_key())
                 for j, rec in enumerate(batch_records):
                     if getattr(rec, pk_field, None) is None:
