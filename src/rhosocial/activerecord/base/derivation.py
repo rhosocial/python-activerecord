@@ -23,7 +23,11 @@ from ..backend.suggestion.protocols import (
     GeneratedKeySuggestionSupport,
     GeneratedValueSuggestionSupport,
 )
-from ..backend.suggestion.definitions import GeneratedKeyOptions, GeneratedKeyRequest
+from ..backend.suggestion.definitions import (
+    GeneratedKeyAction,
+    GeneratedKeyOptions,
+    GeneratedKeyRequest,
+)
 from ..backend.expression.bases import BaseExpression
 from ..backend.expression.objects import Index, Table
 from ..backend.expression.statements import (
@@ -841,6 +845,13 @@ def integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
         answer = dialect.suggest_generated_key(
             GeneratedKeyRequest(default_type=data_type)
         )
+        if answer.action is GeneratedKeyAction.UNSUPPORTED:
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "generated key column",
+                answer.reason
+                or "the dialect reports no generated-key mechanism for this column",
+            )
         if answer.actionable:
             attributes = [answer.clause] if answer.clause is not None else []
             return answer.storage_type or data_type, attributes
