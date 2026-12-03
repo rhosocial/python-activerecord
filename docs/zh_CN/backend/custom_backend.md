@@ -437,7 +437,7 @@ class MyDMLReturningSuggestionMixin:
 | MariaDB | INSERT/DELETE 10.5+；UPDATE 13.0+ | `RETURNING` 或 `last_insert_id` |
 | SQL Server | `OUTPUT`（不是 RETURNING） | OUTPUT 结果集；无 `last_insert_id` |
 | Oracle | `RETURNING INTO` | 逐行输出绑定；无 `last_insert_id` |
-| Firebird | 3.0+ `RETURNING` | 结果集，不是 INTO；保守单行 |
+| Firebird | 3.0+ `RETURNING` | 结果集，不是 INTO；批量逐行读回（后端循环） |
 | Snowflake | 无 DML RETURNING | 只能按 key 回查；生成 identity 不可读 |
 | ClickHouse | 不支持 | 后端生成整型键，经 `last_insert_id` |
 | BigQuery | 不支持 | 后端生成整型键，经 `last_insert_id` |

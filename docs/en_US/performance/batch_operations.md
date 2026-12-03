@@ -387,7 +387,7 @@ except IntegrityError as exc:
 | PostgreSQL | Yes | Yes | `RETURNING` / `PER_ROW` |
 | SQL Server | Yes | Yes | `OUTPUT` / `PER_ROW` |
 | Oracle | Yes | Yes | `RETURNING INTO` / `PER_ROW` (backend loops per row) |
-| Firebird | Yes | Yes | 3.0+ `RETURNING` / `SINGLE` (conservative) |
+| Firebird | Yes | Yes | 3.0+ `RETURNING` / `PER_ROW` (backend loops per row) |
 | Snowflake | Yes | Yes | No / `SINGLE` follow-up or `NONE` |
 | ClickHouse | Yes | Yes | No / `FIRST_OF_BATCH` (backend-generated id) |
 | BigQuery | Yes | Yes | No / `FIRST_OF_BATCH` (backend-generated id) |

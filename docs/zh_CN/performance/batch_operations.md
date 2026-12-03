@@ -385,7 +385,7 @@ except IntegrityError as exc:
 | PostgreSQL | 支持 | 支持 | `RETURNING` / `PER_ROW` |
 | SQL Server | 支持 | 支持 | `OUTPUT` / `PER_ROW` |
 | Oracle | 支持 | 支持 | `RETURNING INTO` / `PER_ROW`（后端逐行循环） |
-| Firebird | 支持 | 支持 | 3.0+ `RETURNING` / `SINGLE`（保守） |
+| Firebird | 支持 | 支持 | 3.0+ `RETURNING` / `PER_ROW`（后端逐行循环） |
 | Snowflake | 支持 | 支持 | 不支持 / `SINGLE` 回查或 `NONE` |
 | ClickHouse | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（后端生成 id） |
 | BigQuery | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（后端生成 id） |

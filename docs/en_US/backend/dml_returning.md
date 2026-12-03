@@ -110,7 +110,7 @@ Scope is the bulk contract:
 | PostgreSQL | `SERIAL` / `BIGSERIAL` (sequence-backed) | `RETURNING` | `PER_ROW` |
 | SQL Server | `IDENTITY` | `OUTPUT` | `PER_ROW` |
 | Oracle | `IDENTITY` | `RETURNING INTO` | `PER_ROW` (backend loops per row) |
-| Firebird | `IDENTITY` | `RETURNING` | `SINGLE` (conservative) |
+| Firebird | `IDENTITY` | `RETURNING` | `PER_ROW` (backend loops per row) |
 | Snowflake | `IDENTITY` | no DML read-back; follow-up by key | `SINGLE` follow-up or `NONE` |
 | ClickHouse | client snowflake id in a plain integer column | backend-generated id via `last_insert_id` | `FIRST_OF_BATCH` |
 | BigQuery | client/embedded integer key | backend-generated id via `last_insert_id` | `FIRST_OF_BATCH` |

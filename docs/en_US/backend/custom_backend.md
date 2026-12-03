@@ -442,7 +442,7 @@ limitations (all default optimistically):
 | MariaDB | 10.5+ INSERT/DELETE; 13.0+ UPDATE | `RETURNING` or `last_insert_id` |
 | SQL Server | `OUTPUT` (not `RETURNING`) | `OUTPUT` result set; no `last_insert_id` |
 | Oracle | `RETURNING INTO` | per-row output binds; no `last_insert_id` |
-| Firebird | 3.0+ `RETURNING` | result set, not `INTO`; conservatively single-row |
+| Firebird | 3.0+ `RETURNING` | result set, not `INTO`; per-row read-back for bulk (backend loops) |
 | Snowflake | No DML RETURNING | follow-up by key only; generated identity is not readable |
 | ClickHouse | No | backend-generated integer key via `last_insert_id` |
 | BigQuery | No | backend-generated integer key via `last_insert_id` |

@@ -97,7 +97,7 @@ flowchart TD
 | PostgreSQL | `SERIAL` / `BIGSERIAL`（序列支撑） | `RETURNING` | `PER_ROW` |
 | SQL Server | `IDENTITY` | `OUTPUT` | `PER_ROW` |
 | Oracle | `IDENTITY` | `RETURNING INTO` | `PER_ROW`（后端逐行循环） |
-| Firebird | `IDENTITY` | `RETURNING` | 保守为 `SINGLE` |
+| Firebird | `IDENTITY` | `RETURNING` | `PER_ROW`（后端逐行循环） |
 | Snowflake | `IDENTITY` | 无 DML 读回；有键时紧跟回查 | `SINGLE`（follow-up）或 `NONE` |
 | ClickHouse | 普通整型列中的客户端 snowflake id | 后端生成 id，经 `last_insert_id` | `FIRST_OF_BATCH` |
 | BigQuery | 客户端/嵌入式整型键 | 后端生成 id，经 `last_insert_id` | `FIRST_OF_BATCH` |
