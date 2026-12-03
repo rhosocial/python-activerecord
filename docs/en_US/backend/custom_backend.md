@@ -346,18 +346,27 @@ After mixing in a protocol, verify the corresponding formatting methods. For exa
 
 ## RETURNING Clause Support (Important)
 
-When saving new records (INSERT), the framework needs to retrieve the database-generated primary key value. This is achieved through two methods:
+When saving new records (INSERT), the framework needs to retrieve the database-generated primary key value. This is a **capability**, and the dialect also publishes a **policy** that tells the write path which mechanism to use. See [DML Write-Back](dml_returning.md) for the full decision flow and Mermaid diagrams.
 
 ### Primary Key Retrieval Strategy
 
-| Priority | Method | Requirement |
-|----------|--------|-------------|
-| 1 | RETURNING clause | Backend implements `supports_returning_insert()` / `supports_returning_update()` / `supports_returning_delete()` for the relevant statement types |
-| 2 | last_insert_id | Backend provides integer primary key via `cursor.lastrowid` |
+The write path does not pick a method from a priority list. It asks
+`dialect.suggest_dml_returning(request)` and follows the returned
+`DMLReturningSuggestion`:
+
+| Mechanism | What the write path does |
+|----------|--------------------------|
+| `RETURNING` / `OUTPUT` / `RETURNING_INTO` | Request the key columns and read `result.data` |
+| `LAST_INSERT_ID` | Read `result.last_insert_id` (single integer key only) |
+| `FOLLOW_UP` | No immediate value; a caller/natural key is required for a later read |
+| `NONE` | Writable, but the new record cannot be handed back |
+
+The capability probes below still decide whether a statement may carry the
+clause at all; a backend must implement both the capability and the suggestion.
 
 ### Backend Implementation Requirements
 
-**If the database supports RETURNING clause** (e.g., PostgreSQL, SQLite 3.35+, MariaDB 10.5+):
+**If the database supports RETURNING clause** (e.g., PostgreSQL, SQLite 3.35+, MariaDB 10.5+ for INSERT/DELETE):
 
 `ReturningMixin` composes three statement domains (`ReturningInsertMixin`,
 `ReturningUpdateMixin`, `ReturningDeleteMixin`), and the generic `DMLMixin`
@@ -376,6 +385,31 @@ class MyDialect(DMLMixin, ReturningSupport):
         return self.version >= (x, y, z)  # Replace with actual version
 ```
 
+Then implement the insert-return policy next to the other suggestions:
+
+```python
+class MyDMLReturningSuggestionMixin:
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
+        if request.object_kind is ObjectKind.VIEW:
+            return DMLReturningSuggestion(writable=False, mechanism=ReturningMechanism.NONE, ...)
+        if self.supports_returning_insert():
+            return DMLReturningSuggestion(
+                writable=True,
+                mechanism=ReturningMechanism.RETURNING,
+                result=ReturningResult.ROW,
+                columns=ReturningColumns.ANY,
+                value_type=ReturningValueType.ANY,
+                scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
+                consistency=ReturningConsistency.NONE,
+            )
+        ...  # LAST_INSERT_ID / FOLLOW_UP / NONE
+```
+
+The suggestion mixin is composed into the dialect bases; a plain class is
+enough (a runtime-checkable protocol is satisfied structurally, and inheriting
+it would let the protocol's placeholder `__init__` swallow the dialect
+constructor).
+
 Optionally override the generic support switches to reflect dialect
 limitations (all default optimistically):
 
@@ -390,18 +424,28 @@ limitations (all default optimistically):
 
 **If the database doesn't support RETURNING clause**:
 
-- Must ensure `cursor.lastrowid` is available (most Python database drivers support this)
-- Only supports integer auto-increment primary keys (`IntegerPKMixin`)
-- Backends without RETURNING support will fail when saving new records with non-integer primary keys (e.g., UUID)
+- The suggestion may return `LAST_INSERT_ID` only when the key is a single,
+  integer, database-generated column (`cursor.lastrowid` / `last_insert_id`).
+- With a natural key or a caller-supplied key, `FOLLOW_UP` can promise a later
+  read; the write path records that plan (the follow-up execution is not part of
+  the current single-row path).
+- Otherwise return `NONE`: the row is writable, but the generated key cannot be
+  read back. Do not leave the key silently `NULL`.
 
 ### Compatibility Matrix
 
-| Database | RETURNING Support | Minimum Version |
-|----------|-------------------|-----------------|
-| SQLite | ✅ | 3.35.0 |
-| PostgreSQL | ✅ | All versions |
-| MySQL | ❌ | - (uses last_insert_id) |
-| MariaDB | ❌ | - (uses last_insert_id) |
+| Database | RETURNING Support | Read-back note |
+|----------|-------------------|----------------|
+| SQLite | 3.35.0+ | `lastrowid` otherwise (single integer key) |
+| PostgreSQL | 8.2+ | `RETURNING`; `SERIAL` family is sequence-backed |
+| MySQL | No | `last_insert_id` only (single integer key) |
+| MariaDB | 10.5+ INSERT/DELETE; 13.0+ UPDATE | `RETURNING` or `last_insert_id` |
+| SQL Server | `OUTPUT` (not `RETURNING`) | `OUTPUT` result set; no `last_insert_id` |
+| Oracle | `RETURNING INTO` | per-row output binds; no `last_insert_id` |
+| Firebird | 3.0+ `RETURNING` | result set, not `INTO`; conservatively single-row |
+| Snowflake | No DML RETURNING | follow-up by key only; generated identity is not readable |
+| ClickHouse | No | backend-generated integer key via `last_insert_id` |
+| BigQuery | No | backend-generated integer key via `last_insert_id` |
 
 > 💡 **AI Prompt Example**: "How do I implement RETURNING clause support in a custom backend? What are the limitations if RETURNING is not supported?"
 

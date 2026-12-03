@@ -43,12 +43,16 @@ print(user.id)  # 数据库自动分配的整数 ID
 
 **后端兼容性**：
 
-保存新记录时，框架通过以下方式获取自增主键：
+保存新记录时，框架调用方言的插入返回建议（`suggest_dml_returning`），并按
+其答案执行：
 
-1. **优先使用 RETURNING 子句**：如果后端支持 `RETURNING`（如 SQLite 3.35+、PostgreSQL），直接从 INSERT 语句返回结果中获取
-2. **回退到 last_insert_id**：如果后端不支持 `RETURNING`，则从 `cursor.lastrowid` 获取
+1. **即时 returning**：`RETURNING` / `OUTPUT` / `RETURNING INTO` 直接从写语句
+   返回主键。
+2. **`last_insert_id`**：单列、整型、数据库生成的主键从驱动的 last-insert 值读取。
+3. **无机制**：引擎既不能返回也不能暴露生成键时，写路径明确报告，而不是让键
+   静默为 `NULL`。
 
-大多数数据库后端都支持其中一种方式，因此 `IntegerPKMixin` 可在所有主流数据库上正常工作。
+完整决策图见 [DML 写回](../backend/dml_returning.md)。
 
 > 💡 **AI提示词示例**: "IntegerPKMixin 和 UUIDMixin 有什么区别？应该如何选择主键类型？"
 
@@ -66,7 +70,10 @@ class User(UUIDMixin, ActiveRecord):
 
 **后端兼容性**：
 
-UUID 主键在保存前由 Python 生成，不依赖数据库的自增机制。但如果需要在 INSERT 后获取其他数据库生成的值，仍需后端支持 `RETURNING` 子句。
+UUID 主键在保存前由 Python 生成，不依赖数据库的自增机制。值已知，因此不需要
+returning 子句。如果还需要 INSERT 后的其他数据库生成值，由方言的
+`suggest_dml_returning` 计划决定能否返回；见
+[DML 写回](../backend/dml_returning.md)。
 
 > 💡 **AI提示词示例**: "使用 UUID 主键时需要注意什么？哪些数据库后端支持 RETURNING 子句？"
 

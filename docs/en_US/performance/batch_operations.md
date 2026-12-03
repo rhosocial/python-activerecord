@@ -97,20 +97,20 @@ for batch in backend.execute_batch_dml(
 
 ### RETURNING Clause Support
 
-For backends that support the RETURNING clause (PostgreSQL, SQLite 3.35+), you can retrieve data from affected rows:
+For a bulk DML operation the dialect answers `suggest_dml_returning(request)` and
+the answer's `scope` decides how the results can be read:
 
-```python
-# Get inserted IDs and names
-for batch in backend.execute_batch_dml(
-    expressions,
-    batch_size=10,
-    returning_columns=["id", "name"]
-):
-    for result in batch.results:
-        print(f"Inserted: id={result.data[0]['id']}, name={result.data[0]['name']}")
-```
+- `PER_ROW` — the mechanism returns one row per affected row (`RETURNING`,
+  SQL Server `OUTPUT`, Oracle's per-row `RETURNING INTO` loop).
+- `FIRST_OF_BATCH` — only the first generated identity is reliable; the
+  `last_insert_id + j` assignment is a consecutive-id assumption.
+- `SINGLE` — the mechanism is defined for one row, not a batch.
+- `NONE` — no per-row backfill.
 
-**Important:** Using `returning_columns` switches the execution path from efficient `executemany()` to individual `execute()` calls per row. Use this feature judiciously for large batches.
+See [DML Write-Back](../backend/dml_returning.md) for the full flow. When a
+mechanism returns rows, requesting `returning_columns` can switch the execution
+path from `executemany()` to per-row `execute()` calls; choose it when the row
+data is needed, not merely to set a single integer key.
 
 ### Expression Requirements
 
@@ -369,7 +369,8 @@ except IntegrityError as exc:
 2. **RETURNING Clause Trade-off**:
    - Without RETURNING: Uses efficient `executemany()`
    - With RETURNING: Uses individual `execute()` per row
-   - Consider separate queries if you need RETURNING data
+   - Consider separate queries if you need RETURNING data; do not request it
+     merely to set an identity key
 
 3. **Memory Efficiency**:
    - DQL pagination releases memory after each page
@@ -378,8 +379,15 @@ except IntegrityError as exc:
 
 ## Backend Support
 
-| Backend | Batch DML | Batch DQL | RETURNING |
-|---------|-----------|-----------|-----------|
-| SQLite | Yes | Yes | 3.35+ |
-| MySQL | Yes | Yes | No |
-| PostgreSQL | Yes | Yes | Yes |
+| Backend | Batch DML | Batch DQL | RETURNING / bulk scope |
+|---------|-----------|-----------|-------------------------|
+| SQLite | Yes | Yes | 3.35+ `RETURNING` / `PER_ROW` |
+| MySQL | Yes | Yes | No / `FIRST_OF_BATCH` (`last_insert_id`) |
+| MariaDB | Yes | Yes | 10.5+ INSERT/DELETE `RETURNING` / `PER_ROW`; otherwise `FIRST_OF_BATCH` |
+| PostgreSQL | Yes | Yes | `RETURNING` / `PER_ROW` |
+| SQL Server | Yes | Yes | `OUTPUT` / `PER_ROW` |
+| Oracle | Yes | Yes | `RETURNING INTO` / `PER_ROW` (backend loops per row) |
+| Firebird | Yes | Yes | 3.0+ `RETURNING` / `SINGLE` (conservative) |
+| Snowflake | Yes | Yes | No / `SINGLE` follow-up or `NONE` |
+| ClickHouse | Yes | Yes | No / `FIRST_OF_BATCH` (backend-generated id) |
+| BigQuery | Yes | Yes | No / `FIRST_OF_BATCH` (backend-generated id) |

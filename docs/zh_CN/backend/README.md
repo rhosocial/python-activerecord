@@ -45,6 +45,7 @@ pip install rhosocial-activerecord[all]
 * **[分区能力](../migration/README.md)**: 表分区通过后端建议（见迁移章节）与后端 CLI 的内省提供；不再有引擎中立的维护报告契约。
 * **[表达式系统 (Expression System)](expression/README.md)**: Python 对象如何变成 SQL 字符串。
 * **[自定义后端 (Custom Backend)](custom_backend.md)**: 实现一个新的数据库驱动。
+* **[DML 写回](dml_returning.md)**: INSERT 如何交还新记录或标识，含单行与批量决策流程。
 * **[命名表达式 (Named Expression)](named_expression.md)**: 基于 CLI 的表达式执行（后端功能，非 ActiveRecord）。
 * **[SQLite 后端](sqlite/README.md)**: SQLite 特定功能和特性。
   * **[Pragma 系统](sqlite/backend_specific_features/pragma.md)**: SQLite PRAGMA 配置和查询。

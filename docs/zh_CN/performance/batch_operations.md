@@ -97,20 +97,19 @@ for batch in backend.execute_batch_dml(
 
 ### RETURNING 子句支持
 
-对于支持 RETURNING 子句的后端（PostgreSQL、SQLite 3.35+），可以获取受影响行的数据：
+批量 DML 时，方言通过 `suggest_dml_returning(request)` 回答，答案的 `scope`
+决定结果如何读取：
 
-```python
-# 获取插入的 ID 和名称
-for batch in backend.execute_batch_dml(
-    expressions,
-    batch_size=10,
-    returning_columns=["id", "name"]
-):
-    for result in batch.results:
-        print(f"已插入: id={result.data[0]['id']}, name={result.data[0]['name']}")
-```
+- `PER_ROW`：机制对每个受影响行返回一行（`RETURNING`、SQL Server `OUTPUT`、
+  Oracle 逐行 `RETURNING INTO` 循环）。
+- `FIRST_OF_BATCH`：只能可靠拿到第一个生成标识；`last_insert_id + j` 是对连续
+  ID 的假设。
+- `SINGLE`：机制只对单行定义，不适用于批量。
+- `NONE`：没有逐行回填。
 
-**注意：** 使用 `returning_columns` 会将执行路径从高效的 `executemany()` 切换为逐行 `execute()` 调用。请谨慎在大型批次中使用此功能。
+完整流程见 [DML 写回](../backend/dml_returning.md)。机制返回行时，
+`returning_columns` 可能把执行路径从 `executemany()` 切换为逐行 `execute()`；
+只在确实需要行数据时使用，不要仅为设置单个整型键而请求它。
 
 ### 表达式要求
 
@@ -369,7 +368,7 @@ except IntegrityError as exc:
 2. **RETURNING 子句权衡**：
    - 不使用 RETURNING：使用高效的 `executemany()`
    - 使用 RETURNING：逐行使用 `execute()`
-   - 如需 RETURNING 数据，考虑单独查询
+   - 如需 RETURNING 数据，考虑单独查询；不要仅为了设置标识键而请求它
 
 3. **内存效率**：
    - DQL 分页在每页后释放内存
@@ -378,8 +377,15 @@ except IntegrityError as exc:
 
 ## 后端支持
 
-| 后端 | 批量 DML | 批量 DQL | RETURNING |
-|------|----------|----------|-----------|
-| SQLite | 支持 | 支持 | 3.35+ |
-| MySQL | 支持 | 支持 | 不支持 |
-| PostgreSQL | 支持 | 支持 | 支持 |
+| 后端 | 批量 DML | 批量 DQL | RETURNING / 批量 scope |
+|------|----------|----------|-------------------------|
+| SQLite | 支持 | 支持 | 3.35+ `RETURNING` / `PER_ROW` |
+| MySQL | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（`last_insert_id`） |
+| MariaDB | 支持 | 支持 | INSERT/DELETE 10.5+ `RETURNING` / `PER_ROW`；否则 `FIRST_OF_BATCH` |
+| PostgreSQL | 支持 | 支持 | `RETURNING` / `PER_ROW` |
+| SQL Server | 支持 | 支持 | `OUTPUT` / `PER_ROW` |
+| Oracle | 支持 | 支持 | `RETURNING INTO` / `PER_ROW`（后端逐行循环） |
+| Firebird | 支持 | 支持 | 3.0+ `RETURNING` / `SINGLE`（保守） |
+| Snowflake | 支持 | 支持 | 不支持 / `SINGLE` 回查或 `NONE` |
+| ClickHouse | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（后端生成 id） |
+| BigQuery | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（后端生成 id） |

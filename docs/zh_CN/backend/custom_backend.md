@@ -346,23 +346,34 @@ JSONTableExpression(
 
 ## RETURNING 子句支持（重要）
 
-当保存新记录（INSERT）时，框架需要获取数据库生成的主键值。这通过以下两种方式实现：
+保存新记录（INSERT）时，框架需要获取数据库生成的主键值。这是**能力**问题；
+方言还发布**策略**，告诉写路径该用哪种机制。完整决策流程与 Mermaid 图见
+[DML 写回](dml_returning.md)。
 
 ### 主键获取策略
 
-| 优先级 | 方式 | 要求 |
-|--------|------|------|
-| 1 | RETURNING 子句 | 后端按语句类型实现 `supports_returning_insert()` / `supports_returning_update()` / `supports_returning_delete()` |
-| 2 | last_insert_id | 后端从 `cursor.lastrowid` 提供整型主键 |
+写路径不再按优先级列表挑方法，而是调用
+`dialect.suggest_dml_returning(request)`，按返回的
+`DMLReturningSuggestion` 执行：
+
+| 机制 | 写路径动作 |
+|---|---|
+| `RETURNING` / `OUTPUT` / `RETURNING_INTO` | 请求主键列，读取 `result.data` |
+| `LAST_INSERT_ID` | 读取 `result.last_insert_id`（仅单列整型键） |
+| `FOLLOW_UP` | 没有即时值；需要调用方/自然键做后续读取 |
+| `NONE` | 可写，但无法交还新记录 |
+
+下面的能力探针仍决定语句能否带该子句；后端必须同时实现能力与建议。
 
 ### 后端实现要求
 
-**如果数据库支持 RETURNING 子句**（如 PostgreSQL、SQLite 3.35+、MariaDB 10.5+）：
+**如果数据库支持 RETURNING 子句**（如 PostgreSQL、SQLite 3.35+、MariaDB 10.5+
+的 INSERT/DELETE）：
 
-`ReturningMixin` 组合了三个语句域（`ReturningInsertMixin`、`ReturningUpdateMixin`、
-`ReturningDeleteMixin`），通用 `DMLMixin` 继承它。后端只需为自身支持的语句类型
-覆盖 `supports_returning_*()` 探测方法（并可选地覆盖下列通用支持开关）；
-对应的 `format_*_returning_clause()` 格式化方法以这些探测方法为门控。
+`ReturningMixin` 组合三个语句域（`ReturningInsertMixin`、
+`ReturningUpdateMixin`、`ReturningDeleteMixin`），通用 `DMLMixin` 继承它。后端
+只需为支持的语句覆盖 `supports_returning_*()` 探针（以及可选的通用支持开关）；
+对应的 `format_*_returning_clause()` 会按这些探针门控。
 
 ```python
 from rhosocial.activerecord.backend.dialect.mixins import DMLMixin
@@ -370,6 +381,68 @@ from rhosocial.activerecord.backend.dialect.protocols import ReturningSupport
 
 class MyDialect(DMLMixin, ReturningSupport):
     def supports_returning_insert(self) -> bool:
+        """根据数据库版本判断 INSERT 是否支持 RETURNING"""
+        return self.version >= (x, y, z)  # 替换为实际版本
+```
+
+然后与其他建议一起实现插入返回策略：
+
+```python
+class MyDMLReturningSuggestionMixin:
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
+        if request.object_kind is ObjectKind.VIEW:
+            return DMLReturningSuggestion(writable=False, mechanism=ReturningMechanism.NONE, ...)
+        if self.supports_returning_insert():
+            return DMLReturningSuggestion(
+                writable=True,
+                mechanism=ReturningMechanism.RETURNING,
+                result=ReturningResult.ROW,
+                columns=ReturningColumns.ANY,
+                value_type=ReturningValueType.ANY,
+                scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
+                consistency=ReturningConsistency.NONE,
+            )
+        ...  # LAST_INSERT_ID / FOLLOW_UP / NONE
+```
+
+建议 mixin 组合到方言 bases；普通类即可（runtime-checkable 协议按结构满足，
+继承协议会让协议占位 `__init__` 吞掉方言构造函数）。
+
+可选地覆盖通用支持开关（默认均为乐观值）：
+
+| 开关 | 默认值 | 含义 |
+|------|--------|------|
+| `supports_returning_expressions()` | `True` | 是否允许非列表达式（函数、算术、CASE 等） |
+| `supports_returning_alias()` | `True` | 是否允许子句级 `AS alias` |
+| `supports_returning_wildcard()` | `True` | 是否允许 `RETURNING *` |
+| `supports_returning_single_row()` | `False` | RETURNING 是否天然单行 |
+| `supports_returning_old_new()` | `False` | 是否允许 `OLD.<col>` / `NEW.<col>` 引用 |
+| `supports_returning_into()` | `False` | 是否允许 `RETURNING ... INTO` / `OUTPUT ... INTO` |
+
+**如果数据库不支持 RETURNING 子句**：
+
+- 仅当主键是单列、整型、数据库生成时，建议才返回 `LAST_INSERT_ID`
+  （`cursor.lastrowid` / `last_insert_id`）。
+- 有自然键或调用方提供的键时，`FOLLOW_UP` 可以承诺后续读取；写路径会记录该计划
+  （当前单行路径尚未执行回查）。
+- 否则返回 `NONE`：行可写，但生成键读不回来；不要让键静默为 `NULL`。
+
+### 兼容性矩阵
+
+| 数据库 | RETURNING 支持 | 读回说明 |
+|--------|---------------|----------|
+| SQLite | 3.35.0+ | 否则 `lastrowid`（仅单列整型键） |
+| PostgreSQL | 8.2+ | `RETURNING`；`SERIAL` 家族由序列支撑 |
+| MySQL | 不支持 | 仅 `last_insert_id`（单列整型键） |
+| MariaDB | INSERT/DELETE 10.5+；UPDATE 13.0+ | `RETURNING` 或 `last_insert_id` |
+| SQL Server | `OUTPUT`（不是 RETURNING） | OUTPUT 结果集；无 `last_insert_id` |
+| Oracle | `RETURNING INTO` | 逐行输出绑定；无 `last_insert_id` |
+| Firebird | 3.0+ `RETURNING` | 结果集，不是 INTO；保守单行 |
+| Snowflake | 无 DML RETURNING | 只能按 key 回查；生成 identity 不可读 |
+| ClickHouse | 不支持 | 后端生成整型键，经 `last_insert_id` |
+| BigQuery | 不支持 | 后端生成整型键，经 `last_insert_id` |
+
+> bool:
         """根据数据库版本判断 INSERT 是否支持 RETURNING"""
         return self.version >= (x, y, z)  # 替换为实际版本号
 ```

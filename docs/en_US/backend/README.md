@@ -45,6 +45,7 @@ pip install rhosocial-activerecord[all]
 * **[Partition capabilities](../migration/README.md)**: Table partitioning is exposed through backend suggestions (see the migration chapter) plus the backend CLI's introspection; there is no engine-neutral maintenance-report contract.
 * **[Expression System](expression/README.md)**: How Python objects are transformed into SQL strings.
 * **[Custom Backend](custom_backend.md)**: Implementing a new database driver.
+* **[DML Write-Back](dml_returning.md)**: How INSERT returns the new record or identity, including the single-row and bulk decision flows.
 * **[Named Expression](named_expression.md)**: CLI-based expression execution (backend feature, not ActiveRecord).
 * **[SQLite Backend](sqlite/README.md)**: SQLite-specific features and capabilities.
   * **[Pragma System](sqlite/backend_specific_features/pragma.md)**: SQLite PRAGMA configuration and inspection.
