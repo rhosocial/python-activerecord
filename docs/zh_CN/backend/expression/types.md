@@ -210,6 +210,8 @@ assert str(e.source_ip) == "192.0.2.1"
 
 两张建议表的承诺范围不同：`suggest_data_types()` 的键是这些框架承诺类型（core 钉死键，后端给值）；`suggest_specific_data_types()` 的键是各后端自有的值类（如 PostgreSQL 的 `PostgresMacaddr`），不在跨后端承诺范围内。同一值语义可能以不同键出现在两表（`MacAddress` 为框架类型、`PostgresMacaddr` 为后端类型），但只有前者在每个后端都被承诺。`test_data_type_suggestion_contract.py` 强制两者互斥且覆盖全部框架键。
 
+三张表——列类、DDL 声明、值适配器——的端到端行为由 `feature/suggestions` 联合场景
+验证；参见[后端建议](../suggestions.md)。
 
 ### 与模型字段的集成
 

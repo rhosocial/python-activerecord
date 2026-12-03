@@ -223,7 +223,9 @@ may appear in both tables under different keys — `MacAddress` as a framework t
 backend type — but only the former is guaranteed on every backend. `test_data_type_suggestion_contract.py`
 enforces the disjointness and the "every framework key is answered" rule.
 
-### Integration with Model Fields
+The three tables together — column class, DDL declaration, and value adapter —
+are exercised end to end by the shared `feature/suggestions` scenarios; see
+[Backend Suggestions](../suggestions.md).
 
 ### Integration with Model Fields
 

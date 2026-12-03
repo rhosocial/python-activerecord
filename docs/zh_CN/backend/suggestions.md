@@ -1,0 +1,292 @@
+# 后端建议 (Backend Suggestions)
+
+后端要回答两类不同的问题：
+
+- **这里能不能写？** 能力探针（`supports_*`、`format_data_type_*`、`supports_returning_*`）
+  回答某种语法是否存在、能否渲染。
+- **这里应该怎么做？** 建议（`suggest_*`）回答，结合方言的版本与特性，调用方应当采用
+  哪种机制或哪种声明。
+
+能力是开关，建议是策略值。二者不能互相冒充：方言能拼出 `RETURNING`，也可能出于策略
+选择别的读回路线；后端没有 `AUTO_INCREMENT` 标记，也仍然可以用自己的 rowid 别名子句
+生成整型键。
+
+所有建议只放在两个固定位置：
+
+| 层 | 位置 |
+|---|---|
+| 协议与值对象 | `rhosocial.activerecord.backend.suggestion.protocols` 与 `.definitions` |
+| 后端实现 | `rhosocial.activerecord.backend.impl.<backend>.suggestion` |
+
+请求里只放 ActiveRecord 层能统一提供的事实。版本（`self.version`）与连接状态留在方言
+或后端上；建议层从不渲染 SQL，也不查询数据库。
+
+## 四组总表
+
+| 组 | 协议与方法 | 值对象 |
+|---|---|---|
+| 数据类型 | `DataTypeSuggestionSupport`：`suggest_data_types`、`suggest_specific_data_types`、`suggest_substitute_types`；`ColumnTypeSuggestionSupport`：`suggest_column_types`、`suggest_specific_column_types`；`DataAdapterSuggestionSupport`：`suggest_data_adapters`、`suggest_specific_data_adapters` —— **3 个协议、7 个方法** | `DataTypeSuggestion`、`SpecificDataTypeSuggestion`、`SubstituteTypeSuggestion`、`ColumnTypeSuggestion`、`SpecificColumnTypeSuggestion`、`DataAdapterSuggestion`、`SpecificDataAdapterSuggestion` |
+| 函数 | `FunctionSuggestionSupport.suggest_functions`；`StringConcatenationSuggestionSupport.suggest_concatenation_function` —— **2 个方法** | `FunctionSuggestion`、`ConcatenationFunctionSuggestion` |
+| 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key`；兼容路径 `GeneratedValueSuggestionSupport.suggest_generated_value` | `GeneratedKeyRequest` / `GeneratedKeySuggestion`、`GeneratedValueSuggestion` |
+| DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
+
+本页说明这些答案如何互相咬合。类型与写回各有专页；这里讲共同模型和较新的生成键
+答案。
+
+## 三条必须自洽的联动链
+
+建议只有和服务器实际行为一致才有意义。四组建议构成三条端到端链路：
+
+### 1. 类型三表 → 建表 → 绑定与读回
+
+裸 Python 字段由三个答案共同决定：
+
+1. **列类**——`Model.c.<字段>` 能做什么（`suggest_column_types()`）；
+2. **DDL 声明**——列建成什么类型（`suggest_data_types()`，后端自有值类再查
+   `suggest_specific_data_types()`）；
+3. **适配器**——值在驱动边界如何转换（`suggest_data_adapters()`，再查
+   `suggest_specific_data_adapters()`）。
+
+三张表描述的是同一个值。经建议适配器写入的字段，读回后必须相等；表里的声明也必须
+就是服务器真正存下的声明。
+
+### 2. 生成键：建议 → 建表 → 读回计划
+
+`suggest_generated_key` 给出机制、要渲染的子句或存储类型，以及每个请求选项是否被接受。
+推导层把该机制写进 `CREATE TABLE`；DML 建议再为同一个键选择读回路线。`actionable=True`
+但读回计划是 `NONE` 的答案，是一个被明确报告的分裂，而不是“值一定能返回”的承诺。
+
+### 3. 函数与拼接 → 带类型列 → 执行
+
+`suggest_concatenation_function()` 说明该方言如何拼接文本：返回函数名，或返回 `None`
+表示使用 `||` 运算符。若返回了函数名，该名字必须在 `suggest_functions()` 里。之后，
+渲染出的表达式在由类型表解析出的列上执行，结果再经适配器表读回。
+
+## 生成键问题
+
+`suggest_generated_key(request)` 在采用它的后端上取代旧的一参数
+`suggest_generated_value(default_type)`。两者都是 DDL 建议；推导层优先使用新协议，方言
+没有实现时回退到兼容路径。
+
+### 请求字段
+
+| 字段 | 含义 |
+|---|---|
+| `default_type` | 没有 identity 标记时调用方原本会声明的 `DataType`；方言可以替换它（如 `SERIAL`） |
+| `preference` | 调用方要求的机制；**默认 `ANY`** |
+| `options` | `GeneratedKeyOptions`：`generation`、`start`、`increment`、`minvalue`、`maxvalue`、`cycle` |
+| `declared` | 模型带显式 `IdentityAttribute` 时为 `True`，用于区别于框架推断的键 |
+| `namespace` | 可选的 sequence 命名空间 |
+| `owner` | 可选的 sequence 归属，通常是 `table.column` |
+
+`GeneratedKeyOptions.generation` 只能是 `BY DEFAULT` 或 `ALWAYS`；构造时其它值会被拒绝。
+
+### 偏好与“绝不静默替换”
+
+| 偏好 | 含义 |
+|---|---|
+| `ANY` | 要方言文档中的默认机制 |
+| `AUTO_INCREMENT` | 裸自增标记 |
+| `IDENTITY` | 行内 identity 列 |
+| `SERIAL` | 把机制嵌进类型里的 serial 类型 |
+| `SEQUENCE` | 独立的 sequence 对象 |
+
+`ANY` 是默认值，因为多数调用方没有机制偏好：他们要的是“这里生成一个数据库键”。具名偏好
+则是明确要求。方言无法表达时，答案必须是：
+
+- `action = UNSUPPORTED`；
+- `mechanism = NONE`；
+- `alternatives` 列出该方言实际提供的机制；
+- `reason` 说明拒绝原因。
+
+方言绝不静默替换成调用方没要求的机制。`origin = SUBSTITUTED` 只留给明确允许替换的调用
+方使用；默认答案不会走这条路径。
+
+### 答案字段
+
+| 字段 | 含义 |
+|---|---|
+| `mechanism` | `AUTO_INCREMENT`、`IDENTITY`、`SERIAL`、`SEQUENCE`、`CLIENT`、`NONE` |
+| `origin` | `NATIVE`、`EMULATED`、`SUBSTITUTED`、`ABSENT` |
+| `action` | `GENERATE`、`EMBED_IN_TYPE`、`NO_ACTION`、`UNSUPPORTED` |
+| `storage_type` | 答案需要改变列声明时，列应使用的类型 |
+| `clause` | 追加到列上的表达式（`GENERATE`） |
+| `options` | 逐项报告：`honoured`，被拒绝时带 `reason` |
+| `sequence` | `mechanism = SEQUENCE` 时的 `GeneratedKeySequencePlan` |
+| `alternatives` | 偏好被拒绝时给出的可选机制 |
+| `reason` | 人类可读的说明；拒绝时必须给出 |
+
+`actionable` 对 `GENERATE` 与 `EMBED_IN_TYPE` 为真。`NO_ACTION` 表示这是普通列，不需要
+追加任何东西；`UNSUPPORTED` 表示要求的机制根本无法表达。完全不声明键机制的后端即使收到
+具名偏好也可能回答 `NO_ACTION`（dummy 方言就是如此）：这表示“该字段就是普通列”，与
+`UNSUPPORTED`（“你要求的机制无法表达”）含义不同。`CLIENT` 表示值由应用提供，不是
+数据库生成的键；`NONE` 与 `UNSUPPORTED` / `ABSENT` 搭配使用。
+
+`origin` 说明机制来源：
+
+| 来源 | 含义 |
+|---|---|
+| `NATIVE` | 引擎自身具备该机制 |
+| `EMULATED` | 后端用其它原语拼出该机制 |
+| `SUBSTITUTED` | 调用方明确允许了替换 |
+| `ABSENT` | 没有可用机制 |
+
+值对象会在构造时保持内部一致：`UNSUPPORTED` 不能带子句；`EMBED_IN_TYPE` 必须带
+`storage_type`；`SEQUENCE` 必须带 sequence 计划，而其它机制不得带计划。
+
+例如，SQLite 对 `ANY` 与 `AUTO_INCREMENT` 返回 `mechanism=AUTO_INCREMENT`、
+`origin=NATIVE`、`action=GENERATE`，并给出自己的 rowid 别名子句（`AUTOINCREMENT`）。
+`IDENTITY`、`SERIAL`、`SEQUENCE` 会以 `alternatives=(AUTO_INCREMENT,)` 被拒绝；它不
+会假装自己具备这些机制。
+
+### 选项逐项报告
+
+`option_reports` 只记录调用方真正要求的选项：
+
+- `generation` 只有在 `ALWAYS` 时才算“被要求”（`BY DEFAULT` 等于没有要求）；
+- `start`、`increment`、`minvalue`、`maxvalue`、`cycle` 被设置时才算；
+- 每个被要求的选项都得到 `honoured=True` 或 `honoured=False`，以及方言给出的原因。
+
+`accepted_option_values` 负责把存活的选项转成子句关键字参数。`cycle=False` 会转成
+`no_cycle=True`，因为 identity 语法里 cycle 控制有两种拼写；被拒绝的选项会被丢弃，
+而不是改写成别的含义。
+
+当模型显式声明了 `IdentityAttribute`，方言拒绝的选项会让推导抛出 `ValueError` 并点名该
+选项。由 `Optional[int]` 推断出来的键则会退化成普通列，这样同一份共享 fixture 也能在
+没有 identity 机制的后端上使用。
+
+### Sequence 答案
+
+`SEQUENCE` 答案携带 `GeneratedKeySequencePlan`：
+
+| 字段 | 含义 |
+|---|---|
+| `create` | 调用方是否需要创建 sequence 对象 |
+| `name` | 方言建议的名字；`None` 表示由调用方命名 |
+| `owned_by` | 方言支持归属时，拥有该 sequence 的列 |
+| `options` | 存活的逐项报告 |
+
+计划是配方，不是 SQL。列本身不带 sequence 子句；调用方创建对象，并把它的下一个值接到
+列默认值上。有 sequence 但不支持归属的方言会把 `owned_by` 留空，而不是编造归属子句。
+
+## 函数目录
+
+`FunctionSuggestion` 持有的是**受支持集合**：
+
+```python
+catalogue = dialect.suggest_functions()
+assert isinstance(catalogue.functions, frozenset)
+assert "upper" in catalogue          # 成员关系就是全部答案
+```
+
+这里没有逐名布尔值，也没有逐名原因。名字不在集合里，就是没有声明支持它。后端若需要
+跟踪版本窗口或扩展可用性，仍由它自己的探针（例如 `is_json_function_available`）负责
+解释某个名字为何缺席。
+
+`state` 区分两种情况：
+
+| 状态 | 含义 |
+|---|---|
+| `"actions"` | 集合是该方言的词汇表。空集合表示它不渲染目录中的任何函数。 |
+| `"no-protocol"` | 后端完全不发布目录。函数门控测试必须跳过，而不是断言“不支持”。 |
+
+拼接答案是另一个单值建议：`ConcatenationFunctionSuggestion(function=...)`。
+`function=None` 表示方言用 `||` 运算符拼接；返回函数名时，该名字也必须出现在上面的目录中。
+
+## 覆盖建议
+
+建议是默认值，不是命令。模型可以给出自己的答案：
+
+| 声明 | 覆盖对象 | 效果 |
+|---|---|---|
+| `UseSqlType(...)` | `suggest_data_types` / `suggest_specific_data_types` | 选择 DDL 存储声明；候选按顺序保留，第一个可渲染者胜出 |
+| `UseColumnType(...)` | `suggest_column_types` / `suggest_specific_column_types` | 选择 `Model.c.<字段>` 背后的操作集；不影响存储 |
+| `UseAdapter(adapter, target_type)` | `suggest_data_adapters` / `suggest_specific_data_adapters` | 选择字段在驱动边界的值转换 |
+| `UseColumnAttributes(IdentityAttribute(...))` | `suggest_generated_key` | 显式声明生成键，并把 `request.declared` 置为 `True`；携带 `generation`、`start`、`increment`、`minvalue`、`maxvalue`、`cycle` |
+
+用户声明优先于建议默认值。两个类型侧标记刻意相互独立：一个字段可以存成一种类型，却提供
+另一种类型的操作，框架不会替它们对齐。方言无法满足的显式 identity 会报错，而不是静默
+退化。
+
+```python
+from typing import Annotated, Optional
+from rhosocial.activerecord.base import (
+    IdentityAttribute,
+    UseAdapter,
+    UseColumnAttributes,
+    UseColumnType,
+    UseSqlType,
+)
+from rhosocial.activerecord.backend.expression import StringColumn
+from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+
+class Explicit(ActiveRecord):
+    id: Annotated[Optional[int], UseColumnAttributes(IdentityAttribute())] = None
+    value: Annotated[int, UseSqlType(TextType()), UseColumnType(StringColumn)]
+```
+
+## 后端作者清单
+
+建议层遵循十一条规则，由
+`.claude/skills/dev-suggestion-contract/scripts/check_suggestion_contracts.py` 检查：
+
+| 规则 | 要求 |
+|---|---|
+| SG-01 | 建议协议只包含 `suggest_*` 动作 |
+| SG-02 | 参数形态：零参数查表、单个带注解值对象，或分区动词恰好 `(strategy, plan)` |
+| SG-03 | 不得有 `context` / `ctx` 参数——上下文放进 frozen 请求对象 |
+| SG-04 | 每个参数都有类型注解，且不得为 `Any` |
+| SG-05 | 协议与后端实现的每个方法都有返回注解 |
+| SG-06 | 建议值与请求值必须是 `@dataclass(frozen=True)` |
+| SG-07 | 后端实现返回协议约定的值类型，不得退化为裸 `str` / `dict` / `list` |
+| SG-08 | 建议模块不得含 SQL 文本、`RawSQL` 或数据库调用 |
+| SG-09 | 协议基类排在实现 mixin 之后，或干脆不进方言 bases |
+| SG-10 | 不得使用 `*args` / `**kwargs` |
+| SG-11 | `suggest_*` 实现只能位于固定命名空间：核心 `backend.suggestion`，后端 `backend.impl.<name>.suggestion` |
+
+七个类型建议模块按各自家族命名，契约测试同时检查模块存在与归属：
+
+| 模块 | 方法 |
+|---|---|
+| `data_type_suggestion` | `suggest_data_types` |
+| `specific_data_type_suggestion` | `suggest_specific_data_types` |
+| `substitute_type_suggestion` | `suggest_substitute_types` |
+| `column_type_suggestion` | `suggest_column_types` |
+| `specific_column_type_suggestion` | `suggest_specific_column_types` |
+| `data_adapter_suggestion` | `suggest_data_adapters` |
+| `specific_data_adapter_suggestion` | `suggest_specific_data_adapters` |
+
+生成键、函数与 DML 答案沿用同一约定（`generated_key_suggestion`、
+`function_suggestion`、`dml_returning_suggestion`）。未实现某协议的后端会被结构性跳过，
+而不是判失败；一旦实现，就必须满足完整契约。
+
+## 契约与联合测试
+
+分组契约位于 testsuite：
+
+- [类型建议](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/ddl/test_data_type_suggestion_contract.py)
+  ——框架键全部作答、声明可渲染、表是每次新建的、模块位置正确；
+- [DML 返回](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/dml/test_dml_returning_suggestion_contract.py)
+  ——可写性与读回策略、紧跟回查计划、作用域。
+
+四组建议的联合验证入口是 `feature/suggestions/`（本仓库通过
+[`tests/.../feature/suggestions/`](../../../tests/rhosocial/activerecord_test/feature/suggestions/)
+桥接）：
+
+| 测试 | 证明什么 |
+|---|---|
+| `test_type_triad_lifecycle.py` | 一个裸字段经三张类型表声明、绑定并原样读回 |
+| `test_generated_key_lifecycle.py` | DDL 答案就是表里的机制，INSERT 拿到键，读回计划确实能返回它 |
+| `test_function_over_typed_columns.py` | 拼接答案在目录中、能渲染、能执行 |
+| `test_suggestion_shape.py` | 偏好要么被满足要么被拒绝（绝不替换）；读回不以 DDL 拒绝的键为前提；目录是受支持集合 |
+
+这里失败，意味着建议与自己的后端不一致；跳过则是被文档记录的缺失机制，绝不是被稀释的
+断言。
+
+## 相关文档
+
+- [数据类型](expression/types.md) —— 类型三表契约与 `FRAMEWORK_PYTHON_TYPES`
+- [DML 写回](dml_returning.md) —— 读回计划与 identity/sequence 矩阵
+- [模型定义：DDLSource 声明](../modeling/ddl_source.md) —— 声明如何交到方言
+- [自定义后端](custom_backend.md) —— 后端在哪里实现自己的建议
+- [可执行示例](../../examples/chapter_03_modeling/suggestion_resolution.py) —— 在 SQLite 上演示类型三表、生成键、拼接与显式覆盖

@@ -170,8 +170,12 @@ Snowflake 是重要例外：它可以声明 `IDENTITY` 列，但没有 DML `RETU
 | `unsupported` | 后端没有该机制 | 不支持引擎上显式声明的 identity |
 | `no-action` | 这不是生成键 | dummy 测试替身 |
 
-DDL 层只有一个建议类型 `GeneratedValueSuggestion`；sequence、内联 identity 与
-auto-increment 是它返回的 state/子句，而不是三个独立的建议。DML 侧消费它们确立的
+DDL 层通过统一的 `GeneratedKeySuggestion`（`suggest_generated_key`）给出生成键答案；
+尚未迁移的后端仍使用兼容值 `GeneratedValueSuggestion`（`suggest_generated_value`）。
+sequence、内联 identity 与 auto-increment 是机制/动作，而不是三个独立的建议。统一
+答案允许调用方声明偏好（默认 `ANY`）并请求选项（`generation`、`start`、`increment`、
+范围、`cycle`）；方言无法表达的偏好会以 `UNSUPPORTED` 加 `alternatives` 报告，绝不
+静默替换。参见[后端建议](suggestions.md#生成键问题)。DML 侧消费它们确立的
 *事实*——值是否由数据库生成——并据此选择读回路线：
 
 | DDL 声明 | DDL 建议 | 典型单行 DML 答案 |
@@ -181,7 +185,7 @@ auto-increment 是它返回的 state/子句，而不是三个独立的建议。D
 | PostgreSQL `SERIAL` / `BIGSERIAL`（序列支撑） | `embedded-in-type` | `RETURNING` |
 | SQL Server / Oracle / Firebird / Snowflake `IDENTITY` | `generate` + `IdentityClause` | `OUTPUT` / `RETURNING INTO` / `RETURNING`；Snowflake 为 `FOLLOW_UP` 或 `NONE` |
 | ClickHouse / BigQuery 由后端填充的普通整型列 | `embedded-in-type` | `LAST_INSERT_ID`（后端生成 id） |
-| 显式 `CREATE SEQUENCE` + `NEXTVAL` 默认值 | 目前没有独立建议；以生成键的形式进入 DML 层 | `RETURNING` / `RETURNING INTO`；调用方预取 `seq.NEXTVAL` 是替代方案 |
+| 显式 `CREATE SEQUENCE` + `NEXTVAL` 默认值 | 后端采用新协议时，`suggest_generated_key` 以 `SEQUENCE` 加计划作答；兼容值没有对应的独立状态 | `RETURNING` / `RETURNING INTO`；调用方预取 `seq.NEXTVAL` 是替代方案 |
 | 无生成值（UUID、调用方键、测试替身） | `no-action` / `unsupported` | 不需要读回；`caller_key=True` 或 `NONE` |
 
 声明与读回在 INSERT 处汇合：
@@ -203,3 +207,6 @@ auto-increment 是它返回的 state/子句，而不是三个独立的建议。D
 
 共享契约位于 testsuite 的
 `feature/basic/dml/test_dml_returning_suggestion_contract.py`，各后端只 re-export。
+DDL 答案、INSERT 与读回计划三者是否一致，由
+`feature/suggestions/test_generated_key_lifecycle.py` 联合验证；参见
+[后端建议](suggestions.md#生成键问题)。

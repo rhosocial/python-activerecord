@@ -4,13 +4,17 @@ This is an advanced topic for users who want to understand the internal workings
 
 ## Backend Ecosystem
 
-The design intent of `rhosocial-activerecord` is to support multiple database backends. In addition to the SQLite implementation included in the core library, we also provide or plan to provide the following independent backend packages:
+The design intent of `rhosocial-activerecord` is to support multiple database backends. In addition to the SQLite implementation included in the core library, the following independent backend packages are implemented:
 
 * `rhosocial-activerecord-mysql`
 * `rhosocial-activerecord-postgres`
-* `rhosocial-activerecord-oracle` (Planned)
-* `rhosocial-activerecord-sqlserver` (Planned)
-* `rhosocial-activerecord-mariadb` (Planned)
+* `rhosocial-activerecord-mariadb`
+* `rhosocial-activerecord-oracle`
+* `rhosocial-activerecord-sqlserver`
+* `rhosocial-activerecord-snowflake`
+* `rhosocial-activerecord-clickhouse`
+* `rhosocial-activerecord-bigquery`
+* `rhosocial-activerecord-firebird`
 
 These independent packages can also serve as examples for you to develop custom third-party backends.
 
@@ -40,6 +44,7 @@ pip install rhosocial-activerecord[all]
 ## Contents
 
 * **[Architecture](architecture.md)**: How a backend is composed — the Backend vs. Dialect split, Mixin composition, and the Expression–Dialect–Backend data flow.
+* **[Backend Suggestions](suggestions.md)**: The `suggest_*` policy surface — type tables, function catalogue, generated keys, DML write-back, and how the four groups agree end to end.
 * **[Database Introspection](introspection.md)**: Query database structure metadata.
 * **[Query Explain Interface](explain.md)**: Execute EXPLAIN statements and analyse query plans and index usage.
 * **[Partition capabilities](../migration/README.md)**: Table partitioning is exposed through backend suggestions (see the migration chapter) plus the backend CLI's introspection; there is no engine-neutral maintenance-report contract.

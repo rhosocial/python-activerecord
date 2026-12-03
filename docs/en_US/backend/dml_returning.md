@@ -189,10 +189,17 @@ caller key is writable but not readable back.
 | `unsupported` | The backend has no mechanism | an explicitly declared identity on an unsupported engine |
 | `no-action` | This is not a generated key | dummy test double |
 
-The DDL layer has one suggestion type, `GeneratedValueSuggestion`; sequence,
-inline identity and auto-increment are states or clauses it returns rather than
-three separate suggestions. The DML side consumes the *fact* they establish —
-whether the value is database-generated — and chooses a read-back route:
+The DDL layer exposes generated-key answers through the unified
+`GeneratedKeySuggestion` (`suggest_generated_key`) or, for backends that have
+not adopted it, the compatibility `GeneratedValueSuggestion`
+(`suggest_generated_value`); sequence, inline identity and auto-increment are
+mechanisms/actions, not three separate suggestions. With the unified answer the
+caller can state a preference (`ANY` by default) and request options
+(`generation`, `start`, `increment`, range, `cycle`); a preference the dialect
+cannot express is reported as `UNSUPPORTED` with `alternatives`, never silently
+replaced. See [Backend Suggestions](suggestions.md#the-generated-key-question).
+The DML side consumes the *fact* they establish — whether the value is
+database-generated — and chooses a read-back route:
 
 | DDL declaration | DDL suggestion | Typical single-row DML answer |
 |---|---|---|
@@ -201,7 +208,7 @@ whether the value is database-generated — and chooses a read-back route:
 | PostgreSQL `SERIAL` / `BIGSERIAL` (sequence-backed) | `embedded-in-type` | `RETURNING` |
 | SQL Server / Oracle / Firebird / Snowflake `IDENTITY` | `generate` + `IdentityClause` | `OUTPUT` / `RETURNING INTO` / `RETURNING`; Snowflake `FOLLOW_UP` or `NONE` |
 | ClickHouse / BigQuery plain integer filled by the backend | `embedded-in-type` | `LAST_INSERT_ID` (backend-generated id) |
-| Explicit `CREATE SEQUENCE` + `NEXTVAL` default | no separate suggestion today; it reaches the DML layer as a generated key | `RETURNING` / `RETURNING INTO`; a caller-side `seq.NEXTVAL` pre-fetch is the alternative |
+| Explicit `CREATE SEQUENCE` + `NEXTVAL` default | `suggest_generated_key` answers `SEQUENCE` with a plan where the backend adopts it; the compatibility value has no separate state | `RETURNING` / `RETURNING INTO`; a caller-side `seq.NEXTVAL` pre-fetch is the alternative |
 | No generated value (UUID, caller key, test double) | `no-action` / `unsupported` | no read-back needed; `caller_key=True` or `NONE` |
 
 The declaration and the read-back meet at the INSERT:
@@ -232,4 +239,6 @@ The declaration and the read-back meet at the INSERT:
 
 The shared contract lives in the testsuite under
 `feature/basic/dml/test_dml_returning_suggestion_contract.py`; each backend
-re-exports it.
+re-exports it. The DDL answer, the INSERT and the read-back plan are checked
+together by `feature/suggestions/test_generated_key_lifecycle.py` — see
+[Backend Suggestions](suggestions.md#the-generated-key-question).

@@ -115,6 +115,7 @@
 * [概述](backend/README.md)
 * [架构设计](backend/architecture.md)
 * [通用层与具体层](backend/capability-surface.md)
+* [后端建议](backend/suggestions.md)
 * [查询解释接口](backend/explain.md)
 * [自定义后端](backend/custom_backend.md)
 

@@ -115,6 +115,7 @@
 * [Overview](backend/README.md)
 * [Architecture](backend/architecture.md)
 * [The Generic and Specific Layers](backend/capability-surface.md)
+* [Backend Suggestions](backend/suggestions.md)
 * [Query Explain](backend/explain.md)
 * [Custom Backend](backend/custom_backend.md)
 

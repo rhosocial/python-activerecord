@@ -4,13 +4,17 @@
 
 ## 后端生态系统
 
-rhosocial-activerecord 的设计初衷是支持多数据库后端。除了核心库中包含的 SQLite 实现，我们还提供或计划提供以下独立的后端包：
+rhosocial-activerecord 的设计初衷是支持多数据库后端。除了核心库中包含的 SQLite 实现，以下独立的后端包均已实现：
 
 * `rhosocial-activerecord-mysql`
 * `rhosocial-activerecord-postgres`
-* `rhosocial-activerecord-oracle` (计划中)
-* `rhosocial-activerecord-sqlserver` (计划中)
-* `rhosocial-activerecord-mariadb` (计划中)
+* `rhosocial-activerecord-mariadb`
+* `rhosocial-activerecord-oracle`
+* `rhosocial-activerecord-sqlserver`
+* `rhosocial-activerecord-snowflake`
+* `rhosocial-activerecord-clickhouse`
+* `rhosocial-activerecord-bigquery`
+* `rhosocial-activerecord-firebird`
 
 这些独立的包也可以作为您开发自定义第三方后端的范例。
 
@@ -40,6 +44,7 @@ pip install rhosocial-activerecord[all]
 ## 目录
 
 * **[架构设计](architecture.md)**: 后端如何组装——后端 vs. 方言拆分、Mixin 组合、以及表达式-方言-后端的数据流。
+* **[后端建议 (Backend Suggestions)](suggestions.md)**: `suggest_*` 策略面——类型三表、函数目录、生成键、DML 写回，以及四组建议如何端到端自洽。
 * **[数据库内省 (Introspection)](introspection.md)**: 查询数据库结构元数据。
 * **[查询解释接口 (Query Explain)](explain.md)**: 执行 EXPLAIN 语句，分析查询计划和索引使用情况。
 * **[分区能力](../migration/README.md)**: 表分区通过后端建议（见迁移章节）与后端 CLI 的内省提供；不再有引擎中立的维护报告契约。
