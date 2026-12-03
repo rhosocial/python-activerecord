@@ -25,7 +25,8 @@ suggestion is factually correct, but whether its shape follows the contract:
 - backend implementations keep the protocol's return kind instead of degrading to
   bare `str` / `dict` / `list`;
 - the suggestion layer does not query the database and does not embed raw SQL;
-- dialect bases put suggestion mixins first so no core mixin shadows them.
+- dialect bases put implementation mixins before protocol bases, so a ``...``-bodied
+  protocol does not shadow the implementation.
 
 The short version: **a suggestion is a value returned from a typed decision point,
 not a free-form answer assembled from context.**
@@ -50,7 +51,7 @@ not a free-form answer assembled from context.**
 | SG-06 | Suggestion / request value classes are `@dataclass(frozen=True)` |
 | SG-07 | Implementation return kind matches the protocol (no bare `str`/`dict`/`list`) |
 | SG-08 | Suggestion modules contain no SQL text, `RawSQL`, or DB calls |
-| SG-09 | Suggestion mixins come first in dialect bases |
+| SG-09 | Protocol bases come after implementation mixins (or stay out of dialect bases) |
 | SG-10 | No `*args` / `**kwargs` |
 | SG-11 | `suggest_*` implementations live only in the fixed namespace: core `backend.suggestion`, backends `backend.impl.<name>.suggestion` (opt-in with `--check-namespace`; the migration facade and type-adaption aggregator are exempt consumer-side entry points) |
 

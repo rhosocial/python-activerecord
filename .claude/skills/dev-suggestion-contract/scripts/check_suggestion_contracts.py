@@ -30,7 +30,7 @@ RULES: Dict[str, str] = {
     "SG-06": "建议值对象与请求对象必须是 frozen dataclass",
     "SG-07": "后端实现的返回类型不得退化为裸 str / dict / list（应返回建议值对象）",
     "SG-08": "suggestion 模块不得含 SQL 文本、RawSQL 或数据库查询调用",
-    "SG-09": "方言 bases 中的建议 mixin 必须排在其它 mixin 之前",
+    "SG-09": "方言 bases 中的建议协议必须排在实现 mixin 之后",
     "SG-10": "禁止 *args / **kwargs",
     "SG-11": "suggest_* 实现必须位于固定命名空间：core backend.suggestion / 各后端 backend.impl.<name>.suggestion",
 }
@@ -195,12 +195,12 @@ def check_file(
     tree: ast.Module,
     protocol_returns: Dict[str, str],
     findings: List[Dict[str, Any]],
+    check_namespace: bool = False,
 ) -> None:
     parts = set(path.parts)
     in_protocols = "protocols" in parts and "suggestion" in parts
     in_definitions = "definitions" in parts and "suggestion" in parts
     in_suggestion = "suggestion" in parts
-    in_migration = "migration" in parts
 
     protocol_method_ids: set = set()
 
@@ -250,7 +250,10 @@ def check_file(
                             "SG-09",
                             path,
                             node.lineno,
-                            f"{node.name}: 建议协议基类排在实现 mixin 之前（协议 {min(protocol_idx)}，实现 {min(mixins_idx)}）",
+                            (
+                                f"{node.name}: 建议协议基类排在实现 mixin 之前"
+                                f"（协议 {min(protocol_idx)}，实现 {min(mixins_idx)}）"
+                            ),
                         )
                     )
 
@@ -280,7 +283,7 @@ def check_file(
             if not node.name.startswith("suggest_"):
                 continue
             check_signature(node, path, is_protocol=False, findings=findings)
-            if CHECK_NAMESPACE and not _in_fixed_namespace(path):
+            if check_namespace and not _in_fixed_namespace(path):
                 findings.append(
                     finding(
                         "SG-11",
@@ -323,8 +326,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    global CHECK_NAMESPACE
-    CHECK_NAMESPACE = args.check_namespace
+    check_namespace = args.check_namespace
 
     if args.cheatsheet:
         for key, text in RULES.items():
@@ -342,14 +344,20 @@ def main() -> int:
             tree = ast.parse(source, filename=str(path))
         except (SyntaxError, UnicodeDecodeError) as exc:  # pragma: no cover
             findings.append(
-                {"rule": "SG-00", "path": str(path), "line": 0, "message": f"无法解析: {exc}", "description": "parse error"}
+                {
+                    "rule": "SG-00",
+                    "path": str(path),
+                    "line": 0,
+                    "message": f"无法解析: {exc}",
+                    "description": "parse error",
+                }
             )
             continue
         parsed.append((path, source, tree))
     for _path, _source, tree in parsed:
         collect_protocol_returns(tree, protocol_returns)
     for path, source, tree in parsed:
-        check_file(path, source, tree, protocol_returns, findings)
+        check_file(path, source, tree, protocol_returns, findings, check_namespace)
 
     findings.sort(key=lambda f: (f["rule"], f["path"], f["line"]))
 
