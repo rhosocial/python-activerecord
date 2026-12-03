@@ -10,7 +10,11 @@ from ..backend.errors import (
     UnaddressableRecordError,
 )
 from ..backend.dialect.exceptions import UnsupportedFeatureError
-from ..backend.suggestion.definitions import ReturningMechanism, ReturningResult
+from ..backend.suggestion.definitions import (
+    ReturningMechanism,
+    ReturningResult,
+    ReturningScope,
+)
 from ..backend.expression import Column, Parameter
 from ..backend.expression.predicates import InPredicate
 from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
@@ -106,12 +110,16 @@ class BulkOperationsMixin:
         returns_rows = (
             plan.result is ReturningResult.ROW
             and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and plan.scope is ReturningScope.PER_ROW
             and addressable
         )
         # A keyless model has no column to read back, so ask the backend for
         # no returning columns and skip the identity bookkeeping below.
         returning_columns = list(pk_columns) if returns_rows else None
-        uses_last_insert_id = plan.mechanism is ReturningMechanism.LAST_INSERT_ID
+        uses_last_insert_id = (
+            plan.mechanism is ReturningMechanism.LAST_INSERT_ID
+            and plan.scope is ReturningScope.FIRST_OF_BATCH
+        )
 
         def _do_batch(batch_rows, batch_records):
             opts = BulkInsertOptions(
@@ -140,7 +148,12 @@ class BulkOperationsMixin:
                                 field = cls._get_field_name(col)
                                 if field in row_data:
                                     setattr(batch_records[j], field, row_data[field])
-            elif uses_last_insert_id and result.last_insert_id is not None and not is_composite and addressable:
+            elif (
+                uses_last_insert_id
+                and result.last_insert_id is not None
+                and not is_composite
+                and addressable
+            ):
                 pk_field = cls._get_field_name(cls.primary_key())
                 for j, rec in enumerate(batch_records):
                     if getattr(rec, pk_field, None) is None:
@@ -460,12 +473,16 @@ class AsyncBulkOperationsMixin:
         returns_rows = (
             plan.result is ReturningResult.ROW
             and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and plan.scope is ReturningScope.PER_ROW
             and addressable
         )
         # A keyless model has no column to read back, so ask the backend for
         # no returning columns and skip the identity bookkeeping below.
         returning_columns = list(pk_columns) if returns_rows else None
-        uses_last_insert_id = plan.mechanism is ReturningMechanism.LAST_INSERT_ID
+        uses_last_insert_id = (
+            plan.mechanism is ReturningMechanism.LAST_INSERT_ID
+            and plan.scope is ReturningScope.FIRST_OF_BATCH
+        )
 
         async def _do_batch(batch_rows, batch_records):
             opts = BulkInsertOptions(
@@ -494,7 +511,12 @@ class AsyncBulkOperationsMixin:
                                 field = cls._get_field_name(col)
                                 if field in row_data:
                                     setattr(batch_records[j], field, row_data[field])
-            elif uses_last_insert_id and result.last_insert_id is not None and not is_composite and addressable:
+            elif (
+                uses_last_insert_id
+                and result.last_insert_id is not None
+                and not is_composite
+                and addressable
+            ):
                 pk_field = cls._get_field_name(cls.primary_key())
                 for j, rec in enumerate(batch_records):
                     if getattr(rec, pk_field, None) is None:
