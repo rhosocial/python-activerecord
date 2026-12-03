@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, TYPE_CHECKING
+from typing import Dict, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.types._base import DataType
@@ -17,7 +17,7 @@ class DataTypeSuggestion:
 
 
 @dataclass(frozen=True)
-class ExtraDataTypeSuggestion:
+class SpecificDataTypeSuggestion:
     """Storage declarations for this backend's own value classes."""
 
     table: Dict[type, "DataType"]
@@ -32,6 +32,6 @@ class SubstituteTypeSuggestion:
 
 __all__ = [
     "DataTypeSuggestion",
-    "ExtraDataTypeSuggestion",
+    "SpecificDataTypeSuggestion",
     "SubstituteTypeSuggestion",
 ]

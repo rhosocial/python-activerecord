@@ -2,12 +2,15 @@
 """SQLite backend-suggestion implementations."""
 
 from .data_type_suggestions import SQLiteDataTypeSuggestionsMixin
+from .data_type_suggestion import SQLiteDataTypeSuggestionMixin
+from .specific_data_type_suggestion import SQLiteSpecificDataTypeSuggestionMixin
 from .index_suggestion import SQLiteIndexSuggestionMixin
 from .column_type_suggestion import SQLiteColumnTypeSuggestionMixin
+from .specific_column_type_suggestion import SQLiteSpecificColumnTypeSuggestionMixin
 from .substitute_type_suggestion import SQLiteSubstituteTypeSuggestionMixin
 from .function_suggestion import SQLiteFunctionSuggestionMixin
 from .data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
-from .extra_data_adapter_suggestion import SQLiteExtraDataAdapterSuggestionMixin
+from .specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestionMixin
 from .generated_value_suggestion import SQLiteGeneratedValueSuggestionMixin
 from .partition_add_suggestion import SQLitePartitionAddSuggestionMixin
 from .partition_build_suggestion import SQLitePartitionBuildSuggestionMixin
@@ -20,12 +23,15 @@ from .partition_table_drop_suggestion import SQLitePartitionTableDropSuggestionM
 
 __all__ = [
     "SQLiteDataTypeSuggestionsMixin",
+    "SQLiteDataTypeSuggestionMixin",
+    "SQLiteSpecificDataTypeSuggestionMixin",
     "SQLiteIndexSuggestionMixin",
     "SQLiteColumnTypeSuggestionMixin",
+    "SQLiteSpecificColumnTypeSuggestionMixin",
     "SQLiteSubstituteTypeSuggestionMixin",
     "SQLiteFunctionSuggestionMixin",
     "SQLiteDataAdapterSuggestionMixin",
-    "SQLiteExtraDataAdapterSuggestionMixin",
+    "SQLiteSpecificDataAdapterSuggestionMixin",
     "SQLiteGeneratedValueSuggestionMixin",
     "SQLitePartitionAddSuggestionMixin",
     "SQLitePartitionBuildSuggestionMixin",

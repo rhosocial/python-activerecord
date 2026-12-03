@@ -17,10 +17,10 @@ class DataAdapterSuggestion:
 
 
 @dataclass(frozen=True)
-class ExtraDataAdapterSuggestion:
+class SpecificDataAdapterSuggestion:
     """Adapter suggestions for this backend's own value types."""
 
     table: Dict[Type, Tuple["SQLTypeAdapter", Type]]
 
 
-__all__ = ["DataAdapterSuggestion", "ExtraDataAdapterSuggestion"]
+__all__ = ["DataAdapterSuggestion", "SpecificDataAdapterSuggestion"]

@@ -1,10 +1,15 @@
 # src/rhosocial/activerecord/backend/impl/sqlite/suggestion/data_type_suggestions.py
-"""SQLite's **suggested data types**: the declaration a bare field gets here.
+"""SQLite's **suggested data types**: compatibility module for the table.
 
-This is the DDL half of SQLite's type answer, and it is deliberately separate
-from :mod:`.column_type`: that table says which *operations* a value has here,
-this one says what a column's declaration is when a field writes only a Python
-type.
+The answer itself is split by responsibility and lives in three modules:
+
+* :mod:`.data_type_suggestion` -- ``suggest_data_types``;
+* :mod:`.specific_data_type_suggestion` -- ``suggest_specific_data_types``;
+* :mod:`.substitute_type_suggestion` -- ``suggest_substitute_types``.
+
+This plural module keeps the data table and the aggregate mixin name, so
+existing imports and the dialect composition keep working. It declares no
+suggestion method of its own: the answer is inherited from the split modules.
 
 SQLite has no ``VARCHAR(n)`` that behaves differently from ``TEXT``, no
 ``DECIMAL`` of fixed precision, and no spatial or vector type at all. So the
@@ -27,8 +32,6 @@ itself is never rebound. Copying the whole table per call was measured at
 ~100 us (``copy.copy`` costs more than constructing a fresh instance), and the
 derivation path copies the single entry anyway.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion, ExtraDataTypeSuggestion
-
 import datetime
 import decimal
 import enum
@@ -61,6 +64,9 @@ from rhosocial.activerecord.backend.expression.types import (
     VarCharType,
 )
 from rhosocial.activerecord.backend.impl.sqlite.expression.types import SQLiteTextType
+
+from .data_type_suggestion import SQLiteDataTypeSuggestionMixin
+from .specific_data_type_suggestion import SQLiteSpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import SQLiteSubstituteTypeSuggestionMixin
 
 #: SQLite's suggested storage declaration per framework-modelled Python type.
@@ -102,14 +108,17 @@ SQLITE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class SQLiteDataTypeSuggestionsMixin(SQLiteSubstituteTypeSuggestionMixin):
-    """SQLite's answer to "what declaration does a bare field get here"."""
-
-    def suggest_data_types(self) -> DataTypeSuggestion:
-        return DataTypeSuggestion(table=dict(SQLITE_DATA_TYPE_SUGGESTIONS))
-
-    def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
-        return ExtraDataTypeSuggestion(table={})
+class SQLiteDataTypeSuggestionsMixin(
+    SQLiteDataTypeSuggestionMixin,
+    SQLiteSpecificDataTypeSuggestionMixin,
+    SQLiteSubstituteTypeSuggestionMixin,
+):
+    """Compatibility aggregate: the three halves under the old class name."""
 
 
-__all__ = ["SQLITE_DATA_TYPE_SUGGESTIONS", "SQLiteDataTypeSuggestionsMixin"]
+__all__ = [
+    "SQLITE_DATA_TYPE_SUGGESTIONS",
+    "SQLiteDataTypeSuggestionsMixin",
+    "SQLiteDataTypeSuggestionMixin",
+    "SQLiteSpecificDataTypeSuggestionMixin",
+]

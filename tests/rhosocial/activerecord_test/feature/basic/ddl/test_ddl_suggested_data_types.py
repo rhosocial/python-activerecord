@@ -141,7 +141,7 @@ def test_the_mixin_withholds_the_suggested_table():
         pass
 
     bare = Bare()
-    for name in ("suggest_data_types", "suggest_extra_data_types",
+    for name in ("suggest_data_types", "suggest_specific_data_types",
                  "suggest_substitute_types"):
         assert not hasattr(bare, name), name
 
@@ -150,7 +150,7 @@ def test_the_protocol_is_structural():
     dialect = SQLiteDialect()
     assert isinstance(dialect, DataTypeSupport)
     assert callable(dialect.suggest_data_types)
-    assert callable(dialect.suggest_extra_data_types)
+    assert callable(dialect.suggest_specific_data_types)
 
 
 @pytest.mark.parametrize("dialect_factory", [SQLiteDialect, DummyDialect])
@@ -219,9 +219,9 @@ def test_a_derivation_does_not_bind_the_template():
 
 def test_the_extra_table_is_empty_and_disjoint():
     dialect = SQLiteDialect()
-    assert dialect.suggest_extra_data_types().table == {}
+    assert dialect.suggest_specific_data_types().table == {}
     assert set(dialect.suggest_data_types().table).isdisjoint(
-        dialect.suggest_extra_data_types().table
+        dialect.suggest_specific_data_types().table
     )
 
 

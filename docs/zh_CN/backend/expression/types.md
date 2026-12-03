@@ -208,12 +208,12 @@ assert e.occurred_at.tzinfo is timezone.utc   # 无时区输入归一化为 UTC
 assert str(e.source_ip) == "192.0.2.1"
 ```
 
-两张建议表的承诺范围不同：`suggest_data_types()` 的键是这些框架承诺类型（core 钉死键，后端给值）；`suggest_extra_data_types()` 的键是各后端自有的值类（如 PostgreSQL 的 `PostgresMacaddr`），不在跨后端承诺范围内。同一值语义可能以不同键出现在两表（`MacAddress` 为框架类型、`PostgresMacaddr` 为后端类型），但只有前者在每个后端都被承诺。`test_data_type_suggestion_contract.py` 强制两者互斥且覆盖全部框架键。
+两张建议表的承诺范围不同：`suggest_data_types()` 的键是这些框架承诺类型（core 钉死键，后端给值）；`suggest_specific_data_types()` 的键是各后端自有的值类（如 PostgreSQL 的 `PostgresMacaddr`），不在跨后端承诺范围内。同一值语义可能以不同键出现在两表（`MacAddress` 为框架类型、`PostgresMacaddr` 为后端类型），但只有前者在每个后端都被承诺。`test_data_type_suggestion_contract.py` 强制两者互斥且覆盖全部框架键。
 
 
 ### 与模型字段的集成
 
-声明是两段式的：字段上显式的 `UseSqlType` 优先；裸字段在 source 层没有声明（`column_data_type()` 返回 `None`），DDL 消费方会按字段的 Python 类型查询方言的 `suggest_data_types().table`（必要时再查 `suggest_extra_data_types().table`）作为默认声明。若要覆盖该默认值，请使用 `UseSqlType`，它会按声明顺序保留候选：
+声明是两段式的：字段上显式的 `UseSqlType` 优先；裸字段在 source 层没有声明（`column_data_type()` 返回 `None`），DDL 消费方会按字段的 Python 类型查询方言的 `suggest_data_types().table`（必要时再查 `suggest_specific_data_types().table`）作为默认声明。若要覆盖该默认值，请使用 `UseSqlType`，它会按声明顺序保留候选：
 
 ```python
 from typing import Annotated

@@ -4,16 +4,18 @@
 The Python-type -> column-class table itself is data and stays in
 ``rhosocial.activerecord.backend.impl.dummy.column_type``; this module holds
 only the suggestion answer, in the fixed suggestion namespace.
+
+The empty half of the answer lives in :mod:`.specific_column_type_suggestion`;
+this mixin inherits it so the pair stays one cohesive advice.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
-)
+from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion
+
+from .specific_column_type_suggestion import DummySpecificColumnTypeSuggestionMixin
 
 __all__ = ["DummyColumnTypeSuggestionMixin"]
 
 
-class DummyColumnTypeSuggestionMixin:
+class DummyColumnTypeSuggestionMixin(DummySpecificColumnTypeSuggestionMixin):
     """The dialect-less baseline table, for tests to read."""
 
     def suggest_column_types(self) -> ColumnTypeSuggestion:
@@ -22,7 +24,3 @@ class DummyColumnTypeSuggestionMixin:
         from ..column_type import DUMMY_COLUMN_TYPES
 
         return ColumnTypeSuggestion(table=dict(DUMMY_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})

@@ -21,7 +21,7 @@ Plus the boolean algebra surface and its literal discipline: ``TRUE``/``FALSE``
 as keywords, never ``1``/``0``, which PostgreSQL rejects outright
 (``operator does not exist: boolean = integer``).
 """
-from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion, ExtraColumnTypeSuggestion  # noqa: E402
+from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion, SpecificColumnTypeSuggestion  # noqa: E402
 
 
 import datetime
@@ -45,7 +45,7 @@ class ColumnTypeMixin:
     """Minimal host: only the no-extras default the removed core mixin supplied."""
     def suggest_column_types(self):
         raise NotImplementedError("no inherited table")
-    def suggest_extra_column_types(self): return ExtraColumnTypeSuggestion(table={})
+    def suggest_specific_column_types(self): return SpecificColumnTypeSuggestion(table={})
 
 from rhosocial.activerecord.backend.suggestion.protocols import ColumnTypeSuggestionSupport
 from rhosocial.activerecord.backend.expression.column_types.column_types import (
@@ -158,7 +158,7 @@ def test_the_protocol_is_structural():
     dialect = sqlite_dialect()
     assert isinstance(dialect, ColumnTypeSuggestionSupport)
     assert callable(dialect.suggest_column_types)
-    assert callable(dialect.suggest_extra_column_types)
+    assert callable(dialect.suggest_specific_column_types)
 
 
 def _assert_answered_or_refused(dialect, entry):
@@ -250,8 +250,8 @@ class Complex:
 class ExtendingDialect(SQLiteDialect):
     """A backend with a Python type of its own, in its own table."""
 
-    def suggest_extra_column_types(self):
-        return ExtraColumnTypeSuggestion(table={Complex: JSONColumn})
+    def suggest_specific_column_types(self):
+        return SpecificColumnTypeSuggestion(table={Complex: JSONColumn})
 
 
 def test_backend_override_changes_only_its_own_entry():
@@ -294,7 +294,7 @@ def test_the_mixin_withholds_the_common_table():
 
     with pytest.raises(NotImplementedError):
         Bare().suggest_column_types().table
-    assert Bare().suggest_extra_column_types().table == {}
+    assert Bare().suggest_specific_column_types().table == {}
 
 
 def test_sqlite_answers_exactly_the_framework_types():

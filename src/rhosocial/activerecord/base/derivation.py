@@ -669,7 +669,7 @@ def _suggested_storage_type(
     entry = table_entry_for(python_type, table)
     suggested = table.get(entry) if entry is not None else None
     if suggested is None:
-        extras = dialect.suggest_extra_data_types().table
+        extras = dialect.suggest_specific_data_types().table
         suggested = extras.get(strip_annotation(python_type))
     if suggested is None:
         raise ValueError(

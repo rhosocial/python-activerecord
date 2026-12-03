@@ -12,12 +12,12 @@ from .change_plan import (
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
 )
-from .column_types import ColumnTypeSuggestion, ExtraColumnTypeSuggestion
+from .column_types import ColumnTypeSuggestion, SpecificColumnTypeSuggestion
 from .functions import FunctionSuggestion
-from .data_adapters import DataAdapterSuggestion, ExtraDataAdapterSuggestion
+from .data_adapters import DataAdapterSuggestion, SpecificDataAdapterSuggestion
 from .data_types import (
     DataTypeSuggestion,
-    ExtraDataTypeSuggestion,
+    SpecificDataTypeSuggestion,
     SubstituteTypeSuggestion,
 )
 from .general import (
@@ -54,12 +54,12 @@ __all__ = [
     "PartitionSchemeChangeSuggestion",
     "SuggestionPoint",
     "ColumnTypeSuggestion",
-    "ExtraColumnTypeSuggestion",
+    "SpecificColumnTypeSuggestion",
     "FunctionSuggestion",
     "DataAdapterSuggestion",
-    "ExtraDataAdapterSuggestion",
+    "SpecificDataAdapterSuggestion",
     "DataTypeSuggestion",
-    "ExtraDataTypeSuggestion",
+    "SpecificDataTypeSuggestion",
     "SubstituteTypeSuggestion",
     "ConcatenationFunctionSuggestion",
     "IndexStatementSuggestion",

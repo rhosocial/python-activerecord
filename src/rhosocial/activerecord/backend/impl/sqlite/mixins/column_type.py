@@ -78,8 +78,6 @@ the detection already lives on the dialect
 This table claims the pairing; the build is the dialect's fact to report when
 the JSON operations are consulted.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion, ExtraColumnTypeSuggestion
-
 
 import datetime
 import decimal
@@ -165,7 +163,7 @@ SQLITE_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
 
 # The suggestion answer moved to the fixed suggestion namespace
 # (``.suggestion.column_type_suggestion``); the alias keeps existing imports.
-from ..suggestion.column_type_suggestion import (
+from ..suggestion.column_type_suggestion import (  # noqa: E402
     SQLiteColumnTypeSuggestionMixin as SQLiteColumnTypeMixin,
 )
 

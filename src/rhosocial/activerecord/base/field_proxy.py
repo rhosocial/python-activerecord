@@ -287,12 +287,12 @@ class FieldAccessor:
                 type(dialect).__name__, "suggest_column_types", entry, suggested
             )
 
-        extras = dialect.suggest_extra_column_types().table
+        extras = dialect.suggest_specific_column_types().table
         suggested = extras.get(cls._strip_annotation(annotation))
         if suggested is not None:
             return cls._require_column_class(
                 type(dialect).__name__,
-                "suggest_extra_column_types",
+                "suggest_specific_column_types",
                 annotation,
                 suggested,
             )

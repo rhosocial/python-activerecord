@@ -17,10 +17,10 @@ class ColumnTypeSuggestion:
 
 
 @dataclass(frozen=True)
-class ExtraColumnTypeSuggestion:
+class SpecificColumnTypeSuggestion:
     """Column classes for this backend's own value types."""
 
     table: Dict[Any, Type["ColumnBase"]]
 
 
-__all__ = ["ColumnTypeSuggestion", "ExtraColumnTypeSuggestion"]
+__all__ = ["ColumnTypeSuggestion", "SpecificColumnTypeSuggestion"]

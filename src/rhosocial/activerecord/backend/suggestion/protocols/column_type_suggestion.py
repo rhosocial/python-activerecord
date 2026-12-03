@@ -6,11 +6,8 @@ see that package for the full protocol surface and the rules the conformance
 tests enforce.
 """
 
-from typing import Any, Dict, Optional, Protocol, Type, TYPE_CHECKING, runtime_checkable
-from ..definitions import ColumnTypeSuggestion, ExtraColumnTypeSuggestion
-
-if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.column_types import ColumnBase
+from typing import Protocol, runtime_checkable
+from ..definitions import ColumnTypeSuggestion, SpecificColumnTypeSuggestion
 
 
 @runtime_checkable
@@ -40,7 +37,7 @@ class ColumnTypeSuggestionSupport(Protocol):
         resort, for a value no workaround can express, never a first answer.
         A missing key is an omission, not a decision.
 
-    ``suggest_extra_column_types()``
+    ``suggest_specific_column_types()``
         The backend's own vocabulary. Keys are Python types the framework does
         not model (a backend's own value class, such as a ``MarketTick``);
         values are ``ColumnBase`` subclasses. A type the backend does not offer
@@ -55,4 +52,4 @@ class ColumnTypeSuggestionSupport(Protocol):
 
     def suggest_column_types(self) -> 'ColumnTypeSuggestion': ...
 
-    def suggest_extra_column_types(self) -> 'ExtraColumnTypeSuggestion': ...
+    def suggest_specific_column_types(self) -> 'SpecificColumnTypeSuggestion': ...

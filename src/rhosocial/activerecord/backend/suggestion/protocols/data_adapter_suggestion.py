@@ -12,13 +12,9 @@ table is sparse: types a driver binds natively without conversion (``str``,
 through untouched". A missing adapter for a type that needs one is an
 omission the field's declared ``UseAdapter`` can cover.
 """
-from typing import Dict, Tuple, Type, TYPE_CHECKING, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from typing import Protocol
-from ..definitions import DataAdapterSuggestion, ExtraDataAdapterSuggestion
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ..type_adapter import SQLTypeAdapter
+from ..definitions import DataAdapterSuggestion, SpecificDataAdapterSuggestion
 
 
 @runtime_checkable
@@ -33,7 +29,7 @@ class DataAdapterSuggestionSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def suggest_extra_data_adapters(self) -> 'ExtraDataAdapterSuggestion':
+    def suggest_specific_data_adapters(self) -> 'SpecificDataAdapterSuggestion':
         """Suggestions for this backend's own value types.
 
         Keys must be disjoint from the framework-modelled type list.

@@ -11,11 +11,8 @@ supplies no implementation.
 The suggestion is a value (a ``DataType``), not SQL -- formatting stays in the
 capability-side ``DataTypeSupport``.
 """
-from typing import Dict, Optional, Protocol, TYPE_CHECKING, runtime_checkable
-from ..definitions import DataTypeSuggestion, ExtraDataTypeSuggestion, SubstituteTypeSuggestion
-
-if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.types import DataType
+from typing import Protocol, runtime_checkable
+from ..definitions import DataTypeSuggestion, SpecificDataTypeSuggestion, SubstituteTypeSuggestion
 
 
 @runtime_checkable
@@ -36,6 +33,6 @@ class DataTypeSuggestionSupport(Protocol):
         """Concept-name -> class this backend stores when it cannot render the concept."""
         ...  # pragma: no cover
 
-    def suggest_extra_data_types(self) -> 'ExtraDataTypeSuggestion':
+    def suggest_specific_data_types(self) -> 'SpecificDataTypeSuggestion':
         """Suggestions for this backend's own Python types."""
         ...  # pragma: no cover

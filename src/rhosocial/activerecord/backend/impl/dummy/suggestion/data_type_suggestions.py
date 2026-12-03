@@ -1,5 +1,15 @@
 # src/rhosocial/activerecord/backend/impl/dummy/suggestion/data_type_suggestions.py
-"""The dummy dialect's **suggested data types**: core's portable baseline.
+"""The dummy dialect's **suggested data types**: compatibility module for the table.
+
+The answer itself is split by responsibility and lives in three modules:
+
+* :mod:`.data_type_suggestion` -- ``suggest_data_types``;
+* :mod:`.specific_data_type_suggestion` -- ``suggest_specific_data_types``;
+* :mod:`.substitute_type_suggestion` -- ``suggest_substitute_types``.
+
+This plural module keeps the data table and the aggregate mixin name, so
+existing imports and the dialect composition keep working. It declares no
+suggestion method of its own: the answer is inherited from the split modules.
 
 The dummy dialect renders the portable SQL surface and stands for no server,
 so its suggestion is the standard-shaped declaration -- deliberately **not**
@@ -18,8 +28,6 @@ entry or the field declares ``UseSqlType``.
 Each call returns a fresh dict whose values are this module's read-only
 templates; a caller binds a dialect on a copy of the entry it uses.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion, ExtraDataTypeSuggestion
-
 import datetime
 import decimal
 import enum
@@ -52,6 +60,9 @@ from rhosocial.activerecord.backend.expression.types import (
     UUIDType,
     VarCharType,
 )
+
+from .data_type_suggestion import DummyDataTypeSuggestionMixin
+from .specific_data_type_suggestion import DummySpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import DummySubstituteTypeSuggestionMixin
 
 #: The portable baseline suggestion per framework-modelled Python type.
@@ -89,16 +100,17 @@ DUMMY_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class DummyDataTypeSuggestionsMixin(DummySubstituteTypeSuggestionMixin):
-    """The dialect-less baseline data-type suggestion, for tests to read."""
-
-    def suggest_data_types(self) -> DataTypeSuggestion:
-        return DataTypeSuggestion(table=dict(DUMMY_DATA_TYPE_SUGGESTIONS))
-
-    def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
-        return ExtraDataTypeSuggestion(table={})
+class DummyDataTypeSuggestionsMixin(
+    DummyDataTypeSuggestionMixin,
+    DummySpecificDataTypeSuggestionMixin,
+    DummySubstituteTypeSuggestionMixin,
+):
+    """Compatibility aggregate: the three halves under the old class name."""
 
 
-
-
-__all__ = ["DUMMY_DATA_TYPE_SUGGESTIONS", "DummyDataTypeSuggestionsMixin"]
+__all__ = [
+    "DUMMY_DATA_TYPE_SUGGESTIONS",
+    "DummyDataTypeSuggestionsMixin",
+    "DummyDataTypeSuggestionMixin",
+    "DummySpecificDataTypeSuggestionMixin",
+]

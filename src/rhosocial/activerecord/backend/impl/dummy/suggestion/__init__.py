@@ -2,11 +2,14 @@
 """Dummy backend-suggestion implementations."""
 
 from .data_type_suggestions import DummyDataTypeSuggestionsMixin
+from .data_type_suggestion import DummyDataTypeSuggestionMixin
+from .specific_data_type_suggestion import DummySpecificDataTypeSuggestionMixin
 from .index_suggestion import DummyIndexSuggestionMixin
 from .column_type_suggestion import DummyColumnTypeSuggestionMixin
+from .specific_column_type_suggestion import DummySpecificColumnTypeSuggestionMixin
 from .substitute_type_suggestion import DummySubstituteTypeSuggestionMixin
 from .data_adapter_suggestion import DummyDataAdapterSuggestionMixin
-from .extra_data_adapter_suggestion import DummyExtraDataAdapterSuggestionMixin
+from .specific_data_adapter_suggestion import DummySpecificDataAdapterSuggestionMixin
 from .generated_value_suggestion import DummyGeneratedValueSuggestionMixin
 from .function_suggestion import DummyFunctionsSuggestionMixin
 from .partition_suggestion import (
@@ -28,11 +31,14 @@ from .general_suggestions import (
 
 __all__ = [
     "DummyDataTypeSuggestionsMixin",
+    "DummyDataTypeSuggestionMixin",
+    "DummySpecificDataTypeSuggestionMixin",
     "DummyIndexSuggestionMixin",
     "DummyColumnTypeSuggestionMixin",
+    "DummySpecificColumnTypeSuggestionMixin",
     "DummySubstituteTypeSuggestionMixin",
     "DummyDataAdapterSuggestionMixin",
-    "DummyExtraDataAdapterSuggestionMixin",
+    "DummySpecificDataAdapterSuggestionMixin",
     "DummyCreateTableLayoutSuggestionMixin",
     "DummyJSONSuggestionMixin",
     "DummyStringConcatenationSuggestionMixin",

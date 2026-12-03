@@ -6,7 +6,7 @@ This module provides shared functionality between sync and async SQLite backends
 including type adapters, error handling, and common utilities.
 """
 from ..suggestion.data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
-from ..suggestion.extra_data_adapter_suggestion import SQLiteExtraDataAdapterSuggestionMixin
+from ..suggestion.specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestionMixin
 
 import logging
 import sqlite3
@@ -93,7 +93,7 @@ def get_type_mappings():
     ]
 
 
-class SQLiteBackendMixin(SQLiteDataAdapterSuggestionMixin, SQLiteExtraDataAdapterSuggestionMixin):
+class SQLiteBackendMixin(SQLiteDataAdapterSuggestionMixin, SQLiteSpecificDataAdapterSuggestionMixin):
     """Mixin providing common SQLite backend functionality."""
 
     _sqlite_version_cache: Optional[Tuple[int, int, int]] = None

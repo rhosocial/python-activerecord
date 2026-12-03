@@ -217,7 +217,7 @@ assert str(e.source_ip) == "192.0.2.1"
 ```
 
 The two suggestion tables have different promises: `suggest_data_types()` is keyed by these framework-committed
-types (core pins the keys, backends answer them); `suggest_extra_data_types()` is keyed by each backend's *own*
+types (core pins the keys, backends answer them); `suggest_specific_data_types()` is keyed by each backend's *own*
 value classes (e.g. PostgreSQL's `PostgresMacaddr`), which are outside the cross-backend promise. A value class
 may appear in both tables under different keys — `MacAddress` as a framework type and `PostgresMacaddr` as a
 backend type — but only the former is guaranteed on every backend. `test_data_type_suggestion_contract.py`
@@ -227,7 +227,7 @@ enforces the disjointness and the "every framework key is answered" rule.
 
 ### Integration with Model Fields
 
-Declaration is two-stage: an explicit `UseSqlType` on the field wins; a bare field has no declaration at the source level (`column_data_type()` returns `None`) and the DDL consumer falls back to the dialect's `suggest_data_types().table` (then `suggest_extra_data_types().table`) for the field's Python type. Use `UseSqlType` to override that default; it preserves candidates in declaration order:
+Declaration is two-stage: an explicit `UseSqlType` on the field wins; a bare field has no declaration at the source level (`column_data_type()` returns `None`) and the DDL consumer falls back to the dialect's `suggest_data_types().table` (then `suggest_specific_data_types().table`) for the field's Python type. Use `UseSqlType` to override that default; it preserves candidates in declaration order:
 
 ```python
 from typing import Annotated
