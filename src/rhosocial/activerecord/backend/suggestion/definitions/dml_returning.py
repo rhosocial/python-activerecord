@@ -25,6 +25,19 @@ class ObjectKind(str, Enum):
     VIEW = "view"
 
 
+class DMLOperation(str, Enum):
+    """Which write statement asks for a result.
+
+    The same dialect can answer differently per operation: PostgreSQL reads an
+    INSERT row with ``RETURNING`` but a DELETE row only before the deletion
+    unless the engine returns it.
+    """
+
+    INSERT = "insert"
+    UPDATE = "update"
+    DELETE = "delete"
+
+
 class ReturningMechanism(str, Enum):
     """How the new record or identity comes back."""
 
@@ -83,6 +96,69 @@ class ReturningConsistency(str, Enum):
     NONE = "none"
 
 
+class FollowUpTiming(str, Enum):
+    """When a follow-up read must run relative to the write.
+
+    ``AFTER_WRITE`` reads the inserted/updated row by a key it now has.
+    ``BEFORE_WRITE`` is the only honest way to capture a deleted row: once the
+    DELETE commits, a later read cannot find it.
+    """
+
+    AFTER_WRITE = "after_write"
+    BEFORE_WRITE = "before_write"
+
+
+class FollowUpKeySource(str, Enum):
+    """Which facts identify the row a follow-up read must fetch.
+
+    ``PRIMARY_KEY`` uses the current primary-key values (after an INSERT they
+    may have just been filled; after an UPDATE they are the new key).
+    ``NATURAL_KEY`` uses the model's declared natural-key fields.
+    ``WRITE_PREDICATE`` reuses the UPDATE/DELETE predicate; a DELETE pre-read
+    uses it before the row disappears.
+    """
+
+    PRIMARY_KEY = "primary_key"
+    NATURAL_KEY = "natural_key"
+    WRITE_PREDICATE = "write_predicate"
+
+
+@dataclass(frozen=True)
+class FollowUpReadPlan:
+    """How ActiveRecord executes a ``FOLLOW_UP`` read.
+
+    This is a recipe, not SQL: the dialect states the timing, identifying key,
+    column scope, batch scope and transaction requirement, and ActiveRecord
+    builds the read with its own query builder.
+    """
+
+    timing: FollowUpTiming
+    key_source: FollowUpKeySource
+    columns: ReturningColumns
+    scope: ReturningScope
+    consistency: ReturningConsistency
+
+
+def follow_up_read(
+    key_source: FollowUpKeySource,
+    *,
+    timing: FollowUpTiming = FollowUpTiming.AFTER_WRITE,
+    consistency: ReturningConsistency = ReturningConsistency.SAME_TRANSACTION,
+) -> FollowUpReadPlan:
+    """Build the common single-row follow-up recipe.
+
+    A follow-up read is always defined for one row; a caller that needs it for
+    a batch runs it once per row (or folds the keys into an ``IN`` list).
+    """
+    return FollowUpReadPlan(
+        timing=timing,
+        key_source=key_source,
+        columns=ReturningColumns.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=consistency,
+    )
+
+
 @dataclass(frozen=True)
 class PrimaryKeyShape:
     """The primary key facts a suggestion may condition on.
@@ -112,6 +188,7 @@ class DMLReturningRequest:
     natural_key: bool = False
     caller_key: bool = False
     bulk: bool = False
+    operation: DMLOperation = DMLOperation.INSERT
 
 
 @dataclass(frozen=True)
@@ -130,16 +207,29 @@ class DMLReturningSuggestion:
     value_type: ReturningValueType
     scope: ReturningScope
     consistency: ReturningConsistency
+    follow_up: Optional[FollowUpReadPlan] = None
+
+    def __post_init__(self) -> None:
+        """A follow-up answer must carry the recipe that makes it executable."""
+        if self.mechanism is ReturningMechanism.FOLLOW_UP and self.follow_up is None:
+            raise ValueError("FOLLOW_UP requires a FollowUpReadPlan")
+        if self.mechanism is not ReturningMechanism.FOLLOW_UP and self.follow_up is not None:
+            raise ValueError("only FOLLOW_UP may carry a FollowUpReadPlan")
 
 
 __all__ = [
     "ObjectKind",
+    "DMLOperation",
     "ReturningMechanism",
     "ReturningResult",
     "ReturningColumns",
     "ReturningValueType",
     "ReturningScope",
     "ReturningConsistency",
+    "FollowUpTiming",
+    "FollowUpKeySource",
+    "FollowUpReadPlan",
+    "follow_up_read",
     "PrimaryKeyShape",
     "DMLReturningRequest",
     "DMLReturningSuggestion",

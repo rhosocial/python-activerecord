@@ -11,6 +11,8 @@ from ..backend.errors import (
 )
 from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.suggestion.definitions import (
+    DMLOperation,
+    FollowUpTiming,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
@@ -19,10 +21,6 @@ from ..backend.expression import Column, Parameter
 from ..backend.expression.predicates import InPredicate
 from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
 from ..interface import ModelEvent
-from .dml_returning import (
-    IMMEDIATE_RETURNING_MECHANISMS,
-    build_dml_returning_request,
-)
 
 if TYPE_CHECKING:
     from .base import BaseActiveRecord, AsyncBaseActiveRecord
@@ -100,7 +98,11 @@ class BulkOperationsMixin:
         pk_columns = tuple(cls.primary_key_columns())
         caller_key = bool(pk_columns) and all(column in columns for column in pk_columns)
         plan = backend.dialect.suggest_dml_returning(
-            build_dml_returning_request(cls, bulk=True, caller_key=caller_key)
+            cls._build_dml_returning_request(
+                operation=DMLOperation.INSERT,
+                bulk=True,
+                caller_key=caller_key,
+            )
         )
         if not plan.writable:
             raise UnsupportedFeatureError(
@@ -109,7 +111,7 @@ class BulkOperationsMixin:
             )
         returns_rows = (
             plan.result is ReturningResult.ROW
-            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and plan.mechanism in cls.IMMEDIATE_RETURNING_MECHANISMS
             and plan.scope is ReturningScope.PER_ROW
             and addressable
         )
@@ -158,6 +160,14 @@ class BulkOperationsMixin:
                 for j, rec in enumerate(batch_records):
                     if getattr(rec, pk_field, None) is None:
                         setattr(rec, pk_field, result.last_insert_id + j)
+
+            if plan.follow_up is not None and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE:
+                pk_fields = tuple(cls._get_field_name(col) for col in pk_columns)
+                for rec in batch_records:
+                    if addressable and any(
+                        getattr(rec, field, None) is None for field in pk_fields
+                    ):
+                        rec._read_follow_up(plan.follow_up)
 
         with backend.transaction():
             if batch_size and batch_size > 0:
@@ -463,7 +473,11 @@ class AsyncBulkOperationsMixin:
         pk_columns = tuple(cls.primary_key_columns())
         caller_key = bool(pk_columns) and all(column in columns for column in pk_columns)
         plan = backend.dialect.suggest_dml_returning(
-            build_dml_returning_request(cls, bulk=True, caller_key=caller_key)
+            cls._build_dml_returning_request(
+                operation=DMLOperation.INSERT,
+                bulk=True,
+                caller_key=caller_key,
+            )
         )
         if not plan.writable:
             raise UnsupportedFeatureError(
@@ -472,7 +486,7 @@ class AsyncBulkOperationsMixin:
             )
         returns_rows = (
             plan.result is ReturningResult.ROW
-            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and plan.mechanism in cls.IMMEDIATE_RETURNING_MECHANISMS
             and plan.scope is ReturningScope.PER_ROW
             and addressable
         )
@@ -521,6 +535,14 @@ class AsyncBulkOperationsMixin:
                 for j, rec in enumerate(batch_records):
                     if getattr(rec, pk_field, None) is None:
                         setattr(rec, pk_field, result.last_insert_id + j)
+
+            if plan.follow_up is not None and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE:
+                pk_fields = tuple(cls._get_field_name(col) for col in pk_columns)
+                for rec in batch_records:
+                    if addressable and any(
+                        getattr(rec, field, None) is None for field in pk_fields
+                    ):
+                        await rec._read_follow_up(plan.follow_up)
 
         async with backend.transaction():
             if batch_size and batch_size > 0:

@@ -5,6 +5,7 @@ One dataclass per ``suggest_*`` protocol method. These describe the *shape* of
 a backend's answer; concrete backends construct and return them. Renderers are
 deliberately absent -- a suggestion is a complete decision, consumed directly.
 """
+
 from .change_plan import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
@@ -31,8 +32,12 @@ from .general import (
 )
 from .generated_value import GeneratedValueSuggestion
 from .dml_returning import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpReadPlan,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -41,6 +46,7 @@ from .dml_returning import (
     ReturningResult,
     ReturningScope,
     ReturningValueType,
+    follow_up_read,
 )
 from .table_options import (
     ExplainFormatSuggestion,
@@ -83,6 +89,10 @@ __all__ = [
     "GeneratedValueSuggestion",
     "DMLReturningRequest",
     "DMLReturningSuggestion",
+    "DMLOperation",
+    "FollowUpKeySource",
+    "FollowUpReadPlan",
+    "FollowUpTiming",
     "ObjectKind",
     "PrimaryKeyShape",
     "ReturningColumns",
@@ -91,6 +101,7 @@ __all__ = [
     "ReturningResult",
     "ReturningScope",
     "ReturningValueType",
+    "follow_up_read",
     "TextEncodingSuggestion",
     "StorageEngineSuggestion",
     "ExplainFormatSuggestion",

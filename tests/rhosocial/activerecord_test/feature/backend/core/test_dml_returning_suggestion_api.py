@@ -14,8 +14,12 @@ import dataclasses
 import pytest
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpReadPlan,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -33,9 +37,7 @@ pytestmark = [pytest.mark.feature]
 
 
 class _ProbeDialect:
-    def suggest_dml_returning(
-        self, request: DMLReturningRequest
-    ) -> DMLReturningSuggestion:
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
         return DMLReturningSuggestion(
             writable=True,
             mechanism=ReturningMechanism.NONE,
@@ -61,6 +63,11 @@ def test_the_request_and_answer_are_frozen():
 
 def test_the_controlled_vocabulary_is_complete():
     assert set(ObjectKind) == {ObjectKind.TABLE, ObjectKind.VIEW}
+    assert set(DMLOperation) == {
+        DMLOperation.INSERT,
+        DMLOperation.UPDATE,
+        DMLOperation.DELETE,
+    }
     assert set(ReturningMechanism) == {
         ReturningMechanism.RETURNING,
         ReturningMechanism.OUTPUT,
@@ -74,10 +81,68 @@ def test_the_controlled_vocabulary_is_complete():
         ReturningResult.SCALAR,
         ReturningResult.NONE,
     }
+    assert set(FollowUpTiming) == {
+        FollowUpTiming.AFTER_WRITE,
+        FollowUpTiming.BEFORE_WRITE,
+    }
+    assert set(FollowUpKeySource) == {
+        FollowUpKeySource.PRIMARY_KEY,
+        FollowUpKeySource.NATURAL_KEY,
+        FollowUpKeySource.WRITE_PREDICATE,
+    }
     assert ReturningColumns.PRIMARY_KEY_ONLY.value == "primary_key_only"
     assert ReturningValueType.INTEGER.value == "integer"
     assert ReturningScope.FIRST_OF_BATCH.value == "first_of_batch"
     assert ReturningConsistency.SAME_TRANSACTION.value == "same_transaction"
+
+
+def test_the_request_defaults_to_an_insert():
+    request = DMLReturningRequest(object_kind=ObjectKind.TABLE, primary_key=None)
+
+    assert request.operation is DMLOperation.INSERT
+
+
+def test_follow_up_requires_an_executable_recipe():
+    plan = FollowUpReadPlan(
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.NATURAL_KEY,
+        columns=ReturningColumns.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=ReturningConsistency.SAME_SESSION,
+    )
+    suggestion = DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.FOLLOW_UP,
+        result=ReturningResult.ROW,
+        columns=ReturningColumns.ANY,
+        value_type=ReturningValueType.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=ReturningConsistency.SAME_SESSION,
+        follow_up=plan,
+    )
+
+    assert suggestion.follow_up is plan
+    with pytest.raises(ValueError):
+        DMLReturningSuggestion(
+            writable=True,
+            mechanism=ReturningMechanism.FOLLOW_UP,
+            result=ReturningResult.ROW,
+            columns=ReturningColumns.ANY,
+            value_type=ReturningValueType.ANY,
+            scope=ReturningScope.SINGLE,
+            consistency=ReturningConsistency.SAME_SESSION,
+        )
+    with pytest.raises(ValueError):
+        DMLReturningSuggestion(
+            writable=True,
+            mechanism=ReturningMechanism.NONE,
+            result=ReturningResult.NONE,
+            columns=ReturningColumns.NONE,
+            value_type=ReturningValueType.NONE,
+            scope=ReturningScope.NONE,
+            consistency=ReturningConsistency.NONE,
+            follow_up=plan,
+        )
 
 
 def test_a_dialect_implementing_the_method_satisfies_the_protocol():

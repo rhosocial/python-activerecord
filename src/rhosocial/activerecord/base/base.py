@@ -29,11 +29,9 @@ from ..backend.errors import (
     UnaddressableRecordError,
 )
 from ..backend.errors import ValidationError as DBValidationError
-from ..backend.suggestion.definitions import ReturningResult
-from .dml_returning import (
-    IMMEDIATE_RETURNING_MECHANISMS,
-    build_dml_returning_request,
-)
+from ..backend.suggestion.definitions import DMLOperation, FollowUpTiming, ReturningResult
+from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
+from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
     ColumnBase,
@@ -74,7 +72,13 @@ def collect_field_values(instance, exclude=None):
     return {name: getattr(instance, name) for name in instance.model_fields if name not in excluded}
 
 
-class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
+class BaseActiveRecord(
+    BulkOperationsMixin,
+    LoggingMixin,
+    DMLReturningMixin,
+    DMLFollowUpMixin,
+    IActiveRecord,
+):
     """
     Core ActiveRecord implementation providing the fundamental ORM functionality.
     """
@@ -284,12 +288,13 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         backend = self.backend()
         pk_columns = self.primary_key_columns()
         caller_key = bool(pk_columns) and all(
-            column in prepared_data and prepared_data[column] is not None
-            for column in pk_columns
+            column in prepared_data and prepared_data[column] is not None for column in pk_columns
         )
         plan = backend.dialect.suggest_dml_returning(
-            build_dml_returning_request(
-                self.__class__, bulk=False, caller_key=caller_key
+            self._build_dml_returning_request(
+                operation=DMLOperation.INSERT,
+                bulk=False,
+                caller_key=caller_key,
             )
         )
         if not plan.writable:
@@ -300,7 +305,7 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         returning_columns = None
         if (
             plan.result is ReturningResult.ROW
-            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
         ):
             returning_columns = list(pk_columns)
 
@@ -319,6 +324,10 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         )
         result = self.backend().insert(insert_options)
         self.__class__._adapt_result_rows(result)
+        if plan.follow_up is not None:
+            # The dialect named a read-back route; execute it instead of
+            # leaving the caller to guess which key or which transaction.
+            self._read_follow_up(plan.follow_up)
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -467,8 +476,19 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             logging.DEBUG,
             f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied",
         )
-        # UPDATE only needs affected_rows; a returned row is not consumed here.
+        plan = backend.dialect.suggest_dml_returning(
+            self._build_dml_returning_request(
+                operation=DMLOperation.UPDATE,
+                bulk=False,
+                caller_key=self._caller_key_is_known(),
+            )
+        )
         returning_columns = None
+        if (
+            plan.result is ReturningResult.ROW
+            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
+        ):
+            returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
             schema_name=self.schema_name(),
@@ -489,6 +509,14 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         )
         result = backend.update(update_options)
         self.__class__._adapt_result_rows(result)
+        if result.data and isinstance(result.data[0], dict):
+            self._copy_follow_up_mapping(result.data[0])
+        if (
+            plan.follow_up is not None
+            and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
+            and result.affected_rows > 0
+        ):
+            self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
         return result
 
     def _prepare_save_data(self) -> Dict[str, Any]:
@@ -1127,7 +1155,13 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         return cls.backend().transaction()
 
 
-class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActiveRecord):
+class AsyncBaseActiveRecord(
+    AsyncBulkOperationsMixin,
+    LoggingMixin,
+    DMLReturningMixin,
+    AsyncDMLFollowUpMixin,
+    IAsyncActiveRecord,
+):
     """
     Core Async ActiveRecord implementation providing the fundamental ORM functionality.
     """
@@ -1349,12 +1383,13 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         backend = self.backend()
         pk_columns = self.primary_key_columns()
         caller_key = bool(pk_columns) and all(
-            column in prepared_data and prepared_data[column] is not None
-            for column in pk_columns
+            column in prepared_data and prepared_data[column] is not None for column in pk_columns
         )
         plan = backend.dialect.suggest_dml_returning(
-            build_dml_returning_request(
-                self.__class__, bulk=False, caller_key=caller_key
+            self._build_dml_returning_request(
+                operation=DMLOperation.INSERT,
+                bulk=False,
+                caller_key=caller_key,
             )
         )
         if not plan.writable:
@@ -1365,7 +1400,7 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         returning_columns = None
         if (
             plan.result is ReturningResult.ROW
-            and plan.mechanism in IMMEDIATE_RETURNING_MECHANISMS
+            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
         ):
             returning_columns = list(pk_columns)
 
@@ -1384,6 +1419,8 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         )
         result = await self.backend().insert(insert_options)
         self.__class__._adapt_result_rows(result)
+        if plan.follow_up is not None:
+            await self._read_follow_up(plan.follow_up)
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -1532,8 +1569,19 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             logging.DEBUG,
             f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied",
         )
-        # UPDATE only needs affected_rows; a returned row is not consumed here.
+        plan = backend.dialect.suggest_dml_returning(
+            self._build_dml_returning_request(
+                operation=DMLOperation.UPDATE,
+                bulk=False,
+                caller_key=self._caller_key_is_known(),
+            )
+        )
         returning_columns = None
+        if (
+            plan.result is ReturningResult.ROW
+            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
+        ):
+            returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
             schema_name=self.schema_name(),
@@ -1554,6 +1602,14 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         )
         result = await backend.update(update_options)
         self.__class__._adapt_result_rows(result)
+        if result.data and isinstance(result.data[0], dict):
+            self._copy_follow_up_mapping(result.data[0])
+        if (
+            plan.follow_up is not None
+            and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
+            and result.affected_rows > 0
+        ):
+            await self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
         return result
 
     def _prepare_save_data(self) -> Dict[str, Any]:

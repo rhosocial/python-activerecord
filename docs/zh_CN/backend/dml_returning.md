@@ -33,7 +33,7 @@ flowchart TD
     E -->|"是"| F{"mechanism"}
     F -->|"RETURNING / OUTPUT / RETURNING_INTO"| G["请求主键列；读取 result.data"]
     F -->|"LAST_INSERT_ID"| H["读取 result.last_insert_id"]
-    F -->|"FOLLOW_UP"| I["没有即时值；需要调用方键或自然键回查"]
+    F -->|"FOLLOW_UP"| I["执行结构化紧跟回查（时机 + 键 + 一致性）"]
     F -->|"NONE"| J{"调用方是否提供了主键？"}
     J -->|"是"| K["保留调用方提供的键"]
     J -->|"否"| L["明确报错或保持键未设置"]
@@ -48,22 +48,52 @@ flowchart TD
 - **last insert id**：单列、整型、数据库生成的主键可通过
   `QueryResult.last_insert_id` 读取（MySQL、旧 MariaDB、3.35 之前的 SQLite，
   以及 ClickHouse/BigQuery 的后端生成整型键）。其他主键形状不适用。
-- **紧跟调用（follow-up）**：引擎不随写语句返回行，只可能按调用方已知的键再读。
-  当前写路径会记录该计划，但尚未执行回查；调用方提供键时插入仍然完整。
+- **紧跟调用（follow-up）**：引擎不随写语句返回行。这时建议必须给出
+  `FollowUpReadPlan`：时机、识别键、列范围、批量 scope 与事务要求。ActiveRecord
+  用自己的查询构建器执行该配方；方言永远不返回 SQL 文本。没有可用键时返回
+  `NONE`，而不是给出无法执行的承诺。
 - **无机制**：表可写，但没有任何办法交还新记录。数据库生成的键无法读取时会明确
   报告，而不是静默留 `NULL`。
 
 ## 更新与删除
 
 ```mermaid
-flowchart LR
-    A["update() / delete()"] --> B["执行语句"]
-    B --> C["只读取 affected_rows"]
-    C --> D["不再请求 RETURNING / OUTPUT"]
+flowchart TD
+    A["update() / delete()"] --> B["构造 operation = UPDATE / DELETE 的 request"]
+    B --> C["dialect.suggest_dml_returning(request)"]
+    C --> D{"mechanism"}
+    D -->|"RETURNING / OUTPUT / RETURNING_INTO"| E["请求 returning 列；消费 result.data"]
+    D -->|"FOLLOW_UP（UPDATE）"| F["写后按当前键或写谓词回查"]
+    D -->|"FOLLOW_UP（DELETE）"| G["删除前读取；删除后该行已不存在"]
+    D -->|"NONE"| H["只读取 affected_rows"]
 ```
 
-当前写路径不消费 `UPDATE` / `DELETE` 的返回行，只需要 `affected_rows`，因此不再
-请求 returning 子句。能力探针仍然保留，供直接渲染该子句的调用方使用。
+操作类型决定回查时机：
+
+- **UPDATE** 使用 `AFTER_WRITE`：行仍存在，回查用存储值刷新实例（包括触发器/
+  默认值带来的变化）。
+- **DELETE** 使用 `BEFORE_WRITE`：删除后 SELECT 再也找不到该行。建议不会为
+  DELETE 提供写后回查；没有 `RETURNING`/`OUTPUT` 的后端要么提供删除前读取，
+  要么回答 `NONE`。
+- 即时 returning 机制随语句返回行，UPDATE/DELETE 可以直接消费 `result.data`，
+  不需要第二次查询。
+
+## 紧跟回查配方
+
+`FOLLOW_UP` 不是空头承诺。`DMLReturningSuggestion.follow_up` 携带一个 frozen
+`FollowUpReadPlan`：
+
+| 字段 | 含义 |
+|---|---|
+| `timing` | INSERT/UPDATE 为 `AFTER_WRITE`；DELETE 为 `BEFORE_WRITE` |
+| `key_source` | `PRIMARY_KEY`、`NATURAL_KEY` 或 `WRITE_PREDICATE` |
+| `columns` | 需要读取的列（`ANY` 或 `PRIMARY_KEY_ONLY`） |
+| `scope` | 单行；批量对每行重复同一配方 |
+| `consistency` | `SAME_TRANSACTION`、`SAME_SESSION` 或 `NONE` |
+
+配方刻意不是表达式：建议层没有表名、键值和 SQL 渲染器。ActiveRecord 从模型
+自己的声明解析键，并用查询构建器生成 SELECT。构造 `FOLLOW_UP` 建议时缺少
+配方会直接拒绝；非 follow-up 建议也不能携带配方。
 
 ## 批量 `bulk_create()`
 
@@ -86,6 +116,9 @@ flowchart TD
   属于这里；它是对连续 ID 的假设，不是通用保证。
 - **`SINGLE`**：机制只对单行定义，不能假装一行返回值代表整批。
 - **`NONE`**：没有逐行回填。
+
+建议携带 follow-up 配方时，`bulk_create` 会对每个主键仍未设置的记录执行同一
+配方。批量本身已在一个事务中运行，因此 `SAME_TRANSACTION` 无需再开事务。
 
 ## 后端矩阵
 

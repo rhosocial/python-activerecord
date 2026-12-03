@@ -427,8 +427,10 @@ limitations (all default optimistically):
 - The suggestion may return `LAST_INSERT_ID` only when the key is a single,
   integer, database-generated column (`cursor.lastrowid` / `last_insert_id`).
 - With a natural key or a caller-supplied key, `FOLLOW_UP` can promise a later
-  read; the write path records that plan (the follow-up execution is not part of
-  the current single-row path).
+  read. It must carry a `FollowUpReadPlan` (timing, key source, columns, scope,
+  consistency); ActiveRecord executes the SELECT with its query builder.
+- For UPDATE, a follow-up reads after the write; for DELETE it reads before the
+  write and answers `NONE` when no key or pre-read is available.
 - Otherwise return `NONE`: the row is writable, but the generated key cannot be
   read back. Do not leave the key silently `NULL`.
 

@@ -423,8 +423,11 @@ class MyDMLReturningSuggestionMixin:
 
 - 仅当主键是单列、整型、数据库生成时，建议才返回 `LAST_INSERT_ID`
   （`cursor.lastrowid` / `last_insert_id`）。
-- 有自然键或调用方提供的键时，`FOLLOW_UP` 可以承诺后续读取；写路径会记录该计划
-  （当前单行路径尚未执行回查）。
+- 有自然键或调用方提供的键时，`FOLLOW_UP` 可以承诺后续读取；它必须携带
+  `FollowUpReadPlan`（时机、键来源、列、scope、一致性），ActiveRecord 用查询
+  构建器执行 SELECT。
+- UPDATE 的 follow-up 在写后读取；DELETE 在写前读取，没有键或无法预读时返回
+  `NONE`。
 - 否则返回 `NONE`：行可写，但生成键读不回来；不要让键静默为 `NULL`。
 
 ### 兼容性矩阵

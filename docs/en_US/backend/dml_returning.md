@@ -36,7 +36,7 @@ flowchart TD
     E -->|"yes"| F{"mechanism"}
     F -->|"RETURNING / OUTPUT / RETURNING_INTO"| G["request the primary-key columns; read result.data"]
     F -->|"LAST_INSERT_ID"| H["read result.last_insert_id"]
-    F -->|"FOLLOW_UP"| I["no immediate value; a caller or natural key is needed for a later read"]
+    F -->|"FOLLOW_UP"| I["execute the structured follow-up read (timing + key + consistency)"]
     F -->|"NONE"| J{"caller supplied the primary key?"}
     J -->|"yes"| K["keep the supplied key"]
     J -->|"no"| L["raise a clear error or leave the key unset"]
@@ -55,10 +55,11 @@ What each branch means:
   before 3.35, and the backend-generated integer keys in ClickHouse/BigQuery).
   Other key shapes are not eligible.
 - **Follow-up** — the engine does not return the row with the write. The
-  suggestion can only promise a later read keyed by something the caller
-  already knows. The current write path records the plan but does not yet
-  execute the follow-up query; a caller-supplied key still makes the insert
-  complete.
+  suggestion must then answer with a `FollowUpReadPlan`: timing, identifying
+  key, column scope, batch scope and transaction requirement. ActiveRecord
+  executes that recipe with its own query builder; the dialect never returns
+  SQL text. A follow-up without a usable key is reported as `NONE`, not as an
+  unexecutable promise.
 - **None** — the table is writable but no mechanism can hand the new record
   back. A generated key that cannot be read is reported rather than silently
   left `NULL`.
@@ -66,15 +67,44 @@ What each branch means:
 ## Update and delete
 
 ```mermaid
-flowchart LR
-    A["update() / delete()"] --> B["execute the statement"]
-    B --> C["read affected_rows only"]
-    C --> D["no RETURNING / OUTPUT requested"]
+flowchart TD
+    A["update() / delete()"] --> B["build request with operation = UPDATE / DELETE"]
+    B --> C["dialect.suggest_dml_returning(request)"]
+    C --> D{"mechanism"}
+    D -->|"RETURNING / OUTPUT / RETURNING_INTO"| E["request returning columns; consume result.data"]
+    D -->|"FOLLOW_UP (UPDATE)"| F["read after the write by the current key or write predicate"]
+    D -->|"FOLLOW_UP (DELETE)"| G["read before the delete; the row disappears afterwards"]
+    D -->|"NONE"| H["affected_rows only"]
 ```
 
-`UPDATE` and `DELETE` do not consume a returned row in the current write path.
-They only need `affected_rows`, so they no longer ask for a returning clause.
-The capability probes remain for callers that render such a clause directly.
+The operation changes the follow-up timing:
+
+- **UPDATE** uses `AFTER_WRITE`: the row still exists, and the read refreshes
+  the instance from the stored values (including trigger/default changes).
+- **DELETE** uses `BEFORE_WRITE`: a later SELECT cannot find the deleted row.
+  The suggestion never offers an after-write read for DELETE; a backend with
+  no `RETURNING`/`OUTPUT` either offers a pre-read or answers `NONE`.
+- An immediate returning mechanism keeps the returned row with the statement
+  itself, so UPDATE/DELETE can consume `result.data` without a second read.
+
+## The follow-up recipe
+
+`FOLLOW_UP` is never a bare promise. `DMLReturningSuggestion.follow_up` carries
+a frozen `FollowUpReadPlan`:
+
+| Field | Meaning |
+|---|---|
+| `timing` | `AFTER_WRITE` for INSERT/UPDATE; `BEFORE_WRITE` for DELETE |
+| `key_source` | `PRIMARY_KEY`, `NATURAL_KEY`, or `WRITE_PREDICATE` |
+| `columns` | which columns the read needs (`ANY` or `PRIMARY_KEY_ONLY`) |
+| `scope` | one row; a batch repeats the same recipe per row |
+| `consistency` | `SAME_TRANSACTION`, `SAME_SESSION`, or `NONE` |
+
+The recipe is deliberately not an expression: the suggestion layer has no
+table name, no key values and no SQL renderer. ActiveRecord resolves the key
+from the model's own declarations and builds the SELECT with its query
+builder. A `FOLLOW_UP` suggestion without a plan is rejected when the value is
+constructed, and a `NON-follow-up` suggestion cannot carry one.
 
 ## Bulk `bulk_create()`
 
@@ -99,6 +129,10 @@ Scope is the bulk contract:
 - **`SINGLE`** — the mechanism is defined for one row, not a batch. The write
   path must not pretend that one returned row describes every record.
 - **`NONE`** — no per-row backfill.
+
+If the suggestion carries a follow-up plan, `bulk_create` runs the same recipe
+for every record whose key is still unset. The batch already runs inside one
+transaction, so a `SAME_TRANSACTION` recipe is satisfied without reopening one.
 
 ## Backend matrix
 
