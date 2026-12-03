@@ -15,6 +15,7 @@ from .data_adapter_suggestion import DataAdapterSuggestionSupport
 from .data_type_suggestion import DataTypeSuggestionSupport
 from .index_suggestion import IndexSuggestionSupport
 from .generated_value_suggestion import GeneratedValueSuggestionSupport
+from .dml_returning_suggestion import DMLReturningSuggestionSupport
 from .introspection_suggestion import IntrospectionSuggestionSupport
 from .json_suggestion import JSONSuggestionSupport
 from .string_concatenation_suggestion import StringConcatenationSuggestionSupport
@@ -43,6 +44,7 @@ __all__ = [
     "DataTypeSuggestionSupport",
     "IndexSuggestionSupport",
     "GeneratedValueSuggestionSupport",
+    "DMLReturningSuggestionSupport",
     "IntrospectionSuggestionSupport",
     "JSONSuggestionSupport",
     "StringConcatenationSuggestionSupport",

@@ -1,0 +1,92 @@
+# tests/rhosocial/activerecord_test/feature/backend/core/test_dml_returning_suggestion_api.py
+"""The shared insert-return request/answer, exercised without a database.
+
+The contract itself is a cross-backend one; this file only fixes the shape at
+the core side: the enums are the controlled vocabulary, the request and answer
+are frozen values, and a dialect that implements the protocol is accepted by
+``isinstance``.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    DMLReturningRequest,
+    DMLReturningSuggestion,
+    ObjectKind,
+    PrimaryKeyShape,
+    ReturningColumns,
+    ReturningConsistency,
+    ReturningMechanism,
+    ReturningResult,
+    ReturningScope,
+    ReturningValueType,
+)
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    DMLReturningSuggestionSupport,
+)
+
+pytestmark = [pytest.mark.feature]
+
+
+class _ProbeDialect:
+    def suggest_dml_returning(
+        self, request: DMLReturningRequest
+    ) -> DMLReturningSuggestion:
+        return DMLReturningSuggestion(
+            writable=True,
+            mechanism=ReturningMechanism.NONE,
+            result=ReturningResult.NONE,
+            columns=ReturningColumns.NONE,
+            value_type=ReturningValueType.NONE,
+            scope=ReturningScope.NONE,
+            consistency=ReturningConsistency.NONE,
+        )
+
+
+def test_the_request_and_answer_are_frozen():
+    request = DMLReturningRequest(object_kind=ObjectKind.TABLE, primary_key=None)
+    answer = _ProbeDialect().suggest_dml_returning(request)
+
+    assert dataclasses.is_dataclass(request)
+    assert dataclasses.is_dataclass(answer)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        request.bulk = True
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        answer.writable = False
+
+
+def test_the_controlled_vocabulary_is_complete():
+    assert set(ObjectKind) == {ObjectKind.TABLE, ObjectKind.VIEW}
+    assert set(ReturningMechanism) == {
+        ReturningMechanism.RETURNING,
+        ReturningMechanism.OUTPUT,
+        ReturningMechanism.RETURNING_INTO,
+        ReturningMechanism.LAST_INSERT_ID,
+        ReturningMechanism.FOLLOW_UP,
+        ReturningMechanism.NONE,
+    }
+    assert set(ReturningResult) == {
+        ReturningResult.ROW,
+        ReturningResult.SCALAR,
+        ReturningResult.NONE,
+    }
+    assert ReturningColumns.PRIMARY_KEY_ONLY.value == "primary_key_only"
+    assert ReturningValueType.INTEGER.value == "integer"
+    assert ReturningScope.FIRST_OF_BATCH.value == "first_of_batch"
+    assert ReturningConsistency.SAME_TRANSACTION.value == "same_transaction"
+
+
+def test_a_dialect_implementing_the_method_satisfies_the_protocol():
+    assert isinstance(_ProbeDialect(), DMLReturningSuggestionSupport)
+
+
+def test_the_key_shape_carries_the_last_insert_id_conditions():
+    key = PrimaryKeyShape(columns=("id",), integer=True, database_generated=True)
+
+    assert key.columns == ("id",)
+    assert key.integer is True
+    assert key.database_generated is True

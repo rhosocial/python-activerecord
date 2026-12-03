@@ -123,6 +123,7 @@ from .column_type import DummyColumnTypeMixin
 from .suggestion.data_type_suggestions import DummyDataTypeSuggestionsMixin
 from .suggestion.index_suggestion import DummyIndexSuggestionMixin
 from .suggestion.generated_value_suggestion import DummyGeneratedValueSuggestionMixin
+from .suggestion.dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
 from .suggestion.partition_suggestion import (
     DummyPartitionBuildSuggestionMixin,
@@ -298,6 +299,7 @@ class DummyDialect(
     DummyUpsertSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
     DummyGeneratedValueSuggestionMixin,
+    DummyDMLReturningSuggestionMixin,
     DummyPartitionRetentionSuggestionMixin,
     DummyPartitionBuildSuggestionMixin,
     DummyPartitionAddSuggestionMixin,

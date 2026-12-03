@@ -30,6 +30,18 @@ from .general import (
     UpsertSyntaxSuggestion,
 )
 from .generated_value import GeneratedValueSuggestion
+from .dml_returning import (
+    DMLReturningRequest,
+    DMLReturningSuggestion,
+    ObjectKind,
+    PrimaryKeyShape,
+    ReturningColumns,
+    ReturningConsistency,
+    ReturningMechanism,
+    ReturningResult,
+    ReturningScope,
+    ReturningValueType,
+)
 from .table_options import (
     ExplainFormatSuggestion,
     StorageEngineSuggestion,
@@ -69,6 +81,16 @@ __all__ = [
     "CreateTableLayoutSuggestion",
     "UpsertSyntaxSuggestion",
     "GeneratedValueSuggestion",
+    "DMLReturningRequest",
+    "DMLReturningSuggestion",
+    "ObjectKind",
+    "PrimaryKeyShape",
+    "ReturningColumns",
+    "ReturningConsistency",
+    "ReturningMechanism",
+    "ReturningResult",
+    "ReturningScope",
+    "ReturningValueType",
     "TextEncodingSuggestion",
     "StorageEngineSuggestion",
     "ExplainFormatSuggestion",

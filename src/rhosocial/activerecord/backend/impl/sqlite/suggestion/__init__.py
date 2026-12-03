@@ -12,6 +12,7 @@ from .function_suggestion import SQLiteFunctionSuggestionMixin
 from .data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
 from .specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestionMixin
 from .generated_value_suggestion import SQLiteGeneratedValueSuggestionMixin
+from .dml_returning_suggestion import SQLiteDMLReturningSuggestionMixin
 from .partition_add_suggestion import SQLitePartitionAddSuggestionMixin
 from .partition_build_suggestion import SQLitePartitionBuildSuggestionMixin
 from .partition_drop_suggestion import SQLitePartitionDropSuggestionMixin
@@ -33,6 +34,7 @@ __all__ = [
     "SQLiteDataAdapterSuggestionMixin",
     "SQLiteSpecificDataAdapterSuggestionMixin",
     "SQLiteGeneratedValueSuggestionMixin",
+    "SQLiteDMLReturningSuggestionMixin",
     "SQLitePartitionAddSuggestionMixin",
     "SQLitePartitionBuildSuggestionMixin",
     "SQLitePartitionDropSuggestionMixin",

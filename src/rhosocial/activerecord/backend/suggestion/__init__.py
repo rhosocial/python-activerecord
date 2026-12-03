@@ -13,3 +13,4 @@ layer here: consumers read the value's fields directly (see
 ``base.derivation`` for partition / auto-increment consumers).
 """
 from .definitions import *  # noqa: F401,F403
+from .protocols import DMLReturningSuggestionSupport  # noqa: F401
