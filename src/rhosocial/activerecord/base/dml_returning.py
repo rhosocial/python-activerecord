@@ -10,30 +10,16 @@ bulk write. Version stays on the dialect and never travels in this request.
 
 from __future__ import annotations
 
-from typing import ClassVar, FrozenSet
-
 from ..backend.suggestion.definitions import (
     DMLOperation,
     DMLReturningRequest,
     ObjectKind,
     PrimaryKeyShape,
-    ReturningMechanism,
 )
 
 
 class DMLReturningMixin:
     """Request construction shared by sync and async ActiveRecord models."""
-
-    #: Mechanisms whose result arrives with the write statement itself. A
-    #: suggestion that names one of these may ask the backend for returning
-    #: columns; ``FOLLOW_UP`` and ``LAST_INSERT_ID`` may not.
-    IMMEDIATE_RETURNING_MECHANISMS: ClassVar[FrozenSet[ReturningMechanism]] = frozenset(
-        {
-            ReturningMechanism.RETURNING,
-            ReturningMechanism.OUTPUT,
-            ReturningMechanism.RETURNING_INTO,
-        }
-    )
 
     @classmethod
     def _build_dml_returning_request(

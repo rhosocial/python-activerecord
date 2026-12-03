@@ -102,6 +102,15 @@ def test_the_request_defaults_to_an_insert():
     assert request.operation is DMLOperation.INSERT
 
 
+def test_immediacy_is_a_property_of_the_mechanism():
+    assert ReturningMechanism.RETURNING.is_immediate is True
+    assert ReturningMechanism.OUTPUT.is_immediate is True
+    assert ReturningMechanism.RETURNING_INTO.is_immediate is True
+    assert ReturningMechanism.LAST_INSERT_ID.is_immediate is False
+    assert ReturningMechanism.FOLLOW_UP.is_immediate is False
+    assert ReturningMechanism.NONE.is_immediate is False
+
+
 def test_follow_up_requires_an_executable_recipe():
     plan = FollowUpReadPlan(
         timing=FollowUpTiming.AFTER_WRITE,

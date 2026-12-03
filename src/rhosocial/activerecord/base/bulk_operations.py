@@ -111,7 +111,7 @@ class BulkOperationsMixin:
             )
         returns_rows = (
             plan.result is ReturningResult.ROW
-            and plan.mechanism in cls.IMMEDIATE_RETURNING_MECHANISMS
+            and plan.mechanism.is_immediate
             and plan.scope is ReturningScope.PER_ROW
             and addressable
         )
@@ -486,7 +486,7 @@ class AsyncBulkOperationsMixin:
             )
         returns_rows = (
             plan.result is ReturningResult.ROW
-            and plan.mechanism in cls.IMMEDIATE_RETURNING_MECHANISMS
+            and plan.mechanism.is_immediate
             and plan.scope is ReturningScope.PER_ROW
             and addressable
         )

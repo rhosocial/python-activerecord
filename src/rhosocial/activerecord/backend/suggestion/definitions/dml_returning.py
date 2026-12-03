@@ -48,6 +48,15 @@ class ReturningMechanism(str, Enum):
     FOLLOW_UP = "follow_up"
     NONE = "none"
 
+    @property
+    def is_immediate(self) -> bool:
+        """Whether the result arrives with the write statement itself."""
+        return self in (
+            ReturningMechanism.RETURNING,
+            ReturningMechanism.OUTPUT,
+            ReturningMechanism.RETURNING_INTO,
+        )
+
 
 class ReturningResult(str, Enum):
     """The shape of the answer the caller receives."""

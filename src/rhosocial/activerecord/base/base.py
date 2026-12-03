@@ -303,10 +303,7 @@ class BaseActiveRecord(
                 f"{self.table_name()} is a view and is not writable",
             )
         returning_columns = None
-        if (
-            plan.result is ReturningResult.ROW
-            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
-        ):
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
             returning_columns = list(pk_columns)
 
         insert_options = InsertOptions(
@@ -484,10 +481,7 @@ class BaseActiveRecord(
             )
         )
         returning_columns = None
-        if (
-            plan.result is ReturningResult.ROW
-            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
-        ):
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
             returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
@@ -1398,10 +1392,7 @@ class AsyncBaseActiveRecord(
                 f"{self.table_name()} is a view and is not writable",
             )
         returning_columns = None
-        if (
-            plan.result is ReturningResult.ROW
-            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
-        ):
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
             returning_columns = list(pk_columns)
 
         insert_options = InsertOptions(
@@ -1577,10 +1568,7 @@ class AsyncBaseActiveRecord(
             )
         )
         returning_columns = None
-        if (
-            plan.result is ReturningResult.ROW
-            and plan.mechanism in self.IMMEDIATE_RETURNING_MECHANISMS
-        ):
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
             returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
