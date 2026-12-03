@@ -27,7 +27,7 @@ itself is never rebound. Copying the whole table per call was measured at
 ~100 us (``copy.copy`` costs more than constructing a fresh instance), and the
 derivation path copies the single entry anyway.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion, ExtraDataTypeSuggestion, SubstituteTypeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion, ExtraDataTypeSuggestion
 
 import datetime
 import decimal
@@ -61,6 +61,7 @@ from rhosocial.activerecord.backend.expression.types import (
     VarCharType,
 )
 from rhosocial.activerecord.backend.impl.sqlite.expression.types import SQLiteTextType
+from .substitute_type_suggestion import SQLiteSubstituteTypeSuggestionMixin
 
 #: SQLite's suggested storage declaration per framework-modelled Python type.
 SQLITE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
@@ -101,47 +102,11 @@ SQLITE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class SQLiteDataTypeSuggestionsMixin:
+class SQLiteDataTypeSuggestionsMixin(SQLiteSubstituteTypeSuggestionMixin):
     """SQLite's answer to "what declaration does a bare field get here"."""
 
     def suggest_data_types(self) -> DataTypeSuggestion:
         return DataTypeSuggestion(table=dict(SQLITE_DATA_TYPE_SUGGESTIONS))
-
-
-
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
-        """Cross-backend type-consistency suggestions for SQLite.
-
-        Values are the suggested replacement DataType **classes** (same
-        value type as :meth:`supports_data_types`). Suggestions reflect
-        SQLite's real storage model:
-
-        - ``uuid`` / ``enum`` / ``xml``: no native types, so ``uuid`` and ``enum``
-          degrade to TEXT affinity, and SQLite stores an XML document as text
-          with no validation, so all three are suggested as ``SQLiteTextType``.
-        - ``binary`` / ``varbinary``: no fixed/variable-length byte-string
-          types, so everything is BLOB affinity (the same mapping
-          ``parse_type`` applies to ``BINARY`` / ``VARBINARY`` type
-          strings), and the suggested replacement is ``SQLiteBlobType``.
-        - ``array``: SQLite has no array type. An array column is stored as
-          text (or as a JSON document in it), so ``SQLiteTextType`` is what
-          this backend actually stores.
-
-        Types the type mixin does render (``json``, ``jsonb``, ``varchar``,
-        ``date``, ...) are deliberately absent: they already have a rendering
-        path here, so there is nothing to suggest (suggested keys and
-        supported keys are disjoint by contract).
-        """
-        from ..expression.types.types import SQLiteBlobType, SQLiteTextType
-
-        return SubstituteTypeSuggestion(mapping={
-            "uuid": SQLiteTextType,
-            "enum": SQLiteTextType,
-            "xml": SQLiteTextType,
-            "array": SQLiteTextType,
-            "binary": SQLiteBlobType,
-            "varbinary": SQLiteBlobType,
-        })
 
     def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
         return ExtraDataTypeSuggestion(table={})

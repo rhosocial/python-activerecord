@@ -18,7 +18,7 @@ entry or the field declares ``UseSqlType``.
 Each call returns a fresh dict whose values are this module's read-only
 templates; a caller binds a dialect on a copy of the entry it uses.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion, ExtraDataTypeSuggestion, SubstituteTypeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion, ExtraDataTypeSuggestion
 
 import datetime
 import decimal
@@ -52,6 +52,7 @@ from rhosocial.activerecord.backend.expression.types import (
     UUIDType,
     VarCharType,
 )
+from .substitute_type_suggestion import DummySubstituteTypeSuggestionMixin
 
 #: The portable baseline suggestion per framework-modelled Python type.
 DUMMY_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
@@ -88,15 +89,11 @@ DUMMY_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class DummyDataTypeSuggestionsMixin:
+class DummyDataTypeSuggestionsMixin(DummySubstituteTypeSuggestionMixin):
     """The dialect-less baseline data-type suggestion, for tests to read."""
 
     def suggest_data_types(self) -> DataTypeSuggestion:
         return DataTypeSuggestion(table=dict(DUMMY_DATA_TYPE_SUGGESTIONS))
-
-
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
-        return SubstituteTypeSuggestion(mapping={})
 
     def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
         return ExtraDataTypeSuggestion(table={})

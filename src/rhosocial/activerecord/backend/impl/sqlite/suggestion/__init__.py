@@ -4,8 +4,10 @@
 from .data_type_suggestions import SQLiteDataTypeSuggestionsMixin
 from .index_suggestion import SQLiteIndexSuggestionMixin
 from .column_type_suggestion import SQLiteColumnTypeSuggestionMixin
+from .substitute_type_suggestion import SQLiteSubstituteTypeSuggestionMixin
 from .function_suggestion import SQLiteFunctionSuggestionMixin
 from .data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
+from .extra_data_adapter_suggestion import SQLiteExtraDataAdapterSuggestionMixin
 from .generated_value_suggestion import SQLiteGeneratedValueSuggestionMixin
 from .partition_add_suggestion import SQLitePartitionAddSuggestionMixin
 from .partition_build_suggestion import SQLitePartitionBuildSuggestionMixin
@@ -20,8 +22,10 @@ __all__ = [
     "SQLiteDataTypeSuggestionsMixin",
     "SQLiteIndexSuggestionMixin",
     "SQLiteColumnTypeSuggestionMixin",
+    "SQLiteSubstituteTypeSuggestionMixin",
     "SQLiteFunctionSuggestionMixin",
     "SQLiteDataAdapterSuggestionMixin",
+    "SQLiteExtraDataAdapterSuggestionMixin",
     "SQLiteGeneratedValueSuggestionMixin",
     "SQLitePartitionAddSuggestionMixin",
     "SQLitePartitionBuildSuggestionMixin",

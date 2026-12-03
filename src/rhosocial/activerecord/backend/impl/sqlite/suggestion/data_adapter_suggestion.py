@@ -5,14 +5,9 @@ SQLite merges its own pairs (the neutral families it stores as TEXT) over the
 framework defaults; the merge is memoised on the backend instance. The answer
 lives in the fixed suggestion namespace; the backend mixin inherits it.
 """
-from typing import List
-
 from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
 from rhosocial.activerecord.backend.base.type_adaption import merge_adapter_suggestions
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataAdapterSuggestion,
-    ExtraDataAdapterSuggestion,
-)
+from rhosocial.activerecord.backend.suggestion.definitions import DataAdapterSuggestion
 
 __all__ = ["SQLiteDataAdapterSuggestionMixin"]
 
@@ -32,7 +27,9 @@ class SQLiteDataAdapterSuggestionMixin:
         from ..backend.common import get_type_mappings
 
         if self._default_suggestions_cache is not None:
-            return DataAdapterSuggestion(table=self._default_suggestions_cache)
+            # A fresh outer dict per call: the cache is the backend's own
+            # answer, and a caller editing what it was handed must not edit it.
+            return DataAdapterSuggestion(table=dict(self._default_suggestions_cache))
 
         overrides = list(PORTABLE_TYPE_MAPPINGS) + get_type_mappings()
         suggestions = merge_adapter_suggestions({}, overrides, self.adapter_registry)
@@ -42,7 +39,3 @@ class SQLiteDataAdapterSuggestionMixin:
 
         self._default_suggestions_cache = suggestions
         return DataAdapterSuggestion(table=suggestions)
-
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})

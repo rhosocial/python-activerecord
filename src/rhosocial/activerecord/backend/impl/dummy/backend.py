@@ -16,6 +16,7 @@ from rhosocial.activerecord.backend.transaction import TransactionManager, Async
 
 from .dialect import DummyDialect
 from .suggestion.data_adapter_suggestion import DummyDataAdapterSuggestionMixin
+from .suggestion.extra_data_adapter_suggestion import DummyExtraDataAdapterSuggestionMixin
 
 
 # Error message constants
@@ -27,7 +28,7 @@ ASYNC_DUMMY_BACKEND_ERROR_MSG = (
 )
 
 
-class DummyBackend(DummyDataAdapterSuggestionMixin, StorageBackend):
+class DummyBackend(DummyDataAdapterSuggestionMixin, DummyExtraDataAdapterSuggestionMixin, StorageBackend):
     """
     A dummy backend for ActiveRecord that generates SQL without connecting to a real database.
     All operations requiring a database connection will raise NotImplementedError.
@@ -91,7 +92,7 @@ class DummyBackend(DummyDataAdapterSuggestionMixin, StorageBackend):
 
 
 # Async Dummy Backend
-class AsyncDummyBackend(DummyDataAdapterSuggestionMixin, AsyncStorageBackend):
+class AsyncDummyBackend(DummyDataAdapterSuggestionMixin, DummyExtraDataAdapterSuggestionMixin, AsyncStorageBackend):
     """
     An async dummy backend for ActiveRecord that generates SQL without connecting to a real database.
     All operations requiring a database connection will raise NotImplementedError.
