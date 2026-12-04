@@ -1120,15 +1120,13 @@ class BaseActiveRecord(
 
         if keep_snapshot and returning_snapshot:
             result = _run_delete()
-            affected_rows = result.affected_rows
             self.__class__._adapt_result_rows(result)
+            # A row-returning DELETE yields one row per deleted row, so the
+            # returned rows are the count. Some drivers still report a positive
+            # rowcount when nothing matched (Firebird), or a stale output bind
+            # when zero rows were affected; trusting the row set avoids both.
+            affected_rows = len(result.data or [])
             if affected_rows > 0:
-                if not result.data:
-                    raise UnsupportedFeatureError(
-                        self.__class__.__name__,
-                        "full-row delete snapshot",
-                        "the dialect promised a returned row but none arrived",
-                    )
                 self._deleted_snapshot = self._build_deleted_snapshot(
                     result.data[0],
                     deleted_at=datetime.now(timezone.utc),
@@ -2278,15 +2276,13 @@ class AsyncBaseActiveRecord(
 
         if keep_snapshot and returning_snapshot:
             result = await _run_delete()
-            affected_rows = result.affected_rows
             self.__class__._adapt_result_rows(result)
+            # A row-returning DELETE yields one row per deleted row, so the
+            # returned rows are the count. Some drivers still report a positive
+            # rowcount when nothing matched (Firebird), or a stale output bind
+            # when zero rows were affected; trusting the row set avoids both.
+            affected_rows = len(result.data or [])
             if affected_rows > 0:
-                if not result.data:
-                    raise UnsupportedFeatureError(
-                        self.__class__.__name__,
-                        "full-row delete snapshot",
-                        "the dialect promised a returned row but none arrived",
-                    )
                 self._deleted_snapshot = self._build_deleted_snapshot(
                     result.data[0],
                     deleted_at=datetime.now(timezone.utc),

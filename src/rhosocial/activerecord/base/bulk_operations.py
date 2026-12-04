@@ -448,7 +448,6 @@ class BulkOperationsMixin:
                 )
                 result = backend.delete(delete_opts)
 
-            affected_rows = result.affected_rows
             if returning_snapshot:
                 cls._adapt_result_rows(result)
                 snapshot_rows = {
@@ -456,6 +455,11 @@ class BulkOperationsMixin:
                     for row in (result.data or [])
                     if isinstance(row, dict)
                 }
+                # One returned row per deleted row; the driver's rowcount is
+                # not trustworthy across engines for a DELETE with RETURNING.
+                affected_rows = len(snapshot_rows)
+            else:
+                affected_rows = result.affected_rows
             if keep_snapshot and affected_rows == len(records):
                 deleted_at = datetime.now(timezone.utc)
                 for record in records:
@@ -871,7 +875,6 @@ class AsyncBulkOperationsMixin:
                 )
                 result = await backend.delete(delete_opts)
 
-            affected_rows = result.affected_rows
             if returning_snapshot:
                 cls._adapt_result_rows(result)
                 snapshot_rows = {
@@ -879,6 +882,11 @@ class AsyncBulkOperationsMixin:
                     for row in (result.data or [])
                     if isinstance(row, dict)
                 }
+                # One returned row per deleted row; the driver's rowcount is
+                # not trustworthy across engines for a DELETE with RETURNING.
+                affected_rows = len(snapshot_rows)
+            else:
+                affected_rows = result.affected_rows
             if keep_snapshot and affected_rows == len(records):
                 deleted_at = datetime.now(timezone.utc)
                 for record in records:

@@ -112,6 +112,14 @@ def test_bulk_delete_pre_reads_when_the_plan_has_no_returning(plan_model):
     ]
 
 
+def test_a_stale_delete_with_returning_reports_zero(plan_model):
+    record = _make_record(plan_model, name="gone")
+    plan_model.find_one(record.id).delete()
+
+    assert record.delete(keep_snapshot=True) == 0
+    assert record.deleted_snapshot is None
+
+
 def test_delete_refuses_a_non_writable_plan(plan_model):
     record = _make_record(plan_model)
     dialect = plan_model.backend().dialect
