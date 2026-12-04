@@ -8,6 +8,7 @@ from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
 from rhosocial.activerecord.backend.suggestion.definitions import (
     PartitionPropertyReport,
     PartitionSuggestionOutcome,
+    partition_property_reports,
 )
 from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
 
@@ -97,3 +98,20 @@ def test_suggestion_fields_default_to_empty():
     assert suggestion.alternatives == ()
     assert suggestion.reason == ""
     assert suggestion.property_reports == ()
+
+
+def test_property_reports_cover_the_request_only():
+    reports = partition_property_reports(
+        ("table", "keys", "cutoff", "keys"),
+        ("table",),
+        {"keys": "no key supplied"},
+    )
+    assert [report.name for report in reports] == ["table", "keys", "cutoff"]
+    assert [report.honoured for report in reports] == [True, False, False]
+    assert reports[0].reason == ""
+    assert reports[1].reason == "no key supplied"
+    assert "strategy" not in [report.name for report in reports]
+
+    outcome = PartitionSuggestionOutcome("unsupported", property_reports=reports)
+    assert outcome.reports_cover(("table", "keys", "cutoff"))
+    assert not outcome.reports_cover(("table", "strategy"))

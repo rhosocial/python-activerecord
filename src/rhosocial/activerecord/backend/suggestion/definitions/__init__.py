@@ -68,6 +68,7 @@ from .table_options import (
 )
 from .partition import (
     PartitionPropertyReport,
+    partition_property_reports,
     PartitionSuggestionOutcome,
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
@@ -132,6 +133,7 @@ __all__ = [
     "ExplainFormatSuggestion",
     "PartitionAddSuggestion",
     "PartitionPropertyReport",
+    "partition_property_reports",
     "PartitionSuggestionOutcome",
     "PartitionBuildSuggestion",
     "PartitionDropSuggestion",

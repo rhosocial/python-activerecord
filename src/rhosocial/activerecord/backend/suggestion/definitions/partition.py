@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Tuple, Union
+from typing import TYPE_CHECKING, Iterable, Mapping, Optional, Tuple, Union
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -21,6 +21,30 @@ class PartitionPropertyReport:
     name: str
     honoured: bool
     reason: str = ""
+
+
+def partition_property_reports(
+    requested: Iterable[str],
+    honoured: Iterable[str],
+    reasons: Optional[Mapping[str, str]] = None,
+) -> Tuple[PartitionPropertyReport, ...]:
+    """Build one report per requested property, in request order.
+
+    Duplicates are collapsed and unrequested properties are never reported, so
+    a refusal cannot invent a property the caller never asked about. The
+    coverage property is structural: every entry in ``requested`` yields a
+    report, which is what a ``reportsCover`` check requires.
+    """
+    honoured_names = set(honoured)
+    reason_map = reasons or {}
+    return tuple(
+        PartitionPropertyReport(
+            name=name,
+            honoured=name in honoured_names,
+            reason="" if name in honoured_names else reason_map.get(name, ""),
+        )
+        for name in dict.fromkeys(requested)
+    )
 
 
 @dataclass(frozen=True)
@@ -139,9 +163,15 @@ class PartitionSuggestionOutcome:
         """
         return self.operations if self.state == "actions" else None
 
+    def reports_cover(self, requested: Iterable[str]) -> bool:
+        """Whether every requested property has a report in this outcome."""
+        reported = {report.name for report in self.property_reports}
+        return all(name in reported for name in requested)
+
 
 __all__ = [
     "PartitionPropertyReport",
+    "partition_property_reports",
     "PartitionSuggestionOutcome",
     "PartitionBuildSuggestion",
     "PartitionAddSuggestion",
