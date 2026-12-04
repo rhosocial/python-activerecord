@@ -12,8 +12,11 @@ from ..backend.errors import (
 )
 from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.suggestion.definitions import (
+    BatchKeyLayout,
     DMLOperation,
+    DMLReturningSuggestion,
     FollowUpTiming,
+    ReturningColumns,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
@@ -25,6 +28,31 @@ from ..interface import ModelEvent
 
 if TYPE_CHECKING:
     from .base import BaseActiveRecord, AsyncBaseActiveRecord
+
+
+def _first_generated_key(
+    plan: DMLReturningSuggestion,
+    reported: Optional[int],
+    count: int,
+    records: List[object],
+    pk_field: str,
+) -> Optional[int]:
+    """The first key a reported batch value implies, or ``None``.
+
+    A driver reports one value for a batch. Two layouts are meaningful:
+    ``FROM_FIRST`` (the value is the first key and keys are consecutive) and
+    ``FROM_LAST`` (SQLite's ``last_insert_rowid`` reports the last key). Any
+    caller-supplied key breaks the consecutive assumption, and ``NONE`` means
+    the caller must not invent keys at all.
+    """
+    if reported is None or plan.batch_keys is BatchKeyLayout.NONE:
+        return None
+    if any(getattr(record, pk_field, None) is not None for record in records):
+        return None
+    if plan.batch_keys is BatchKeyLayout.FROM_FIRST:
+        return reported
+    return reported - (count - 1)
+
 
 
 class BulkOperationsMixin:
@@ -153,14 +181,20 @@ class BulkOperationsMixin:
                                     setattr(batch_records[j], field, row_data[field])
             elif (
                 uses_last_insert_id
-                and result.last_insert_id is not None
                 and not is_composite
                 and addressable
             ):
                 pk_field = cls._get_field_name(cls.primary_key())
-                for j, rec in enumerate(batch_records):
-                    if getattr(rec, pk_field, None) is None:
-                        setattr(rec, pk_field, result.last_insert_id + j)
+                first_key = _first_generated_key(
+                    plan,
+                    result.last_insert_id,
+                    len(batch_records),
+                    batch_records,
+                    pk_field,
+                )
+                if first_key is not None:
+                    for j, rec in enumerate(batch_records):
+                        setattr(rec, pk_field, first_key + j)
 
             if plan.follow_up is not None and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE:
                 pk_fields = tuple(cls._get_field_name(col) for col in pk_columns)
@@ -362,9 +396,37 @@ class BulkOperationsMixin:
                 combined = combined | predicate
             where_predicate = combined
 
+        # A snapshot wants every column. Ask the dialect whether the DELETE can
+        # return those rows atomically instead of pre-reading and racing.
+        snapshot_columns = None
+        returning_snapshot = False
+        if keep_snapshot and not is_soft_delete:
+            plan = backend.dialect.suggest_dml_returning(
+                cls._build_dml_returning_request(
+                    operation=DMLOperation.DELETE,
+                    bulk=True,
+                    caller_key=True,
+                )
+            )
+            if not plan.writable:
+                raise UnsupportedFeatureError(
+                    cls.__name__,
+                    f"{cls.table_name()} is a view and is not writable",
+                )
+            returning_snapshot = (
+                plan.result is ReturningResult.ROW
+                and plan.mechanism.is_immediate
+                and plan.columns is ReturningColumns.ANY
+                and plan.scope is ReturningScope.PER_ROW
+            )
+            if returning_snapshot:
+                snapshot_columns = [
+                    cls.get_column_name(field) for field in cls._snapshot_field_names()
+                ]
+
         with backend.transaction():
             snapshot_rows = None
-            if keep_snapshot:
+            if keep_snapshot and not returning_snapshot:
                 rows = cls.query().where(where_predicate).all()
                 snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
 
@@ -382,10 +444,18 @@ class BulkOperationsMixin:
                     table=cls.table_name(),
                     schema_name=cls.schema_name(),
                     where=where_predicate,
+                    returning_columns=snapshot_columns,
                 )
                 result = backend.delete(delete_opts)
 
             affected_rows = result.affected_rows
+            if returning_snapshot:
+                cls._adapt_result_rows(result)
+                snapshot_rows = {
+                    cls._snapshot_identity_of(row): row
+                    for row in (result.data or [])
+                    if isinstance(row, dict)
+                }
             if keep_snapshot and affected_rows == len(records):
                 deleted_at = datetime.now(timezone.utc)
                 for record in records:
@@ -394,7 +464,9 @@ class BulkOperationsMixin:
                         raise UnsupportedFeatureError(
                             cls.__name__,
                             "full-row delete snapshot",
-                            "the pre-read row is missing for a confirmed deletion",
+                            "the returned row is missing for a confirmed deletion"
+                            if returning_snapshot
+                            else "the pre-read row is missing for a confirmed deletion",
                         )
                     record._deleted_snapshot = record._build_deleted_snapshot(
                         row,
@@ -535,14 +607,20 @@ class AsyncBulkOperationsMixin:
                                     setattr(batch_records[j], field, row_data[field])
             elif (
                 uses_last_insert_id
-                and result.last_insert_id is not None
                 and not is_composite
                 and addressable
             ):
                 pk_field = cls._get_field_name(cls.primary_key())
-                for j, rec in enumerate(batch_records):
-                    if getattr(rec, pk_field, None) is None:
-                        setattr(rec, pk_field, result.last_insert_id + j)
+                first_key = _first_generated_key(
+                    plan,
+                    result.last_insert_id,
+                    len(batch_records),
+                    batch_records,
+                    pk_field,
+                )
+                if first_key is not None:
+                    for j, rec in enumerate(batch_records):
+                        setattr(rec, pk_field, first_key + j)
 
             if plan.follow_up is not None and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE:
                 pk_fields = tuple(cls._get_field_name(col) for col in pk_columns)
@@ -741,9 +819,37 @@ class AsyncBulkOperationsMixin:
                 combined = combined | predicate
             where_predicate = combined
 
+        # A snapshot wants every column. Ask the dialect whether the DELETE can
+        # return those rows atomically instead of pre-reading and racing.
+        snapshot_columns = None
+        returning_snapshot = False
+        if keep_snapshot and not is_soft_delete:
+            plan = backend.dialect.suggest_dml_returning(
+                cls._build_dml_returning_request(
+                    operation=DMLOperation.DELETE,
+                    bulk=True,
+                    caller_key=True,
+                )
+            )
+            if not plan.writable:
+                raise UnsupportedFeatureError(
+                    cls.__name__,
+                    f"{cls.table_name()} is a view and is not writable",
+                )
+            returning_snapshot = (
+                plan.result is ReturningResult.ROW
+                and plan.mechanism.is_immediate
+                and plan.columns is ReturningColumns.ANY
+                and plan.scope is ReturningScope.PER_ROW
+            )
+            if returning_snapshot:
+                snapshot_columns = [
+                    cls.get_column_name(field) for field in cls._snapshot_field_names()
+                ]
+
         async with backend.transaction():
             snapshot_rows = None
-            if keep_snapshot:
+            if keep_snapshot and not returning_snapshot:
                 rows = await cls.query().where(where_predicate).all()
                 snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
 
@@ -761,10 +867,18 @@ class AsyncBulkOperationsMixin:
                     table=cls.table_name(),
                     schema_name=cls.schema_name(),
                     where=where_predicate,
+                    returning_columns=snapshot_columns,
                 )
                 result = await backend.delete(delete_opts)
 
             affected_rows = result.affected_rows
+            if returning_snapshot:
+                cls._adapt_result_rows(result)
+                snapshot_rows = {
+                    cls._snapshot_identity_of(row): row
+                    for row in (result.data or [])
+                    if isinstance(row, dict)
+                }
             if keep_snapshot and affected_rows == len(records):
                 deleted_at = datetime.now(timezone.utc)
                 for record in records:
@@ -773,7 +887,9 @@ class AsyncBulkOperationsMixin:
                         raise UnsupportedFeatureError(
                             cls.__name__,
                             "full-row delete snapshot",
-                            "the pre-read row is missing for a confirmed deletion",
+                            "the returned row is missing for a confirmed deletion"
+                            if returning_snapshot
+                            else "the pre-read row is missing for a confirmed deletion",
                         )
                     record._deleted_snapshot = record._build_deleted_snapshot(
                         row,

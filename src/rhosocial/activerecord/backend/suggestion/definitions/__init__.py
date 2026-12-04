@@ -44,6 +44,7 @@ from .generated_key import (
     option_reports,
 )
 from .dml_returning import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -126,6 +127,7 @@ __all__ = [
     "ReturningMechanism",
     "ReturningResult",
     "ReturningScope",
+    "BatchKeyLayout",
     "ReturningValueType",
     "follow_up_read",
     "TextEncodingSuggestion",

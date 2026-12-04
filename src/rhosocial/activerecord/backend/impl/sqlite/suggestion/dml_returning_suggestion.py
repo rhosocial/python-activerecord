@@ -17,6 +17,7 @@ never carries a version.
 from typing import Optional
 
 from ....suggestion import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -82,6 +83,9 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
         value_type=ReturningValueType.INTEGER,
         scope=ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
+        # sqlite3 reports lastrowid after the statement, which is the last
+        # inserted row of a multi-row INSERT, not the first.
+        batch_keys=BatchKeyLayout.FROM_LAST if bulk else BatchKeyLayout.NONE,
     )
 
 

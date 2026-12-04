@@ -91,6 +91,22 @@ class ReturningScope(str, Enum):
     NONE = "none"
 
 
+class BatchKeyLayout(str, Enum):
+    """How a batch's generated keys relate to the one value the driver reports.
+
+    A single reported id says nothing about the rest of the batch by itself.
+    ``FROM_FIRST`` means the reported value is the batch's first key and the
+    keys are consecutive, so ``first + i`` is the i-th key. ``FROM_LAST`` means
+    the driver reports the batch's last key (SQLite's ``last_insert_rowid``),
+    so the first key is ``last - (count - 1)``. ``NONE`` means the keys cannot
+    be derived from that one value; no caller may invent them.
+    """
+
+    FROM_FIRST = "from_first"
+    FROM_LAST = "from_last"
+    NONE = "none"
+
+
 class ReturningConsistency(str, Enum):
     """The consistency a follow-up read needs.
 
@@ -101,6 +117,7 @@ class ReturningConsistency(str, Enum):
     """
 
     SAME_TRANSACTION = "same_transaction"
+
     SAME_SESSION = "same_session"
     NONE = "none"
 
@@ -217,6 +234,7 @@ class DMLReturningSuggestion:
     scope: ReturningScope
     consistency: ReturningConsistency
     follow_up: Optional[FollowUpReadPlan] = None
+    batch_keys: BatchKeyLayout = BatchKeyLayout.NONE
     alternatives: Tuple[str, ...] = ()
     reason: str = ""
     property_reports: Tuple[Any, ...] = ()
@@ -234,6 +252,8 @@ class DMLReturningSuggestion:
             raise ValueError("FOLLOW_UP requires a FollowUpReadPlan")
         if self.mechanism is not ReturningMechanism.FOLLOW_UP and self.follow_up is not None:
             raise ValueError("only FOLLOW_UP may carry a FollowUpReadPlan")
+        if self.batch_keys is not BatchKeyLayout.NONE and self.scope is not ReturningScope.FIRST_OF_BATCH:
+            raise ValueError("batch key derivation is only meaningful for FIRST_OF_BATCH")
 
 
 __all__ = [
@@ -244,6 +264,7 @@ __all__ = [
     "ReturningColumns",
     "ReturningValueType",
     "ReturningScope",
+    "BatchKeyLayout",
     "ReturningConsistency",
     "FollowUpTiming",
     "FollowUpKeySource",

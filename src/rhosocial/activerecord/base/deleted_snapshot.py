@@ -50,7 +50,13 @@ class DeletedSnapshotMixin:
 
     @classmethod
     def _snapshot_identity_of(cls, row: Any) -> Tuple[Any, ...]:
-        """The primary-key values of a read row, matched by field name."""
+        """The primary-key values of a read row, matched by field name.
+
+        Accepts either a model-shaped row (attribute access) or the field-keyed
+        mapping a RETURNING result is adapted to.
+        """
+        if isinstance(row, MappingABC):
+            return tuple(row.get(field) for field in cls.primary_key_fields())
         return tuple(getattr(row, field, None) for field in cls.primary_key_fields())
 
     @classmethod
@@ -78,27 +84,34 @@ class DeletedSnapshotMixin:
         *,
         deleted_at: datetime,
     ) -> DeletedRecordSnapshot:
-        """Build a full-column snapshot from a model-shaped read row."""
+        """Build a full-column snapshot from a read row or a field-keyed mapping."""
         model_cls = self.__class__
-        fields: Dict[str, Any] = {}
-        for field in model_cls._snapshot_field_names():
+        is_mapping = isinstance(row, MappingABC)
+
+        def read(field: str) -> Any:
+            if is_mapping:
+                if field not in row:
+                    raise UnsupportedFeatureError(
+                        model_cls.__name__,
+                        "full-row delete snapshot",
+                        f"the read row does not carry field {field!r}",
+                    )
+                return row[field]
             if not hasattr(row, field):
                 raise UnsupportedFeatureError(
                     model_cls.__name__,
                     "full-row delete snapshot",
                     f"the read row does not carry field {field!r}",
                 )
-            fields[field] = getattr(row, field)
+            return getattr(row, field)
+
+        fields: Dict[str, Any] = {}
+        for field in model_cls._snapshot_field_names():
+            fields[field] = read(field)
 
         primary_key: Dict[str, Any] = {}
         for field in model_cls.primary_key_fields():
-            if not hasattr(row, field):
-                raise UnsupportedFeatureError(
-                    model_cls.__name__,
-                    "full-row delete snapshot",
-                    f"the read row does not carry primary-key field {field!r}",
-                )
-            primary_key[field] = getattr(row, field)
+            primary_key[field] = read(field)
 
         return DeletedRecordSnapshot(
             model_name=model_cls.__name__,

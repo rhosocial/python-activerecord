@@ -11,6 +11,7 @@ a real server.
 from typing import Optional
 
 from ....suggestion import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -76,6 +77,9 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
         value_type=ReturningValueType.INTEGER,
         scope=ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
+        # The dummy backend stands in for SQLite; its fake id represents the
+        # whole batch as consecutive values.
+        batch_keys=BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE,
     )
 
 

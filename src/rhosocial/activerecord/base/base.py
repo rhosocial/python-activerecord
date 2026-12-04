@@ -29,7 +29,13 @@ from ..backend.errors import (
     UnaddressableRecordError,
 )
 from ..backend.errors import ValidationError as DBValidationError
-from ..backend.suggestion.definitions import DMLOperation, FollowUpTiming, ReturningResult
+from ..backend.suggestion.definitions import (
+    DMLOperation,
+    FollowUpTiming,
+    ReturningColumns,
+    ReturningMechanism,
+    ReturningResult,
+)
 from .deleted_snapshot import AsyncDeletedSnapshotMixin, DeletedSnapshotMixin
 from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
 from .dml_returning import DMLReturningMixin
@@ -351,6 +357,7 @@ class BaseActiveRecord(
                         retrieved_val is None
                         and col == pk_columns[0]
                         and result.last_insert_id is not None
+                        and plan.mechanism is ReturningMechanism.LAST_INSERT_ID
                     ):
                         import types
 
@@ -1050,6 +1057,34 @@ class BaseActiveRecord(
         where_predicate = self._build_pk_where_predicate(pk_value)
         is_soft_delete = isinstance(self, IDeleteBehavior)
 
+        # A delete snapshot wants the whole row. Ask the dialect whether the
+        # write can hand it back atomically instead of pre-reading and racing.
+        snapshot_columns = None
+        returning_snapshot = False
+        if keep_snapshot and not is_soft_delete and self.addressable():
+            plan = backend.dialect.suggest_dml_returning(
+                self._build_dml_returning_request(
+                    operation=DMLOperation.DELETE,
+                    bulk=False,
+                    caller_key=self._caller_key_is_known(),
+                )
+            )
+            if not plan.writable:
+                raise UnsupportedFeatureError(
+                    self.__class__.__name__,
+                    f"{self.table_name()} is a view and is not writable",
+                )
+            returning_snapshot = (
+                plan.result is ReturningResult.ROW
+                and plan.mechanism.is_immediate
+                and plan.columns is ReturningColumns.ANY
+            )
+            if returning_snapshot:
+                snapshot_columns = [
+                    self.__class__.get_column_name(field)
+                    for field in self.__class__._snapshot_field_names()
+                ]
+
         def _run_delete():
             if is_soft_delete:
                 self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
@@ -1069,12 +1104,11 @@ class BaseActiveRecord(
                 return backend.update(update_opts)
 
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
-            # DELETE only needs affected_rows; a returned row is not consumed here.
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
                 where=where_predicate,
-                returning_columns=None,
+                returning_columns=snapshot_columns,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
@@ -1084,7 +1118,22 @@ class BaseActiveRecord(
             )
             return backend.delete(delete_opts)
 
-        if keep_snapshot:
+        if keep_snapshot and returning_snapshot:
+            result = _run_delete()
+            affected_rows = result.affected_rows
+            self.__class__._adapt_result_rows(result)
+            if affected_rows > 0:
+                if not result.data:
+                    raise UnsupportedFeatureError(
+                        self.__class__.__name__,
+                        "full-row delete snapshot",
+                        "the dialect promised a returned row but none arrived",
+                    )
+                self._deleted_snapshot = self._build_deleted_snapshot(
+                    result.data[0],
+                    deleted_at=datetime.now(timezone.utc),
+                )
+        elif keep_snapshot:
             with self._snapshot_transaction():
                 snapshot_row = self._read_snapshot_row()
                 result = _run_delete()
@@ -1465,6 +1514,7 @@ class AsyncBaseActiveRecord(
                         retrieved_val is None
                         and col == pk_columns[0]
                         and result.last_insert_id is not None
+                        and plan.mechanism is ReturningMechanism.LAST_INSERT_ID
                     ):
                         import types
 
@@ -2163,6 +2213,34 @@ class AsyncBaseActiveRecord(
         where_predicate = self._build_pk_where_predicate(pk_value)
         is_soft_delete = isinstance(self, IDeleteBehavior)
 
+        # A delete snapshot wants the whole row. Ask the dialect whether the
+        # write can hand it back atomically instead of pre-reading and racing.
+        snapshot_columns = None
+        returning_snapshot = False
+        if keep_snapshot and not is_soft_delete and self.addressable():
+            plan = backend.dialect.suggest_dml_returning(
+                self._build_dml_returning_request(
+                    operation=DMLOperation.DELETE,
+                    bulk=False,
+                    caller_key=self._caller_key_is_known(),
+                )
+            )
+            if not plan.writable:
+                raise UnsupportedFeatureError(
+                    self.__class__.__name__,
+                    f"{self.table_name()} is a view and is not writable",
+                )
+            returning_snapshot = (
+                plan.result is ReturningResult.ROW
+                and plan.mechanism.is_immediate
+                and plan.columns is ReturningColumns.ANY
+            )
+            if returning_snapshot:
+                snapshot_columns = [
+                    self.__class__.get_column_name(field)
+                    for field in self.__class__._snapshot_field_names()
+                ]
+
         async def _run_delete():
             if is_soft_delete:
                 self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
@@ -2184,12 +2262,11 @@ class AsyncBaseActiveRecord(
                 return await backend.update(update_opts)
 
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
-            # DELETE only needs affected_rows; a returned row is not consumed here.
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
                 where=where_predicate,
-                returning_columns=None,
+                returning_columns=snapshot_columns,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
@@ -2199,7 +2276,22 @@ class AsyncBaseActiveRecord(
             )
             return await backend.delete(delete_opts)
 
-        if keep_snapshot:
+        if keep_snapshot and returning_snapshot:
+            result = await _run_delete()
+            affected_rows = result.affected_rows
+            self.__class__._adapt_result_rows(result)
+            if affected_rows > 0:
+                if not result.data:
+                    raise UnsupportedFeatureError(
+                        self.__class__.__name__,
+                        "full-row delete snapshot",
+                        "the dialect promised a returned row but none arrived",
+                    )
+                self._deleted_snapshot = self._build_deleted_snapshot(
+                    result.data[0],
+                    deleted_at=datetime.now(timezone.utc),
+                )
+        elif keep_snapshot:
             async with self._snapshot_transaction():
                 snapshot_row = await self._read_snapshot_row()
                 result = await _run_delete()
