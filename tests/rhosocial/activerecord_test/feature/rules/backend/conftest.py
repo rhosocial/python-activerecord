@@ -30,6 +30,9 @@ from rhosocial.activerecord.testsuite.feature.rules.contracts.subject import (
     ExpressionSubject,
     Root,
 )
+from rhosocial.activerecord.testsuite.feature.rules.contracts.suggestion import (
+    SuggestionSubject,
+)
 
 
 def backend_root() -> Path:
@@ -52,3 +55,63 @@ def subject() -> ExpressionSubject:
         excluded_dirs=("impl",),
         open_package_root=root / "impl",
     )
+
+
+#: Known violations, keyed by rule. A new offender fails; a fixed one must be
+#: removed from this mapping, so the score cannot change silently.
+CORE_SUGGESTION_BASELINE = {
+    "SUG-01": frozenset(
+        {
+            "functions.py::state=actions",
+            "general.py::state=actions",
+            "general_suggestions.py::state=actions",
+        }
+    ),
+    "SUG-02": frozenset(
+        {
+            "base/derivation.py::no-protocol",
+        }
+    ),
+    "SUG-03": frozenset(),
+    "SUG-04": frozenset(
+        {
+            "DataTypeSuggestionSupport::suggest_substitute_types",
+            "IndexSuggestionSupport::suggest_create_index_statement",
+            "IndexSuggestionSupport::suggest_drop_index_statement",
+            "IntrospectionSuggestionSupport::suggest_introspection_scopes",
+            "JSONSuggestionSupport::suggest_json_access_operator",
+            "StringConcatenationSuggestionSupport::suggest_concatenation_function",
+            "UpsertSuggestionSupport::suggest_upsert_syntax_type",
+        }
+    ),
+    "SUG-07": frozenset(
+        {
+            "FunctionSuggestion::missing-published+verdict",
+            "IndexTypeSuggestion::missing-published+verdict",
+            "IntrospectionScopeSuggestion::missing-published+verdict",
+        }
+    ),
+    "SUG-08": frozenset(),
+}
+
+
+@pytest.fixture
+def suggestion_subject() -> SuggestionSubject:
+    """Core's own suggestion trees, plus the resolver that may report skips."""
+    root = backend_root().parent
+    return SuggestionSubject(
+        label="core",
+        roots=(Root("core", root, "rhosocial.activerecord"),),
+        resolution_dirs=("migration",),
+        consumer_facades=(
+            "migration/context.py",
+            "backend/base/type_adaption.py",
+        ),
+    )
+
+
+@pytest.fixture
+def suggestion_baseline():
+    """Core's pinned suggestion-shape violations."""
+    return CORE_SUGGESTION_BASELINE
+
