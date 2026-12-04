@@ -6,6 +6,7 @@ a backend's answer; concrete backends construct and return them. Renderers are
 deliberately absent -- a suggestion is a complete decision, consumed directly.
 """
 
+from .batch_limits import BatchLimitsSuggestion
 from .change_plan import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
@@ -89,6 +90,7 @@ __all__ = [
     "TableIndexChangeSuggestion",
     "PartitionSchemeChangeSuggestion",
     "SuggestionPoint",
+    "BatchLimitsSuggestion",
     "ColumnTypeSuggestion",
     "SpecificColumnTypeSuggestion",
     "FunctionSuggestion",

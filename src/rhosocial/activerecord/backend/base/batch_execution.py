@@ -23,6 +23,7 @@ from typing import (
 )
 
 from ..result import QueryResult, BatchDMLResult, BatchDQLResult, BatchCommitMode
+from ..suggestion.protocols import BatchLimitsSuggestionSupport
 from ..type_adapter import SQLTypeAdapter
 from ..expression import InsertStatement, UpdateStatement, DeleteStatement
 
@@ -94,7 +95,23 @@ DEFAULT_PAGE_SIZE: int = 1000
 DEFAULT_BATCH_SIZE: int = 100
 
 
-class BatchExecutionMixin:
+class _BatchExecutionSizeMixin:
+    """The default batch size shared by the sync and async execution mixins."""
+
+    def _default_batch_size(self) -> int:
+        """The size to use when the caller names none.
+
+        A backend that declares a preferred size uses it; a declared row cap
+        lowers it. A backend with no batch-limit suggestion keeps the historical
+        default of 100.
+        """
+        dialect = self.dialect
+        if isinstance(dialect, BatchLimitsSuggestionSupport):
+            return dialect.suggest_batch_limits().default_batch_size(DEFAULT_BATCH_SIZE)
+        return DEFAULT_BATCH_SIZE
+
+
+class BatchExecutionMixin(_BatchExecutionSizeMixin):
     """
     Mixin for batch DML and DQL execution methods (synchronous).
 
@@ -112,7 +129,7 @@ class BatchExecutionMixin:
         self,
         expressions: HomogeneousDMLList,
         *,
-        batch_size: int = DEFAULT_BATCH_SIZE,
+        batch_size: Optional[int] = None,
         commit_mode: BatchCommitMode = BatchCommitMode.WHOLE,
         returning_columns: Optional[List[str]] = None,
         column_adapters: Optional[Dict] = None,
@@ -129,7 +146,8 @@ class BatchExecutionMixin:
             expressions: List of homogeneous DML expressions (all must be the same
                         type - all InsertStatement, all UpdateStatement, or all
                         DeleteStatement).
-            batch_size: Number of expressions to process per batch. Default: 100.
+            batch_size: Number of expressions to process per batch. When omitted,
+                the backend's preferred size is used, or 100 when it declares none.
             commit_mode: Transaction commit strategy:
                 - WHOLE: Execute all batches in a single transaction (default).
                 - PER_BATCH: Commit after each batch completes.
@@ -175,6 +193,9 @@ class BatchExecutionMixin:
         # Handle empty expressions list
         if not expressions:
             return iter([])
+
+        if batch_size is None:
+            batch_size = self._default_batch_size()
 
         # Stage 1-5: Compile and validate (includes type check, RETURNING conflict,
         # template validation, and RETURNING attachment through expression cloning)
@@ -361,7 +382,9 @@ class BatchExecutionMixin:
 
                     # Apply column adapters and mapping
                     if column_adapters or column_mapping:
-                        row_dict = self._adapt_and_map_row(row_dict, column_adapters, column_mapping)
+                        row_dict = self._adapt_and_map_row(
+                            row_dict, column_adapters, column_mapping
+                        )
 
                     data.append(row_dict)
 
@@ -435,7 +458,10 @@ class BatchExecutionMixin:
 
         # Stage 2: RETURNING conflict detection
         for i, expr in enumerate(expressions):
-            if isinstance(expr, (InsertStatement, UpdateStatement, DeleteStatement)) and expr.returning is not None:
+            if (
+                isinstance(expr, (InsertStatement, UpdateStatement, DeleteStatement))
+                and expr.returning is not None
+            ):
                 raise ValueError(
                     f"Expressions must not carry their own RETURNING clause. "
                     f"Use the returning_columns parameter instead. "
@@ -628,7 +654,7 @@ class BatchExecutionMixin:
         return self._get_cursor()
 
 
-class AsyncBatchExecutionMixin:
+class AsyncBatchExecutionMixin(_BatchExecutionSizeMixin):
     """
     Mixin for batch DML and DQL execution methods (asynchronous).
 
@@ -640,7 +666,7 @@ class AsyncBatchExecutionMixin:
         self,
         expressions: HomogeneousDMLList,
         *,
-        batch_size: int = DEFAULT_BATCH_SIZE,
+        batch_size: Optional[int] = None,
         commit_mode: BatchCommitMode = BatchCommitMode.WHOLE,
         returning_columns: Optional[List[str]] = None,
         column_adapters: Optional[Dict] = None,
@@ -654,6 +680,9 @@ class AsyncBatchExecutionMixin:
         """
         if not expressions:
             return
+
+        if batch_size is None:
+            batch_size = self._default_batch_size()
 
         # Stage 1-5: Compile and validate
         bundle = self._compile_and_validate_dml(expressions, returning_columns)
@@ -791,7 +820,9 @@ class AsyncBatchExecutionMixin:
                         row_dict = dict(zip(column_names, row))
 
                     if column_adapters or column_mapping:
-                        row_dict = self._adapt_and_map_row(row_dict, column_adapters, column_mapping)
+                        row_dict = self._adapt_and_map_row(
+                            row_dict, column_adapters, column_mapping
+                        )
 
                     data.append(row_dict)
 
@@ -840,7 +871,10 @@ class AsyncBatchExecutionMixin:
 
         # Stage 2: RETURNING conflict detection
         for i, expr in enumerate(expressions):
-            if isinstance(expr, (InsertStatement, UpdateStatement, DeleteStatement)) and expr.returning is not None:
+            if (
+                isinstance(expr, (InsertStatement, UpdateStatement, DeleteStatement))
+                and expr.returning is not None
+            ):
                 raise ValueError(
                     f"Expressions must not carry their own RETURNING clause. "
                     f"Use the returning_columns parameter instead. "

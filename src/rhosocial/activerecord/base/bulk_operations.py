@@ -22,6 +22,7 @@ from ..backend.suggestion.definitions import (
     ReturningResult,
     ReturningScope,
 )
+from ..backend.suggestion.protocols import BatchLimitsSuggestionSupport
 from ..backend.expression import Column, Parameter
 from ..backend.expression.predicates import InPredicate
 from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
@@ -29,6 +30,42 @@ from ..interface import ModelEvent
 
 if TYPE_CHECKING:
     from .base import BaseActiveRecord, AsyncBaseActiveRecord
+
+
+class _BatchSizingMixin:
+    """The batch-size policy shared by the sync and async bulk operations.
+
+    The caller's size always wins. Otherwise the backend's suggestion sets the
+    cap: its row limit, its parameter budget divided by the parameters one row
+    contributes, and its preferred default, whichever is smallest. A backend
+    that has not implemented the suggestion keeps the old single-statement
+    behaviour.
+    """
+
+    @classmethod
+    def _effective_batch_size(
+        cls,
+        batch_size: Optional[int],
+        parameters_per_row: int,
+    ) -> Optional[int]:
+        """The row count to send per statement, or ``None`` for one statement."""
+        if batch_size and batch_size > 0:
+            return batch_size
+        dialect = cls.backend().dialect
+        if not isinstance(dialect, BatchLimitsSuggestionSupport):
+            return None
+        rows = dialect.suggest_batch_limits().rows_per_batch(parameters_per_row)
+        if rows is None:
+            return None
+        if rows < 1:
+            raise UnsupportedFeatureError(
+                cls.__name__,
+                "bulk batch",
+                "one row needs {} parameters, above the backend's statement limit".format(
+                    parameters_per_row
+                ),
+            )
+        return rows
 
 
 def _first_generated_key(
@@ -56,8 +93,7 @@ def _first_generated_key(
     return reported - (count - 1) * step
 
 
-
-class BulkOperationsMixin:
+class BulkOperationsMixin(_BatchSizingMixin):
     """Mixin providing synchronous bulk operations for ActiveRecord models."""
 
     @classmethod
@@ -181,11 +217,7 @@ class BulkOperationsMixin:
                                 field = cls._get_field_name(col)
                                 if field in row_data:
                                     setattr(batch_records[j], field, row_data[field])
-            elif (
-                uses_last_insert_id
-                and not is_composite
-                and addressable
-            ):
+            elif uses_last_insert_id and not is_composite and addressable:
                 pk_field = cls._get_field_name(cls.primary_key())
                 first_key = _first_generated_key(
                     plan,
@@ -207,10 +239,11 @@ class BulkOperationsMixin:
                     ):
                         rec._read_follow_up(plan.follow_up)
 
+        effective_batch = cls._effective_batch_size(batch_size, len(columns))
         with backend.transaction():
-            if batch_size and batch_size > 0:
-                for start in range(0, len(rows), batch_size):
-                    end = start + batch_size
+            if effective_batch:
+                for start in range(0, len(rows), effective_batch):
+                    end = start + effective_batch
                     _do_batch(rows[start:end], records[start:end])
             else:
                 _do_batch(rows, records)
@@ -312,10 +345,11 @@ class BulkOperationsMixin:
                 result = backend.bulk_update(opts)
                 return result.affected_rows
 
+            effective_batch = cls._effective_batch_size(batch_size, 2 * len(field_values) + 1)
             with backend.transaction():
-                if batch_size and batch_size > 0:
-                    for start in range(0, len(pk_values), batch_size):
-                        end = start + batch_size
+                if effective_batch:
+                    for start in range(0, len(pk_values), effective_batch):
+                        end = start + effective_batch
                         batch_pks = pk_values[start:end]
                         batch_fv = {col: vals[start:end] for col, vals in field_values.items()}
                         total_affected += _do_batch(batch_pks, batch_fv)
@@ -341,6 +375,7 @@ class BulkOperationsMixin:
         records: List["BaseActiveRecord"],
         *,
         keep_snapshot: bool = False,
+        batch_size: Optional[int] = None,
     ) -> int:
         """
         Bulk delete multiple existing records in a single operation.
@@ -351,6 +386,9 @@ class BulkOperationsMixin:
                 and keep a frozen ``deleted_snapshot`` on each record that is
                 confirmed deleted. A partial batch leaves unconfirmed records
                 without a snapshot.
+            batch_size: If set, split into DELETE statements of this size. When
+                omitted, the backend's suggestion caps the batch so the
+                statement cannot exceed its parameter limit.
 
         Returns:
             Number of affected rows.
@@ -383,21 +421,7 @@ class BulkOperationsMixin:
 
         is_soft_delete = hasattr(records[0], "prepare_delete")
         pk_fields = cls.primary_key_fields()
-
-        if not cls.is_composite_pk():
-            pk_column = cls.primary_key()
-            pk_field = cls._get_field_name(pk_column)
-            pk_values = [getattr(r, pk_field) for r in records]
-
-            dialect = backend.dialect
-            pk_col_expr = Column(dialect, pk_column)
-            where_predicate = InPredicate(dialect, pk_col_expr, Parameter(dialect, pk_values))
-        else:
-            predicates = [cls._build_pk_where_predicate(r._get_pk_value()) for r in records]
-            combined = predicates[0]
-            for predicate in predicates[1:]:
-                combined = combined | predicate
-            where_predicate = combined
+        dialect = backend.dialect
 
         # A snapshot wants every column. Ask the dialect whether the DELETE can
         # return those rows atomically instead of pre-reading and racing.
@@ -439,17 +463,35 @@ class BulkOperationsMixin:
                     )
                 snapshot_lock = plan.follow_up.lock
 
-        with backend.transaction():
+        effective_batch = cls._effective_batch_size(batch_size, len(pk_fields))
+
+        def _where_for(chunk):
+            if not cls.is_composite_pk():
+                pk_column = cls.primary_key()
+                pk_field = cls._get_field_name(pk_column)
+                pk_values = [getattr(r, pk_field) for r in chunk]
+                pk_col_expr = Column(dialect, pk_column)
+                return InPredicate(dialect, pk_col_expr, Parameter(dialect, pk_values))
+            predicates = [cls._build_pk_where_predicate(r._get_pk_value()) for r in chunk]
+            combined = predicates[0]
+            for predicate in predicates[1:]:
+                combined = combined | predicate
+            return combined
+
+        def _delete_chunk(chunk):
+            where_predicate = _where_for(chunk)
             snapshot_rows = None
             if keep_snapshot and not returning_snapshot:
                 query = cls.query().where(where_predicate)
                 if snapshot_lock is FollowUpLock.ROW:
                     query = query.for_update()
                 rows = query.all()
-                snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
+                snapshot_rows = {
+                    cls._snapshot_identity_key(cls._snapshot_identity_of(row)): row for row in rows
+                }
 
             if is_soft_delete:
-                data = records[0].prepare_delete()
+                data = chunk[0].prepare_delete()
                 update_opts = UpdateOptions(
                     table=cls.table_name(),
                     schema_name=cls.schema_name(),
@@ -468,9 +510,9 @@ class BulkOperationsMixin:
 
             if returning_snapshot:
                 cls._adapt_result_rows(result)
-                wanted = [record._snapshot_identity() for record in records]
+                wanted = [record._snapshot_identity() for record in chunk]
                 snapshot_rows = {}
-                for row in (result.data or []):
+                for row in result.data or []:
                     if not isinstance(row, dict):
                         continue
                     identity = cls._snapshot_identity_of(row)
@@ -483,26 +525,52 @@ class BulkOperationsMixin:
                 affected_rows = len(snapshot_rows)
             else:
                 affected_rows = result.affected_rows
-            if keep_snapshot and affected_rows == len(records):
-                deleted_at = datetime.now(timezone.utc)
-                for record in records:
-                    row = snapshot_rows.get(
-                        cls._snapshot_identity_key(record._snapshot_identity())
-                    )
-                    if row is None:
-                        raise UnsupportedFeatureError(
-                            cls.__name__,
-                            "full-row delete snapshot",
+            return affected_rows, snapshot_rows
+
+        if effective_batch is None:
+            chunks = [records]
+        else:
+            chunks = [
+                records[start : start + effective_batch]
+                for start in range(0, len(records), effective_batch)
+            ]
+
+        total_affected = 0
+        snapshot_rows = {}
+        try:
+            with backend.transaction():
+                for chunk in chunks:
+                    affected_rows, chunk_rows = _delete_chunk(chunk)
+                    total_affected += affected_rows
+                    if chunk_rows:
+                        snapshot_rows.update(chunk_rows)
+        except Exception:
+            # A rolled-back chunk leaves no confirmed deletion, so no record
+            # may keep a snapshot from an earlier chunk.
+            for record in records:
+                record._clear_deleted_snapshot()
+            raise
+
+        if keep_snapshot and total_affected == len(records):
+            deleted_at = datetime.now(timezone.utc)
+            for record in records:
+                row = snapshot_rows.get(cls._snapshot_identity_key(record._snapshot_identity()))
+                if row is None:
+                    raise UnsupportedFeatureError(
+                        cls.__name__,
+                        "full-row delete snapshot",
+                        (
                             "the returned row is missing for a confirmed deletion"
                             if returning_snapshot
-                            else "the pre-read row is missing for a confirmed deletion",
-                        )
-                    record._deleted_snapshot = record._build_deleted_snapshot(
-                        row,
-                        deleted_at=deleted_at,
+                            else "the pre-read row is missing for a confirmed deletion"
+                        ),
                     )
+                record._deleted_snapshot = record._build_deleted_snapshot(
+                    row,
+                    deleted_at=deleted_at,
+                )
 
-        if affected_rows > 0:
+        if total_affected > 0:
             for record in records:
                 if not is_soft_delete:
                     for field in pk_fields:
@@ -510,10 +578,10 @@ class BulkOperationsMixin:
                 record.reset_tracking()
                 record._trigger_event(ModelEvent.AFTER_DELETE)
 
-        return affected_rows
+        return total_affected
 
 
-class AsyncBulkOperationsMixin:
+class AsyncBulkOperationsMixin(_BatchSizingMixin):
     """Mixin providing asynchronous bulk operations for ActiveRecord models."""
 
     @classmethod
@@ -634,11 +702,7 @@ class AsyncBulkOperationsMixin:
                                 field = cls._get_field_name(col)
                                 if field in row_data:
                                     setattr(batch_records[j], field, row_data[field])
-            elif (
-                uses_last_insert_id
-                and not is_composite
-                and addressable
-            ):
+            elif uses_last_insert_id and not is_composite and addressable:
                 pk_field = cls._get_field_name(cls.primary_key())
                 first_key = _first_generated_key(
                     plan,
@@ -660,10 +724,11 @@ class AsyncBulkOperationsMixin:
                     ):
                         await rec._read_follow_up(plan.follow_up)
 
+        effective_batch = cls._effective_batch_size(batch_size, len(columns))
         async with backend.transaction():
-            if batch_size and batch_size > 0:
-                for start in range(0, len(rows), batch_size):
-                    end = start + batch_size
+            if effective_batch:
+                for start in range(0, len(rows), effective_batch):
+                    end = start + effective_batch
                     await _do_batch(rows[start:end], records[start:end])
             else:
                 await _do_batch(rows, records)
@@ -763,10 +828,11 @@ class AsyncBulkOperationsMixin:
                 result = await backend.bulk_update(opts)
                 return result.affected_rows
 
+            effective_batch = cls._effective_batch_size(batch_size, 2 * len(field_values) + 1)
             async with backend.transaction():
-                if batch_size and batch_size > 0:
-                    for start in range(0, len(pk_values), batch_size):
-                        end = start + batch_size
+                if effective_batch:
+                    for start in range(0, len(pk_values), effective_batch):
+                        end = start + effective_batch
                         batch_pks = pk_values[start:end]
                         batch_fv = {col: vals[start:end] for col, vals in field_values.items()}
                         total_affected += await _do_batch(batch_pks, batch_fv)
@@ -791,6 +857,7 @@ class AsyncBulkOperationsMixin:
         records: List["AsyncBaseActiveRecord"],
         *,
         keep_snapshot: bool = False,
+        batch_size: Optional[int] = None,
     ) -> int:
         """
         Bulk delete multiple existing records asynchronously in a single operation.
@@ -801,6 +868,9 @@ class AsyncBulkOperationsMixin:
                 and keep a frozen ``deleted_snapshot`` on each record that is
                 confirmed deleted. A partial batch leaves unconfirmed records
                 without a snapshot.
+            batch_size: If set, split into DELETE statements of this size. When
+                omitted, the backend's suggestion caps the batch so the
+                statement cannot exceed its parameter limit.
 
         Returns:
             Number of affected rows.
@@ -833,21 +903,7 @@ class AsyncBulkOperationsMixin:
 
         is_soft_delete = hasattr(records[0], "prepare_delete")
         pk_fields = cls.primary_key_fields()
-
-        if not cls.is_composite_pk():
-            pk_column = cls.primary_key()
-            pk_field = cls._get_field_name(pk_column)
-            pk_values = [getattr(r, pk_field) for r in records]
-
-            dialect = backend.dialect
-            pk_col_expr = Column(dialect, pk_column)
-            where_predicate = InPredicate(dialect, pk_col_expr, Parameter(dialect, pk_values))
-        else:
-            predicates = [cls._build_pk_where_predicate(r._get_pk_value()) for r in records]
-            combined = predicates[0]
-            for predicate in predicates[1:]:
-                combined = combined | predicate
-            where_predicate = combined
+        dialect = backend.dialect
 
         # A snapshot wants every column. Ask the dialect whether the DELETE can
         # return those rows atomically instead of pre-reading and racing.
@@ -889,17 +945,35 @@ class AsyncBulkOperationsMixin:
                     )
                 snapshot_lock = plan.follow_up.lock
 
-        async with backend.transaction():
+        effective_batch = cls._effective_batch_size(batch_size, len(pk_fields))
+
+        def _where_for(chunk):
+            if not cls.is_composite_pk():
+                pk_column = cls.primary_key()
+                pk_field = cls._get_field_name(pk_column)
+                pk_values = [getattr(r, pk_field) for r in chunk]
+                pk_col_expr = Column(dialect, pk_column)
+                return InPredicate(dialect, pk_col_expr, Parameter(dialect, pk_values))
+            predicates = [cls._build_pk_where_predicate(r._get_pk_value()) for r in chunk]
+            combined = predicates[0]
+            for predicate in predicates[1:]:
+                combined = combined | predicate
+            return combined
+
+        async def _delete_chunk(chunk):
+            where_predicate = _where_for(chunk)
             snapshot_rows = None
             if keep_snapshot and not returning_snapshot:
                 query = cls.query().where(where_predicate)
                 if snapshot_lock is FollowUpLock.ROW:
                     query = query.for_update()
                 rows = await query.all()
-                snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
+                snapshot_rows = {
+                    cls._snapshot_identity_key(cls._snapshot_identity_of(row)): row for row in rows
+                }
 
             if is_soft_delete:
-                data = records[0].prepare_delete()
+                data = chunk[0].prepare_delete()
                 update_opts = UpdateOptions(
                     table=cls.table_name(),
                     schema_name=cls.schema_name(),
@@ -918,9 +992,9 @@ class AsyncBulkOperationsMixin:
 
             if returning_snapshot:
                 cls._adapt_result_rows(result)
-                wanted = [record._snapshot_identity() for record in records]
+                wanted = [record._snapshot_identity() for record in chunk]
                 snapshot_rows = {}
-                for row in (result.data or []):
+                for row in result.data or []:
                     if not isinstance(row, dict):
                         continue
                     identity = cls._snapshot_identity_of(row)
@@ -933,26 +1007,52 @@ class AsyncBulkOperationsMixin:
                 affected_rows = len(snapshot_rows)
             else:
                 affected_rows = result.affected_rows
-            if keep_snapshot and affected_rows == len(records):
-                deleted_at = datetime.now(timezone.utc)
-                for record in records:
-                    row = snapshot_rows.get(
-                        cls._snapshot_identity_key(record._snapshot_identity())
-                    )
-                    if row is None:
-                        raise UnsupportedFeatureError(
-                            cls.__name__,
-                            "full-row delete snapshot",
+            return affected_rows, snapshot_rows
+
+        if effective_batch is None:
+            chunks = [records]
+        else:
+            chunks = [
+                records[start : start + effective_batch]
+                for start in range(0, len(records), effective_batch)
+            ]
+
+        total_affected = 0
+        snapshot_rows = {}
+        try:
+            async with backend.transaction():
+                for chunk in chunks:
+                    affected_rows, chunk_rows = await _delete_chunk(chunk)
+                    total_affected += affected_rows
+                    if chunk_rows:
+                        snapshot_rows.update(chunk_rows)
+        except Exception:
+            # A rolled-back chunk leaves no confirmed deletion, so no record
+            # may keep a snapshot from an earlier chunk.
+            for record in records:
+                record._clear_deleted_snapshot()
+            raise
+
+        if keep_snapshot and total_affected == len(records):
+            deleted_at = datetime.now(timezone.utc)
+            for record in records:
+                row = snapshot_rows.get(cls._snapshot_identity_key(record._snapshot_identity()))
+                if row is None:
+                    raise UnsupportedFeatureError(
+                        cls.__name__,
+                        "full-row delete snapshot",
+                        (
                             "the returned row is missing for a confirmed deletion"
                             if returning_snapshot
-                            else "the pre-read row is missing for a confirmed deletion",
-                        )
-                    record._deleted_snapshot = record._build_deleted_snapshot(
-                        row,
-                        deleted_at=deleted_at,
+                            else "the pre-read row is missing for a confirmed deletion"
+                        ),
                     )
+                record._deleted_snapshot = record._build_deleted_snapshot(
+                    row,
+                    deleted_at=deleted_at,
+                )
 
-        if affected_rows > 0:
+        if total_affected > 0:
             for record in records:
                 if not is_soft_delete:
                     for field in pk_fields:
@@ -960,4 +1060,5 @@ class AsyncBulkOperationsMixin:
                 record.reset_tracking()
                 await record._trigger_event(ModelEvent.AFTER_DELETE)
 
+        return total_affected
         return affected_rows
