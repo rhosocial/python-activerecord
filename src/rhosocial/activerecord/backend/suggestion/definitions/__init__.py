@@ -2,8 +2,12 @@
 """Value definitions for suggestion returns.
 
 One dataclass per ``suggest_*`` protocol method. These describe the *shape* of
-a backend's answer; concrete backends construct and return them. Renderers are
-deliberately absent -- a suggestion is a complete decision, consumed directly.
+a backend's answer; concrete backends construct and return them. The fields are
+the serialized contract. A value may also carry derived accessors that are pure
+functions of those fields (``is_immediate``, ``rows_per_batch``), so the
+derivation is defined once beside the data. Renderers, dialect/version checks
+and caller policy are deliberately absent -- a suggestion is a complete
+decision, not SQL and not a strategy.
 """
 
 from .batch_limits import BatchLimitsSuggestion

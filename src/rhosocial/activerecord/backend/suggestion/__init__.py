@@ -9,8 +9,9 @@ The two halves live in sibling packages:
   method, describing the shape of a backend's answer.
 
 A suggestion is a complete decision returned as a value. There is no renderer
-layer here: consumers read the value's fields directly (see
-``base.derivation`` for partition / auto-increment consumers).
+layer here: consumers read the value's fields -- or a pure derived accessor on
+the value, such as ``is_immediate`` -- and never re-derive an answer the value
+already states.
 
 Suggestion protocols are synchronous by contract: a suggestion is a decision,
 not I/O. Sync/async parity belongs to the execution and migration layers, which
