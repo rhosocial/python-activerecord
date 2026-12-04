@@ -21,4 +21,4 @@ class SQLitePartitionTableAlterSuggestionMixin:
     def suggest_partition_table_alter(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionTableAlterSuggestion:
-        return PartitionTableAlterSuggestion(False)
+        return PartitionTableAlterSuggestion(False, reason="SQLite has no table partitioning")

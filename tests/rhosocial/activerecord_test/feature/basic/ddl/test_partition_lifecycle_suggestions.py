@@ -33,12 +33,15 @@ from rhosocial.activerecord.backend.impl.sqlite.suggestion import (
 )
 
 
-
 from rhosocial.activerecord.base.derivation import partition_suggestion_operations  # noqa: E402
+
+
 def _helper(intent):
     def fn(dialect, strategy, plan):
         return partition_suggestion_operations(dialect, intent, strategy, plan)
+
     return fn
+
 
 CASES = [
     (
@@ -110,6 +113,7 @@ def test_sqlite_answers_explicit_unsupported():
         assert issubclass(SQLiteDialect, sqlite_mixin)
         suggestion = getattr(SQLiteDialect(), method)(_range_strategy(), None)
         assert suggestion.operations is False
+        assert suggestion.reason
 
 
 def test_helpers_return_none_for_no_answer_and_unsupported():

@@ -21,4 +21,4 @@ class SQLitePartitionMergeSuggestionMixin:
     def suggest_partition_merge(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionMergeSuggestion:
-        return PartitionMergeSuggestion(False)
+        return PartitionMergeSuggestion(False, reason="SQLite has no table partitioning")

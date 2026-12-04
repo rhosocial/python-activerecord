@@ -21,4 +21,4 @@ class SQLitePartitionBuildSuggestionMixin:
     def suggest_partition_build(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionBuildSuggestion:
-        return PartitionBuildSuggestion(False)
+        return PartitionBuildSuggestion(False, reason="SQLite has no table partitioning")

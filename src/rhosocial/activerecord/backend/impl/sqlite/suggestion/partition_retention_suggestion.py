@@ -21,4 +21,4 @@ class SQLitePartitionRetentionSuggestionMixin:
     def suggest_partition_retention(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionRetentionSuggestion:
-        return PartitionRetentionSuggestion(False)
+        return PartitionRetentionSuggestion(False, reason="SQLite has no table partitioning")

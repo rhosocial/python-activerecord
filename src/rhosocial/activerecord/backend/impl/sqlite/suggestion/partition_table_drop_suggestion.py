@@ -21,4 +21,4 @@ class SQLitePartitionTableDropSuggestionMixin:
     def suggest_partition_table_drop(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionTableDropSuggestion:
-        return PartitionTableDropSuggestion(False)
+        return PartitionTableDropSuggestion(False, reason="SQLite has no table partitioning")
