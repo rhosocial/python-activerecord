@@ -817,12 +817,19 @@ def partition_suggestion_outcome(
         return PartitionSuggestionOutcome(state="no-protocol")
     suggestion = getattr(dialect, method_name)(strategy, plan)
     operations = suggestion.operations
+    # Keep the operator-facing parts of the answer; a refusal without its
+    # alternatives is indistinguishable from "nothing to do" to a caller.
+    extras = {
+        "alternatives": tuple(suggestion.alternatives),
+        "reason": suggestion.reason,
+        "property_reports": tuple(suggestion.property_reports),
+    }
     if isinstance(operations, (list, tuple)):
         exprs = tuple(expr for expr in operations if isinstance(expr, BaseExpression))
-        return PartitionSuggestionOutcome(state="actions", operations=exprs)
+        return PartitionSuggestionOutcome(state="actions", operations=exprs, **extras)
     if operations is False:
-        return PartitionSuggestionOutcome(state="unsupported")
-    return PartitionSuggestionOutcome(state="no-action")
+        return PartitionSuggestionOutcome(state="unsupported", **extras)
+    return PartitionSuggestionOutcome(state="no-action", **extras)
 
 
 def partition_suggestion_operations(

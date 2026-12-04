@@ -5,8 +5,11 @@ from rhosocial.activerecord.backend.expression import Column, PartitionByRangeCl
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    PartitionPropertyReport,
+    PartitionSuggestionOutcome,
+)
 from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
-from rhosocial.activerecord.backend.suggestion.definitions import PartitionSuggestionOutcome
 
 
 def _range_strategy():
@@ -65,3 +68,32 @@ def test_unsupported_and_no_action_are_distinct():
     assert unsupported.state != no_action.state
     assert unsupported.state == "unsupported"
     assert no_action.state == "no-action"
+
+
+def test_refusal_keeps_its_alternatives_and_property_reports():
+    """A refusal is explainable, not silently folded into 'nothing to do'."""
+    report = PartitionPropertyReport("strategy", False, "HASH is unavailable")
+
+    class _RefusingDialect(DummyDialect):
+        def suggest_partition_build(self, strategy, plan):
+            return PartitionBuildSuggestion(
+                False,
+                alternatives=("ADD", "REBUILD"),
+                reason="no inline clause on this server",
+                property_reports=(report,),
+            )
+
+    outcome = partition_suggestion_outcome(_RefusingDialect(), "build", _range_strategy(), None)
+
+    assert outcome.state == "unsupported"
+    assert outcome.alternatives == ("ADD", "REBUILD")
+    assert outcome.reason == "no inline clause on this server"
+    assert outcome.property_reports == (report,)
+    assert outcome.operations_or_none() is None
+
+
+def test_suggestion_fields_default_to_empty():
+    suggestion = PartitionBuildSuggestion()
+    assert suggestion.alternatives == ()
+    assert suggestion.reason == ""
+    assert suggestion.property_reports == ()
