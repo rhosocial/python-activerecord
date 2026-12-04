@@ -5,7 +5,7 @@ from typing import Iterable, List, Optional, Type, Union
 
 from ..backend.expression import JoinClause, RawSQLPredicate, SQLPredicate
 from ..backend.expression.objects import Table
-from ..backend.expression.query_parts import DEFAULT_JOIN_TYPE
+from ..backend.expression.query_parts import DEFAULT_JOIN_TYPE, JoinType
 from ..backend.expression.sources import NamedRelationRef
 from ..interface import IActiveRecord, IQuery
 from .utils import convert_qmark_placeholder
@@ -222,7 +222,7 @@ class JoinQueryMixin:
         ``supports_straight_join()``; gate tests with
         ``requires_protocol("JoinSupport", "supports_straight_join")``.
         """
-        return self._perform_join("STRAIGHT_JOIN", right, on, alias, on_params=on_params)
+        return self._perform_join(JoinType.STRAIGHT, right, on, alias, on_params=on_params)
 
     def cross_join(
         self,

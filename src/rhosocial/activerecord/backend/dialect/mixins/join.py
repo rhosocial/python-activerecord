@@ -248,8 +248,9 @@ class JoinMixin:
         # artifact never spells a join. The capability is read off the member,
         # not off parsed text: LEFT_OUTER needs exactly what LEFT needs, and
         # splitting "LEFT OUTER JOIN" on a space to rediscover that was how the
-        # two could drift apart. STRAIGHT_JOIN is not probed -- it is MySQL-only,
-        # so the backend that defines it is also the only one that would refuse.
+        # two could drift apart. STRAIGHT is a common operation with a MySQL
+        # spelling, so a dialect that does not answer for it refuses here rather
+        # than emitting SQL the server will reject.
         join_type = expr.join_type
 
         if join_type in (JoinType.INNER, JoinType.JOIN) and not self.supports_inner_join():
@@ -261,6 +262,8 @@ class JoinMixin:
         elif join_type in (JoinType.FULL, JoinType.FULL_OUTER) and not self.supports_full_join():
             raise UnsupportedFeatureError(self.name, join_type.phrase)
         elif join_type is JoinType.CROSS and not self.supports_cross_join():
+            raise UnsupportedFeatureError(self.name, join_type.phrase)
+        elif join_type is JoinType.STRAIGHT and not self.supports_straight_join():
             raise UnsupportedFeatureError(self.name, join_type.phrase)
 
         if expr.natural and not self.supports_natural_join():
