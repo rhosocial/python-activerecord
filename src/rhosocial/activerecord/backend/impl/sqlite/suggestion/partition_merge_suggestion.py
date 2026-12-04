@@ -9,16 +9,19 @@ Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
+from ....suggestion.definitions import partition_property_reports
 from ....suggestion import PartitionMergeSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+    from ....suggestion.definitions import PartitionRequest
 
 
 class SQLitePartitionMergeSuggestionMixin:
     """Answer SQLite's lack of partition partition merge explicitly."""
 
-    def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionMergeSuggestion:
-        return PartitionMergeSuggestion(False, reason="SQLite has no table partitioning")
+    def suggest_partition_merge(self, request: "PartitionRequest") -> PartitionMergeSuggestion:
+        reason = "SQLite has no table partitioning"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionMergeSuggestion(False, reason=reason, property_reports=reports)

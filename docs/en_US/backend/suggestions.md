@@ -266,7 +266,7 @@ The suggestion layer follows eleven rules, checked by
 | Rule | Requirement |
 |---|---|
 | SG-01 | A suggestion protocol contains only `suggest_*` callables |
-| SG-02 | Arity: zero-parameter lookup, one annotated value object, or partition verbs exactly `(strategy, plan)` |
+| SG-02 | Arity: zero-parameter lookup or exactly one annotated request value object (the partition verbs take one `PartitionRequest`) |
 | SG-03 | No `context` / `ctx` parameter — context belongs in a frozen request object |
 | SG-04 | Every parameter is annotated and not `Any` |
 | SG-05 | Every protocol and implementation method has a return annotation |

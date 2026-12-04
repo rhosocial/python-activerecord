@@ -9,16 +9,21 @@ Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
+from ....suggestion.definitions import partition_property_reports
 from ....suggestion import PartitionTableDropSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+    from ....suggestion.definitions import PartitionRequest
 
 
 class SQLitePartitionTableDropSuggestionMixin:
     """Answer SQLite's lack of partition partition table drop explicitly."""
 
     def suggest_partition_table_drop(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> PartitionTableDropSuggestion:
-        return PartitionTableDropSuggestion(False, reason="SQLite has no table partitioning")
+        reason = "SQLite has no table partitioning"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionTableDropSuggestion(False, reason=reason, property_reports=reports)

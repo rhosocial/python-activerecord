@@ -36,7 +36,7 @@ m = Migration("v001_add_users", up, down, dependencies=(), description="...")
 - `ctx.apply(*expressions)` —— 执行 DDL/DML 表达式；dry-run 下只渲染到 `ctx.dry_run_sql`。
   接受单个列表/元组，因此建议的结果可直接传入。
 - `ctx.backend`、`ctx.direction`、`ctx.version`、`ctx.is_up`、`ctx.is_down`。
-- `ctx.suggest_partition_<x>(strategy, plan)` —— 八个"怎么做"访问器：
+- `ctx.suggest_partition_<x>(request)` —— 八个"怎么做"访问器：
   `build`、`table_drop`、`table_alter`、`add`、`drop`、`split`、`merge`、`retention`。
   每个返回有序表达式链、`None`（无需动作）或 `None`（不支持——helper 把两者都折叠为
   `None`；如需区分请直接读原始建议）。
@@ -104,7 +104,7 @@ DOWN 逆序执行。依赖必须出现在组内更早位置或已应用；重复
   组合模型声明 diff 与建议解析。`statements` 是可执行表达式链（每条语句一个动作）；
   `supported` / `unsupported` / `no_answer` / `missing` 按状态分组保存**每一个**决策点，
   `False`（明确不支持）、`None`（无应答）与缺少协议都不会被悄悄丢弃。
-- `ctx.plan_partition_change(intent, strategy, plan) -> PartitionChangeOutcome`
+- `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
   先读取 `dialect.partition_capability()`，再决定是否询问后端。`capability` 为
   `NATIVE` / `AUTOMATIC` / `UNSUPPORTED` 三者之一：
 
@@ -136,7 +136,7 @@ def up(ctx):
     # 明确知道要跳过未解决点时：
     ctx.apply_change(outcome, allow_incomplete=True)
 
-    part = ctx.plan_partition_change("add", strategy, plan)
+    part = ctx.plan_partition_change("add", request)
     print(part.report())
     if part.capability.name == "NATIVE":
         ctx.apply_change(part)         # AUTOMATIC / UNSUPPORTED 时 operations is False

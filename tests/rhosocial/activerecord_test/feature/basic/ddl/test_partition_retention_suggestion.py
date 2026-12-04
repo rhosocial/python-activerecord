@@ -13,19 +13,19 @@ P0 sample of the backend-suggestion spec applied to migration (DDL/DML):
 import dataclasses
 
 from rhosocial.activerecord.backend.dialect import mixins as core_mixins
-from rhosocial.activerecord.backend.suggestion.protocols import PartitionRetentionSuggestionSupport
-from rhosocial.activerecord.backend.suggestion import (
-    PartitionRetentionSuggestion,
-)
 from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.impl.sqlite.suggestion import (
     SQLitePartitionRetentionSuggestionMixin,
 )
-
-
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionRetentionSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.protocols import PartitionRetentionSuggestionSupport
 from rhosocial.activerecord.base.derivation import partition_suggestion_operations  # noqa: E402
+
+
 def _range_strategy():
     dialect = DummyDialect()
     return PartitionByRangeClause(dialect, [Column(dialect, "created_at")])
@@ -56,21 +56,34 @@ def test_core_ships_no_default_mixin():
     assert not hasattr(core_mixins, "PartitionRetentionSuggestionMixin")
 
 
+from support.partition_requests import request_for  # noqa: E402
+
+
+def _retention_request():
+    return request_for("retention", _range_strategy())
+
+
 def test_dummy_gives_safe_no_action_default():
-    suggestion = DummyDialect().suggest_partition_retention(_range_strategy(), None)
+    suggestion = DummyDialect().suggest_partition_retention(_retention_request())
     assert suggestion.operations is None
+    assert suggestion.reason
 
 
 def test_sqlite_answers_explicit_unsupported():
     assert issubclass(SQLiteDialect, SQLitePartitionRetentionSuggestionMixin)
-    suggestion = SQLiteDialect().suggest_partition_retention(_range_strategy(), None)
+    suggestion = SQLiteDialect().suggest_partition_retention(_retention_request())
     # SQLite has no table partitioning -> explicit False (⊥), not silence
     assert suggestion.operations is False
+    assert suggestion.reason
 
 
 def test_helper_returns_none_for_no_answer_and_unsupported():
-    assert partition_suggestion_operations(DummyDialect(), "retention", _range_strategy(), None) is None
-    assert partition_suggestion_operations(SQLiteDialect(), "retention", _range_strategy(), None) is None
+    assert (
+        partition_suggestion_operations(DummyDialect(), "retention", _retention_request()) is None
+    )
+    assert (
+        partition_suggestion_operations(SQLiteDialect(), "retention", _retention_request()) is None
+    )
 
 
 def test_helper_gates_on_structural_no():
@@ -78,4 +91,6 @@ def test_helper_gates_on_structural_no():
         pass
 
     # a dialect without the protocol is a structural "no", never an error
-    assert partition_suggestion_operations(_NoSuggestion(), "retention", _range_strategy(), None) is None
+    assert (
+        partition_suggestion_operations(_NoSuggestion(), "retention", _retention_request()) is None
+    )

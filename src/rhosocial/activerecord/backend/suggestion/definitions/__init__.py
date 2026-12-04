@@ -67,6 +67,7 @@ from .table_options import (
     TextEncodingSuggestion,
 )
 from .partition import (
+    PartitionRequest,
     PartitionPropertyReport,
     partition_property_reports,
     PartitionSuggestionOutcome,
@@ -133,6 +134,7 @@ __all__ = [
     "ExplainFormatSuggestion",
     "PartitionAddSuggestion",
     "PartitionPropertyReport",
+    "PartitionRequest",
     "partition_property_reports",
     "PartitionSuggestionOutcome",
     "PartitionBuildSuggestion",

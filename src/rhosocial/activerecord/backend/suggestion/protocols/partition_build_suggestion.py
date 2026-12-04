@@ -12,10 +12,9 @@ tri-state suggestion value, no core mixin default -- per the backend-suggestion 
 """
 
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
-from ..definitions import PartitionBuildSuggestion
+from ..definitions import PartitionRequest, PartitionBuildSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
 
 
@@ -23,12 +22,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class PartitionBuildSuggestionSupport(Protocol):
     """A dialect's suggested DDL action chain to declare a partitioned table at CREATE TABLE time."""
 
-    def suggest_partition_build(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> 'PartitionBuildSuggestion':
-        """Suggest how to declare a partitioned table at CREATE TABLE time for ``strategy``.
+    def suggest_partition_build(self, request: PartitionRequest) -> "PartitionBuildSuggestion":
+        """Suggest how to declare a partitioned table at CREATE TABLE time for the request's strategy.
 
-        ``plan`` is caller-supplied and opaque here to stay engine-neutral.
+        ``request`` carries the strategy and every plan field the verb may read.
         The returned ``operations`` is an ordered expression chain (apply),
         ``False`` (this backend has no such mechanism), or ``None`` (no action).
         """

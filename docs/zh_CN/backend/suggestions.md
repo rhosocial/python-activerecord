@@ -233,7 +233,7 @@ class Explicit(ActiveRecord):
 | 规则 | 要求 |
 |---|---|
 | SG-01 | 建议协议只包含 `suggest_*` 动作 |
-| SG-02 | 参数形态：零参数查表、单个带注解值对象，或分区动词恰好 `(strategy, plan)` |
+| SG-02 | 参数形态：零参数查表，或恰好一个带注解的 request 值对象（分区动词统一接收 `PartitionRequest`） |
 | SG-03 | 不得有 `context` / `ctx` 参数——上下文放进 frozen 请求对象 |
 | SG-04 | 每个参数都有类型注解，且不得为 `Any` |
 | SG-05 | 协议与后端实现的每个方法都有返回注解 |

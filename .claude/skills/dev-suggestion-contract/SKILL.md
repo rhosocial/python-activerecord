@@ -44,7 +44,7 @@ not a free-form answer assembled from context.**
 | Rule | Meaning |
 |---|---|
 | SG-01 | A suggestion protocol contains only `suggest_*` callables |
-| SG-02 | Arity: zero-param lookup / one annotated value object / partition verbs exactly `(strategy, plan)` |
+| SG-02 | Arity: zero-param lookup or one annotated request value object (partition verbs take one `PartitionRequest`) |
 | SG-03 | No `context` / `ctx` parameter — context belongs in a frozen request object |
 | SG-04 | Every parameter is annotated and not `Any` |
 | SG-05 | Every protocol and implementation method has a return annotation |
@@ -91,7 +91,7 @@ Consequences:
 | Rule | Why | Without it |
 |---|---|---|
 | SG-01 | A suggestion protocol is a decision-point interface, distinct from capability (`supports_*`) and rendering (`format_*`) | The suggestion layer becomes a second capability surface; "can" and "should" blur again |
-| SG-02 | Uniform arity lets the caller invoke every backend the same way; zero-param is for static lookup, one typed value for a decision, `(strategy, plan)` only for two genuinely independent inputs | Every backend has a different call shape; shared tests cannot be written |
+| SG-02 | Uniform arity lets the caller invoke every backend the same way; zero-param is for static lookup, one typed request object for a decision — partition verbs included | Every backend has a different call shape; shared tests cannot be written |
 | SG-03 | A generic `ctx` dict lets each backend define different keys; it is an untyped signature divergence in disguise. Context must be a shared frozen request object | The middle layer collapses into per-backend key conventions |
 | SG-04 | Annotations are the request schema; `Any` erases it | Field meaning is guessed, implementations drift |
 | SG-05 | The return annotation is the other half of the contract | Backends return different shapes and the caller needs branches |

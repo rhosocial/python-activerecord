@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Iterable, Mapping, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Iterable, Mapping, Optional, Tuple, Union
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -45,6 +45,174 @@ def partition_property_reports(
         )
         for name in dict.fromkeys(requested)
     )
+
+
+@dataclass(frozen=True)
+class PartitionRequest:
+    """An explicit partition-suggestion request.
+
+    Replaces the old ``(strategy, plan)`` pair: every input the suggestion may
+    read is a named field, and ``requested`` lists the properties the caller
+    wants reported. A caller may narrow ``requested``; the intent constructors
+    provide a sensible default per lifecycle verb.
+    """
+
+    strategy: Any
+    requested: Tuple[str, ...]
+    table: Any = None
+    keys: Tuple[Any, ...] = ()
+    definitions: Tuple[Any, ...] = ()
+    names: Tuple[str, ...] = ()
+    source: Optional[str] = None
+    target: Tuple[Any, ...] = ()
+    cutoff: Any = None
+    count: Optional[int] = None
+    mode: Optional[str] = None
+    partitions: Tuple[Any, ...] = ()
+
+    @classmethod
+    def for_build(
+        cls,
+        strategy: Any,
+        *,
+        keys: Any = (),
+        definitions: Any = (),
+        count: Optional[int] = None,
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to declare a partitioned table at CREATE time."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("strategy", "keys", "definitions", "count"),
+            keys=tuple(keys),
+            definitions=tuple(definitions),
+            count=count,
+        )
+
+    @classmethod
+    def for_add(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        definitions: Any = (),
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to add or attach a partition."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("table", "definitions"),
+            table=table,
+            definitions=tuple(definitions),
+        )
+
+    @classmethod
+    def for_drop(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        names: Any = (),
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to drop or detach partitions."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("table", "names"),
+            table=table,
+            names=tuple(names),
+        )
+
+    @classmethod
+    def for_split(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        source: Optional[str] = None,
+        target: Any = (),
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to split one partition into replacements."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("table", "source", "target"),
+            table=table,
+            source=source,
+            target=tuple(target),
+        )
+
+    @classmethod
+    def for_merge(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        source: Optional[str] = None,
+        target: Any = (),
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to merge adjacent partitions."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("strategy", "table", "source", "target"),
+            table=table,
+            source=source,
+            target=tuple(target),
+        )
+
+    @classmethod
+    def for_retention(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        definitions: Any = (),
+        cutoff: Any = None,
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to retire partitions older than a cutoff."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("strategy", "cutoff", "table", "definitions"),
+            table=table,
+            definitions=tuple(definitions),
+            cutoff=cutoff,
+        )
+
+    @classmethod
+    def for_table_alter(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        count: Optional[int] = None,
+        mode: Optional[str] = None,
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to alter the table's partitioning scheme."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("table", "strategy", "count", "mode"),
+            table=table,
+            count=count,
+            mode=mode,
+        )
+
+    @classmethod
+    def for_table_drop(
+        cls,
+        strategy: Any,
+        *,
+        table: Any = None,
+        requested: Optional[Tuple[str, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to drop the whole partitioned table."""
+        return cls(
+            strategy=strategy,
+            requested=requested or ("table",),
+            table=table,
+        )
 
 
 @dataclass(frozen=True)
@@ -170,6 +338,7 @@ class PartitionSuggestionOutcome:
 
 
 __all__ = [
+    "PartitionRequest",
     "PartitionPropertyReport",
     "partition_property_reports",
     "PartitionSuggestionOutcome",

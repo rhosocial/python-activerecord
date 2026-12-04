@@ -13,10 +13,9 @@ no core mixin default -- per the backend-suggestion spec.
 """
 
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
-from ..definitions import PartitionTableDropSuggestion
+from ..definitions import PartitionRequest, PartitionTableDropSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.suggestion import PartitionTableDropSuggestion
 
 
@@ -25,9 +24,9 @@ class PartitionTableDropSuggestionSupport(Protocol):
     """A dialect's suggested DDL action chain to drop the whole partitioned table."""
 
     def suggest_partition_table_drop(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> 'PartitionTableDropSuggestion':
-        """Suggest how to drop the whole partitioned table for ``strategy``.
+        self, request: PartitionRequest
+    ) -> "PartitionTableDropSuggestion":
+        """Suggest how to drop the whole partitioned table for the request's strategy.
 
         ``plan`` is caller-supplied and opaque to stay engine-neutral.
         ``operations`` is an ordered expression chain (apply), ``False``

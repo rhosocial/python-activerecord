@@ -11,6 +11,11 @@ The two halves live in sibling packages:
 A suggestion is a complete decision returned as a value. There is no renderer
 layer here: consumers read the value's fields directly (see
 ``base.derivation`` for partition / auto-increment consumers).
+
+Suggestion protocols are synchronous by contract: a suggestion is a decision,
+not I/O. Sync/async parity belongs to the execution and migration layers, which
+call the same synchronous suggestion methods.
 """
+
 from .definitions import *  # noqa: F401,F403
 from .protocols import DMLReturningSuggestionSupport  # noqa: F401

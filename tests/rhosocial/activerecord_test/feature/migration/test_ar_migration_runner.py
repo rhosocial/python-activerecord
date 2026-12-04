@@ -8,22 +8,23 @@ No backend migration runtime system is involved.
 """
 
 import pytest
+from support.partition_requests import request_for
 
-from rhosocial.activerecord.migration import (
-    Migration,
-    AsyncMigration,
-    MigrationContext,
-    AsyncMigrationContext,
-    MigrationRunner,
-    AsyncMigrationRunner,
-    InMemoryMigrationRecordStore,
-    MigrationError,
-    MigrationAlreadyAppliedError,
-    MigrationDependencyError,
-    MigrationNotAppliedError,
-)
 from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.migration import (
+    AsyncMigration,
+    AsyncMigrationContext,
+    AsyncMigrationRunner,
+    InMemoryMigrationRecordStore,
+    Migration,
+    MigrationAlreadyAppliedError,
+    MigrationContext,
+    MigrationDependencyError,
+    MigrationError,
+    MigrationNotAppliedError,
+    MigrationRunner,
+)
 
 
 def _range_strategy():
@@ -92,10 +93,11 @@ def test_context_exposes_eight_partition_suggestions():
     assert len(raw_names) == 8
     assert len(set(names) - set(raw_names)) == 8
     # FakeBackend has no dialect/protocol -> suggestion returns None (structural/no)
-    assert ctx.suggest_partition_add(_range_strategy(), None) is None
-    assert ctx.apply(ctx.suggest_partition_add(_range_strategy(), None)) == 0
+    request = request_for("add", _range_strategy())
+    assert ctx.suggest_partition_add(request) is None
+    assert ctx.apply(ctx.suggest_partition_add(request)) == 0
     # The raw counterpart keeps the state distinct (no-protocol for a fake backend).
-    raw = ctx.suggest_partition_add_raw(_range_strategy(), None)
+    raw = ctx.suggest_partition_add_raw(request)
     assert raw.state == "no-protocol"
 
 

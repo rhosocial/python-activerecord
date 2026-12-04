@@ -13,10 +13,9 @@ no core mixin default -- per the backend-suggestion spec.
 """
 
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
-from ..definitions import PartitionSplitSuggestion
+from ..definitions import PartitionRequest, PartitionSplitSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.suggestion import PartitionSplitSuggestion
 
 
@@ -24,10 +23,8 @@ if TYPE_CHECKING:  # pragma: no cover
 class PartitionSplitSuggestionSupport(Protocol):
     """A dialect's suggested DDL action chain to split one partition into two."""
 
-    def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> 'PartitionSplitSuggestion':
-        """Suggest how to split one partition into two for ``strategy``.
+    def suggest_partition_split(self, request: PartitionRequest) -> "PartitionSplitSuggestion":
+        """Suggest how to split one partition into two for the request's strategy.
 
         ``plan`` is caller-supplied and opaque to stay engine-neutral.
         ``operations`` is an ordered expression chain (apply), ``False``

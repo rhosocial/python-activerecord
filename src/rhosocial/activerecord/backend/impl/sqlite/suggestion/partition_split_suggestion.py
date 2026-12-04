@@ -9,16 +9,19 @@ Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
+from ....suggestion.definitions import partition_property_reports
 from ....suggestion import PartitionSplitSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+    from ....suggestion.definitions import PartitionRequest
 
 
 class SQLitePartitionSplitSuggestionMixin:
     """Answer SQLite's lack of partition partition split explicitly."""
 
-    def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionSplitSuggestion:
-        return PartitionSplitSuggestion(False, reason="SQLite has no table partitioning")
+    def suggest_partition_split(self, request: "PartitionRequest") -> PartitionSplitSuggestion:
+        reason = "SQLite has no table partitioning"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionSplitSuggestion(False, reason=reason, property_reports=reports)

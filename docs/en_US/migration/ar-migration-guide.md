@@ -38,11 +38,11 @@ The **user owns** the up/down logic. The **framework owns** everything around it
   only render them into `ctx.dry_run_sql`. Accepts a single list/tuple, so a
   suggestion's result can be passed straight through.
 - `ctx.backend`, `ctx.direction`, `ctx.version`, `ctx.is_up`, `ctx.is_down`.
-- `ctx.suggest_partition_<x>(strategy, plan)` — eight "how-to" accessors:
+- `ctx.suggest_partition_<x>(request)` — eight "how-to" accessors:
   `build`, `table_drop`, `table_alter`, `add`, `drop`, `split`, `merge`,
-  `retention`. Each returns an ordered expression chain, `None` (nothing to do),
-  or `None` (unsupported — the helper folds both to `None`; check the raw
-  suggestion if the distinction matters).
+  `retention`. Each takes one explicit `PartitionRequest`; it returns an ordered
+  expression chain, `None` (nothing to do), or `None` (unsupported — the helper
+  folds both to `None`; check the raw suggestion if the distinction matters).
 
 ## 3. When to use a suggestion
 
@@ -117,7 +117,7 @@ return **frozen, dialect-neutral outcomes**:
   `supported` / `unsupported` / `no_answer` / `missing` group **every** decision
   point by state, so `False` (explicitly unsupported), `None` (no answer) and a
   missing protocol are never silently dropped.
-- `ctx.plan_partition_change(intent, strategy, plan) -> PartitionChangeOutcome`
+- `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
   reads `dialect.partition_capability()` **first**, then decides whether to ask
   the backend at all. `capability` is one of `NATIVE` / `AUTOMATIC` /
   `UNSUPPORTED`:
@@ -154,7 +154,7 @@ def up(ctx):
     # Explicitly skip unresolved points:
     ctx.apply_change(outcome, allow_incomplete=True)
 
-    part = ctx.plan_partition_change("add", strategy, plan)
+    part = ctx.plan_partition_change("add", request)
     print(part.report())
     if part.capability.name == "NATIVE":
         ctx.apply_change(part)         # operations is False otherwise

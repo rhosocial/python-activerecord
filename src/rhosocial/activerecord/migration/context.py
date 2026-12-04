@@ -18,9 +18,9 @@ from .core import DEFAULT_DIRECTION
 if TYPE_CHECKING:  # pragma: no cover
     from ..backend.base import StorageBackend
     from ..backend.expression.bases import BaseExpression
-    from ..backend.expression.statements import PartitionByClause
     from ..backend.suggestion.definitions import (
         ColumnReorderSuggestion,
+        PartitionRequest,
         PartitionSchemeChangeSuggestion,
         PartitionSuggestionOutcome,
         TableConstraintChangeSuggestion,
@@ -72,92 +72,92 @@ class _SuggestionMixin:
         return getattr(self.backend, "dialect", self.backend)
 
     def _suggest(
-        self, intent: str, strategy: "PartitionByClause", plan: object
+        self, intent: str, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return partition_suggestion_operations(self._suggestion_target(), intent, strategy, plan)
+        return partition_suggestion_operations(self._suggestion_target(), intent, request)
 
-    def _outcome(self, intent: str, strategy: "PartitionByClause", plan: object):
-        return partition_suggestion_outcome(self._suggestion_target(), intent, strategy, plan)
+    def _outcome(self, intent: str, request: "PartitionRequest"):
+        return partition_suggestion_outcome(self._suggestion_target(), intent, request)
 
     def suggest_partition_build(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("build", strategy, plan)
+        return self._suggest("build", request)
 
     def suggest_partition_build_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("build", strategy, plan)
+        return self._outcome("build", request)
 
     def suggest_partition_table_drop(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("table_drop", strategy, plan)
+        return self._suggest("table_drop", request)
 
     def suggest_partition_table_drop_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("table_drop", strategy, plan)
+        return self._outcome("table_drop", request)
 
     def suggest_partition_table_alter(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("table_alter", strategy, plan)
+        return self._suggest("table_alter", request)
 
     def suggest_partition_table_alter_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("table_alter", strategy, plan)
+        return self._outcome("table_alter", request)
 
     def suggest_partition_add(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("add", strategy, plan)
+        return self._suggest("add", request)
 
     def suggest_partition_add_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("add", strategy, plan)
+        return self._outcome("add", request)
 
     def suggest_partition_drop(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("drop", strategy, plan)
+        return self._suggest("drop", request)
 
     def suggest_partition_drop_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("drop", strategy, plan)
+        return self._outcome("drop", request)
 
     def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("split", strategy, plan)
+        return self._suggest("split", request)
 
     def suggest_partition_split_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("split", strategy, plan)
+        return self._outcome("split", request)
 
     def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("merge", strategy, plan)
+        return self._suggest("merge", request)
 
     def suggest_partition_merge_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("merge", strategy, plan)
+        return self._outcome("merge", request)
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("retention", strategy, plan)
+        return self._suggest("retention", request)
 
     def suggest_partition_retention_raw(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionSuggestionOutcome":
-        return self._outcome("retention", strategy, plan)
+        return self._outcome("retention", request)
 
     def _change_suggestion(self, point: "SuggestionPoint") -> "ResolvedSuggestion":
         """Consume one frozen change point against the suggestion target."""
@@ -288,7 +288,7 @@ class _ContextBase(_SuggestionMixin):
         return PartitionCapability.UNSUPPORTED
 
     def plan_partition_change(
-        self, intent: str, strategy: "PartitionByClause", plan: object
+        self, intent: str, request: "PartitionRequest"
     ) -> "PartitionChangeOutcome":
         """Plan one partition lifecycle intent without fabricating DDL.
 
@@ -323,7 +323,7 @@ class _ContextBase(_SuggestionMixin):
             method_name = _PARTITION_INTENT_RAW[intent]
         except KeyError as exc:
             raise ValueError(f"unknown partition change intent: {intent!r}") from exc
-        raw = getattr(self, method_name)(strategy, plan)
+        raw = getattr(self, method_name)(request)
         if raw.state == "actions":
             operations: Any = tuple(raw.operations)
         elif raw.state == "no-action":

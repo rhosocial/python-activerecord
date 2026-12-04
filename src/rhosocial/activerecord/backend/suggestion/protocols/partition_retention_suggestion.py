@@ -15,10 +15,9 @@ suggestion value with a tri-state payload, and carries no core mixin default.
 """
 
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
-from ..definitions import PartitionRetentionSuggestion
+from ..definitions import PartitionRequest, PartitionRetentionSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.suggestion import PartitionRetentionSuggestion
 
 
@@ -27,8 +26,8 @@ class PartitionRetentionSuggestionSupport(Protocol):
     """A dialect's suggested DDL action chain for retiring old partitions."""
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> 'PartitionRetentionSuggestion':
+        self, request: PartitionRequest
+    ) -> "PartitionRetentionSuggestion":
         """Suggest how to retire partitions older than the cutoff in ``plan``.
 
         ``strategy`` is the partition strategy word (``RANGE``, ``LIST``,

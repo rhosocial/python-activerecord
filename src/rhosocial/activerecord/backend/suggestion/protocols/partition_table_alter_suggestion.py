@@ -13,10 +13,9 @@ no core mixin default -- per the backend-suggestion spec.
 """
 
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
-from ..definitions import PartitionTableAlterSuggestion
+from ..definitions import PartitionRequest, PartitionTableAlterSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.suggestion import PartitionTableAlterSuggestion
 
 
@@ -25,9 +24,9 @@ class PartitionTableAlterSuggestionSupport(Protocol):
     """A dialect's suggested DDL action chain to alter the whole table's partitioning scheme."""
 
     def suggest_partition_table_alter(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> 'PartitionTableAlterSuggestion':
-        """Suggest how to alter the whole table's partitioning scheme for ``strategy``.
+        self, request: PartitionRequest
+    ) -> "PartitionTableAlterSuggestion":
+        """Suggest how to alter the whole table's partitioning scheme for the request's strategy.
 
         ``plan`` is caller-supplied and opaque to stay engine-neutral.
         ``operations`` is an ordered expression chain (apply), ``False``

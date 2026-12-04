@@ -6,6 +6,10 @@ answer is an explicit decline -- the dummy models no partitioned storage, so it
 states no action rather than inventing a chain.
 """
 
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    PartitionRequest,
+    partition_property_reports,
+)
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
@@ -32,86 +36,104 @@ __all__ = [
 class DummyPartitionBuildSuggestionMixin:
     """Decline partition-build suggestions, keeping the portable baseline plain."""
 
-    def suggest_partition_build(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> "PartitionBuildSuggestion":
+    def suggest_partition_build(self, request: "PartitionRequest") -> "PartitionBuildSuggestion":
         """Decline partition-build suggestions, keeping the portable baseline plain."""
         from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
 
-        return PartitionBuildSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionBuildSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionAddSuggestionMixin:
     """Decline partition-add suggestions, keeping the portable baseline plain."""
 
-    def suggest_partition_add(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> "PartitionAddSuggestion":
+    def suggest_partition_add(self, request: "PartitionRequest") -> "PartitionAddSuggestion":
         from rhosocial.activerecord.backend.suggestion import PartitionAddSuggestion
 
-        return PartitionAddSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionAddSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionDropSuggestionMixin:
     """Decline partition-drop suggestions, keeping the portable baseline plain."""
 
-    def suggest_partition_drop(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> "PartitionDropSuggestion":
+    def suggest_partition_drop(self, request: "PartitionRequest") -> "PartitionDropSuggestion":
         from rhosocial.activerecord.backend.suggestion import PartitionDropSuggestion
 
-        return PartitionDropSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionDropSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionTableDropSuggestionMixin:
     """Decline partition table drop suggestions (portable baseline)."""
 
     def suggest_partition_table_drop(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionTableDropSuggestion":
         from rhosocial.activerecord.backend.suggestion import PartitionTableDropSuggestion
 
-        return PartitionTableDropSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionTableDropSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionTableAlterSuggestionMixin:
     """Decline partition table alter suggestions (portable baseline)."""
 
     def suggest_partition_table_alter(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionTableAlterSuggestion":
         from rhosocial.activerecord.backend.suggestion import PartitionTableAlterSuggestion
 
-        return PartitionTableAlterSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionTableAlterSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionSplitSuggestionMixin:
     """Decline partition split suggestions (portable baseline)."""
 
-    def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> "PartitionSplitSuggestion":
+    def suggest_partition_split(self, request: "PartitionRequest") -> "PartitionSplitSuggestion":
         from rhosocial.activerecord.backend.suggestion import PartitionSplitSuggestion
 
-        return PartitionSplitSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionSplitSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionMergeSuggestionMixin:
     """Decline partition merge suggestions (portable baseline)."""
 
-    def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> "PartitionMergeSuggestion":
+    def suggest_partition_merge(self, request: "PartitionRequest") -> "PartitionMergeSuggestion":
         from rhosocial.activerecord.backend.suggestion import PartitionMergeSuggestion
 
-        return PartitionMergeSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionMergeSuggestion(None, reason=reason, property_reports=reports)
 
 
 class DummyPartitionRetentionSuggestionMixin:
     """Decline partition-retention suggestions, keeping the portable baseline plain."""
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> "PartitionRetentionSuggestion":
         """Decline partition-retention suggestions, keeping the portable baseline plain.
 
@@ -121,4 +143,8 @@ class DummyPartitionRetentionSuggestionMixin:
         """
         from rhosocial.activerecord.backend.suggestion import PartitionRetentionSuggestion
 
-        return PartitionRetentionSuggestion(None)
+        reason = "the dummy models no partitioned storage"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionRetentionSuggestion(None, reason=reason, property_reports=reports)

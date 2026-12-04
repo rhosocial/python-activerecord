@@ -13,11 +13,12 @@ import dataclasses
 from typing import Optional
 
 import pytest
+from support.partition_requests import request_for
 
 from rhosocial.activerecord.backend.dialect import PartitionCapability
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.objects import Schema, Table
 from rhosocial.activerecord.backend.expression.statements import IndexDefinition
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import PartitionClause
 from rhosocial.activerecord.backend.expression.statements.ddl_schema import (
@@ -32,7 +33,6 @@ from rhosocial.activerecord.backend.expression.statements.ddl_truncate import (
     TruncateStatement,
 )
 from rhosocial.activerecord.backend.expression.statements.dml import DeleteStatement
-from rhosocial.activerecord.backend.expression.objects import Schema
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
@@ -172,8 +172,8 @@ class _PartitionDialect:
     def partition_capability(self):
         return self.capability
 
-    def suggest_partition_add(self, strategy, plan):
-        self.calls.append((strategy, plan))
+    def suggest_partition_add(self, request):
+        self.calls.append(request)
         return PartitionAddSuggestion(operations=self.operations)
 
 
@@ -251,8 +251,9 @@ def test_unaddressable_capabilities_never_call_a_suggestion(capability, state, f
     ctx = MigrationContext(_Backend(dialect))
     plan = object()
     strategy = object()
+    request = request_for("add", strategy, plan)
 
-    outcome = ctx.plan_partition_change("add", strategy, plan)
+    outcome = ctx.plan_partition_change("add", request)
 
     assert outcome.capability is capability
     assert outcome.operations is False
@@ -271,15 +272,16 @@ def test_native_capability_returns_operations_and_applies():
     backend = _Backend(dialect)
     ctx = MigrationContext(backend)
     strategy, plan = object(), object()
+    request = request_for("add", strategy, plan)
 
-    outcome = ctx.plan_partition_change("add", strategy, plan)
+    outcome = ctx.plan_partition_change("add", request)
 
     assert outcome.capability is PartitionCapability.NATIVE
     assert outcome.state == "actions"
     assert outcome.operations == (expr,)
     assert outcome.is_actionable is True
     assert outcome.is_complete is True
-    assert dialect.calls == [(strategy, plan)]
+    assert dialect.calls == [request]
     assert ctx.apply_change(outcome) == 1
     assert backend.executed == ["ADD PARTITION"]
     assert "1 operation(s) ready to apply" in outcome.report()
@@ -295,7 +297,7 @@ def test_native_tristate_is_preserved():
     for operations, state, expected, complete in cases:
         dialect = _PartitionDialect(PartitionCapability.NATIVE, operations=operations)
         outcome = MigrationContext(_Backend(dialect)).plan_partition_change(
-            "add", object(), object()
+            "add", request_for("add", object())
         )
         assert outcome.state == state
         assert outcome.operations == expected
@@ -308,7 +310,7 @@ def test_native_without_protocol_is_unaddressable():
             return PartitionCapability.NATIVE
 
     ctx = MigrationContext(_Backend(_NoProtocol()))
-    outcome = ctx.plan_partition_change("add", object(), object())
+    outcome = ctx.plan_partition_change("add", request_for("add", object()))
     assert outcome.state == "no-protocol"
     assert outcome.operations is False
     assert "matching partition suggestion protocol" in outcome.report()
@@ -320,10 +322,12 @@ def test_unknown_intent_is_rejected_only_after_capability_gate():
             return PartitionCapability.AUTOMATIC
 
     ctx = MigrationContext(_Backend(_NoProtocol()))
-    assert ctx.plan_partition_change("bogus", object(), object()).operations is False
+    assert ctx.plan_partition_change("bogus", request_for("add", object())).operations is False
     dialect = _PartitionDialect(PartitionCapability.NATIVE)
     with pytest.raises(ValueError, match="unknown partition change intent"):
-        MigrationContext(_Backend(dialect)).plan_partition_change("bogus", object(), object())
+        MigrationContext(_Backend(dialect)).plan_partition_change(
+            "bogus", request_for("add", object())
+        )
 
 
 # -- apply_change guard ------------------------------------------------------
@@ -451,7 +455,7 @@ async def test_async_context_matches_sync_planning_and_application():
 
     partition = _PartitionDialect(PartitionCapability.AUTOMATIC, operations=(_Expr("X"),))
     pctx = AsyncMigrationContext(_AsyncBackend(partition))
-    poutcome = pctx.plan_partition_change("add", object(), object())
+    poutcome = pctx.plan_partition_change("add", request_for("add", object()))
     assert poutcome.operations is False
     assert partition.calls == []
     assert await pctx.apply_change(poutcome, allow_incomplete=True) == 0

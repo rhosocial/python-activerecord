@@ -23,7 +23,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 RULES: Dict[str, str] = {
     "SG-01": "协议类只允许 suggest_* 动作（不得出现 supports_/format_ 等其它动作）",
-    "SG-02": "suggest_* 参数形态：零参查表 / 单个带注解值对象 / 分区动词恰好 (strategy, plan)",
+    "SG-02": "suggest_* 参数形态：零参查表 / 单个带注解值对象 / 分区动词接收一个 PartitionRequest",
     "SG-03": "禁止 context / ctx 这类通用上下文参数",
     "SG-04": "参数必须有类型注解，且不得为 Any",
     "SG-05": "协议与后端实现的方法必须有返回类型注解",
@@ -126,13 +126,14 @@ def check_signature(
         findings.append(finding("SG-05", path, method.lineno, f"{prefix}: 缺少返回类型注解"))
     if is_protocol:
         names = [p.arg for p in params]
-        if len(names) > 2:
+        if len(names) > 1:
             findings.append(
-                finding("SG-02", path, method.lineno, f"{prefix}: 参数个数 {len(names)} > 2")
-            )
-        elif len(names) == 2 and names != ["strategy", "plan"]:
-            findings.append(
-                finding("SG-02", path, method.lineno, f"{prefix}: 双参形态应为 (strategy, plan)，实际 {names}")
+                finding(
+                    "SG-02",
+                    path,
+                    method.lineno,
+                    f"{prefix}: {len(names)} parameters; a suggestion takes at most one request object",
+                )
             )
 
 

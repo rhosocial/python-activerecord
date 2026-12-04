@@ -9,16 +9,21 @@ rather than guessing. The mixin is unconditional and consults no probe.
 
 from typing import TYPE_CHECKING
 
+from ....suggestion.definitions import partition_property_reports
 from ....suggestion import PartitionRetentionSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+    from ....suggestion.definitions import PartitionRequest
 
 
 class SQLitePartitionRetentionSuggestionMixin:
     """Answer SQLite's lack of partition retention explicitly."""
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> PartitionRetentionSuggestion:
-        return PartitionRetentionSuggestion(False, reason="SQLite has no table partitioning")
+        reason = "SQLite has no table partitioning"
+        reports = partition_property_reports(
+            request.requested, (), {n: reason for n in request.requested}
+        )
+        return PartitionRetentionSuggestion(False, reason=reason, property_reports=reports)

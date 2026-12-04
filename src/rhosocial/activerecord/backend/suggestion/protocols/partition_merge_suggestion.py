@@ -13,10 +13,9 @@ no core mixin default -- per the backend-suggestion spec.
 """
 
 from typing import Protocol, runtime_checkable, TYPE_CHECKING
-from ..definitions import PartitionMergeSuggestion
+from ..definitions import PartitionRequest, PartitionMergeSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.suggestion import PartitionMergeSuggestion
 
 
@@ -24,10 +23,8 @@ if TYPE_CHECKING:  # pragma: no cover
 class PartitionMergeSuggestionSupport(Protocol):
     """A dialect's suggested DDL action chain to merge two adjacent partitions."""
 
-    def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> 'PartitionMergeSuggestion':
-        """Suggest how to merge two adjacent partitions for ``strategy``.
+    def suggest_partition_merge(self, request: PartitionRequest) -> "PartitionMergeSuggestion":
+        """Suggest how to merge two adjacent partitions for the request's strategy.
 
         ``plan`` is caller-supplied and opaque to stay engine-neutral.
         ``operations`` is an ordered expression chain (apply), ``False``

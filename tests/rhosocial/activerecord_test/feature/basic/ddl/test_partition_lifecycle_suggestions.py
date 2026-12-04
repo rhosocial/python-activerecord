@@ -12,33 +12,33 @@ Same 8-part spec as the retention (B11) sample:
 
 import dataclasses
 
+from support.partition_requests import request_for  # noqa: E402
+
 from rhosocial.activerecord.backend.dialect import mixins as core_mixins
+from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
+from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+from rhosocial.activerecord.backend.impl.sqlite.suggestion import (
+    SQLitePartitionAddSuggestionMixin,
+    SQLitePartitionBuildSuggestionMixin,
+    SQLitePartitionDropSuggestionMixin,
+)
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddSuggestion,
+    PartitionBuildSuggestion,
+    PartitionDropSuggestion,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
     PartitionDropSuggestionSupport,
 )
-from rhosocial.activerecord.backend.suggestion import (
-    PartitionBuildSuggestion,
-    PartitionAddSuggestion,
-    PartitionDropSuggestion,
-)
-from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
-from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
-from rhosocial.activerecord.backend.impl.sqlite.suggestion import (
-    SQLitePartitionBuildSuggestionMixin,
-    SQLitePartitionAddSuggestionMixin,
-    SQLitePartitionDropSuggestionMixin,
-)
-
-
 from rhosocial.activerecord.base.derivation import partition_suggestion_operations  # noqa: E402
 
 
 def _helper(intent):
-    def fn(dialect, strategy, plan):
-        return partition_suggestion_operations(dialect, intent, strategy, plan)
+    def fn(dialect, strategy, plan=None):
+        return partition_suggestion_operations(dialect, intent, request_for(intent, strategy, plan))
 
     return fn
 
@@ -103,15 +103,16 @@ def test_core_ships_no_default_mixins():
 
 
 def test_dummy_gives_safe_no_action_default():
-    for _name, *_, method in CASES:
-        suggestion = getattr(DummyDialect(), method)(_range_strategy(), None)
+    for name, *_, method in CASES:
+        suggestion = getattr(DummyDialect(), method)(request_for(name, _range_strategy()))
         assert suggestion.operations is None
+        assert suggestion.reason
 
 
 def test_sqlite_answers_explicit_unsupported():
-    for _name, _, _, _, sqlite_mixin, method in CASES:
+    for name, _, _, _, sqlite_mixin, method in CASES:
         assert issubclass(SQLiteDialect, sqlite_mixin)
-        suggestion = getattr(SQLiteDialect(), method)(_range_strategy(), None)
+        suggestion = getattr(SQLiteDialect(), method)(request_for(name, _range_strategy()))
         assert suggestion.operations is False
         assert suggestion.reason
 

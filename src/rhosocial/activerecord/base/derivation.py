@@ -13,7 +13,7 @@ import copy
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..backend.suggestion.definitions import PartitionSuggestionOutcome
+    from ..backend.suggestion.definitions import PartitionRequest, PartitionSuggestionOutcome
 
 from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
@@ -795,7 +795,7 @@ _PARTITION_INTENTS = {
 
 
 def partition_suggestion_outcome(
-    dialect: Any, intent: str, strategy: Any, plan: object
+    dialect: Any, intent: str, request: "PartitionRequest"
 ) -> "PartitionSuggestionOutcome":
     """Consume a partition suggestion keeping all three states distinct.
 
@@ -815,7 +815,7 @@ def partition_suggestion_outcome(
     protocol = getattr(suggestion_protocols, protocol_name)
     if not isinstance(dialect, protocol):
         return PartitionSuggestionOutcome(state="no-protocol")
-    suggestion = getattr(dialect, method_name)(strategy, plan)
+    suggestion = getattr(dialect, method_name)(request)
     operations = suggestion.operations
     # Keep the operator-facing parts of the answer; a refusal without its
     # alternatives is indistinguishable from "nothing to do" to a caller.
@@ -833,7 +833,7 @@ def partition_suggestion_outcome(
 
 
 def partition_suggestion_operations(
-    dialect: Any, intent: str, strategy: Any, plan: object
+    dialect: Any, intent: str, request: "PartitionRequest"
 ) -> Optional[List[Any]]:
     """The ordered expression chain a backend suggests for a partition intent.
 
@@ -842,7 +842,7 @@ def partition_suggestion_operations(
     For callers that need to tell "unsupported" from "no action", use
     :func:`partition_suggestion_outcome` instead.
     """
-    outcome = partition_suggestion_outcome(dialect, intent, strategy, plan)
+    outcome = partition_suggestion_outcome(dialect, intent, request)
     return list(outcome.operations) if outcome.is_actionable else None
 
 
