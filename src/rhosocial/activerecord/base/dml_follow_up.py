@@ -82,8 +82,12 @@ class DMLFollowUpMixin:
         predicate = self._follow_up_predicate(plan, write_predicate)
         query = self.__class__.query().where(predicate)
         if plan.lock is FollowUpLock.ROW:
-            query = query.for_update()
-        row = query.one()
+            # Oracle (before 23ai) rejects FOR UPDATE combined with row
+            # limiting, and a keyed read matches at most one row anyway.
+            rows = query.for_update().all()
+            row = rows[0] if rows else None
+        else:
+            row = query.one()
         if row is None:
             raise RecordNotFound(f"follow-up read found no row for {self.__class__.__name__}")
         self._copy_follow_up_row(row)
@@ -119,8 +123,11 @@ class AsyncDMLFollowUpMixin(DMLFollowUpMixin):
         predicate = self._follow_up_predicate(plan, write_predicate)
         query = self.__class__.query().where(predicate)
         if plan.lock is FollowUpLock.ROW:
-            query = query.for_update()
-        row = await query.one()
+            # See the synchronous counterpart: no row limit with a lock.
+            rows = await query.for_update().all()
+            row = rows[0] if rows else None
+        else:
+            row = await query.one()
         if row is None:
             raise RecordNotFound(f"follow-up read found no row for {self.__class__.__name__}")
         self._copy_follow_up_row(row)

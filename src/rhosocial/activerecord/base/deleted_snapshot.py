@@ -143,7 +143,8 @@ class DeletedSnapshotMixin:
             self.__class__._build_pk_where_predicate(self._get_pk_value())
         )
         if lock:
-            query = query.for_update()
+            rows = query.for_update().all()
+            return rows[0] if rows else None
         return query.one()
 
     @contextmanager
@@ -165,7 +166,8 @@ class AsyncDeletedSnapshotMixin(DeletedSnapshotMixin):
             self.__class__._build_pk_where_predicate(self._get_pk_value())
         )
         if lock:
-            query = query.for_update()
+            rows = await query.for_update().all()
+            return rows[0] if rows else None
         return await query.one()
 
     @asynccontextmanager

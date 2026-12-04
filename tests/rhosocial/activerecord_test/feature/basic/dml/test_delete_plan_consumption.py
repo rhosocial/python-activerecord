@@ -167,6 +167,57 @@ def test_bulk_delete_ignores_phantom_rows(plan_model):
     assert all(record.deleted_snapshot is None for record in records)
 
 
+def test_a_locked_pre_read_does_not_add_a_row_limit(plan_model, monkeypatch):
+    from rhosocial.activerecord.backend.suggestion import (
+        DMLReturningSuggestion,
+        FollowUpKeySource,
+        FollowUpLock,
+        FollowUpReadPlan,
+        FollowUpTiming,
+        ReturningColumns,
+        ReturningConsistency,
+        ReturningMechanism,
+        ReturningResult,
+        ReturningScope,
+        ReturningValueType,
+    )
+    from rhosocial.activerecord.query.active_query import ActiveQuery
+
+    record = _make_record(plan_model, name="locked")
+    plan = DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.FOLLOW_UP,
+        result=ReturningResult.ROW,
+        columns=ReturningColumns.ANY,
+        value_type=ReturningValueType.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
+        follow_up=FollowUpReadPlan(
+            timing=FollowUpTiming.BEFORE_WRITE,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            columns=ReturningColumns.ANY,
+            scope=ReturningScope.SINGLE,
+            consistency=ReturningConsistency.SAME_TRANSACTION,
+            lock=FollowUpLock.ROW,
+        ),
+    )
+    plan_model.backend().dialect.suggest_dml_returning = lambda request: plan
+
+    def locked_read(self, *args, **kwargs):
+        return self
+
+    def no_limited_read(self):
+        raise AssertionError("a locked read must not use .one() (it adds a row limit)")
+
+    monkeypatch.setattr(ActiveQuery, "for_update", locked_read)
+    monkeypatch.setattr(ActiveQuery, "one", no_limited_read)
+
+    affected = record.delete(keep_snapshot=True)
+
+    assert affected == 1
+    assert record.deleted_snapshot is not None
+
+
 def test_keep_snapshot_refuses_when_the_plan_has_no_read_back(plan_model):
     from rhosocial.activerecord.backend.suggestion import (
         DMLReturningSuggestion,
