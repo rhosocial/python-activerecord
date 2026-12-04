@@ -1,11 +1,12 @@
 # src/rhosocial/activerecord/backend/suggestion/definitions/batch_limits.py
 """How many rows one statement may carry on this backend.
 
-A backend answers with what its engine and driver allow; ``None`` means the
+A backend answers with what its engine **and driver** allow; ``None`` means the
 backend has no static limit for that dimension (for example MySQL's packet
 size, which is a runtime setting). The framework never invents a number: it
 sends the caller's ``batch_size`` when given, and otherwise caps the batch at
-the smallest declared limit.
+the smallest declared limit. A declared ceiling must be one a statement can
+actually be sent with, not merely the server's documented maximum.
 """
 
 from dataclasses import dataclass
@@ -19,7 +20,10 @@ class BatchLimitsSuggestion:
     ``max_rows``
         The largest number of rows one statement may carry.
     ``max_parameters``
-        The largest number of bound parameters one statement may carry.
+        The largest number of bound parameters one statement may safely carry
+        through the driver this framework uses. It may be smaller than the
+        server's documented limit: the driver can wrap a statement in its own
+        request and count its bookkeeping arguments against the same budget.
     ``default_rows``
         The batch size to use when the caller names none, when that is smaller
         than what the hard limits permit. ``None`` leaves the caller's own
