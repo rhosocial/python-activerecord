@@ -14,6 +14,15 @@ class DataTypeSuggestion:
     """The storage declaration suggested for each framework-modelled Python type."""
 
     table: Dict[type, Optional["DataType"]]
+    published: bool = True
+
+    def verdict(self, item: type) -> str:
+        """``listed`` / ``unlisted`` / ``unpublished`` for one type."""
+        if not self.published:
+            return "unpublished"
+        if item not in self.table or self.table[item] is None:
+            return "unlisted"
+        return "listed"
 
 
 @dataclass(frozen=True)
@@ -21,6 +30,13 @@ class SpecificDataTypeSuggestion:
     """Storage declarations for this backend's own value classes."""
 
     table: Dict[type, "DataType"]
+    published: bool = True
+
+    def verdict(self, item: type) -> str:
+        """``listed`` / ``unlisted`` / ``unpublished`` for one type."""
+        if not self.published:
+            return "unpublished"
+        return "listed" if item in self.table else "unlisted"
 
 
 @dataclass(frozen=True)
@@ -28,6 +44,13 @@ class SubstituteTypeSuggestion:
     """Concept-name -> class this backend stores when it cannot render the concept."""
 
     mapping: Dict[str, type]
+    published: bool = True
+
+    def verdict(self, item: str) -> str:
+        """``listed`` / ``unlisted`` / ``unpublished`` for one concept."""
+        if not self.published:
+            return "unpublished"
+        return "listed" if item in self.mapping else "unlisted"
 
 
 __all__ = [

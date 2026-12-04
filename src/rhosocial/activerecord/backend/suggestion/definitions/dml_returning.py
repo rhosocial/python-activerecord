@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 
 class ObjectKind(str, Enum):
@@ -217,6 +217,16 @@ class DMLReturningSuggestion:
     scope: ReturningScope
     consistency: ReturningConsistency
     follow_up: Optional[FollowUpReadPlan] = None
+    alternatives: Tuple[str, ...] = ()
+    reason: str = ""
+    property_reports: Tuple[Any, ...] = ()
+
+    @property
+    def state(self) -> str:
+        """``valued`` when a mechanism is named, ``absent`` when none is."""
+        if self.mechanism is ReturningMechanism.NONE:
+            return "absent"
+        return "valued"
 
     def __post_init__(self) -> None:
         """A follow-up answer must carry the recipe that makes it executable."""

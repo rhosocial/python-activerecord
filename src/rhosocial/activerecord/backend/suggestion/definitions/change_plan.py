@@ -53,6 +53,8 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 
+from .property import SuggestionPropertyReport
+
 Operations = Union[Tuple["BaseExpression", ...], bool, None]
 
 
@@ -95,6 +97,9 @@ class ColumnReorderSuggestion(_LabelledPoint):
     new_order: Tuple[str, ...] = ()
     reordered_columns: Tuple[str, ...] = ()
     operations: Operations = None
+    alternatives: Tuple[str, ...] = ()
+    reason: str = ""
+    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live typed column declarations keyed by column name. A backend that can
     # reorder non-destructively needs the whole column specification, not only
     # the names in ``old_order`` / ``new_order``.
@@ -115,6 +120,9 @@ class TableConstraintChangeSuggestion(_LabelledPoint):
     old_constraints: Tuple[Any, ...] = ()
     new_constraints: Tuple[Any, ...] = ()
     operations: Operations = None
+    alternatives: Tuple[str, ...] = ()
+    reason: str = ""
+    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live ``TableConstraint`` declarations. Their ``branch`` keeps the kind
     # (``PRIMARY KEY`` vs ``UNIQUE``) that ``_freeze()`` collapses into one
     # ``{"columns": ...}`` projection, so a backend can build a real
@@ -132,6 +140,9 @@ class TableIndexChangeSuggestion(_LabelledPoint):
     old_indexes: Tuple[Any, ...] = ()
     new_indexes: Tuple[Any, ...] = ()
     operations: Operations = None
+    alternatives: Tuple[str, ...] = ()
+    reason: str = ""
+    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live ``IndexDefinition`` declarations. A frozen column expression or a
     # predicate cannot be rebuilt into a real index clause; the live object can.
     old_index_declarations: Tuple["IndexDefinition", ...] = ()
@@ -147,6 +158,9 @@ class PartitionSchemeChangeSuggestion(_LabelledPoint):
     old_partition: Any = None
     new_partition: Any = None
     operations: Operations = None
+    alternatives: Tuple[str, ...] = ()
+    reason: str = ""
+    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # The live ``table_partition()`` value (a ``PartitionClause`` or a sequence
     # of them), kept as returned rather than reduced to a comparable tuple.
     old_partition_declaration: Optional[

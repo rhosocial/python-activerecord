@@ -20,7 +20,10 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-from rhosocial.activerecord.backend.suggestion import ColumnReorderSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    ColumnReorderSuggestion,
+    SuggestionPropertyReport,
+)
 from rhosocial.activerecord.migration import (
     AsyncMigrationContext,
     MigrationContext,
@@ -209,6 +212,29 @@ def test_none_is_reported_as_no_answer():
     assert entry.operations_or_none() is None
     assert entry.point is point
     assert entry.protocol == "ColumnReorderSuggestionSupport"
+
+
+def test_refusal_keeps_reason_alternatives_and_property_reports():
+    """A change-point refusal is explainable, like the partition family."""
+    report = SuggestionPropertyReport("table_name", False, "no table supplied")
+
+    class _RefusingReorder:
+        def suggest_column_reorder(self, point):
+            return dataclasses.replace(
+                point,
+                operations=False,
+                alternatives=("rebuild the table",),
+                reason="column reordering needs a rebuild",
+                property_reports=(report,),
+            )
+
+    entry = resolve_point(ColumnReorderSuggestion(), _RefusingReorder())
+
+    assert entry.state == "unsupported"
+    assert entry.operations_or_none() is None
+    assert entry.alternatives == ("rebuild the table",)
+    assert entry.reason == "column reordering needs a rebuild"
+    assert entry.property_reports == (report,)
 
 
 def test_missing_protocol_is_reported_per_point():

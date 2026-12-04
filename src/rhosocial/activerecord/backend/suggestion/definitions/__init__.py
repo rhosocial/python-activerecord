@@ -80,6 +80,7 @@ from .partition import (
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
 )
+from .property import SuggestionPropertyReport, suggestion_property_reports
 
 __all__ = [
     "ColumnReorderSuggestion",
@@ -134,6 +135,8 @@ __all__ = [
     "ExplainFormatSuggestion",
     "PartitionAddSuggestion",
     "PartitionPropertyReport",
+    "SuggestionPropertyReport",
+    "suggestion_property_reports",
     "PartitionRequest",
     "partition_property_reports",
     "PartitionSuggestionOutcome",

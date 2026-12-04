@@ -505,6 +505,9 @@ class ResolvedSuggestion:
     state: str
     protocol: str
     operations: Tuple[Any, ...] = ()
+    alternatives: Tuple[str, ...] = ()
+    reason: str = ""
+    property_reports: Tuple[Any, ...] = ()
 
     @property
     def is_actionable(self) -> bool:
@@ -598,19 +601,52 @@ def resolve_point(point: SuggestionPoint, dialect: Any) -> ResolvedSuggestion:
     answer = getattr(dialect, method_name)(point)
     if answer is False:
         operations: Any = False
+        alternatives: Tuple[str, ...] = ()
+        reason = ""
+        property_reports: Tuple[Any, ...] = ()
     elif answer is None:
         operations = None
+        alternatives = ()
+        reason = ""
+        property_reports = ()
     else:
         operations = getattr(answer, "operations", None)
+        alternatives = tuple(getattr(answer, "alternatives", ()))
+        reason = getattr(answer, "reason", "")
+        property_reports = tuple(getattr(answer, "property_reports", ()))
 
     if isinstance(operations, (list, tuple)):
         chain = tuple(operations)
         for expression in chain:
             _check_single_action(expression, protocol_name, label)
-        return ResolvedSuggestion(point, "actions", protocol_name, chain)
+        return ResolvedSuggestion(
+            point,
+            "actions",
+            protocol_name,
+            chain,
+            alternatives,
+            reason,
+            property_reports,
+        )
     if operations is False:
-        return ResolvedSuggestion(point, "unsupported", protocol_name)
-    return ResolvedSuggestion(point, "no-answer", protocol_name)
+        return ResolvedSuggestion(
+            point,
+            "unsupported",
+            protocol_name,
+            (),
+            alternatives,
+            reason,
+            property_reports,
+        )
+    return ResolvedSuggestion(
+        point,
+        "no-answer",
+        protocol_name,
+        (),
+        alternatives,
+        reason,
+        property_reports,
+    )
 
 
 def resolve_suggestions(plan: ChangePlan, dialect: Any) -> SuggestionResolution:
