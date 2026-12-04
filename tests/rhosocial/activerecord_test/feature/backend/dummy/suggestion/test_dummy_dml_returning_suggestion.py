@@ -78,7 +78,7 @@ def _assert_follow_up(
     consistency = (
         ReturningConsistency.SAME_TRANSACTION
         if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
+        else ReturningConsistency.SAME_TRANSACTION
     )
     assert suggestion.writable
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP

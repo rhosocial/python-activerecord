@@ -10,12 +10,13 @@ columns or key identify the row.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager, contextmanager
-from typing import Any, AsyncGenerator, Generator
+from typing import Any, AsyncGenerator, Generator, Optional
 
 from ..backend.errors import RecordNotFound
 from ..backend.expression import Column, ComparisonPredicate, LogicalPredicate, Parameter
 from ..backend.suggestion.definitions import (
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpReadPlan,
     ReturningConsistency,
 )
@@ -79,17 +80,26 @@ class DMLFollowUpMixin:
     ) -> Any:
         """Read the row identified by *plan* and copy its fields onto self."""
         predicate = self._follow_up_predicate(plan, write_predicate)
-        row = self.__class__.query().where(predicate).one()
+        query = self.__class__.query().where(predicate)
+        if plan.lock is FollowUpLock.ROW:
+            query = query.for_update()
+        row = query.one()
         if row is None:
             raise RecordNotFound(f"follow-up read found no row for {self.__class__.__name__}")
         self._copy_follow_up_row(row)
         return row
 
     @contextmanager
-    def _follow_up_transaction(self, plan: FollowUpReadPlan) -> Generator[None, None, None]:
+    def _follow_up_transaction(
+        self, plan: Optional[FollowUpReadPlan]
+    ) -> Generator[None, None, None]:
         """Open one transaction when the plan requires it and none is active."""
         backend = self.backend()
-        if plan.consistency is ReturningConsistency.SAME_TRANSACTION and not backend.in_transaction:
+        if (
+            plan is not None
+            and plan.consistency is ReturningConsistency.SAME_TRANSACTION
+            and not backend.in_transaction
+        ):
             with backend.transaction():
                 yield
             return
@@ -107,17 +117,26 @@ class AsyncDMLFollowUpMixin(DMLFollowUpMixin):
     ) -> Any:
         """Read the row identified by *plan* and copy its fields onto self."""
         predicate = self._follow_up_predicate(plan, write_predicate)
-        row = await self.__class__.query().where(predicate).one()
+        query = self.__class__.query().where(predicate)
+        if plan.lock is FollowUpLock.ROW:
+            query = query.for_update()
+        row = await query.one()
         if row is None:
             raise RecordNotFound(f"follow-up read found no row for {self.__class__.__name__}")
         self._copy_follow_up_row(row)
         return row
 
     @asynccontextmanager
-    async def _follow_up_transaction(self, plan: FollowUpReadPlan) -> AsyncGenerator[None, None]:
+    async def _follow_up_transaction(
+        self, plan: Optional[FollowUpReadPlan]
+    ) -> AsyncGenerator[None, None]:
         """Async counterpart of :meth:`DMLFollowUpMixin._follow_up_transaction`."""
         backend = self.backend()
-        if plan.consistency is ReturningConsistency.SAME_TRANSACTION and not backend.in_transaction:
+        if (
+            plan is not None
+            and plan.consistency is ReturningConsistency.SAME_TRANSACTION
+            and not backend.in_transaction
+        ):
             async with backend.transaction():
                 yield
             return

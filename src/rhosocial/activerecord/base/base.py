@@ -31,6 +31,7 @@ from ..backend.errors import (
 from ..backend.errors import ValidationError as DBValidationError
 from ..backend.suggestion.definitions import (
     DMLOperation,
+    FollowUpLock,
     FollowUpTiming,
     ReturningColumns,
     ReturningMechanism,
@@ -327,12 +328,13 @@ class BaseActiveRecord(
                 schema=self.schema_name(),
             ),
         )
-        result = self.backend().insert(insert_options)
-        self.__class__._adapt_result_rows(result)
-        if plan.follow_up is not None:
-            # The dialect named a read-back route; execute it instead of
-            # leaving the caller to guess which key or which transaction.
-            self._read_follow_up(plan.follow_up)
+        with self._follow_up_transaction(plan.follow_up):
+            result = self.backend().insert(insert_options)
+            self.__class__._adapt_result_rows(result)
+            if plan.follow_up is not None:
+                # The dialect named a read-back route; execute it instead of
+                # leaving the caller to guess which key or which transaction.
+                self._read_follow_up(plan.follow_up)
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -510,16 +512,17 @@ class BaseActiveRecord(
             logging.DEBUG,
             f"Executing update operation on table '{self.table_name()}' with {len(data)} field(s) to update",
         )
-        result = backend.update(update_options)
-        self.__class__._adapt_result_rows(result)
-        if result.data and isinstance(result.data[0], dict):
-            self._copy_follow_up_mapping(result.data[0])
-        if (
-            plan.follow_up is not None
-            and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
-            and result.affected_rows > 0
-        ):
-            self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
+        with self._follow_up_transaction(plan.follow_up):
+            result = backend.update(update_options)
+            self.__class__._adapt_result_rows(result)
+            if result.data and isinstance(result.data[0], dict):
+                self._copy_follow_up_mapping(result.data[0])
+            if (
+                plan.follow_up is not None
+                and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
+                and result.affected_rows > 0
+            ):
+                self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
         return result
 
     def _prepare_save_data(self) -> Dict[str, Any]:
@@ -1060,6 +1063,7 @@ class BaseActiveRecord(
         # A delete snapshot wants the whole row. Ask the dialect whether the
         # write can hand it back atomically instead of pre-reading and racing.
         snapshot_columns = None
+        snapshot_lock = FollowUpLock.NONE
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete and self.addressable():
             plan = backend.dialect.suggest_dml_returning(
@@ -1084,6 +1088,17 @@ class BaseActiveRecord(
                     self.__class__.get_column_name(field)
                     for field in self.__class__._snapshot_field_names()
                 ]
+            else:
+                if (
+                    plan.follow_up is None
+                    or plan.follow_up.timing is not FollowUpTiming.BEFORE_WRITE
+                ):
+                    raise UnsupportedFeatureError(
+                        self.__class__.__name__,
+                        "full-row delete snapshot",
+                        "the dialect reports no way to hand the deleted row back",
+                    )
+                snapshot_lock = plan.follow_up.lock
 
         def _run_delete():
             if is_soft_delete:
@@ -1146,7 +1161,9 @@ class BaseActiveRecord(
                 )
         elif keep_snapshot:
             with self._snapshot_transaction():
-                snapshot_row = self._read_snapshot_row()
+                snapshot_row = self._read_snapshot_row(
+                    lock=snapshot_lock is FollowUpLock.ROW
+                )
                 result = _run_delete()
                 affected_rows = result.affected_rows
                 if affected_rows > 0 and snapshot_row is not None:
@@ -1497,10 +1514,11 @@ class AsyncBaseActiveRecord(
                 schema=self.schema_name(),
             ),
         )
-        result = await self.backend().insert(insert_options)
-        self.__class__._adapt_result_rows(result)
-        if plan.follow_up is not None:
-            await self._read_follow_up(plan.follow_up)
+        async with self._follow_up_transaction(plan.follow_up):
+            result = await self.backend().insert(insert_options)
+            self.__class__._adapt_result_rows(result)
+            if plan.follow_up is not None:
+                await self._read_follow_up(plan.follow_up)
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -1678,16 +1696,17 @@ class AsyncBaseActiveRecord(
             logging.DEBUG,
             f"Executing update operation on table '{self.table_name()}' with {len(data)} field(s) to update",
         )
-        result = await backend.update(update_options)
-        self.__class__._adapt_result_rows(result)
-        if result.data and isinstance(result.data[0], dict):
-            self._copy_follow_up_mapping(result.data[0])
-        if (
-            plan.follow_up is not None
-            and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
-            and result.affected_rows > 0
-        ):
-            await self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
+        async with self._follow_up_transaction(plan.follow_up):
+            result = await backend.update(update_options)
+            self.__class__._adapt_result_rows(result)
+            if result.data and isinstance(result.data[0], dict):
+                self._copy_follow_up_mapping(result.data[0])
+            if (
+                plan.follow_up is not None
+                and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
+                and result.affected_rows > 0
+            ):
+                await self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
         return result
 
     def _prepare_save_data(self) -> Dict[str, Any]:
@@ -2227,6 +2246,7 @@ class AsyncBaseActiveRecord(
         # A delete snapshot wants the whole row. Ask the dialect whether the
         # write can hand it back atomically instead of pre-reading and racing.
         snapshot_columns = None
+        snapshot_lock = FollowUpLock.NONE
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete and self.addressable():
             plan = backend.dialect.suggest_dml_returning(
@@ -2251,6 +2271,17 @@ class AsyncBaseActiveRecord(
                     self.__class__.get_column_name(field)
                     for field in self.__class__._snapshot_field_names()
                 ]
+            else:
+                if (
+                    plan.follow_up is None
+                    or plan.follow_up.timing is not FollowUpTiming.BEFORE_WRITE
+                ):
+                    raise UnsupportedFeatureError(
+                        self.__class__.__name__,
+                        "full-row delete snapshot",
+                        "the dialect reports no way to hand the deleted row back",
+                    )
+                snapshot_lock = plan.follow_up.lock
 
         async def _run_delete():
             if is_soft_delete:
@@ -2315,7 +2346,9 @@ class AsyncBaseActiveRecord(
                 )
         elif keep_snapshot:
             async with self._snapshot_transaction():
-                snapshot_row = await self._read_snapshot_row()
+                snapshot_row = await self._read_snapshot_row(
+                    lock=snapshot_lock is FollowUpLock.ROW
+                )
                 result = await _run_delete()
                 affected_rows = result.affected_rows
                 if affected_rows > 0 and snapshot_row is not None:

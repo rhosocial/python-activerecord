@@ -132,13 +132,19 @@ class DeletedSnapshotMixin:
             deleted_at=deleted_at,
         )
 
-    def _read_snapshot_row(self) -> Any:
-        """Read the current full row by primary key, or ``None``."""
-        return (
-            self.__class__.query()
-            .where(self.__class__._build_pk_where_predicate(self._get_pk_value()))
-            .one()
+    def _read_snapshot_row(self, *, lock: bool = False) -> Any:
+        """Read the current full row by primary key, or ``None``.
+
+        ``lock`` asks for a row lock (``FOR UPDATE`` or the dialect's
+        equivalent) so the row cannot be replaced between the read and the
+        delete.
+        """
+        query = self.__class__.query().where(
+            self.__class__._build_pk_where_predicate(self._get_pk_value())
         )
+        if lock:
+            query = query.for_update()
+        return query.one()
 
     @contextmanager
     def _snapshot_transaction(self) -> Generator[None, None, None]:
@@ -154,12 +160,13 @@ class DeletedSnapshotMixin:
 class AsyncDeletedSnapshotMixin(DeletedSnapshotMixin):
     """Asynchronous snapshot pre-read behaviour."""
 
-    async def _read_snapshot_row(self) -> Any:
-        return (
-            await self.__class__.query()
-            .where(self.__class__._build_pk_where_predicate(self._get_pk_value()))
-            .one()
+    async def _read_snapshot_row(self, *, lock: bool = False) -> Any:
+        query = self.__class__.query().where(
+            self.__class__._build_pk_where_predicate(self._get_pk_value())
         )
+        if lock:
+            query = query.for_update()
+        return await query.one()
 
     @asynccontextmanager
     async def _snapshot_transaction(self) -> AsyncGenerator[None, None]:

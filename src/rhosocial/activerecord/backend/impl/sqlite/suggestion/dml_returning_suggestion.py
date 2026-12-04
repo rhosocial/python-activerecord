@@ -92,11 +92,7 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
 def _follow_up_plan(
     key_source: FollowUpKeySource, *, timing: FollowUpTiming
 ) -> DMLReturningSuggestion:
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+    consistency = ReturningConsistency.SAME_TRANSACTION
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,

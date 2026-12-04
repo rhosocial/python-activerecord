@@ -15,6 +15,7 @@ from ..backend.suggestion.definitions import (
     BatchKeyLayout,
     DMLOperation,
     DMLReturningSuggestion,
+    FollowUpLock,
     FollowUpTiming,
     ReturningColumns,
     ReturningMechanism,
@@ -49,9 +50,10 @@ def _first_generated_key(
         return None
     if any(getattr(record, pk_field, None) is not None for record in records):
         return None
+    step = plan.batch_key_step
     if plan.batch_keys is BatchKeyLayout.FROM_FIRST:
         return reported
-    return reported - (count - 1)
+    return reported - (count - 1) * step
 
 
 
@@ -193,8 +195,9 @@ class BulkOperationsMixin:
                     pk_field,
                 )
                 if first_key is not None:
+                    step = plan.batch_key_step
                     for j, rec in enumerate(batch_records):
-                        setattr(rec, pk_field, first_key + j)
+                        setattr(rec, pk_field, first_key + j * step)
 
             if plan.follow_up is not None and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE:
                 pk_fields = tuple(cls._get_field_name(col) for col in pk_columns)
@@ -399,6 +402,7 @@ class BulkOperationsMixin:
         # A snapshot wants every column. Ask the dialect whether the DELETE can
         # return those rows atomically instead of pre-reading and racing.
         snapshot_columns = None
+        snapshot_lock = FollowUpLock.NONE
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete:
             plan = backend.dialect.suggest_dml_returning(
@@ -423,11 +427,25 @@ class BulkOperationsMixin:
                 snapshot_columns = [
                     cls.get_column_name(field) for field in cls._snapshot_field_names()
                 ]
+            else:
+                if (
+                    plan.follow_up is None
+                    or plan.follow_up.timing is not FollowUpTiming.BEFORE_WRITE
+                ):
+                    raise UnsupportedFeatureError(
+                        cls.__name__,
+                        "full-row delete snapshot",
+                        "the dialect reports no way to hand the deleted rows back",
+                    )
+                snapshot_lock = plan.follow_up.lock
 
         with backend.transaction():
             snapshot_rows = None
             if keep_snapshot and not returning_snapshot:
-                rows = cls.query().where(where_predicate).all()
+                query = cls.query().where(where_predicate)
+                if snapshot_lock is FollowUpLock.ROW:
+                    query = query.for_update()
+                rows = query.all()
                 snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
 
             if is_soft_delete:
@@ -630,8 +648,9 @@ class AsyncBulkOperationsMixin:
                     pk_field,
                 )
                 if first_key is not None:
+                    step = plan.batch_key_step
                     for j, rec in enumerate(batch_records):
-                        setattr(rec, pk_field, first_key + j)
+                        setattr(rec, pk_field, first_key + j * step)
 
             if plan.follow_up is not None and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE:
                 pk_fields = tuple(cls._get_field_name(col) for col in pk_columns)
@@ -833,6 +852,7 @@ class AsyncBulkOperationsMixin:
         # A snapshot wants every column. Ask the dialect whether the DELETE can
         # return those rows atomically instead of pre-reading and racing.
         snapshot_columns = None
+        snapshot_lock = FollowUpLock.NONE
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete:
             plan = backend.dialect.suggest_dml_returning(
@@ -857,11 +877,25 @@ class AsyncBulkOperationsMixin:
                 snapshot_columns = [
                     cls.get_column_name(field) for field in cls._snapshot_field_names()
                 ]
+            else:
+                if (
+                    plan.follow_up is None
+                    or plan.follow_up.timing is not FollowUpTiming.BEFORE_WRITE
+                ):
+                    raise UnsupportedFeatureError(
+                        cls.__name__,
+                        "full-row delete snapshot",
+                        "the dialect reports no way to hand the deleted rows back",
+                    )
+                snapshot_lock = plan.follow_up.lock
 
         async with backend.transaction():
             snapshot_rows = None
             if keep_snapshot and not returning_snapshot:
-                rows = await cls.query().where(where_predicate).all()
+                query = cls.query().where(where_predicate)
+                if snapshot_lock is FollowUpLock.ROW:
+                    query = query.for_update()
+                rows = await query.all()
                 snapshot_rows = {cls._snapshot_identity_of(row): row for row in rows}
 
             if is_soft_delete:

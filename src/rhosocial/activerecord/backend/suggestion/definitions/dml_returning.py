@@ -110,16 +110,30 @@ class BatchKeyLayout(str, Enum):
 class ReturningConsistency(str, Enum):
     """The consistency a follow-up read needs.
 
-    ``SAME_TRANSACTION`` is the strong form: the insert and the read must share
-    one explicit transaction. ``SAME_SESSION`` means the same connection is
-    enough for the engine to see its own write. ``NONE`` means the engine gives
-    no transaction guarantee and the read is best effort.
+    ``SAME_TRANSACTION`` is the only usable form: the write and the read share
+    one explicit transaction, and the read observes the version the write
+    produced. A weaker guarantee cannot promise "the row you wrote", so a
+    dialect that cannot provide it must answer with no follow-up at all.
+    ``NONE`` is only for answers that carry no follow-up.
     """
 
     SAME_TRANSACTION = "same_transaction"
 
-    SAME_SESSION = "same_session"
     NONE = "none"
+
+
+class FollowUpLock(str, Enum):
+    """Whether a follow-up read must take a row lock.
+
+    ``ROW`` is required when the read happens **before** the write (the DELETE
+    pre-read): without the lock another transaction can replace the row between
+    the read and the delete. ``NONE`` covers reads after a write (the write
+    itself holds the row until commit) and engines whose write transaction
+    serialises the whole database.
+    """
+
+    NONE = "none"
+    ROW = "row"
 
 
 class FollowUpTiming(str, Enum):
@@ -163,6 +177,7 @@ class FollowUpReadPlan:
     columns: ReturningColumns
     scope: ReturningScope
     consistency: ReturningConsistency
+    lock: FollowUpLock = FollowUpLock.NONE
 
 
 def follow_up_read(
@@ -170,6 +185,7 @@ def follow_up_read(
     *,
     timing: FollowUpTiming = FollowUpTiming.AFTER_WRITE,
     consistency: ReturningConsistency = ReturningConsistency.SAME_TRANSACTION,
+    lock: FollowUpLock = FollowUpLock.NONE,
 ) -> FollowUpReadPlan:
     """Build the common single-row follow-up recipe.
 
@@ -182,6 +198,7 @@ def follow_up_read(
         columns=ReturningColumns.ANY,
         scope=ReturningScope.SINGLE,
         consistency=consistency,
+        lock=lock,
     )
 
 
@@ -235,6 +252,7 @@ class DMLReturningSuggestion:
     consistency: ReturningConsistency
     follow_up: Optional[FollowUpReadPlan] = None
     batch_keys: BatchKeyLayout = BatchKeyLayout.NONE
+    batch_key_step: int = 1
     alternatives: Tuple[str, ...] = ()
     reason: str = ""
     property_reports: Tuple[Any, ...] = ()
@@ -252,8 +270,14 @@ class DMLReturningSuggestion:
             raise ValueError("FOLLOW_UP requires a FollowUpReadPlan")
         if self.mechanism is not ReturningMechanism.FOLLOW_UP and self.follow_up is not None:
             raise ValueError("only FOLLOW_UP may carry a FollowUpReadPlan")
+        if self.follow_up is not None and self.consistency is not ReturningConsistency.SAME_TRANSACTION:
+            raise ValueError("FOLLOW_UP requires SAME_TRANSACTION; a weaker read cannot hand the row back")
         if self.batch_keys is not BatchKeyLayout.NONE and self.scope is not ReturningScope.FIRST_OF_BATCH:
             raise ValueError("batch key derivation is only meaningful for FIRST_OF_BATCH")
+        if self.batch_key_step < 1:
+            raise ValueError("batch_key_step must be positive")
+        if self.batch_keys is BatchKeyLayout.NONE and self.batch_key_step != 1:
+            raise ValueError("batch_key_step is only meaningful when a batch layout is declared")
 
 
 __all__ = [
@@ -266,6 +290,7 @@ __all__ = [
     "ReturningScope",
     "BatchKeyLayout",
     "ReturningConsistency",
+    "FollowUpLock",
     "FollowUpTiming",
     "FollowUpKeySource",
     "FollowUpReadPlan",

@@ -167,6 +167,33 @@ def test_bulk_delete_ignores_phantom_rows(plan_model):
     assert all(record.deleted_snapshot is None for record in records)
 
 
+def test_keep_snapshot_refuses_when_the_plan_has_no_read_back(plan_model):
+    from rhosocial.activerecord.backend.suggestion import (
+        DMLReturningSuggestion,
+        ReturningColumns,
+        ReturningConsistency,
+        ReturningMechanism,
+        ReturningResult,
+        ReturningScope,
+        ReturningValueType,
+    )
+
+    record = _make_record(plan_model, name="refused")
+    plan = DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.NONE,
+        result=ReturningResult.NONE,
+        columns=ReturningColumns.NONE,
+        value_type=ReturningValueType.NONE,
+        scope=ReturningScope.NONE,
+        consistency=ReturningConsistency.NONE,
+    )
+    plan_model.backend().dialect.suggest_dml_returning = lambda request: plan
+
+    with pytest.raises(UnsupportedFeatureError, match="no way to hand"):
+        record.delete(keep_snapshot=True)
+
+
 def test_delete_refuses_a_non_writable_plan(plan_model):
     record = _make_record(plan_model)
     dialect = plan_model.backend().dialect

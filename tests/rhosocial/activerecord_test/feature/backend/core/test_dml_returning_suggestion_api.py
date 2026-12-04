@@ -111,13 +111,34 @@ def test_immediacy_is_a_property_of_the_mechanism():
     assert ReturningMechanism.NONE.is_immediate is False
 
 
+def test_a_follow_up_answer_cannot_be_best_effort():
+    plan = FollowUpReadPlan(
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+        columns=ReturningColumns.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
+    )
+    with pytest.raises(ValueError, match="SAME_TRANSACTION"):
+        DMLReturningSuggestion(
+            writable=True,
+            mechanism=ReturningMechanism.FOLLOW_UP,
+            result=ReturningResult.ROW,
+            columns=ReturningColumns.ANY,
+            value_type=ReturningValueType.ANY,
+            scope=ReturningScope.SINGLE,
+            consistency=ReturningConsistency.NONE,
+            follow_up=plan,
+        )
+
+
 def test_follow_up_requires_an_executable_recipe():
     plan = FollowUpReadPlan(
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.NATURAL_KEY,
         columns=ReturningColumns.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
     suggestion = DMLReturningSuggestion(
         writable=True,
@@ -126,7 +147,7 @@ def test_follow_up_requires_an_executable_recipe():
         columns=ReturningColumns.ANY,
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
         follow_up=plan,
     )
 
@@ -139,7 +160,7 @@ def test_follow_up_requires_an_executable_recipe():
             columns=ReturningColumns.ANY,
             value_type=ReturningValueType.ANY,
             scope=ReturningScope.SINGLE,
-            consistency=ReturningConsistency.SAME_SESSION,
+            consistency=ReturningConsistency.SAME_TRANSACTION,
         )
     with pytest.raises(ValueError):
         DMLReturningSuggestion(

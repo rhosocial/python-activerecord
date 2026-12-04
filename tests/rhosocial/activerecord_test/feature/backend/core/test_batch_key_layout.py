@@ -21,7 +21,7 @@ class _Record:
         self.id = value
 
 
-def _plan(layout, scope=ReturningScope.FIRST_OF_BATCH):
+def _plan(layout, scope=ReturningScope.FIRST_OF_BATCH, step=1):
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.LAST_INSERT_ID,
@@ -31,6 +31,7 @@ def _plan(layout, scope=ReturningScope.FIRST_OF_BATCH):
         scope=scope,
         consistency=ReturningConsistency.NONE,
         batch_keys=layout,
+        batch_key_step=step,
     )
 
 
@@ -42,6 +43,15 @@ def test_from_first_reads_the_reported_value_as_the_first_key():
 def test_from_last_subtracts_the_rest_of_the_batch():
     plan = _plan(BatchKeyLayout.FROM_LAST)
     assert _first_generated_key(plan, 12, 3, [_Record(), _Record(), _Record()], "id") == 10
+
+
+def test_a_step_greater_than_one_is_honoured():
+    plan = _plan(BatchKeyLayout.FROM_FIRST, step=2)
+    assert _first_generated_key(plan, 10, 3, [_Record(), _Record(), _Record()], "id") == 10
+    assert plan.batch_key_step == 2
+
+    plan = _plan(BatchKeyLayout.FROM_LAST, step=2)
+    assert _first_generated_key(plan, 14, 3, [_Record(), _Record(), _Record()], "id") == 10
 
 
 def test_none_never_invents_a_key():
