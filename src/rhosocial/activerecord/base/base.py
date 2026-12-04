@@ -1121,14 +1121,27 @@ class BaseActiveRecord(
         if keep_snapshot and returning_snapshot:
             result = _run_delete()
             self.__class__._adapt_result_rows(result)
-            # A row-returning DELETE yields one row per deleted row, so the
-            # returned rows are the count. Some drivers still report a positive
-            # rowcount when nothing matched (Firebird), or a stale output bind
-            # when zero rows were affected; trusting the row set avoids both.
-            affected_rows = len(result.data or [])
-            if affected_rows > 0:
+            # A row-returning DELETE yields one row per deleted row. Some
+            # drivers report a positive rowcount when nothing matched (Firebird)
+            # and some fill the output buffer even for zero rows (Oracle), so
+            # neither the count nor the presence of a row is trusted on its own:
+            # the returned row must identify this record.
+            identity = self._snapshot_identity()
+            matches = []
+            for row in (result.data or []):
+                if not isinstance(row, dict):
+                    continue
+                returned = self.__class__._snapshot_identity_of(row)
+                if returned == identity and all(value is not None for value in returned):
+                    matches.append(row)
+            if result.affected_rows == 0:
+                # An engine that says zero rows were affected did not delete
+                # one, whatever a stale output buffer contains.
+                matches = []
+            affected_rows = len(matches)
+            if matches:
                 self._deleted_snapshot = self._build_deleted_snapshot(
-                    result.data[0],
+                    matches[0],
                     deleted_at=datetime.now(timezone.utc),
                 )
         elif keep_snapshot:
@@ -2277,14 +2290,27 @@ class AsyncBaseActiveRecord(
         if keep_snapshot and returning_snapshot:
             result = await _run_delete()
             self.__class__._adapt_result_rows(result)
-            # A row-returning DELETE yields one row per deleted row, so the
-            # returned rows are the count. Some drivers still report a positive
-            # rowcount when nothing matched (Firebird), or a stale output bind
-            # when zero rows were affected; trusting the row set avoids both.
-            affected_rows = len(result.data or [])
-            if affected_rows > 0:
+            # A row-returning DELETE yields one row per deleted row. Some
+            # drivers report a positive rowcount when nothing matched (Firebird)
+            # and some fill the output buffer even for zero rows (Oracle), so
+            # neither the count nor the presence of a row is trusted on its own:
+            # the returned row must identify this record.
+            identity = self._snapshot_identity()
+            matches = []
+            for row in (result.data or []):
+                if not isinstance(row, dict):
+                    continue
+                returned = self.__class__._snapshot_identity_of(row)
+                if returned == identity and all(value is not None for value in returned):
+                    matches.append(row)
+            if result.affected_rows == 0:
+                # An engine that says zero rows were affected did not delete
+                # one, whatever a stale output buffer contains.
+                matches = []
+            affected_rows = len(matches)
+            if matches:
                 self._deleted_snapshot = self._build_deleted_snapshot(
-                    result.data[0],
+                    matches[0],
                     deleted_at=datetime.now(timezone.utc),
                 )
         elif keep_snapshot:

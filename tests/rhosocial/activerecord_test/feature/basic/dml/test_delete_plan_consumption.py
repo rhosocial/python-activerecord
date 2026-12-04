@@ -120,6 +120,53 @@ def test_a_stale_delete_with_returning_reports_zero(plan_model):
     assert record.deleted_snapshot is None
 
 
+def test_a_phantom_returned_row_is_not_a_deleted_row(plan_model):
+    from rhosocial.activerecord.backend.result import QueryResult
+
+    record = _make_record(plan_model, name="phantom")
+    plan_model.find_one(record.id).delete()
+    backend = plan_model.backend()
+    original = backend.delete
+
+    def phantom(options):
+        # Firebird can return one all-NULL row for a DELETE that matched
+        # nothing; the row must not be counted as a deletion.
+        row = {field: None for field in plan_model._snapshot_field_names()}
+        return QueryResult(data=[row], affected_rows=1)
+
+    backend.delete = phantom
+    try:
+        affected = record.delete(keep_snapshot=True)
+    finally:
+        backend.delete = original
+
+    assert affected == 0
+    assert record.deleted_snapshot is None
+
+
+def test_bulk_delete_ignores_phantom_rows(plan_model):
+    from rhosocial.activerecord.backend.result import QueryResult
+
+    records = [_make_record(plan_model, name=f"phantom-{index}") for index in range(3)]
+    for record in records:
+        plan_model.find_one(record.id).delete()
+    backend = plan_model.backend()
+    original = backend.delete
+
+    def phantom(options):
+        row = {field: None for field in plan_model._snapshot_field_names()}
+        return QueryResult(data=[row for _ in records], affected_rows=len(records))
+
+    backend.delete = phantom
+    try:
+        affected = plan_model.bulk_delete(records, keep_snapshot=True)
+    finally:
+        backend.delete = original
+
+    assert affected == 0
+    assert all(record.deleted_snapshot is None for record in records)
+
+
 def test_delete_refuses_a_non_writable_plan(plan_model):
     record = _make_record(plan_model)
     dialect = plan_model.backend().dialect

@@ -60,6 +60,18 @@ class DeletedSnapshotMixin:
         return tuple(getattr(row, field, None) for field in cls.primary_key_fields())
 
     @classmethod
+    def _snapshot_identity_key(cls, values: Tuple[Any, ...]) -> Tuple[Any, ...]:
+        """A hashable form of an identity, for matching returned rows.
+
+        A driver row may carry a list where the model holds a scalar (Oracle's
+        output binds arrive as lists), and a list cannot be a dict key.
+        """
+        return tuple(
+            tuple(item) if isinstance(item, (list, set, frozenset)) else item
+            for item in values
+        )
+
+    @classmethod
     def _snapshot_field_names(cls) -> Tuple[str, ...]:
         """Model fields that map to ordinary table columns.
 

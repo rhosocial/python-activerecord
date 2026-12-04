@@ -450,20 +450,27 @@ class BulkOperationsMixin:
 
             if returning_snapshot:
                 cls._adapt_result_rows(result)
-                snapshot_rows = {
-                    cls._snapshot_identity_of(row): row
-                    for row in (result.data or [])
-                    if isinstance(row, dict)
-                }
-                # One returned row per deleted row; the driver's rowcount is
-                # not trustworthy across engines for a DELETE with RETURNING.
+                wanted = [record._snapshot_identity() for record in records]
+                snapshot_rows = {}
+                for row in (result.data or []):
+                    if not isinstance(row, dict):
+                        continue
+                    identity = cls._snapshot_identity_of(row)
+                    if any(identity == candidate for candidate in wanted) and all(
+                        value is not None for value in identity
+                    ):
+                        snapshot_rows[cls._snapshot_identity_key(identity)] = row
+                # One returned row per deleted row; a phantom all-NULL row
+                # carries no requested identity and is not counted.
                 affected_rows = len(snapshot_rows)
             else:
                 affected_rows = result.affected_rows
             if keep_snapshot and affected_rows == len(records):
                 deleted_at = datetime.now(timezone.utc)
                 for record in records:
-                    row = snapshot_rows.get(record._snapshot_identity())
+                    row = snapshot_rows.get(
+                        cls._snapshot_identity_key(record._snapshot_identity())
+                    )
                     if row is None:
                         raise UnsupportedFeatureError(
                             cls.__name__,
@@ -877,20 +884,27 @@ class AsyncBulkOperationsMixin:
 
             if returning_snapshot:
                 cls._adapt_result_rows(result)
-                snapshot_rows = {
-                    cls._snapshot_identity_of(row): row
-                    for row in (result.data or [])
-                    if isinstance(row, dict)
-                }
-                # One returned row per deleted row; the driver's rowcount is
-                # not trustworthy across engines for a DELETE with RETURNING.
+                wanted = [record._snapshot_identity() for record in records]
+                snapshot_rows = {}
+                for row in (result.data or []):
+                    if not isinstance(row, dict):
+                        continue
+                    identity = cls._snapshot_identity_of(row)
+                    if any(identity == candidate for candidate in wanted) and all(
+                        value is not None for value in identity
+                    ):
+                        snapshot_rows[cls._snapshot_identity_key(identity)] = row
+                # One returned row per deleted row; a phantom all-NULL row
+                # carries no requested identity and is not counted.
                 affected_rows = len(snapshot_rows)
             else:
                 affected_rows = result.affected_rows
             if keep_snapshot and affected_rows == len(records):
                 deleted_at = datetime.now(timezone.utc)
                 for record in records:
-                    row = snapshot_rows.get(record._snapshot_identity())
+                    row = snapshot_rows.get(
+                        cls._snapshot_identity_key(record._snapshot_identity())
+                    )
                     if row is None:
                         raise UnsupportedFeatureError(
                             cls.__name__,
