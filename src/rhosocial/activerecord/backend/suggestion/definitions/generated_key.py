@@ -65,8 +65,9 @@ class GeneratedKeyOrigin(str, Enum):
 class GeneratedKeyAction(str, Enum):
     """What the declaration should do with the column.
 
-    Values are deliberately strings, so a legacy caller comparing against the
-    historical ``GeneratedValueSuggestion.state`` keeps working.
+    Values are deliberately strings, so the state travels as plain words on
+    artifacts and logs rather than as an enum pickled by one process and
+    compared in another.
     """
 
     GENERATE = "generate"

@@ -7,18 +7,21 @@
   declaration, and the three interface methods read that declaration.
 - Integer-family detection is by class, so a backend-renamed integer type is
   recognized (the name-literal check that broke bare ids is gone).
-- The DDL suggestion data class and its protocol/mixin are the backend-facing
+- The generated-key answer and its protocol/mixin are the backend-facing
   capability; they carry no primary key.
 """
 from rhosocial.activerecord.field import IntegerPKMixin
 
 from typing import Optional
 
-from rhosocial.activerecord.backend.suggestion.protocols import GeneratedValueSuggestionSupport
-from rhosocial.activerecord.backend.suggestion import GeneratedValueSuggestion
+from rhosocial.activerecord.backend.suggestion.protocols import GeneratedKeySuggestionSupport
+from rhosocial.activerecord.backend.suggestion import (
+    GeneratedKeyAction,
+    GeneratedKeyRequest,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.sqlite.suggestion import (
-    SQLiteGeneratedValueSuggestionMixin,
+    SQLiteGeneratedKeySuggestionMixin,
 )
 from rhosocial.activerecord.base.derivation import build_create_table_statement
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
@@ -75,21 +78,22 @@ def test_bare_id_with_mixin_gets_autoincrement_on_sqlite():
     assert '"id" INTEGER PRIMARY KEY AUTOINCREMENT' in sql
 
 
-def test_suggestion_data_class_is_a_four_state_value():
-    s = GeneratedValueSuggestion(state="no-action")
-    assert not hasattr(s, "primary_key")
-    assert s.storage_type is None
-    assert s.clause is None
-
-
-def test_suggestion_protocol_and_backend_mixin_exist():
-    assert issubclass(SQLiteDialect, GeneratedValueSuggestionSupport)
-    assert issubclass(SQLiteDialect, SQLiteGeneratedValueSuggestionMixin)
-    # Core ships no default implementation: a backend either implements the
-    # protocol itself or has no generated-value suggestion at all.
+def test_the_retired_generated_value_mechanism_is_gone():
+    """The old route was removed rather than kept as a second answer."""
+    assert not hasattr(SQLiteDialect, "suggest_generated_value")
     from rhosocial.activerecord.backend.dialect import mixins as _mixins
 
     assert not hasattr(_mixins, "GeneratedValueSuggestionMixin")
+
+
+def test_suggestion_protocol_and_backend_mixin_exist():
+    assert issubclass(SQLiteDialect, GeneratedKeySuggestionSupport)
+    assert issubclass(SQLiteDialect, SQLiteGeneratedKeySuggestionMixin)
+    # Core ships no default implementation: a backend either implements the
+    # protocol itself or has no generated-key suggestion at all.
+    from rhosocial.activerecord.backend.dialect import mixins as _mixins
+
+    assert not hasattr(_mixins, "GeneratedKeySuggestionMixin")
 
 
 def test_sqlite_suggestion_carries_the_autoincrement_clause():
@@ -97,8 +101,10 @@ def test_sqlite_suggestion_carries_the_autoincrement_clause():
         SQLiteAutoIncrementClause,
     )
 
-    suggestion = SQLiteDialect().suggest_generated_value(IntegerType())
-    assert suggestion.state == "generate"
+    suggestion = SQLiteDialect().suggest_generated_key(
+        GeneratedKeyRequest(default_type=IntegerType())
+    )
+    assert suggestion.action is GeneratedKeyAction.GENERATE
     assert isinstance(suggestion.storage_type, IntegerType)
     # SQLite uses a dedicated rowid-alias clause so the generic AutoIncrementClause
     # stays fail-closed on dialects whose supports_auto_increment_column() is False.

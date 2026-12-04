@@ -5,7 +5,7 @@
 1. **声明**：数据库生成列在 DDL 里如何声明？
 2. **读回**：写语句如何把新记录或新标识交还调用方？
 
-前者由 `suggest_generated_value(default_type)` 回答，后者由
+前者由 `suggest_generated_key(request)` 回答，后者由
 `suggest_dml_returning(request)` 回答。两者都是方言上的建议（策略值），不是能力
 开关；`supports_returning_*` 只回答“这条语句能不能带该子句”。
 
@@ -14,7 +14,7 @@
 | 层 | 回答的问题 | 位置 |
 |---|---|---|
 | 能力 | 语句能否带 `RETURNING` / `OUTPUT` / `RETURNING INTO` | `supports_returning_insert/update/delete` 及其子句形状探针 |
-| DDL 建议 | 数据库生成列如何声明 | `suggest_generated_value` |
+| DDL 建议 | 数据库生成列如何声明 | `suggest_generated_key` |
 | DML 建议 | INSERT 如何交还新行/标识 | `suggest_dml_returning` |
 
 能力回答语法，建议回答策略，两者不能互相冒充。例如 Snowflake 既不能写
@@ -161,22 +161,21 @@ Snowflake 是重要例外：它可以声明 `IDENTITY` 列，但没有 DML `RETU
 
 ## 标识、序列与自增
 
-`suggest_generated_value` 返回 `GeneratedValueSuggestion`，其 `state` 为：
+`suggest_generated_key(request)` 返回 `GeneratedKeySuggestion`，其 `action` 为：
 
-| 状态 | 含义 | 示例 |
+| 动作 | 含义 | 示例 |
 |---|---|---|
 | `generate` | 在列上追加子句 | `AUTO_INCREMENT`、`AUTOINCREMENT`、`IDENTITY` |
 | `embedded-in-type` | 机制由存储类型承载 | PostgreSQL `SERIAL`；ClickHouse/BigQuery 普通整型 |
 | `unsupported` | 后端没有该机制 | 不支持引擎上显式声明的 identity |
 | `no-action` | 这不是生成键 | dummy 测试替身 |
 
-DDL 层通过统一的 `GeneratedKeySuggestion`（`suggest_generated_key`）给出生成键答案；
-尚未迁移的后端仍使用兼容值 `GeneratedValueSuggestion`（`suggest_generated_value`）。
-sequence、内联 identity 与 auto-increment 是机制/动作，而不是三个独立的建议。统一
-答案允许调用方声明偏好（默认 `ANY`）并请求选项（`generation`、`start`、`increment`、
-范围、`cycle`）；方言无法表达的偏好会以 `UNSUPPORTED` 加 `alternatives` 报告，绝不
-静默替换。参见[后端建议](suggestions.md#生成键问题)。DML 侧消费它们确立的
-*事实*——值是否由数据库生成——并据此选择读回路线：
+DDL 层只保留这一个生成键答案。sequence、内联 identity 与 auto-increment 是机制/动作，
+而不是三个独立的建议。统一答案允许调用方声明偏好（默认 `ANY`）并请求选项
+（`generation`、`start`、`increment`、范围、`cycle`）；方言无法表达的偏好会以
+`UNSUPPORTED` 加 `alternatives` 报告，绝不静默替换。参见[后端建议]
+(suggestions.md#生成键问题)。DML 侧消费它们确立的 *事实*——值是否由数据库生成——
+并据此选择读回路线：
 
 | DDL 声明 | DDL 建议 | 典型单行 DML 答案 |
 |---|---|---|
@@ -185,7 +184,7 @@ sequence、内联 identity 与 auto-increment 是机制/动作，而不是三个
 | PostgreSQL `SERIAL` / `BIGSERIAL`（序列支撑） | `embedded-in-type` | `RETURNING` |
 | SQL Server / Oracle / Firebird / Snowflake `IDENTITY` | `generate` + `IdentityClause` | `OUTPUT` / `RETURNING INTO` / `RETURNING`；Snowflake 为 `FOLLOW_UP` 或 `NONE` |
 | ClickHouse / BigQuery 由后端填充的普通整型列 | `embedded-in-type` | `LAST_INSERT_ID`（后端生成 id） |
-| 显式 `CREATE SEQUENCE` + `NEXTVAL` 默认值 | 后端采用新协议时，`suggest_generated_key` 以 `SEQUENCE` 加计划作答；兼容值没有对应的独立状态 | `RETURNING` / `RETURNING INTO`；调用方预取 `seq.NEXTVAL` 是替代方案 |
+| 显式 `CREATE SEQUENCE` + `NEXTVAL` 默认值 | `suggest_generated_key` 以 `SEQUENCE` 加计划作答 | `RETURNING` / `RETURNING INTO`；调用方预取 `seq.NEXTVAL` 是替代方案 |
 | 无生成值（UUID、调用方键、测试替身） | `no-action` / `unsupported` | 不需要读回；`caller_key=True` 或 `NONE` |
 
 声明与读回在 INSERT 处汇合：

@@ -19,10 +19,7 @@ from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
     UnsupportedFeatureError,
 )
-from ..backend.suggestion.protocols import (
-    GeneratedKeySuggestionSupport,
-    GeneratedValueSuggestionSupport,
-)
+from ..backend.suggestion.protocols import GeneratedKeySuggestionSupport
 from ..backend.suggestion.definitions import (
     GeneratedKeyAction,
     GeneratedKeyOptions,
@@ -247,27 +244,16 @@ def build_column_definitions(
                         f"'{answer.action.value}'. Cancel the auto-increment marker "
                         f"or declare the mechanism explicitly."
                     )
-            else:
-                suggestion = None
-                if isinstance(dialect, GeneratedValueSuggestionSupport):
-                    suggestion = dialect.suggest_generated_value(data_type)
-                actionable = suggestion is not None and suggestion.state not in (
-                    "unsupported",
-                    "no-action",
+            elif declared_identity:
+                # No generated-key protocol at all: an inferred identity
+                # degrades to a plain column, but an explicit declaration that
+                # cannot be honoured is an error.
+                raise ValueError(
+                    f"{source.table_name()}.{field} is explicitly declared as a "
+                    f"database-generated key, but {type(dialect).__name__} implements "
+                    f"no generated-key suggestion. Cancel the auto-increment marker "
+                    f"or declare the mechanism explicitly."
                 )
-                if actionable:
-                    if suggestion.storage_type is not None:
-                        data_type = suggestion.storage_type
-                    if suggestion.clause is not None:
-                        auto_increment = suggestion.clause
-                elif declared_identity:
-                    state = suggestion.state if suggestion is not None else "no-protocol"
-                    raise ValueError(
-                        f"{source.table_name()}.{field} is explicitly declared as a "
-                        f"database-generated key, but {type(dialect).__name__} reports "
-                        f"'{state}'. Cancel the auto-increment marker or declare the "
-                        f"mechanism explicitly."
-                    )
 
         attributes = _translated_column_attributes(source, field, dialect)
         if auto_increment is not None:
@@ -863,9 +849,4 @@ def integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
             attributes = [answer.clause] if answer.clause is not None else []
             return answer.storage_type or data_type, attributes
         return data_type, []
-    if not isinstance(dialect, GeneratedValueSuggestionSupport):
-        return data_type, []
-    suggestion = dialect.suggest_generated_value(data_type)
-    attributes = [suggestion.clause] if suggestion.clause is not None else []
-    storage = suggestion.storage_type or data_type
-    return storage, attributes
+    return data_type, []

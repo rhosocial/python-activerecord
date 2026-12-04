@@ -30,7 +30,6 @@ from .general import (
     CreateTableLayoutSuggestion,
     UpsertSyntaxSuggestion,
 )
-from .generated_value import GeneratedValueSuggestion
 from .generated_key import (
     GeneratedKeyAction,
     GeneratedKeyOptionReport,
@@ -103,7 +102,6 @@ __all__ = [
     "JSONAccessOperatorSuggestion",
     "CreateTableLayoutSuggestion",
     "UpsertSyntaxSuggestion",
-    "GeneratedValueSuggestion",
     "GeneratedKeyAction",
     "GeneratedKeyOptionReport",
     "GeneratedKeyOptions",

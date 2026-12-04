@@ -5,7 +5,7 @@ An `INSERT` has two separate questions:
 1. **Declaration** — how is the generated column declared in DDL?
 2. **Read-back** — how does the write statement hand the new record or identity back?
 
-The first is answered by `suggest_generated_value(default_type)`; the second by
+The first is answered by `suggest_generated_key(request)`; the second by
 `suggest_dml_returning(request)`. The dialect answers both, and the ActiveRecord
 write path consumes them. They are suggestions (policy values), not capability
 switches: `supports_returning_*` only says whether a statement may carry the
@@ -16,7 +16,7 @@ clause.
 | Layer | Question | Where |
 |---|---|---|
 | Capability | May this statement carry `RETURNING` / `OUTPUT` / `RETURNING INTO`? | `supports_returning_insert/update/delete` and the clause-shape probes |
-| DDL suggestion | How is a database-generated column declared? | `suggest_generated_value` |
+| DDL suggestion | How is a database-generated column declared? | `suggest_generated_key` |
 | DML suggestion | How does the INSERT hand the row/identity back? | `suggest_dml_returning` |
 
 A capability answers syntax. A suggestion answers policy. They must not
@@ -180,19 +180,18 @@ caller key is writable but not readable back.
 
 ## Identity, sequence and auto-increment
 
-`suggest_generated_value` returns a `GeneratedValueSuggestion` whose `state` is:
+`suggest_generated_key(request)` returns a `GeneratedKeySuggestion` whose `action`
+is:
 
-| State | Meaning | Example |
+| Action | Meaning | Example |
 |---|---|---|
 | `generate` | Append a clause to the column | `AUTO_INCREMENT`, `AUTOINCREMENT`, `IDENTITY` |
 | `embedded-in-type` | The storage type carries the mechanism | PostgreSQL `SERIAL`; ClickHouse/BigQuery plain integer |
 | `unsupported` | The backend has no mechanism | an explicitly declared identity on an unsupported engine |
 | `no-action` | This is not a generated key | dummy test double |
 
-The DDL layer exposes generated-key answers through the unified
-`GeneratedKeySuggestion` (`suggest_generated_key`) or, for backends that have
-not adopted it, the compatibility `GeneratedValueSuggestion`
-(`suggest_generated_value`); sequence, inline identity and auto-increment are
+The DDL layer exposes exactly one generated-key answer. Sequence, inline
+identity and auto-increment are
 mechanisms/actions, not three separate suggestions. With the unified answer the
 caller can state a preference (`ANY` by default) and request options
 (`generation`, `start`, `increment`, range, `cycle`); a preference the dialect

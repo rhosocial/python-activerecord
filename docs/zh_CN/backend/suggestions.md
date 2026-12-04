@@ -27,7 +27,7 @@
 |---|---|---|
 | 数据类型 | `DataTypeSuggestionSupport`：`suggest_data_types`、`suggest_specific_data_types`、`suggest_substitute_types`；`ColumnTypeSuggestionSupport`：`suggest_column_types`、`suggest_specific_column_types`；`DataAdapterSuggestionSupport`：`suggest_data_adapters`、`suggest_specific_data_adapters` —— **3 个协议、7 个方法** | `DataTypeSuggestion`、`SpecificDataTypeSuggestion`、`SubstituteTypeSuggestion`、`ColumnTypeSuggestion`、`SpecificColumnTypeSuggestion`、`DataAdapterSuggestion`、`SpecificDataAdapterSuggestion` |
 | 函数 | `FunctionSuggestionSupport.suggest_functions`；`StringConcatenationSuggestionSupport.suggest_concatenation_function` —— **2 个方法** | `FunctionSuggestion`、`ConcatenationFunctionSuggestion` |
-| 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key`；兼容路径 `GeneratedValueSuggestionSupport.suggest_generated_value` | `GeneratedKeyRequest` / `GeneratedKeySuggestion`、`GeneratedValueSuggestion` |
+| 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 
 本页说明这些答案如何互相咬合。类型与写回各有专页；这里讲共同模型和较新的生成键
@@ -64,9 +64,9 @@
 
 ## 生成键问题
 
-`suggest_generated_key(request)` 在采用它的后端上取代旧的一参数
-`suggest_generated_value(default_type)`。两者都是 DDL 建议；推导层优先使用新协议，方言
-没有实现时回退到兼容路径。
+`suggest_generated_key(request)` 是 DDL 层唯一的生成键答案。旧的一参数
+`suggest_generated_value(default_type)` 已退役，不再有回退路径：方言要么实现该协议，
+要么显式声明的 identity 在推导时报错。
 
 ### 请求字段
 

@@ -103,7 +103,6 @@ from .reserved_words import SQLITE_RESERVED_WORDS
 from .suggestion import (
     SQLiteIndexSuggestionMixin,
     SQLiteGeneratedKeySuggestionMixin,
-    SQLiteGeneratedValueSuggestionMixin,
     SQLiteDMLReturningSuggestionMixin,
     SQLitePartitionRetentionSuggestionMixin,
     SQLitePartitionBuildSuggestionMixin,
@@ -171,7 +170,6 @@ class SQLiteDialect(
     SQLiteStringConcatenationSuggestionMixin,
     SQLiteIndexSuggestionMixin,
     SQLiteGeneratedKeySuggestionMixin,
-    SQLiteGeneratedValueSuggestionMixin,
     SQLiteDMLReturningSuggestionMixin,
     SQLitePartitionRetentionSuggestionMixin,
     SQLitePartitionBuildSuggestionMixin,

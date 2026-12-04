@@ -123,7 +123,6 @@ from .column_type import DummyColumnTypeMixin
 from .suggestion.data_type_suggestions import DummyDataTypeSuggestionsMixin
 from .suggestion.index_suggestion import DummyIndexSuggestionMixin
 from .suggestion.generated_key_suggestion import DummyGeneratedKeySuggestionMixin
-from .suggestion.generated_value_suggestion import DummyGeneratedValueSuggestionMixin
 from .suggestion.dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
 from .suggestion.partition_suggestion import (
@@ -179,7 +178,6 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.expression.types import DataType
     from rhosocial.activerecord.backend.suggestion.definitions import (
-        GeneratedValueSuggestion,
         PartitionAddSuggestion,
         PartitionBuildSuggestion,
         PartitionDropSuggestion,
@@ -301,7 +299,6 @@ class DummyDialect(
     DummyUpsertSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
     DummyGeneratedKeySuggestionMixin,
-    DummyGeneratedValueSuggestionMixin,
     DummyDMLReturningSuggestionMixin,
     DummyPartitionRetentionSuggestionMixin,
     DummyPartitionBuildSuggestionMixin,

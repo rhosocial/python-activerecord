@@ -11,7 +11,6 @@ from .substitute_type_suggestion import SQLiteSubstituteTypeSuggestionMixin
 from .function_suggestion import SQLiteFunctionSuggestionMixin
 from .data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
 from .specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestionMixin
-from .generated_value_suggestion import SQLiteGeneratedValueSuggestionMixin
 from .generated_key_suggestion import SQLiteGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import SQLiteDMLReturningSuggestionMixin
 from .partition_add_suggestion import SQLitePartitionAddSuggestionMixin
@@ -35,7 +34,6 @@ __all__ = [
     "SQLiteFunctionSuggestionMixin",
     "SQLiteDataAdapterSuggestionMixin",
     "SQLiteSpecificDataAdapterSuggestionMixin",
-    "SQLiteGeneratedValueSuggestionMixin",
     "SQLiteGeneratedKeySuggestionMixin",
     "SQLiteDMLReturningSuggestionMixin",
     "SQLitePartitionAddSuggestionMixin",

@@ -14,7 +14,6 @@ from .column_type_suggestion import ColumnTypeSuggestionSupport
 from .data_adapter_suggestion import DataAdapterSuggestionSupport
 from .data_type_suggestion import DataTypeSuggestionSupport
 from .index_suggestion import IndexSuggestionSupport
-from .generated_value_suggestion import GeneratedValueSuggestionSupport
 from .generated_key_suggestion import GeneratedKeySuggestionSupport
 from .dml_returning_suggestion import DMLReturningSuggestionSupport
 from .introspection_suggestion import IntrospectionSuggestionSupport
@@ -44,7 +43,6 @@ __all__ = [
     "DataAdapterSuggestionSupport",
     "DataTypeSuggestionSupport",
     "IndexSuggestionSupport",
-    "GeneratedValueSuggestionSupport",
     "GeneratedKeySuggestionSupport",
     "DMLReturningSuggestionSupport",
     "IntrospectionSuggestionSupport",

@@ -31,7 +31,7 @@ and the suggestion layer never renders SQL or queries the database.
 |---|---|---|
 | Data types | `DataTypeSuggestionSupport`: `suggest_data_types`, `suggest_specific_data_types`, `suggest_substitute_types`; `ColumnTypeSuggestionSupport`: `suggest_column_types`, `suggest_specific_column_types`; `DataAdapterSuggestionSupport`: `suggest_data_adapters`, `suggest_specific_data_adapters` — **3 protocols, 7 methods** | `DataTypeSuggestion`, `SpecificDataTypeSuggestion`, `SubstituteTypeSuggestion`, `ColumnTypeSuggestion`, `SpecificColumnTypeSuggestion`, `DataAdapterSuggestion`, `SpecificDataAdapterSuggestion` |
 | Functions | `FunctionSuggestionSupport.suggest_functions`; `StringConcatenationSuggestionSupport.suggest_concatenation_function` — **2 methods** | `FunctionSuggestion`, `ConcatenationFunctionSuggestion` |
-| Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key`; the compatibility path `GeneratedValueSuggestionSupport.suggest_generated_value` | `GeneratedKeyRequest` / `GeneratedKeySuggestion`, `GeneratedValueSuggestion` |
+| Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` — **1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 
 The rest of this page explains how the answers fit together. The type and
@@ -78,10 +78,10 @@ adapter table.
 
 ## The generated-key question
 
-`suggest_generated_key(request)` replaces the older one-argument
-`suggest_generated_value(default_type)` for backends that adopt it. Both remain
-DDL suggestions; the derivation layer prefers the new protocol when the dialect
-implements it and falls back to the compatibility one otherwise.
+`suggest_generated_key(request)` is the only generated-key answer at the DDL
+layer. The older one-argument `suggest_generated_value(default_type)` is retired
+and has no fallback: a dialect either implements this protocol, or an explicitly
+declared identity fails during derivation.
 
 ### Request fields
 
