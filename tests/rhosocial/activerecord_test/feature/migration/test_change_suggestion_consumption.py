@@ -77,9 +77,7 @@ class _Changed(ActiveRecord):
 
     __table_indexes__ = [IndexDefinition(None, name="idx_created", columns=["created_at"])]
     __table_constraints__ = [
-        TableConstraint(
-            None, branch=TableUniqueConstraint(None, ["created_at"]), name="uq_created"
-        )
+        TableConstraint(None, branch=TableUniqueConstraint(None, ["created_at"]), name="uq_created")
     ]
 
     @classmethod
@@ -167,9 +165,7 @@ def test_actions_are_appended_and_every_point_resolved():
     assert result.is_complete is True
     assert all(entry.state == "actions" for entry in result.entries)
     assert all(entry.is_actionable for entry in result.entries)
-    assert all(
-        entry.operations_or_none() == entry.operations for entry in result.entries
-    )
+    assert all(entry.operations_or_none() == entry.operations for entry in result.entries)
 
 
 def test_false_is_reported_unsupported_not_dropped():
@@ -239,9 +235,7 @@ def test_missing_protocol_is_reported_per_point():
 
 def test_multi_action_statement_is_refused_naming_the_protocol():
     plan = _plan()
-    dialect = _StubDialect(
-        {"column_reorder": (_MultiActionStatement(_Expr("A"), _Expr("B")),)}
-    )
+    dialect = _StubDialect({"column_reorder": (_MultiActionStatement(_Expr("A"), _Expr("B")),)})
     with pytest.raises(ValueError, match="ColumnReorderSuggestionSupport") as excinfo:
         resolve_suggestions(plan, dialect)
     assert "multi-action" in str(excinfo.value)
@@ -250,25 +244,23 @@ def test_multi_action_statement_is_refused_naming_the_protocol():
 
 def test_single_action_statement_is_accepted():
     point = ColumnReorderSuggestion()
-    dialect = _StubDialect(
-        {"column_reorder": (_SingleActionStatement(_Expr("A")),)}
-    )
+    dialect = _StubDialect({"column_reorder": (_SingleActionStatement(_Expr("A")),)})
     entry = resolve_point(point, dialect)
     assert entry.state == "actions"
     assert len(entry.operations) == 1
 
 
-def test_real_core_dialect_without_implementations_reports_honestly():
-    """DummyDialect ships no change suggestion protocols: no crash, no guesses."""
+def test_dummy_answers_its_one_change_protocol_and_skips_the_rest():
+    """Dummy answers the partition-scheme point and ships no other change protocol."""
     plan = _plan()
     result = resolve_suggestions(plan, DummyDialect())
 
     assert plan.statements == []
     assert result.statements == []
-    assert len(result.missing) == 4
+    assert len(result.missing) == 3
+    assert [entry.point.label for entry in result.no_answer] == ["partition_scheme_change"]
     assert result.unresolved == result.entries
     assert result.is_complete is False
-    assert result.no_answer == []
     assert result.unsupported == []
 
 

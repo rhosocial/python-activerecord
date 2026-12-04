@@ -136,6 +136,7 @@ from .suggestion.partition_suggestion import (
     DummyPartitionTableAlterSuggestionMixin,
     DummyPartitionTableDropSuggestionMixin,
 )
+from .suggestion.partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .suggestion.general_suggestions import (DummyCreateTableLayoutSuggestionMixin, DummyJSONSuggestionMixin,
     DummyStringConcatenationSuggestionMixin, DummyUpsertSuggestionMixin)
 from .expression import _DummyTypeAlterAction, _DummyTypeDefinition
@@ -310,6 +311,7 @@ class DummyDialect(
     DummyPartitionTableAlterSuggestionMixin,
     DummyPartitionSplitSuggestionMixin,
     DummyPartitionMergeSuggestionMixin,
+    DummyPartitionSchemeChangeSuggestionMixin,
     DummyFunctionsSuggestionMixin,
     DataTypeMixin,
     DummyColumnTypeMixin,

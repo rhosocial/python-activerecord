@@ -24,6 +24,7 @@ from .partition_suggestion import (
     DummyPartitionTableAlterSuggestionMixin,
     DummyPartitionTableDropSuggestionMixin,
 )
+from .partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
     DummyJSONSuggestionMixin,
@@ -57,4 +58,5 @@ __all__ = [
     "DummyPartitionSplitSuggestionMixin",
     "DummyPartitionTableAlterSuggestionMixin",
     "DummyPartitionTableDropSuggestionMixin",
+    "DummyPartitionSchemeChangeSuggestionMixin",
 ]

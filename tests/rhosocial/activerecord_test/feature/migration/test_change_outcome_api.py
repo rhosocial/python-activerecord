@@ -6,6 +6,7 @@ every point, refuse to fabricate partition DDL for engine-managed or
 unpartitioned backends, and refuse destructive or bundled statements as a last
 line of defence before execution.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -33,8 +34,15 @@ from rhosocial.activerecord.backend.expression.statements.ddl_truncate import (
 from rhosocial.activerecord.backend.expression.statements.dml import DeleteStatement
 from rhosocial.activerecord.backend.expression.objects import Schema
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-from rhosocial.activerecord.backend.suggestion import PartitionAddSuggestion
-from rhosocial.activerecord.backend.suggestion.protocols import PartitionAddSuggestionSupport
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddSuggestion,
+    PartitionSchemeChangeSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    PartitionAddSuggestionSupport,
+    PartitionSchemeChangeSuggestionSupport,
+)
 from rhosocial.activerecord.migration import (
     AsyncMigrationContext,
     MigrationContext,
@@ -43,8 +51,8 @@ from rhosocial.activerecord.migration import (
 )
 from rhosocial.activerecord.model import ActiveRecord
 
-
 # -- Doubles -----------------------------------------------------------------
+
 
 class _Expr(BaseExpression):
     """Minimal real expression node, acceptable to the raw outcome consumer."""
@@ -117,8 +125,8 @@ class _ChangeDialect(DummyDialect):
         return self._answer("table_index_change", point)
 
 
-class _NoPartitionProtocolDialect(_ChangeDialect):
-    """All change protocols except the partition-scheme one."""
+class _ChangeDialectWithAnswers(_ChangeDialect):
+    """A planning dialect that answers three points itself; Dummy answers the fourth."""
 
 
 class _SwitchDialect(DummyDialect):
@@ -171,10 +179,11 @@ class _PartitionDialect:
 
 # -- Schema outcome ----------------------------------------------------------
 
+
 def _mixed_outcome():
     """One point of each classification, in plan order."""
     expr = _Expr("REORDER")
-    dialect = _NoPartitionProtocolDialect(
+    dialect = _ChangeDialectWithAnswers(
         {
             "column_reorder": (expr,),
             "table_constraint_change": False,
@@ -185,15 +194,17 @@ def _mixed_outcome():
     return ctx.plan_schema_change(_Base, _Changed), expr
 
 
-def test_schema_outcome_classifies_all_four_points():
+def test_schema_outcome_classifies_the_answer_states():
     outcome, expr = _mixed_outcome()
 
     assert outcome.statements == (expr,)
     assert [e.point.label for e in outcome.supported] == ["column_reorder"]
     assert [e.point.label for e in outcome.unsupported] == ["table_constraint_change"]
-    assert [e.point.label for e in outcome.no_answer] == ["table_index_change"]
-    assert [e.point.label for e in outcome.missing] == ["partition_scheme_change"]
-    assert [e.protocol for e in outcome.missing] == ["PartitionSchemeChangeSuggestionSupport"]
+    assert [e.point.label for e in outcome.no_answer] == [
+        "table_index_change",
+        "partition_scheme_change",
+    ]
+    assert outcome.missing == ()
     assert outcome.is_complete is False
 
 
@@ -206,15 +217,18 @@ def test_schema_outcome_report_names_reasons_without_sql():
     assert "unsupported: table_constraint_change" in report
     assert "explicitly reported it cannot address the change" in report
     assert "no answer: table_index_change" in report
-    assert "missing protocol: partition_scheme_change" in report
-    assert "PartitionSchemeChangeSuggestionSupport" in report
+    assert "no answer: partition_scheme_change" in report
+    assert "missing protocol:" not in report
     assert "REORDER" not in report
 
 
 def test_schema_outcome_report_lists_supported_points():
-    dialect = _NoPartitionProtocolDialect(
-        {"column_reorder": (_Expr("R"),), "table_constraint_change": (_Expr("C"),),
-         "table_index_change": (_Expr("I"),)}
+    dialect = _ChangeDialectWithAnswers(
+        {
+            "column_reorder": (_Expr("R"),),
+            "table_constraint_change": (_Expr("C"),),
+            "table_index_change": (_Expr("I"),),
+        }
     )
     outcome = MigrationContext(_Backend(dialect)).plan_schema_change(_Base, _Changed)
     assert len(outcome.supported) == 3
@@ -223,6 +237,7 @@ def test_schema_outcome_report_lists_supported_points():
 
 
 # -- Partition outcome -------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     ("capability", "state", "fragment"),
@@ -313,6 +328,7 @@ def test_unknown_intent_is_rejected_only_after_capability_gate():
 
 # -- apply_change guard ------------------------------------------------------
 
+
 def test_incomplete_outcome_is_refused_unless_allowed():
     outcome, expr = _mixed_outcome()
     backend = _Backend()
@@ -385,17 +401,29 @@ def test_unbalanced_switch_is_refused_but_a_round_trip_is_allowed():
         ctx.apply_change(_destructive_outcome(switch_out))
     assert backend.executed == []
 
-    assert ctx.apply_change(
-        SchemaChangeOutcome(statements=(switch_out, switch_back))
-    ) == 2
+    assert ctx.apply_change(SchemaChangeOutcome(statements=(switch_out, switch_back))) == 2
     assert backend.executed == [switch_out.sql, switch_back.sql]
 
 
 # -- Sync / async parity -----------------------------------------------------
 
+
+def test_builtin_dialects_answer_the_scheme_change_point():
+    """SQLite and Dummy no longer leave the fourth change point as missing."""
+    point = PartitionSchemeChangeSuggestion()
+
+    sqlite = SQLiteDialect()
+    assert isinstance(sqlite, PartitionSchemeChangeSuggestionSupport)
+    assert sqlite.suggest_partition_scheme_change(point).operations is False
+
+    dummy = DummyDialect()
+    assert isinstance(dummy, PartitionSchemeChangeSuggestionSupport)
+    assert dummy.suggest_partition_scheme_change(point).operations is None
+
+
 def test_sync_context_applies_only_the_outcome_chain():
     expr = _Expr("R")
-    dialect = _NoPartitionProtocolDialect({"column_reorder": (expr,)})
+    dialect = _ChangeDialectWithAnswers({"column_reorder": (expr,)})
     backend = _Backend(dialect)
     ctx = MigrationContext(backend)
 
@@ -407,14 +435,16 @@ def test_sync_context_applies_only_the_outcome_chain():
 @pytest.mark.asyncio
 async def test_async_context_matches_sync_planning_and_application():
     expr = _Expr("R")
-    dialect = _NoPartitionProtocolDialect({"column_reorder": (expr,)})
+    dialect = _ChangeDialectWithAnswers({"column_reorder": (expr,)})
     backend = _AsyncBackend(dialect)
     ctx = AsyncMigrationContext(backend)
 
     outcome = ctx.plan_schema_change(_Base, _Changed)
-    assert [e.point.label for e in outcome.missing] == ["partition_scheme_change"]
+    assert outcome.missing == ()
     assert [e.point.label for e in outcome.no_answer] == [
-        "table_constraint_change", "table_index_change"
+        "table_constraint_change",
+        "table_index_change",
+        "partition_scheme_change",
     ]
     assert await ctx.apply_change(outcome, allow_incomplete=True) == 1
     assert backend.executed == [expr.sql]

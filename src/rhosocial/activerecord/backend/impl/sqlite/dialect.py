@@ -113,6 +113,7 @@ from .suggestion import (
     SQLitePartitionTableAlterSuggestionMixin,
     SQLitePartitionSplitSuggestionMixin,
     SQLitePartitionMergeSuggestionMixin,
+    SQLitePartitionSchemeChangeSuggestionMixin,
     SQLiteDataTypeSuggestionsMixin,
 )
 from .mixins import (
@@ -180,6 +181,7 @@ class SQLiteDialect(
     SQLitePartitionTableAlterSuggestionMixin,
     SQLitePartitionSplitSuggestionMixin,
     SQLitePartitionMergeSuggestionMixin,
+    SQLitePartitionSchemeChangeSuggestionMixin,
     # Backend suggestion first: the answer to "how is an integer auto-increment
     # key declared here" is SQLite's alone, and a mixin placed after a class it
     # overrides never wins MRO.

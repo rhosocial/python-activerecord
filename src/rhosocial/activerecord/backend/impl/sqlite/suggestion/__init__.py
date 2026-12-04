@@ -22,6 +22,7 @@ from .partition_retention_suggestion import SQLitePartitionRetentionSuggestionMi
 from .partition_split_suggestion import SQLitePartitionSplitSuggestionMixin
 from .partition_table_alter_suggestion import SQLitePartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import SQLitePartitionTableDropSuggestionMixin
+from .partition_scheme_change_suggestion import SQLitePartitionSchemeChangeSuggestionMixin
 
 __all__ = [
     "SQLiteDataTypeSuggestionsMixin",
@@ -45,4 +46,5 @@ __all__ = [
     "SQLitePartitionSplitSuggestionMixin",
     "SQLitePartitionTableAlterSuggestionMixin",
     "SQLitePartitionTableDropSuggestionMixin",
+    "SQLitePartitionSchemeChangeSuggestionMixin",
 ]
