@@ -10,6 +10,7 @@ from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....transaction import IsolationLevel
+    from ....suggestion.definitions import IsolationLevelsSuggestion
     from ....expression import (
         BeginTransactionStatement,
         CommitStatement,
@@ -55,14 +56,32 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def supported_isolation_levels(self) -> Tuple["IsolationLevel", ...]:
-        """The isolation levels this dialect can request for a transaction.
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """Whether ``READ UNCOMMITTED`` can be requested. Defaults to the SQL standard set (True)."""
+        ...  # pragma: no cover
 
-        A capability switch takes no argument (SW-01), so the answer is the
-        supported set. An empty tuple means the engine cannot be asked for any
-        level -- ``None`` (no level requested) is not a member and never
-        travels through this probe.
+    def supports_isolation_level_read_committed(self) -> bool:
+        """Whether ``READ COMMITTED`` can be requested. Defaults True."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """Whether ``REPEATABLE READ`` can be requested. Defaults True."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """Whether ``SERIALIZABLE`` can be requested. Defaults True."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """Whether ``SNAPSHOT`` can be requested.
+
+        Not part of the SQL standard, so the generic answer is False; a backend
+        whose engine has it (Firebird, SQL Server, BigQuery) overrides this.
         """
+        ...  # pragma: no cover
+
+    def suggest_isolation_levels(self) -> "IsolationLevelsSuggestion":
+        """The supported set as one value, including variants beyond the standard four."""
         ...  # pragma: no cover
 
     def supports_isolation_level_in_begin(self) -> bool:

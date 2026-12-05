@@ -8,6 +8,7 @@ concrete backends implement them under ``backend.impl.<name>.suggestion``.
 """
 
 from .batch_limits_suggestion import BatchLimitsSuggestionSupport
+from .isolation_levels_suggestion import IsolationLevelsSuggestionSupport
 from .column_reorder_suggestion import ColumnReorderSuggestionSupport
 from .table_constraint_change_suggestion import TableConstraintChangeSuggestionSupport
 from .table_index_change_suggestion import TableIndexChangeSuggestionSupport
@@ -38,6 +39,7 @@ from .partition_table_drop_suggestion import PartitionTableDropSuggestionSupport
 
 __all__ = [
     "BatchLimitsSuggestionSupport",
+    "IsolationLevelsSuggestionSupport",
     "ColumnReorderSuggestionSupport",
     "TableConstraintChangeSuggestionSupport",
     "TableIndexChangeSuggestionSupport",

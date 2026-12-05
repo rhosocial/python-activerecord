@@ -1405,11 +1405,9 @@ class DummyDialect(
         """Dummy backend supports all transaction modes."""
         return True
 
-    def supported_isolation_levels(self) -> tuple:
-        """Dummy backend supports every isolation level, including SNAPSHOT."""
-        from rhosocial.activerecord.backend.transaction import IsolationLevel
-
-        return tuple(IsolationLevel)
+    def supports_isolation_level_snapshot(self) -> bool:
+        """Dummy backend supports SNAPSHOT on top of the standard four."""
+        return True
 
     def supports_isolation_level_in_begin(self) -> bool:
         """Dummy backend supports isolation level in BEGIN statement."""

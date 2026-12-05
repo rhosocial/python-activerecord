@@ -11,6 +11,7 @@ decision, not SQL and not a strategy.
 """
 
 from .batch_limits import BatchLimitsSuggestion
+from .isolation_levels import IsolationLevelsSuggestion
 from .change_plan import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
@@ -95,6 +96,7 @@ __all__ = [
     "PartitionSchemeChangeSuggestion",
     "SuggestionPoint",
     "BatchLimitsSuggestion",
+    "IsolationLevelsSuggestion",
     "ColumnTypeSuggestion",
     "SpecificColumnTypeSuggestion",
     "FunctionSuggestion",

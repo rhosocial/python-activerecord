@@ -283,10 +283,11 @@ class TransactionManagerBase(ABC):
         """
         if level is None:
             return
-        probe = getattr(self.dialect, "supported_isolation_levels", None)
+        probe = getattr(self.dialect, "suggest_isolation_levels", None)
         if probe is None:
             return
-        if level not in probe():
+        verdict = probe().verdict(level)
+        if verdict != "listed":
             raise UnsupportedIsolationLevelError(
                 getattr(level, "name", str(level)),
                 getattr(self.dialect, "name", type(self.dialect).__name__),

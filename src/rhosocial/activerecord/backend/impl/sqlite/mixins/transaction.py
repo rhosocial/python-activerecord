@@ -21,11 +21,13 @@ class SQLiteTransactionMixin:
         """SQLite does not support READ ONLY transactions."""
         return False
 
-    def supported_isolation_levels(self) -> tuple:
-        """SQLite is serializable; its manager can also request dirty reads."""
-        from rhosocial.activerecord.backend.transaction import IsolationLevel
+    def supports_isolation_level_read_committed(self) -> bool:
+        """SQLite has no READ COMMITTED level; its reads are serializable or dirty."""
+        return False
 
-        return (IsolationLevel.SERIALIZABLE, IsolationLevel.READ_UNCOMMITTED)
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """SQLite has no REPEATABLE READ level."""
+        return False
 
     def supports_isolation_level_in_begin(self) -> bool:
         """SQLite does not support isolation level in BEGIN statement."""

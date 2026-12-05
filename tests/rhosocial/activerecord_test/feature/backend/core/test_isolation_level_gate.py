@@ -25,17 +25,24 @@ def sqlite_backend(tmp_path):
 
 
 class TestSQLiteLevels:
-    def test_sqlite_claims_the_levels_its_manager_implements(self, sqlite_backend):
+    def test_sqlite_switches_match_its_manager(self, sqlite_backend):
         dialect = sqlite_backend.dialect
-        claimed = dialect.supported_isolation_levels()
-        assert IsolationLevel.SERIALIZABLE in claimed
-        assert IsolationLevel.READ_UNCOMMITTED in claimed
-        for level in (
-            IsolationLevel.READ_COMMITTED,
-            IsolationLevel.REPEATABLE_READ,
-            IsolationLevel.SNAPSHOT,
-        ):
-            assert level not in claimed, level
+        assert dialect.supports_isolation_level_read_uncommitted() is True
+        assert dialect.supports_isolation_level_read_committed() is False
+        assert dialect.supports_isolation_level_repeatable_read() is False
+        assert dialect.supports_isolation_level_serializable() is True
+        assert dialect.supports_isolation_level_snapshot() is False
+
+    def test_the_suggestion_is_derived_from_the_switches(self, sqlite_backend):
+        dialect = sqlite_backend.dialect
+        suggestion = dialect.suggest_isolation_levels()
+        assert suggestion.levels == (
+            IsolationLevel.READ_UNCOMMITTED,
+            IsolationLevel.SERIALIZABLE,
+        )
+        assert suggestion.published is True
+        assert suggestion.verdict(IsolationLevel.SERIALIZABLE) == "listed"
+        assert suggestion.verdict(IsolationLevel.READ_COMMITTED) == "unlisted"
 
     def test_setting_an_unsupported_level_is_refused(self, sqlite_backend):
         manager = sqlite_backend.transaction_manager
@@ -60,7 +67,12 @@ class TestSQLiteLevels:
 
 
 class TestDummyLevels:
-    def test_dummy_claims_every_level(self):
+    def test_dummy_answers_every_switch(self):
         dialect = DummyDialect()
+        assert dialect.supports_isolation_level_read_uncommitted() is True
+        assert dialect.supports_isolation_level_read_committed() is True
+        assert dialect.supports_isolation_level_repeatable_read() is True
+        assert dialect.supports_isolation_level_serializable() is True
+        assert dialect.supports_isolation_level_snapshot() is True
         for level in IsolationLevel:
-            assert level in dialect.supported_isolation_levels(), level
+            assert level in dialect.suggest_isolation_levels().levels, level
