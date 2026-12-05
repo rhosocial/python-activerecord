@@ -118,9 +118,10 @@ return **frozen, dialect-neutral outcomes**:
   point by state, so `False` (explicitly unsupported), `None` (no answer) and a
   missing protocol are never silently dropped.
 - `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
-  reads `dialect.partition_capability()` **first**, then decides whether to ask
-  the backend at all. `capability` is one of `NATIVE` / `AUTOMATIC` /
-  `UNSUPPORTED`:
+  derives the partition mode from the dialect's two capability switches
+  (`supports_table_partitioning` / `supports_automatic_partitioning`) **first**,
+  then decides whether to ask the backend at all. `capability` is one of
+  `NATIVE` / `AUTOMATIC` / `UNSUPPORTED`:
 
   | Capability | `state` | `operations` | Meaning |
   |---|---|---|---|

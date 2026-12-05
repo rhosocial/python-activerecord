@@ -105,8 +105,9 @@ DOWN 逆序执行。依赖必须出现在组内更早位置或已应用；重复
   `supported` / `unsupported` / `no_answer` / `missing` 按状态分组保存**每一个**决策点，
   `False`（明确不支持）、`None`（无应答）与缺少协议都不会被悄悄丢弃。
 - `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
-  先读取 `dialect.partition_capability()`，再决定是否询问后端。`capability` 为
-  `NATIVE` / `AUTOMATIC` / `UNSUPPORTED` 三者之一：
+  先从方言的两个能力开关（`supports_table_partitioning` /
+  `supports_automatic_partitioning`）推导分区模式，再决定是否询问后端。
+  `capability` 为 `NATIVE` / `AUTOMATIC` / `UNSUPPORTED` 三者之一：
 
   | 能力 | `state` | `operations` | 含义 |
   |---|---|---|---|
