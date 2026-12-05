@@ -7,7 +7,6 @@ SET TRANSACTION statements.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...suggestion.definitions import IsolationLevelsSuggestion
     from ...expression.statements.transaction import (
         BeginTransactionStatement,
         CommitStatement,
@@ -41,25 +40,6 @@ class TransactionControlMixin:
 
     def supports_isolation_level_snapshot(self) -> bool:
         return False
-
-    def suggest_isolation_levels(self) -> "IsolationLevelsSuggestion":
-        """Derive the supported set from the per-level switches.
-
-        A backend overrides this only when its set carries a variant the
-        switches cannot state; the switches stay the capability facts and the
-        suggestion is their strategy-layer projection.
-        """
-        from ...suggestion.definitions import IsolationLevelsSuggestion
-        from ...transaction import IsolationLevel
-
-        pairs = (
-            (IsolationLevel.READ_UNCOMMITTED, self.supports_isolation_level_read_uncommitted()),
-            (IsolationLevel.READ_COMMITTED, self.supports_isolation_level_read_committed()),
-            (IsolationLevel.REPEATABLE_READ, self.supports_isolation_level_repeatable_read()),
-            (IsolationLevel.SERIALIZABLE, self.supports_isolation_level_serializable()),
-            (IsolationLevel.SNAPSHOT, self.supports_isolation_level_snapshot()),
-        )
-        return IsolationLevelsSuggestion(levels=tuple(level for level, on in pairs if on))
 
     def supports_isolation_level_in_begin(self) -> bool:
         return False  # default: not supported

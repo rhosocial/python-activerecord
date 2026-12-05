@@ -21,6 +21,7 @@ from typing import (
 )
 
 from ..warnings import IdentifierQuotingWarning
+from ..suggestion.isolation_levels import IsolationLevelsSuggestionMixin
 from .exceptions import (
     DialectNotAdaptedException,
     ProtocolNotImplementedError,
@@ -64,7 +65,7 @@ def default_change_chain_refusals(statements: "Sequence[Any]") -> "List[str]":
     return reasons
 
 
-class SQLDialectBase:
+class SQLDialectBase(IsolationLevelsSuggestionMixin):
     """
     Minimal base class for SQL dialects.
 

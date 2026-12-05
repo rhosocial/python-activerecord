@@ -9,7 +9,6 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....suggestion.definitions import IsolationLevelsSuggestion
     from ....expression import (
         BeginTransactionStatement,
         CommitStatement,
@@ -77,10 +76,6 @@ class TransactionControlSupport(Protocol):
         Not part of the SQL standard, so the generic answer is False; a backend
         whose engine has it (Firebird, SQL Server, BigQuery) overrides this.
         """
-        ...  # pragma: no cover
-
-    def suggest_isolation_levels(self) -> "IsolationLevelsSuggestion":
-        """The supported set as one value, including variants beyond the standard four."""
         ...  # pragma: no cover
 
     def supports_isolation_level_in_begin(self) -> bool:
