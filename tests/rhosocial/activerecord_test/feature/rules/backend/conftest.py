@@ -76,15 +76,12 @@ CORE_SUGGESTION_BASELINE = {
     "SUG-04": frozenset(
         {
             "DataTypeSuggestionSupport::suggest_substitute_types",
-            "IntrospectionSuggestionSupport::suggest_introspection_scopes",
             "StringConcatenationSuggestionSupport::suggest_concatenation_function",
         }
     ),
     "SUG-07": frozenset(
         {
             "FunctionSuggestion::missing-published+verdict",
-            "IndexTypeSuggestion::missing-published+verdict",
-            "IntrospectionScopeSuggestion::missing-published+verdict",
         }
     ),
     "SUG-08": frozenset(),

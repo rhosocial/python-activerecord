@@ -30,7 +30,6 @@ from .data_types import (
 from .general import (
     ConcatenationFunctionSuggestion,
     IndexTypeSuggestion,
-    IntrospectionScopeSuggestion,
     CreateTableLayoutSuggestion,
 )
 from .generated_key import (
@@ -104,7 +103,6 @@ __all__ = [
     "SubstituteTypeSuggestion",
     "ConcatenationFunctionSuggestion",
     "IndexTypeSuggestion",
-    "IntrospectionScopeSuggestion",
     "CreateTableLayoutSuggestion",
     "GeneratedKeyAction",
     "GeneratedKeyOptionReport",

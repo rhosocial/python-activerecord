@@ -28,6 +28,7 @@ from .general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
 )
+from .explain_format_suggestion import DummyExplainFormatSuggestionMixin
 
 __all__ = [
     "DummyDataTypeSuggestionsMixin",
@@ -41,6 +42,7 @@ __all__ = [
     "DummySpecificDataAdapterSuggestionMixin",
     "DummyCreateTableLayoutSuggestionMixin",
     "DummyStringConcatenationSuggestionMixin",
+    "DummyExplainFormatSuggestionMixin",
     "DummyGeneratedKeySuggestionMixin",
     "DummyDMLReturningSuggestionMixin",
     "DummyFunctionsSuggestionMixin",

@@ -1,19 +1,33 @@
 # src/rhosocial/activerecord/backend/suggestion/definitions/general.py
 """Value definitions for the remaining single-value suggestion methods."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, TYPE_CHECKING
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ...introspection.types import IntrospectionScope
+from typing import Optional, Tuple
 
 
 @dataclass(frozen=True)
 class IndexTypeSuggestion:
-    """Index type names this backend offers."""
+    """Index type names this backend offers.
 
-    types: List[str]
+    A collection: ``types`` lists the members and ``published`` separates "this
+    backend publishes no set" from "the set exists and the member is absent".
+    """
+
+    types: Tuple[str, ...] = ()
+    published: bool = True
+
+    def listed(self, name: str) -> bool:
+        """Whether *name* is a declared member (case-insensitive)."""
+        lowered = {item.lower() for item in self.types}
+        return name.lower() in lowered
+
+    def verdict(self, name: str) -> str:
+        """``listed`` / ``unlisted`` / ``unpublished`` for one index type."""
+        if not self.published:
+            return "unpublished"
+        return "listed" if self.listed(name) else "unlisted"
 
 
 @dataclass(frozen=True)
@@ -37,13 +51,6 @@ class CreateTableLayoutSuggestion:
 
 
 @dataclass(frozen=True)
-class IntrospectionScopeSuggestion:
-    """The introspection scopes this backend offers."""
-
-    scopes: List["IntrospectionScope"]
-
-
-@dataclass(frozen=True)
 class ConcatenationFunctionSuggestion:
     """Function name for concatenation (None = the ``||`` operator)."""
 
@@ -53,6 +60,5 @@ class ConcatenationFunctionSuggestion:
 __all__ = [
     "IndexTypeSuggestion",
     "CreateTableLayoutSuggestion",
-    "IntrospectionScopeSuggestion",
     "ConcatenationFunctionSuggestion",
 ]

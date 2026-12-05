@@ -19,7 +19,6 @@ from .data_type_suggestion import DataTypeSuggestionSupport
 from .index_suggestion import IndexTypeSuggestionSupport
 from .generated_key_suggestion import GeneratedKeySuggestionSupport
 from .dml_returning_suggestion import DMLReturningSuggestionSupport
-from .introspection_suggestion import IntrospectionSuggestionSupport
 from .string_concatenation_suggestion import StringConcatenationSuggestionSupport
 from .create_table_layout_suggestion import CreateTableLayoutSuggestionSupport
 from .function_suggestion import FunctionSuggestionSupport
@@ -48,7 +47,6 @@ __all__ = [
     "IndexTypeSuggestionSupport",
     "GeneratedKeySuggestionSupport",
     "DMLReturningSuggestionSupport",
-    "IntrospectionSuggestionSupport",
     "StringConcatenationSuggestionSupport",
     "CreateTableLayoutSuggestionSupport",
     "FunctionSuggestionSupport",

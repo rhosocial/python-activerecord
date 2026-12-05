@@ -286,7 +286,7 @@ class CTEQuery(
             dialect = self.backend().dialect
             query_expr = self._build_with_statement()
 
-            explain_options = statements.ExplainOptions(**self._explain_options)
+            explain_options = statements.ExplainOptions.resolve(dialect, **self._explain_options)
             explain_expr = statements.ExplainStatement(dialect, query_expr, explain_options)
 
             explain_sql, explain_params = explain_expr.to_sql()
@@ -599,7 +599,7 @@ class AsyncCTEQuery(
             dialect = self.backend().dialect
             query_expr = self._build_with_statement()
 
-            explain_options = statements.ExplainOptions(**self._explain_options)
+            explain_options = statements.ExplainOptions.resolve(dialect, **self._explain_options)
             explain_expr = statements.ExplainStatement(dialect, query_expr, explain_options)
 
             explain_sql, explain_params = explain_expr.to_sql()

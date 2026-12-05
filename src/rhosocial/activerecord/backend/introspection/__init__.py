@@ -60,6 +60,7 @@ from .base import (
     AsyncAbstractIntrospector,
 )
 from .backend_mixin import IntrospectorBackendMixin
+from .catalogue import SCOPE_PROBE, introspection_scopes
 
 __all__ = [
     # Enumerations
@@ -107,4 +108,7 @@ __all__ = [
     "AbstractIntrospector",
     "AsyncAbstractIntrospector",
     "IntrospectorBackendMixin",
+    # Scope catalogue, derived from the capability switches
+    "SCOPE_PROBE",
+    "introspection_scopes",
 ]

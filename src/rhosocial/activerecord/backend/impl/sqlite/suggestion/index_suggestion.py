@@ -7,4 +7,4 @@ from rhosocial.activerecord.backend.suggestion.protocols import IndexTypeSuggest
 
 class SQLiteIndexSuggestionMixin(IndexTypeSuggestionSupport):
     def suggest_index_types(self) -> IndexTypeSuggestion:
-        return IndexTypeSuggestion(types=["BTREE"])
+        return IndexTypeSuggestion(types=("BTREE",))
