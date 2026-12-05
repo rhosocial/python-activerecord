@@ -28,6 +28,7 @@ from ..options import (
 from ..result import QueryResult
 from ..schema import StatementType
 from ..type_adapter import SQLTypeAdapter
+from .partition_pruning import advise_from_options
 
 
 def execution_log_context(
@@ -136,6 +137,10 @@ class SQLOperationsMixin:
         Returns:
             QueryResult: The result of the update operation.
         """
+        # The write path advises on the partition layout exactly like the read
+        # path does: same request, same verdict, a warning where the answer is
+        # not-used. The write itself is never refused and never rewritten.
+        advise_from_options(self, options.log_context, options.where)
         # Handle assignments - options.data may contain both literal values and expression objects
         assignments = {}
 
@@ -198,6 +203,9 @@ class SQLOperationsMixin:
         Returns:
             QueryResult: The result of the delete operation.
         """
+        # The write path advises on the partition layout exactly like the read
+        # path does; see update() for the full note.
+        advise_from_options(self, options.log_context, options.where)
         # Create ReturningClause if returning_columns is specified
         returning_clause = None
         if options.returning_columns:
@@ -481,6 +489,9 @@ class AsyncSQLOperationsMixin:
         Returns:
             QueryResult: The result of the update operation.
         """
+        # Same advisory as the sync twin: the answer does not depend on which
+        # one asks.
+        advise_from_options(self, options.log_context, options.where)
         # Handle assignments - options.data may contain both literal values and expression objects
         assignments = {}
 
@@ -540,6 +551,8 @@ class AsyncSQLOperationsMixin:
         Returns:
             QueryResult: The result of the delete operation.
         """
+        # Same advisory as the sync twin; see update() for the full note.
+        advise_from_options(self, options.log_context, options.where)
         # Create ReturningClause if returning_columns is specified
         returning_clause = None
         if options.returning_columns:

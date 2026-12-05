@@ -2,7 +2,7 @@
 """ActiveQuery implementation."""
 
 import logging
-from typing import Dict, List, Optional, Type
+from typing import Any, Dict, List, Optional, Type
 
 from .aggregate import AggregateQueryMixin, AsyncAggregateQueryMixin
 from .base import BaseQueryMixin, reject_explain_on_model_query
@@ -13,6 +13,7 @@ from .async_join import AsyncJoinQueryMixin
 from .async_relational import AsyncRelationalQueryMixin
 from .set_operation import SetOperationQuery
 from ..backend.base import StorageBackend, AsyncStorageBackend
+from ..backend.base.partition_pruning import advise_partition_pruning
 from ..backend.expression import AllColumnsWildcard, statements, LimitOffsetClause, bases
 from ..backend.expression.bases import referenced_columns
 from ..backend.expression.objects import Table
@@ -51,13 +52,16 @@ def _warn_partial_key_scope(query: "IQuery") -> None:
     needs the message. So the message names the table, names the columns, and
     says what the query will match.
 
-    Two independent checks share one tree walk. The primary-key check fires
-    when a keyed model's conditions leave part of the key unconstrained. The
-    partition-key check fires when a partitioned model's conditions mention
-    none of the partition columns at all -- and it must not be gated on the
-    primary-key answer, because a partition key the primary key does not
-    contain (or a keyless partitioned log) is exactly the case where the
-    early return would swallow the warning.
+    Two independent checks share one tree walk. The primary-key check fires when
+    a keyed model's conditions leave part of the key unconstrained. The
+    partition check has two paths: a backend that implements the pruning
+    protocol answers for its engine's rules (a not-used verdict warns as a
+    filterable ``PartitionPruningWarning``, the other verdicts stay silent), and
+    one that does not keeps the engine-neutral arithmetic below -- so a
+    backend that never heard of the protocol behaves exactly as it did before.
+    The partition check must not be gated on the primary-key answer, because a
+    partition key the primary key does not contain (or a keyless partitioned
+    log) is exactly the case where the early return would swallow the warning.
     """
     model = query.model_class
     referenced = None
@@ -84,6 +88,14 @@ def _warn_partial_key_scope(query: "IQuery") -> None:
         return
     if referenced is None:
         referenced = referenced_columns(query.where_clause)
+    answered = advise_partition_pruning(
+        model, query.where_clause, _query_backend(query)
+    )
+    if answered is not None:
+        # The dialect answered for its engine's rules: a not-used verdict has
+        # already warned (as a filterable PartitionPruningWarning), and the
+        # other two verdicts are deliberately silent.
+        return
     if partitioned_by & referenced:
         return
     query._log(
@@ -93,6 +105,21 @@ def _warn_partial_key_scope(query: "IQuery") -> None:
         "Add the column(s) to the query if that is not the intent."
         % (model.table_name(), ", ".join(sorted(partitioned_by))),
     )
+
+
+def _query_backend(query: "IQuery") -> Any:
+    """The backend behind a query, or ``None`` when the query has none.
+
+    Doubles in tests may carry no backend at all; the engine-neutral advisory
+    stays the answer for them, exactly as before.
+    """
+    getter = getattr(query, "backend", None)
+    if callable(getter):
+        try:
+            return getter()
+        except Exception:  # pragma: no cover - a double without a backend
+            return None
+    return getter
 
 
 class ActiveQuery(

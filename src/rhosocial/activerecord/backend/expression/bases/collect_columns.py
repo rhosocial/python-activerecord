@@ -24,7 +24,7 @@ unrecognised shape should cost a missing warning, not a wrong one.
 
 from __future__ import annotations
 
-from typing import Any, Iterator, Set
+from typing import Any, Iterator, Optional, Set, Tuple
 
 from ..bases.bases import BaseExpression
 from ..column_types.column_types import ColumnBase
@@ -72,4 +72,56 @@ def referenced_columns(node: Any) -> Set[str]:
     return {column.name for column in iter_columns(node) if getattr(column, "name", None)}
 
 
-__all__ = ["iter_columns", "referenced_columns"]
+def iter_constrained_columns(node: Any) -> Iterator[Tuple[str, Optional[str]]]:
+    """Yield ``(column name, shape)`` for every constrained column, depth first.
+
+    The shape is the *kind* of constraint the nearest enclosing predicate
+    places on the column -- ``"equality"`` (``=``, ``<>``, ``IN``) or
+    ``"range"`` (``<``, ``<=``, ``>``, ``>=``, ``BETWEEN``) -- or ``None`` when
+    the column appears under a frame this walk does not interpret (``LIKE``,
+    ``IS NULL``, a subquery, an unrecognised node). A logical predicate
+    (``AND`` / ``OR``) is transparent: each side keeps its own frame, so
+    ``a = 1 OR b > 2`` reports both columns with their own shapes.
+
+    Same discipline as :func:`iter_columns`: the walk reports less rather than
+    more -- a frame it does not recognise yields ``None``, never a guess. The
+    words are deliberately not the suggestion vocabulary: this module sits
+    below it, and the caller maps them onto the enum it owns.
+    """
+    if isinstance(node, ColumnBase):
+        name = getattr(node, "name", None)
+        if name:
+            yield name, None
+        return
+    if isinstance(node, (list, tuple, set, frozenset)):
+        for item in node:
+            yield from iter_constrained_columns(item)
+        return
+    if not isinstance(node, BaseExpression):
+        return
+
+    shape = _frame_shape(node)
+    for value in getattr(node, "__dict__", {}).values():
+        for name, inner_shape in iter_constrained_columns(value):
+            yield name, shape if shape is not None else inner_shape
+
+
+def _frame_shape(node: Any) -> Optional[str]:
+    """The constraint shape a predicate node places on the columns beneath it."""
+    class_name = type(node).__name__
+    if class_name == "ComparisonPredicate":
+        op = getattr(node, "op", None)
+        word = getattr(op, "value", op)
+        if word in ("eq", "ne"):
+            return "equality"
+        if word in ("gt", "gte", "lt", "lte"):
+            return "range"
+        return None
+    if class_name == "InPredicate":
+        return "equality"
+    if class_name == "BetweenPredicate":
+        return "range"
+    return None
+
+
+__all__ = ["iter_columns", "referenced_columns", "iter_constrained_columns"]

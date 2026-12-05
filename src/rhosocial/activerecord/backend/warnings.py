@@ -13,3 +13,15 @@ class IdentifierQuotingWarning(UserWarning):
     The unquoted identifier may cause SQL syntax errors at runtime.
     """
     pass
+
+
+class PartitionPruningWarning(UserWarning):
+    """Warning issued when an operation will not use the table's partitioning.
+
+    Efficiency advice (rule S15): the backend answered ``not-used`` for the
+    partition layout, and the caller could not follow the advice from the
+    facts it holds -- for example no predicate on a partition key column, so
+    the statement reads every partition. The operation still runs, unoptimized:
+    this warning never refuses, and it names the action that would prune.
+    """
+    pass

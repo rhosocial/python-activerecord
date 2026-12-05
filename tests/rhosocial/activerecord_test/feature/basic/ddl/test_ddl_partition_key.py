@@ -17,6 +17,9 @@ from rhosocial.activerecord.backend.expression import (
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+from rhosocial.activerecord.backend.base.partition_pruning import advise_from_options
+from rhosocial.activerecord.backend.expression.bases import iter_constrained_columns
+from rhosocial.activerecord.backend.warnings import PartitionPruningWarning
 from rhosocial.activerecord.model import ActiveRecord
 from rhosocial.activerecord.base import UseColumn, UsePartitionKey
 from rhosocial.activerecord.query.active_query import _warn_partial_key_scope
@@ -365,3 +368,194 @@ class TestCliPartitionHint:
         )
         apply_filters(_FilterQueryStub(), CliPlain, _args(["id=1"]))
         assert capsys.readouterr().err == ""
+
+
+# -- The pruning advisory (S15) ------------------------------------------------
+
+
+class _PruningDialect:
+    """A dialect that implements the pruning protocol and records the request."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.requests = []
+
+    def supports_table_partitioning(self):
+        return True
+
+    def supports_automatic_partitioning(self):
+        return False
+
+    def suggest_partition_pruning(self, request):
+        self.requests.append(request)
+        return self.answer
+
+
+class _PruningBackend:
+    def __init__(self, dialect):
+        self.dialect = dialect
+
+
+class _PruningQueryStub(_QueryStub):
+    """A query whose backend carries a pruning-capable dialect."""
+
+    def __init__(self, model, dialect, where_clause=None):
+        super().__init__(model, where_clause)
+        self._backend = _PruningBackend(dialect)
+
+    def backend(self):
+        return self._backend
+
+
+class _RangedWhereQueryStub(_PruningQueryStub):
+    """A range condition on the partition key, built as the engine would."""
+
+    def __init__(self, model, dialect):
+        super().__init__(
+            model,
+            dialect,
+            ComparisonPredicate(
+                _DIALECT, ">=", Column(_DIALECT, "created_day"), Parameter(_DIALECT, "2026-01-01")
+            ),
+        )
+
+
+def _not_used():
+    from rhosocial.activerecord.backend.suggestion import (
+        PartitionPruningFallback,
+        PartitionPruningSuggestion,
+        PruningVerdict,
+    )
+
+    return PartitionPruningSuggestion(
+        verdict=PruningVerdict.NOT_USED,
+        alternatives=(PartitionPruningFallback.SUPPLY_RANGE,),
+        reason="no partition key column is constrained",
+    )
+
+
+class TestPruningAdvisory:
+    """The engine-aware partition advisory: three verdicts, one warning."""
+
+    def test_not_used_warns_with_the_actionable_category(self):
+        dialect = _PruningDialect(_not_used())
+        query = _PruningQueryStub(PartitionedLog, dialect)
+        with pytest.warns(PartitionPruningWarning, match="supply_range"):
+            _warn_partial_key_scope(query)
+        # The warning is the advisory, not the engine-neutral log line. (The
+        # primary-key half still logs for this keyed model without a WHERE --
+        # that is the other check, and it is not what this test is about.)
+        assert not any(
+            "constrains none of its partition key column" in msg
+            for _, msg in query.records
+        )
+        request = dialect.requests[0]
+        assert request.key_columns == ("bucket", "created_day")
+        assert request.constrained == ()
+        assert dict(request.constraint_kinds) == {}
+
+    def test_constrained_key_reports_the_shape_it_was_written_with(self):
+        dialect = _PruningDialect(_not_used())
+        query = _PruningQueryStub(PartitionedLog, dialect, _where(("bucket", "x")))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", PartitionPruningWarning)
+            _warn_partial_key_scope(query)
+        request = dialect.requests[0]
+        assert request.constrained == ("bucket",)
+        assert request.constraint_kinds["bucket"].value == "equality"
+
+    def test_range_condition_reports_range(self):
+        dialect = _PruningDialect(_not_used())
+        query = _RangedWhereQueryStub(PartitionedLog, dialect)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", PartitionPruningWarning)
+            _warn_partial_key_scope(query)
+        request = dialect.requests[0]
+        assert request.constrained == ("created_day",)
+        assert request.constraint_kinds["created_day"].value == "range"
+
+    def test_unknown_and_used_are_silent(self):
+        from rhosocial.activerecord.backend.suggestion import (
+            PartitionPruningSuggestion,
+            PruningVerdict,
+        )
+
+        silent_answers = (
+            PartitionPruningSuggestion(verdict=PruningVerdict.USED),
+            PartitionPruningSuggestion(verdict=PruningVerdict.UNKNOWN),
+        )
+        for answer in silent_answers:
+            dialect = _PruningDialect(answer)
+            query = _PruningQueryStub(PartitionedLog, dialect)
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", PartitionPruningWarning)
+                _warn_partial_key_scope(query)
+            assert not any(
+                "constrains none of its partition key column" in msg
+                for _, msg in query.records
+            )
+
+    def test_absent_protocol_keeps_the_engine_neutral_warning(self):
+        # A structurally absent backend gets exactly the behaviour it had
+        # before this family existed: the log-line advisory.
+        query = _QueryStub(PartitionedLog)
+        _warn_partial_key_scope(query)
+        assert any(
+            level == logging.WARNING and "partition key" in msg
+            for level, msg in query.records
+        )
+
+    def test_unsupported_mode_keeps_the_engine_neutral_warning(self):
+        dialect = _PruningDialect(_not_used())
+        dialect.supports_table_partitioning = lambda: False
+        query = _PruningQueryStub(PartitionedLog, dialect)
+        _warn_partial_key_scope(query)
+        assert any(
+            level == logging.WARNING and "partition key" in msg
+            for level, msg in query.records
+        )
+
+    def test_unpartitioned_model_never_reaches_the_dialect(self):
+        dialect = _PruningDialect(_not_used())
+        query = _PruningQueryStub(Unpartitioned, dialect)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", PartitionPruningWarning)
+            _warn_partial_key_scope(query)
+        assert dialect.requests == []
+        assert query.records == []
+
+    def test_dml_write_path_warns_on_the_same_answer(self):
+        from rhosocial.activerecord.backend.options import LogContext
+
+        dialect = _PruningDialect(_not_used())
+        with pytest.warns(PartitionPruningWarning, match="supply_range"):
+            advise_from_options(
+                _PruningBackend(dialect),
+                LogContext(model=PartitionedLog),
+                _where(("id", 1)),
+            )
+        assert dialect.requests[0].constrained == ()
+
+    def test_dml_without_a_model_context_is_silent(self):
+        dialect = _PruningDialect(_not_used())
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", PartitionPruningWarning)
+            assert advise_from_options(_PruningBackend(dialect), None, _where(("id", 1))) is None
+        assert dialect.requests == []
+
+
+class TestConstrainedColumnWalk:
+    """The walk reports the shape a frame places on a key column."""
+
+    def test_logical_predicates_keep_each_side_its_own_frame(self):
+        where = _where(("bucket", "x"))
+        ranged = ComparisonPredicate(
+            _DIALECT, "<=", Column(_DIALECT, "created_day"), Parameter(_DIALECT, "2026-02-01")
+        )
+        walked = dict(iter_constrained_columns((where[0], ranged)))
+        assert walked["bucket"] == "equality"
+        assert walked["created_day"] == "range"
+
+    def test_an_unread_shape_reports_none_not_a_guess(self):
+        node = Column(_DIALECT, "name")
+        assert dict(iter_constrained_columns(node)) == {"name": None}
