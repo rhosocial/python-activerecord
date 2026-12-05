@@ -62,14 +62,21 @@ from .dml_returning import (
     ReturningScope,
     follow_up_read,
 )
+from ...partition_state import PartitionSuggestionState
 from .table_options import (
     ExplainFormatSuggestion,
     StorageEngineSuggestion,
     TextEncodingSuggestion,
 )
 from .partition import (
+    PartitionFallback,
+    PartitionKeyForm,
+    PartitionMode,
+    PartitionProperty,
     PartitionRequest,
     PartitionPropertyReport,
+    PartitionStrategy,
+    PartitionSubpartition,
     partition_property_reports,
     PartitionSuggestionOutcome,
     PartitionAddSuggestion,
@@ -136,6 +143,13 @@ __all__ = [
     "SuggestionPropertyReport",
     "suggestion_property_reports",
     "PartitionRequest",
+    "PartitionStrategy",
+    "PartitionKeyForm",
+    "PartitionMode",
+    "PartitionProperty",
+    "PartitionFallback",
+    "PartitionSuggestionState",
+    "PartitionSubpartition",
     "partition_property_reports",
     "PartitionSuggestionOutcome",
     "PartitionBuildSuggestion",

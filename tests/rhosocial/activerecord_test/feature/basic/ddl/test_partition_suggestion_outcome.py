@@ -6,7 +6,10 @@ from support.partition_requests import request_for
 from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
-from rhosocial.activerecord.backend.suggestion import PartitionBuildSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionBuildSuggestion,
+    PartitionFallback,
+)
 from rhosocial.activerecord.backend.suggestion.definitions import (
     PartitionPropertyReport,
     PartitionSuggestionOutcome,
@@ -91,7 +94,7 @@ def test_refusal_keeps_its_alternatives_and_property_reports():
         def suggest_partition_build(self, request):
             return PartitionBuildSuggestion(
                 False,
-                alternatives=("ADD", "REBUILD"),
+                alternatives=(PartitionFallback.ADD_PARTITION, PartitionFallback.REBUILD),
                 reason="no inline clause on this server",
                 property_reports=(report,),
             )
@@ -101,7 +104,7 @@ def test_refusal_keeps_its_alternatives_and_property_reports():
     )
 
     assert outcome.state == "unsupported"
-    assert outcome.alternatives == ("ADD", "REBUILD")
+    assert outcome.alternatives == (PartitionFallback.ADD_PARTITION, PartitionFallback.REBUILD)
     assert outcome.reason == "no inline clause on this server"
     assert outcome.property_reports == (report,)
     assert outcome.operations_or_none() is None
