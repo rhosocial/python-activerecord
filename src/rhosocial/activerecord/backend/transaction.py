@@ -30,7 +30,11 @@ from contextlib import contextmanager, asynccontextmanager
 from enum import Enum, auto
 from typing import Optional, Generator, AsyncGenerator, Tuple, Callable, Dict, List, TYPE_CHECKING
 
-from .errors import TransactionError, IsolationLevelError
+from .errors import (
+    TransactionError,
+    IsolationLevelError,
+    UnsupportedIsolationLevelError,
+)
 from ..logging.defaults import _LOGGER_TRANSACTION
 from ..logging.events import LogEvent, log_event
 from ..logging.mixin import BackendLoggingMixin
@@ -42,17 +46,22 @@ if TYPE_CHECKING:
 class IsolationLevel(Enum):
     """Database transaction isolation levels.
 
-    Defines standard SQL isolation levels:
+    Defines the standard SQL levels plus ``SNAPSHOT``, the engine-managed
+    snapshot level some servers spell explicitly (Firebird, SQL Server) and
+    others provide as their only transaction behaviour (BigQuery).
+
     - READ_UNCOMMITTED: Lowest isolation, allows dirty reads
     - READ_COMMITTED: Prevents dirty reads
     - REPEATABLE_READ: Prevents non-repeatable reads
     - SERIALIZABLE: Highest isolation, prevents phantom reads
+    - SNAPSHOT: Each transaction reads a consistent snapshot taken at its start
     """
 
     READ_UNCOMMITTED = auto()
     READ_COMMITTED = auto()
     REPEATABLE_READ = auto()
     SERIALIZABLE = auto()
+    SNAPSHOT = auto()
 
 
 class TransactionMode(Enum):
@@ -265,6 +274,24 @@ class TransactionManagerBase(ABC):
         """Get the current transaction isolation level"""
         return self._isolation_level
 
+    def _validate_isolation_level(self, level: Optional[IsolationLevel]) -> None:
+        """Refuse a level the dialect does not claim, instead of downgrading it.
+
+        The check is a capability question, so the dialect answers it; this
+        method only applies the answer. A dialect without the probe keeps the
+        historical behaviour (no validation).
+        """
+        if level is None:
+            return
+        probe = getattr(self.dialect, "supports_isolation_level", None)
+        if probe is None:
+            return
+        if not probe(level):
+            raise UnsupportedIsolationLevelError(
+                getattr(level, "name", str(level)),
+                getattr(self.dialect, "name", type(self.dialect).__name__),
+            )
+
     @isolation_level.setter
     def isolation_level(self, level: Optional[IsolationLevel]):
         """Set the transaction isolation level
@@ -279,6 +306,7 @@ class TransactionManagerBase(ABC):
         if self.is_active:
             self.log(logging.DEBUG, "Cannot change isolation level during active transaction")
             raise IsolationLevelError("Cannot change isolation level during active transaction")
+        self._validate_isolation_level(level)
         self._isolation_level = level
 
     @property
@@ -801,6 +829,7 @@ class TransactionManager(TransactionManagerBase):
 
         # Apply new settings if provided
         if isolation_level is not None:
+            self._validate_isolation_level(isolation_level)
             self._isolation_level = isolation_level
         if mode is not None:
             self._transaction_mode = mode
@@ -1198,6 +1227,7 @@ class AsyncTransactionManager(TransactionManagerBase):
 
         # Apply new settings if provided
         if isolation_level is not None:
+            self._validate_isolation_level(isolation_level)
             self._isolation_level = isolation_level
         if mode is not None:
             self._transaction_mode = mode

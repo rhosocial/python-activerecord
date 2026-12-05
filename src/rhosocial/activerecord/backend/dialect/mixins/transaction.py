@@ -7,6 +7,7 @@ SET TRANSACTION statements.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ...transaction import IsolationLevel
     from ...expression.statements.transaction import (
         BeginTransactionStatement,
         CommitStatement,
@@ -25,6 +26,15 @@ class TransactionControlMixin:
 
     def supports_transaction_mode(self) -> bool:
         return False  # default: not supported
+
+    def supports_isolation_level(self, level: "IsolationLevel") -> bool:
+        """Whether this dialect can request *level* for a transaction.
+
+        Defaults to False: a dialect states its supported set explicitly rather
+        than inheriting an assumption. ``None`` (no level requested) is never
+        passed to this probe.
+        """
+        return False
 
     def supports_isolation_level_in_begin(self) -> bool:
         return False  # default: not supported

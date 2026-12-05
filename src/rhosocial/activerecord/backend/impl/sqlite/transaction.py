@@ -80,10 +80,8 @@ class SQLiteTransactionManager(TransactionManager):
             raise IsolationLevelError("Cannot change isolation level during active transaction")
 
         # Check if the isolation level is supported by SQLite
-        if level is not None and level not in self._SUPPORTED_LEVELS:
-            error_msg = f"Unsupported isolation level: {level}"
-            self.log(logging.DEBUG, error_msg)
-            raise IsolationLevelError(error_msg)
+        if level is not None:
+            self._validate_isolation_level(level)
 
         # Set PRAGMA read_uncommitted based on isolation level
         # SERIALIZABLE: read_uncommitted = 0 (default)

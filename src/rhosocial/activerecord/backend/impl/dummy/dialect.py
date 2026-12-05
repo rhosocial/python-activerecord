@@ -1405,6 +1405,10 @@ class DummyDialect(
         """Dummy backend supports all transaction modes."""
         return True
 
+    def supports_isolation_level(self, level) -> bool:
+        """Dummy backend supports every isolation level, including SNAPSHOT."""
+        return True
+
     def supports_isolation_level_in_begin(self) -> bool:
         """Dummy backend supports isolation level in BEGIN statement."""
         return True

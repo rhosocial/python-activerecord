@@ -9,6 +9,7 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
+    from ....transaction import IsolationLevel
     from ....expression import (
         BeginTransactionStatement,
         CommitStatement,
@@ -51,6 +52,15 @@ class TransactionControlSupport(Protocol):
         - PostgreSQL: True
         - MySQL: True (5.6.5+)
         - SQLite: False
+        """
+        ...  # pragma: no cover
+
+    def supports_isolation_level(self, level: "IsolationLevel") -> bool:
+        """Whether this dialect can request *level* for a transaction.
+
+        Defaults to False on the mixin: a dialect states its supported set
+        explicitly instead of inheriting an assumption. ``None`` (no level
+        requested) is never passed to this probe.
         """
         ...  # pragma: no cover
 
