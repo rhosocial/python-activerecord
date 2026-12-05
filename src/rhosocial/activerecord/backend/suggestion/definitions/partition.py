@@ -9,9 +9,10 @@ declared vocabulary, the free string is not.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Iterable, Optional, Tuple, Union
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Iterable, Mapping, Optional, Tuple, Union
 
 from ...partition_state import PartitionSuggestionState
 from .property import (
@@ -433,6 +434,106 @@ class PartitionSuggestionOutcome:
         return all(name in reported for name in requested)
 
 
+class ConstraintKind(str, Enum):
+    """The shape of one condition on a partition key column.
+
+    The caller layer states what it can see -- an equality, a range, or
+    something else -- and never the values, so the dialect answers from
+    declaration facts alone (S15).
+    """
+
+    __str__ = str.__str__
+
+    EQUALITY = "equality"
+    RANGE = "range"
+    OTHER = "other"
+
+
+class PruningVerdict(str, Enum):
+    """Whether an operation will use the engine's partitioning.
+
+    ``USED`` means the declared layout does the work. ``NOT_USED`` means it
+    does not -- the statement reads every partition. ``UNKNOWN`` is the honest
+    answer when the request lacks the facts; it is never reported as ``USED``
+    (S15).
+    """
+
+    __str__ = str.__str__
+
+    USED = "used"
+    NOT_USED = "not-used"
+    UNKNOWN = "unknown"
+
+
+class PartitionPruningFallback(str, Enum):
+    """The mechanism kinds a not-used verdict can point at.
+
+    A member names the kind of route the caller can take; the words stay in
+    ``reason``.
+    """
+
+    __str__ = str.__str__
+
+    #: Supply an equality on a partition key column.
+    SUPPLY_EQUALITY = "supply_equality"
+    #: Supply a range (a time window) on a partition key column.
+    SUPPLY_RANGE = "supply_range"
+    #: Address the key column itself, not a function of it and not another column.
+    SUPPLY_KEY_COLUMN = "supply_key_column"
+    #: The engine manages the layout itself; there is no key to address.
+    ENGINE_MANAGED = "engine_managed"
+
+
+@dataclass(frozen=True)
+class PartitionPruningRequest:
+    """The facts a dialect needs to answer the pruning question.
+
+    Only declaration facts travel: the partition key columns and the shape of
+    the conditions that mention them. No value ever does. The consumer reads
+    the partition mode from the capability switches before asking, so the mode
+    is not restated here.
+    """
+
+    key_columns: Tuple[str, ...] = ()
+    strategy: PartitionStrategy = PartitionStrategy.RANGE
+    subpartition: bool = False
+    #: The partition key columns the statement's conditions mention.
+    constrained: Tuple[str, ...] = ()
+    #: The condition shape per mentioned key column.
+    constraint_kinds: Mapping[str, ConstraintKind] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    #: Whether the declared table options make the engine refuse an unfiltered
+    #: statement (BigQuery's ``require_partition_filter``).
+    required_filter: bool = False
+
+
+@dataclass(frozen=True)
+class PartitionPruningSuggestion:
+    """Whether the operation will use the partitioning, and what to do if not.
+
+    Efficiency advice (S15): the value names the decision and the route the
+    caller can take; it never rewrites the statement and never carries the
+    values such a rewrite would need.
+    """
+
+    verdict: PruningVerdict
+    alternatives: Tuple[PartitionPruningFallback, ...] = ()
+    reason: str = ""
+    property_reports: Tuple[PartitionPropertyReport, ...] = ()
+
+    def __post_init__(self) -> None:
+        """A verdict must carry what makes it actionable and honest."""
+        if self.verdict is PruningVerdict.NOT_USED and not (self.alternatives or self.reason):
+            raise ValueError("NOT_USED must name an alternative or a reason")
+        if self.verdict is PruningVerdict.UNKNOWN and set(self.alternatives) - {
+            PartitionPruningFallback.ENGINE_MANAGED
+        }:
+            raise ValueError("UNKNOWN may only carry ENGINE_MANAGED")
+        if self.verdict is PruningVerdict.USED and self.alternatives:
+            raise ValueError("USED carries no alternatives")
+
+
 __all__ = [
     "PartitionStrategy",
     "PartitionKeyForm",
@@ -453,4 +554,9 @@ __all__ = [
     "PartitionTableAlterSuggestion",
     "PartitionSplitSuggestion",
     "PartitionMergeSuggestion",
+    "ConstraintKind",
+    "PruningVerdict",
+    "PartitionPruningFallback",
+    "PartitionPruningRequest",
+    "PartitionPruningSuggestion",
 ]

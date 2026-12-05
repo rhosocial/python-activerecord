@@ -33,6 +33,7 @@ from .partition_retention_suggestion import PartitionRetentionSuggestionSupport
 from .partition_split_suggestion import PartitionSplitSuggestionSupport
 from .partition_table_alter_suggestion import PartitionTableAlterSuggestionSupport
 from .partition_table_drop_suggestion import PartitionTableDropSuggestionSupport
+from .partition_pruning_suggestion import PartitionPruningSuggestionSupport
 
 __all__ = [
     "BatchLimitsSuggestionSupport",
@@ -61,4 +62,5 @@ __all__ = [
     "PartitionSplitSuggestionSupport",
     "PartitionTableAlterSuggestionSupport",
     "PartitionTableDropSuggestionSupport",
+    "PartitionPruningSuggestionSupport",
 ]

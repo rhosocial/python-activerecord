@@ -89,6 +89,11 @@ from .partition import (
     PartitionSplitSuggestion,
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
+    ConstraintKind,
+    PruningVerdict,
+    PartitionPruningFallback,
+    PartitionPruningRequest,
+    PartitionPruningSuggestion,
 )
 from .property import SuggestionPropertyReport, suggestion_property_reports
 
@@ -163,4 +168,9 @@ __all__ = [
     "PartitionSplitSuggestion",
     "PartitionTableAlterSuggestion",
     "PartitionTableDropSuggestion",
+    "ConstraintKind",
+    "PruningVerdict",
+    "PartitionPruningFallback",
+    "PartitionPruningRequest",
+    "PartitionPruningSuggestion",
 ]
