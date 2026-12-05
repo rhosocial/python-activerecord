@@ -13,7 +13,7 @@ decision, not SQL and not a strategy.
 from .batch_limits import BatchLimitsSuggestion
 from .isolation_levels import IsolationLevelsSuggestion
 from .change_plan import (
-    ChangeFallback,
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     SuggestionPoint,
@@ -94,7 +94,7 @@ from .property import SuggestionPropertyReport, suggestion_property_reports
 
 __all__ = [
     "ColumnReorderSuggestion",
-    "ChangeFallback",
+    "ChangePointFallback",
     "TableConstraintChangeSuggestion",
     "TableIndexChangeSuggestion",
     "PartitionSchemeChangeSuggestion",
