@@ -664,6 +664,9 @@ class BaseQueryMixin(IQueryBuilding):
         Args:
             of_columns: Optional list of columns to lock specifically. If None, all selected
                        rows are locked. Can be column names (str) or expression objects.
+                       Only dialects whose ``supports_for_update_of()`` accepts a
+                       column list (Oracle) honour this; dialects whose OF names
+                       tables or aliases refuse it rather than render invalid SQL.
             nowait: If True, the query will fail immediately if a row is already locked
                    by another transaction, instead of waiting. Default is False.
             skip_locked: If True, locked rows will be skipped instead of waiting for them
@@ -743,6 +746,29 @@ class BaseQueryMixin(IQueryBuilding):
                 "This backend does not support row-level locking with FOR UPDATE. "
                 "Use dialect.supports_for_update() to check support before calling this method. "
                 "For SQLite, use BEGIN IMMEDIATE transactions for write serialization.",
+            )
+
+        # Modifiers are checked here, before the query is rendered or sent: a
+        # dialect that lacks one produces SQL the server rejects at execution,
+        # which is a worse failure than refusing while the caller still holds
+        # the choice. The renderer keeps the same checks as a second line.
+        if nowait and not dialect.supports_for_update_nowait():
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "FOR UPDATE NOWAIT",
+                "This backend does not support FOR UPDATE NOWAIT.",
+            )
+        if skip_locked and not dialect.supports_for_update_skip_locked():
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "FOR UPDATE SKIP LOCKED",
+                "This backend does not support FOR UPDATE SKIP LOCKED.",
+            )
+        if of_columns and not dialect.supports_for_update_of():
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "FOR UPDATE OF",
+                "This backend does not accept a column list in FOR UPDATE OF.",
             )
 
         # Convert string column names to Column objects

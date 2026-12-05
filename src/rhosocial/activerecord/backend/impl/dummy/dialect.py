@@ -773,6 +773,9 @@ class DummyDialect(
     def supports_for_update_nowait(self) -> bool:
         return True
 
+    def supports_for_update_of(self) -> bool:
+        return True
+
     def supports_for_update(self) -> bool:
         return True
 

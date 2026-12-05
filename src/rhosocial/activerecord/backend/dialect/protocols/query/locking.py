@@ -35,6 +35,14 @@ class LockingSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def supports_for_update_of(self) -> bool:
+        """Whether the FOR UPDATE ``OF`` clause takes the columns this API passes.
+
+        A dialect whose ``OF`` names are table/alias names cannot honour a
+        column list and must answer ``False`` rather than render invalid SQL.
+        """
+        ...  # pragma: no cover
+
     def supports_for_share(self) -> bool:
         """Whether the FOR SHARE lock strength is supported."""
         ...  # pragma: no cover

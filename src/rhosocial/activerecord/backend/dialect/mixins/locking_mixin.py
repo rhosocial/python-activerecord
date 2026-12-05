@@ -32,6 +32,15 @@ class LockingMixin:
             """
             return False
 
+    def supports_for_update_of(self) -> bool:
+            """Whether the FOR UPDATE ``OF`` clause takes the columns this API passes.
+
+            Defaults to False: the standard and most dialects name tables or
+            aliases there, while this API passes a column list. A dialect that
+            takes columns (Oracle) answers True.
+            """
+            return False
+
     def supports_for_share(self) -> bool:
             """Whether the FOR SHARE lock strength is supported. Defaults to False."""
             return False
@@ -83,6 +92,8 @@ class LockingMixin:
 
             # Handle OF columns if specified
             if expr.of_columns:
+                if not self.supports_for_update_of():
+                    raise UnsupportedFeatureError(self.name, "FOR UPDATE OF")
                 of_parts = []
                 for col in expr.of_columns:
                     if isinstance(col, str):
