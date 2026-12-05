@@ -25,23 +25,29 @@ The request carries only facts the ActiveRecord layer can supply uniformly.
 Version (`self.version`) and connection state stay on the dialect or backend,
 and the suggestion layer never renders SQL or queries the database.
 
-## The four groups
+## The suggestion families
 
-| Group | Protocols and methods | Value objects |
+| Family | Protocols and methods | Value objects |
 |---|---|---|
 | Data types | `DataTypeSuggestionSupport`: `suggest_data_types`, `suggest_specific_data_types`, `suggest_substitute_types`; `ColumnTypeSuggestionSupport`: `suggest_column_types`, `suggest_specific_column_types`; `DataAdapterSuggestionSupport`: `suggest_data_adapters`, `suggest_specific_data_adapters` — **3 protocols, 7 methods** | `DataTypeSuggestion`, `SpecificDataTypeSuggestion`, `SubstituteTypeSuggestion`, `ColumnTypeSuggestion`, `SpecificColumnTypeSuggestion`, `DataAdapterSuggestion`, `SpecificDataAdapterSuggestion` |
 | Functions | `FunctionSuggestionSupport.suggest_functions`; `StringConcatenationSuggestionSupport.suggest_concatenation_function` — **2 methods** | `FunctionSuggestion`, `ConcatenationFunctionSuggestion` |
 | Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` — **1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
+| Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` — **8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
+| Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` — **4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
+| Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` — **4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
+| Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` — **3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
 
-The rest of this page explains how the answers fit together. The type and
-write-back contracts have their own pages; this page covers the shared model and
-the newer generated-key answer.
+The first four families shape what a statement *is*; the rest answer what to do
+with a particular engine. The rest of this page explains how the answers fit
+together. The type and write-back contracts have their own pages; this page
+covers the shared model, the generated-key answer, the partition and
+change-point vocabularies, and the efficiency advice.
 
 ## Three chains that must agree
 
-A suggestion is only useful if the server agrees with it. The four groups form
-three end-to-end chains:
+A suggestion is only useful if the server agrees with it. The data-shaped
+families form three end-to-end chains:
 
 ### 1. Data types: three tables → CREATE TABLE → bind and read back
 
@@ -262,6 +268,81 @@ An answer is an expression chain (apply it), `False` with `reason` and
 `alternatives` (this engine has no such mechanism), or `None` (no action needed).
 These three states are never collapsed into one another.
 
+## Migration change points
+
+A schema change between two model declarations resolves into four decision
+points, each one suggestion:
+
+| Point | Label | Answers |
+|---|---|---|
+| Column reorder | `column_reorder` | `suggest_column_reorder` |
+| Table index change | `table_index_change` | `suggest_table_index_change` |
+| Table constraint change | `table_constraint_change` | `suggest_table_constraint_change` |
+| Partition scheme change | `partition_scheme_change` | `suggest_partition_scheme_change` |
+
+Each point carries the same tri-state answer as the partition verbs: a tuple of
+*existing* expression instances (a chain this backend supports — apply it),
+`False` (the backend cannot address the change automatically) with `reason` and
+`alternatives`, or `None` (no action, or no protocol answer). A backend that
+does not implement the protocol is structurally absent, not explicitly
+unsupported — the consumer treats "no protocol" and "answered `False`" as
+different reports.
+
+`alternatives` is a closed vocabulary, `ChangePointFallback` — the *kind* of
+route that remains, never the words for it:
+
+| Member | Meaning |
+|---|---|
+| `MIGRATION` | Take the change outside this statement (a migration step, its own statement, a named object addressed directly) |
+| `SEPARATE_STATEMENT` | The engine wants it as a separate statement of its own |
+| `REBUILD` | Rebuild the object with the target shape |
+| `SUPPLY_FIELD` | The request is missing a named fact (table name, index name, constraint name, ...) |
+| `SUPPLY_DECLARATION` | Supply the live declaration the change point could not resolve on its own |
+| `OTHER_CLAUSE` | The engine offers a different clause for the same intent |
+| `AUTHORISED_PLAN` | An explicitly authorised plan is required before the change is taken |
+
+The human-readable wording stays in `reason`; a member is a `str`-Enum, so a
+historical string comparison keeps working underneath the closed type. The
+partition *scheme change* point belongs to this family (its `alternatives` is
+`ChangePointFallback`); the eight partition *lifecycle* verbs stay on
+`PartitionFallback`, one section above.
+
+The consumer entry point is `ctx.plan_schema_change(old_model, new_model)`,
+which composes the declaration diff with suggestion resolution and returns a
+`SchemaChangeOutcome`. Every decision point is grouped by state —
+`supported` / `unsupported` / `no_answer` / `missing` — so an explicit refusal,
+an absent answer and a structurally absent protocol are never silently
+dropped. `ctx.apply_change(outcome, ...)` executes only the chain the outcome
+carries; the destructive part of a plan additionally requires
+`authorized_destructive=True`. The `report()` methods return text only.
+
+## Efficiency advice
+
+Efficiency advice is a suggestion, not a command. The ActiveRecord layer
+executes *by* the suggestion; when a necessary parameter is missing it warns
+and executes unoptimized. It never blocks the operation, never rewrites the
+caller's code, never reads live database state, and never runs `EXPLAIN` to
+check whether the advice held.
+
+| Family | Value | How the caller layer uses it |
+|---|---|---|
+| Batch limits | `BatchLimitsSuggestion` (`max_rows`, `max_parameters`, `default_rows`) | The bulk path asks `rows_per_batch(parameters_per_row)` for the largest safe statement and `default_batch_size(fallback)` when the caller names none. `None` means no static limit; an answer of `0` means a single row already exceeds the parameter budget, so the caller refuses rather than sending a statement that cannot fit. A declared ceiling must be one a statement can actually be sent with, not the server's documented maximum. |
+| Explain format | `ExplainFormatSuggestion` (`format`, `reason`) | `ExplainOptions.resolve` fills the format from the dialect's recommendation only when the caller named none *and* the per-format capability switch allows it. An explicit `format` / `format_name` always wins; a structurally absent probe keeps the historical "no FORMAT clause" behaviour. |
+| Index types | `IndexTypeSuggestion` (`types`, `published`) | A collection, like the function catalogue: `verdict(name)` answers `listed` / `unlisted` / `unpublished`, so "this backend publishes no set" is distinguishable from "the set exists and the member is absent". |
+| Isolation levels | `IsolationLevelsSuggestion` (`levels`, `published`) | A collection with the same three verdicts. The transaction manager applies it as a capability question: a level that is not `listed` raises `UnsupportedIsolationLevelError`, and a dialect without the probe keeps the historical no-validation behaviour. This one gates rather than optimizes. |
+
+Introspection scopes are deliberately *not* a suggestion: the catalogue is
+derived from the per-scope capability switches
+(`backend.introspection.introspection_scopes`), which is the same answer without
+a second place to drift.
+
+The table-level options complete the picture: `suggest_create_table_layout`
+(one inlined `CREATE TABLE` versus separate statements) is consumed by the DDL
+derivation layer — a `state` of `"unsupported"` is a reported refusal, not a
+silently skipped table — while `suggest_storage_engine` and
+`suggest_text_encoding` report the engine this dialect recommends, with the
+same `reason` field for the human wording.
+
 ## Overriding a suggestion
 
 Suggestions are defaults, not commands. A model can state its own answer:
@@ -342,7 +423,7 @@ The per-group contracts live in the testsuite:
 - [DML returning](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/dml/test_dml_returning_suggestion_contract.py)
   — writable/read-back policy, follow-up plans, scopes.
 
-The four groups are then exercised together from
+The four data-shaped families are then exercised together from
 `feature/suggestions/` (bridged in this repository under
 [`tests/.../feature/suggestions/`](../../../tests/rhosocial/activerecord_test/feature/suggestions/)):
 
@@ -361,5 +442,6 @@ documented missing mechanism, never a diluted assertion.
 - [Data Types](expression/types.md) — the type three-table contract and `FRAMEWORK_PYTHON_TYPES`
 - [DML Write-Back](dml_returning.md) — the read-back plan and the identity/sequence matrix
 - [Modeling: DDLSource Declarations](../modeling/ddl_source.md) — how declarations reach the dialect
+- [Migration guide](../migration/ar-migration-guide.md) — `plan_schema_change` / `plan_partition_change` / `apply_change`, the consumer side of the change points
 - [Custom Backend](custom_backend.md) — where a backend implements its suggestions
 - [Executable example](../../examples/chapter_03_modeling/suggestion_resolution.py) — type triad, generated key, concatenation, and an explicit override on SQLite

@@ -21,21 +21,26 @@
 请求里只放 ActiveRecord 层能统一提供的事实。版本（`self.version`）与连接状态留在方言
 或后端上；建议层从不渲染 SQL，也不查询数据库。
 
-## 四组总表
+## 建议家族总表
 
-| 组 | 协议与方法 | 值对象 |
+| 家族 | 协议与方法 | 值对象 |
 |---|---|---|
 | 数据类型 | `DataTypeSuggestionSupport`：`suggest_data_types`、`suggest_specific_data_types`、`suggest_substitute_types`；`ColumnTypeSuggestionSupport`：`suggest_column_types`、`suggest_specific_column_types`；`DataAdapterSuggestionSupport`：`suggest_data_adapters`、`suggest_specific_data_adapters` —— **3 个协议、7 个方法** | `DataTypeSuggestion`、`SpecificDataTypeSuggestion`、`SubstituteTypeSuggestion`、`ColumnTypeSuggestion`、`SpecificColumnTypeSuggestion`、`DataAdapterSuggestion`、`SpecificDataAdapterSuggestion` |
 | 函数 | `FunctionSuggestionSupport.suggest_functions`；`StringConcatenationSuggestionSupport.suggest_concatenation_function` —— **2 个方法** | `FunctionSuggestion`、`ConcatenationFunctionSuggestion` |
 | 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
+| 分区 DDL | `suggest_partition_build`、`suggest_partition_add`、`suggest_partition_drop`、`suggest_partition_split`、`suggest_partition_merge`、`suggest_partition_retention`、`suggest_partition_table_alter`、`suggest_partition_table_drop` —— **8 个动词，各收一个 `PartitionRequest`** | `PartitionRequest` 与各动词的答案 |
+| 迁移变更点 | `suggest_column_reorder`、`suggest_table_index_change`、`suggest_table_constraint_change`、`suggest_partition_scheme_change` —— **4 个方法** | `ColumnReorderSuggestion`、`TableIndexChangeSuggestion`、`TableConstraintChangeSuggestion`、`PartitionSchemeChangeSuggestion` |
+| 效率建议 | `suggest_batch_limits`、`suggest_explain_format`、`suggest_index_types`、`suggest_isolation_levels` —— **4 个方法** | `BatchLimitsSuggestion`、`ExplainFormatSuggestion`、`IndexTypeSuggestion`、`IsolationLevelsSuggestion` |
+| 表级选项 | `suggest_create_table_layout`、`suggest_storage_engine`、`suggest_text_encoding` —— **3 个方法** | `CreateTableLayoutSuggestion`、`StorageEngineSuggestion`、`TextEncodingSuggestion` |
 
-本页说明这些答案如何互相咬合。类型与写回各有专页；这里讲共同模型和较新的生成键
-答案。
+前四族决定语句*是什么*；其余各族回答*对这台引擎该怎么做*。本页说明这些答案如何互相
+咬合。类型与写回各有专页；这里讲共同模型、生成键答案、分区与变更点词汇，以及效率
+建议。
 
 ## 三条必须自洽的联动链
 
-建议只有和服务器实际行为一致才有意义。四组建议构成三条端到端链路：
+建议只有和服务器实际行为一致才有意义。数据类四族构成三条端到端链路：
 
 ### 1. 类型三表 → 建表 → 绑定与读回
 
@@ -228,6 +233,69 @@ answer = dialect.suggest_partition_build(request)
 答案是表达式链（可执行）、`False`（带 `reason` 与 `alternatives`，表示无此机制）
 或 `None`（无需动作）。三态绝不合并。
 
+## 迁移变更点
+
+两份模型声明之间的 schema 变更会解析为四个决策点，每个决策点对应一条建议：
+
+| 决策点 | 标签 | 建议方法 |
+|---|---|---|
+| 列重排 | `column_reorder` | `suggest_column_reorder` |
+| 表索引变更 | `table_index_change` | `suggest_table_index_change` |
+| 表约束变更 | `table_constraint_change` | `suggest_table_constraint_change` |
+| 分区方案变更 | `partition_scheme_change` | `suggest_partition_scheme_change` |
+
+每个决策点的答案与分区动词同为三态：一条*已有*表达式实例组成的元组（本后端支持
+的调用链——直接执行）、`False`（后端无法自动处理此变更，带 `reason` 与
+`alternatives`）、或 `None`（无需动作，或协议未作答）。未实现该协议的后端是
+**结构性缺席**，不是"显式不支持"——消费方把"没有协议"与"回答了 `False`"报成不同
+的结论。
+
+`alternatives` 是封闭词汇 `ChangePointFallback`——剩下的那条路线的**种类**，
+不是它的文字：
+
+| 成员 | 含义 |
+|---|---|
+| `MIGRATION` | 把变更拿到本语句之外做（迁移步骤、独立语句、直接操作的命名对象） |
+| `SEPARATE_STATEMENT` | 引擎要求它成为独立的语句 |
+| `REBUILD` | 按目标形状重建对象 |
+| `SUPPLY_FIELD` | 请求缺少一件指名的事实（表名、索引名、约束名……） |
+| `SUPPLY_DECLARATION` | 补上变更点自己无法解析的活声明 |
+| `OTHER_CLAUSE` | 引擎为同一意图提供了别的子句 |
+| `AUTHORISED_PLAN` | 变更执行前必须有一份显式授权的计划 |
+
+人读的措辞留在 `reason`；成员是 `str`-Enum，因此历史上的字符串比较在封闭类型之下
+依然成立。分区*方案变更*点属于本家族（其 `alternatives` 为
+`ChangePointFallback`）；上节的八个分区*生命周期*动词仍用 `PartitionFallback`。
+
+消费侧入口是 `ctx.plan_schema_change(old_model, new_model)`：把声明 diff 与建议
+解析组合起来，返回 `SchemaChangeOutcome`。每个决策点按状态归组——
+`supported` / `unsupported` / `no_answer` / `missing`——显式拒绝、没有答案、
+协议结构性缺席，三者都不会被静默丢弃。`ctx.apply_change(outcome, ...)` 只执行
+outcome 携带的那条链；计划中的破坏性部分还需 `authorized_destructive=True`。
+`report()` 方法只返回文本。
+
+## 效率建议
+
+效率建议是建议，不是命令。ActiveRecord 层**按建议执行**；必要参数缺失时只发警告，
+然后按未优化的方式执行。它不阻止操作、不改写调用方代码、不读实时数据库状态、也不
+跑 `EXPLAIN` 去验证建议是否成立。
+
+| 家族 | 值对象 | 调用方层如何用它 |
+|---|---|---|
+| 批量上限 | `BatchLimitsSuggestion`（`max_rows`、`max_parameters`、`default_rows`） | 批量路径用 `rows_per_batch(parameters_per_row)` 问一条语句能安全承载的最大行数，调用方未指定时用 `default_batch_size(fallback)`。`None` 表示没有静态上限；答案为 `0` 表示一行就已超出参数预算，调用方必须拒绝，而不是发出装不下的语句。声明的上限必须是语句真发得出去的，不能只取服务器文档最大值。 |
+| EXPLAIN 格式 | `ExplainFormatSuggestion`（`format`、`reason`） | `ExplainOptions.resolve` 只在调用方未指定格式、且该格式的能力开关允许时，才把方言推荐填进去。显式的 `format` / `format_name` 永远优先；结构性缺席的探针保持历史上的"无 FORMAT 子句"行为。 |
+| 索引类型 | `IndexTypeSuggestion`（`types`、`published`） | 与函数目录一样是集合：`verdict(name)` 回答 `listed` / `unlisted` / `unpublished`，"本后端不发布集合"与"集合存在但该成员缺席"可区分。 |
+| 隔离级别 | `IsolationLevelsSuggestion`（`levels`、`published`） | 同为三态集合。事务管理器把它当能力问题应用：不在 `listed` 中的级别会抛 `UnsupportedIsolationLevelError`；无探针的方言保持历史上的不校验行为。这一族是门禁，不是优化。 |
+
+内省范围刻意**不**做建议：目录由各范围的能力开关推导而来
+（`backend.introspection.introspection_scopes`），同一答案只有一处，不会有第二份
+契约可以漂移。
+
+表级选项补全全景：`suggest_create_table_layout`（单条 `CREATE TABLE` 内联还是拆成
+多条语句）由 DDL 推导层消费——`state` 为 `"unsupported"` 是一次被报告的拒绝，
+而不是被静默跳过的表；`suggest_storage_engine` 与 `suggest_text_encoding` 报告本
+方言推荐的引擎，同样带 `reason` 字段承载人读措辞。
+
 ## 覆盖建议
 
 建议是默认值，不是命令。模型可以给出自己的答案：
@@ -304,7 +372,7 @@ class Explicit(ActiveRecord):
 - [DML 返回](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/dml/test_dml_returning_suggestion_contract.py)
   ——可写性与读回策略、紧跟回查计划、作用域。
 
-四组建议的联合验证入口是 `feature/suggestions/`（本仓库通过
+数据类四族的联合验证入口是 `feature/suggestions/`（本仓库通过
 [`tests/.../feature/suggestions/`](../../../tests/rhosocial/activerecord_test/feature/suggestions/)
 桥接）：
 
@@ -323,5 +391,6 @@ class Explicit(ActiveRecord):
 - [数据类型](expression/types.md) —— 类型三表契约与 `FRAMEWORK_PYTHON_TYPES`
 - [DML 写回](dml_returning.md) —— 读回计划与 identity/sequence 矩阵
 - [模型定义：DDLSource 声明](../modeling/ddl_source.md) —— 声明如何交到方言
+- [迁移指南](../migration/ar-migration-guide.md) —— `plan_schema_change` / `plan_partition_change` / `apply_change`，变更点的消费侧
 - [自定义后端](custom_backend.md) —— 后端在哪里实现自己的建议
 - [可执行示例](../../examples/chapter_03_modeling/suggestion_resolution.py) —— 在 SQLite 上演示类型三表、生成键、拼接与显式覆盖

@@ -44,7 +44,7 @@ pip install rhosocial-activerecord[all]
 ## Contents
 
 * **[Architecture](architecture.md)**: How a backend is composed — the Backend vs. Dialect split, Mixin composition, and the Expression–Dialect–Backend data flow.
-* **[Backend Suggestions](suggestions.md)**: The `suggest_*` policy surface — type tables, function catalogue, generated keys, DML write-back, and how the four groups agree end to end.
+* **[Backend Suggestions](suggestions.md)**: The `suggest_*` policy surface — type tables, function catalogue, generated keys, DML write-back, the partition and change-point vocabularies, efficiency advice, and how the families agree end to end.
 * **[Database Introspection](introspection.md)**: Query database structure metadata.
 * **[Query Explain Interface](explain.md)**: Execute EXPLAIN statements and analyse query plans and index usage.
 * **[Partition capabilities](../migration/README.md)**: Table partitioning is exposed through backend suggestions (see the migration chapter) plus the backend CLI's introspection; there is no engine-neutral maintenance-report contract.
