@@ -21,6 +21,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
 )
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.suggestion import (
+    ChangeFallback,
     ColumnReorderSuggestion,
     SuggestionPropertyReport,
 )
@@ -223,7 +224,7 @@ def test_refusal_keeps_reason_alternatives_and_property_reports():
             return dataclasses.replace(
                 point,
                 operations=False,
-                alternatives=("rebuild the table",),
+                alternatives=(ChangeFallback.REBUILD,),
                 reason="column reordering needs a rebuild",
                 property_reports=(report,),
             )
@@ -232,7 +233,7 @@ def test_refusal_keeps_reason_alternatives_and_property_reports():
 
     assert entry.state == "unsupported"
     assert entry.operations_or_none() is None
-    assert entry.alternatives == ("rebuild the table",)
+    assert entry.alternatives == (ChangeFallback.REBUILD,)
     assert entry.reason == "column reordering needs a rebuild"
     assert entry.property_reports == (report,)
 

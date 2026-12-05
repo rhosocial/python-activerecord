@@ -29,6 +29,29 @@ class ObjectKind(str, Enum):
     VIEW = "view"
 
 
+class DMLReturningFallback(str, Enum):
+    """The mechanism kinds a DML-return refusal can point at.
+
+    ``alternatives`` names the kind of route the caller can take instead; the
+    words stay in ``reason``.
+    """
+
+    __str__ = str.__str__
+
+    #: Write through a writable object (the view's base table, a plain table).
+    WRITABLE_OBJECT = "writable_object"
+    #: Supply a key the read-back route can use.
+    SUPPLY_KEY = "supply_key"
+    #: A newer server version offers the route.
+    NEWER_VERSION = "newer_version"
+    #: Read the row back in a separate statement.
+    FOLLOW_UP_READ = "follow_up_read"
+    #: Retry the operation one row at a time.
+    ROW_AT_A_TIME = "row_at_a_time"
+    #: The engine offers a different clause for the same intent.
+    OTHER_CLAUSE = "other_clause"
+
+
 class DMLOperation(str, Enum):
     """Which write statement asks for a result.
 
@@ -235,7 +258,7 @@ class DMLReturningSuggestion:
     follow_up: Optional[FollowUpReadPlan] = None
     batch_keys: BatchKeyLayout = BatchKeyLayout.NONE
     batch_key_step: int = 1
-    alternatives: Tuple[str, ...] = ()
+    alternatives: Tuple[DMLReturningFallback, ...] = ()
     reason: str = ""
     property_reports: Tuple[Any, ...] = ()
 

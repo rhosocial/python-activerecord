@@ -13,6 +13,7 @@ decision, not SQL and not a strategy.
 from .batch_limits import BatchLimitsSuggestion
 from .isolation_levels import IsolationLevelsSuggestion
 from .change_plan import (
+    ChangeFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     SuggestionPoint,
@@ -48,6 +49,7 @@ from .generated_key import (
 from .dml_returning import (
     BatchKeyLayout,
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -92,6 +94,7 @@ from .property import SuggestionPropertyReport, suggestion_property_reports
 
 __all__ = [
     "ColumnReorderSuggestion",
+    "ChangeFallback",
     "TableConstraintChangeSuggestion",
     "TableIndexChangeSuggestion",
     "PartitionSchemeChangeSuggestion",
@@ -123,6 +126,7 @@ __all__ = [
     "DMLReturningRequest",
     "DMLReturningSuggestion",
     "DMLOperation",
+    "DMLReturningFallback",
     "FollowUpKeySource",
     "FollowUpReadPlan",
     "FollowUpTiming",
