@@ -9,7 +9,6 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....transaction import IsolationLevel
     from ....suggestion.definitions import IsolationLevelsSuggestion
     from ....expression import (
         BeginTransactionStatement,

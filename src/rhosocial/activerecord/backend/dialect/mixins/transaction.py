@@ -7,7 +7,6 @@ SET TRANSACTION statements.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...transaction import IsolationLevel
     from ...suggestion.definitions import IsolationLevelsSuggestion
     from ...expression.statements.transaction import (
         BeginTransactionStatement,
