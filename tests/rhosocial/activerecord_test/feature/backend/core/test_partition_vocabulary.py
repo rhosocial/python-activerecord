@@ -53,6 +53,14 @@ def test_build_request_carries_subpartition_interval_and_cluster_keys():
     assert request.source == "fk_orders_tenant"
 
 
+def test_add_request_carries_a_subpartition_without_changing_the_reports():
+    sub = PartitionSubpartition(strategy=PartitionStrategy.HASH, count=4)
+    request = PartitionRequest.for_add(PartitionStrategy.RANGE, table="events", subpartition=sub)
+
+    assert request.subpartition is sub
+    assert request.requested == (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS)
+
+
 def test_enum_members_remain_string_compatible():
     assert PartitionStrategy.RANGE == "RANGE"
     assert PartitionMode.COALESCE == "coalesce"

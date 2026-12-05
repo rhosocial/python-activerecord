@@ -182,14 +182,22 @@ class PartitionRequest:
         *,
         table: Any = None,
         definitions: Any = (),
+        subpartition: Optional[PartitionSubpartition] = None,
         requested: Optional[Tuple[PartitionProperty, ...]] = None,
     ) -> "PartitionRequest":
-        """A request to add or attach a partition."""
+        """A request to add or attach a partition.
+
+        ``subpartition`` names the nested partitioning of the child, which is how
+        PostgreSQL spells a nested partition (the child carries its own
+        ``PARTITION BY``). A caller that wants the answer reported must ask for
+        it; the default report set is unchanged.
+        """
         return cls(
             strategy=strategy,
             requested=requested or (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
             table=table,
             definitions=tuple(definitions),
+            subpartition=subpartition,
         )
 
     @classmethod
