@@ -16,6 +16,9 @@ import pytest
 from support.partition_requests import request_for
 
 from rhosocial.activerecord.backend.dialect import PartitionCapability
+from rhosocial.activerecord.backend.dialect.partition_capability import (
+    resolve_partition_capability,
+)
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Schema, Table
@@ -162,15 +165,18 @@ class _AsyncBackend(_Backend):
 
 
 class _PartitionDialect:
-    """Implements the add-partition protocol and reports a chosen capability."""
+    """Implements the add-partition protocol and states its two capability switches."""
 
     def __init__(self, capability, operations=None):
         self.capability = capability
         self.operations = operations
         self.calls = []
 
-    def partition_capability(self):
-        return self.capability
+    def supports_table_partitioning(self):
+        return self.capability is PartitionCapability.NATIVE
+
+    def supports_automatic_partitioning(self):
+        return self.capability is PartitionCapability.AUTOMATIC
 
     def suggest_partition_add(self, request):
         self.calls.append(request)
@@ -306,8 +312,8 @@ def test_native_tristate_is_preserved():
 
 def test_native_without_protocol_is_unaddressable():
     class _NoProtocol:
-        def partition_capability(self):
-            return PartitionCapability.NATIVE
+        def supports_table_partitioning(self):
+            return True
 
     ctx = MigrationContext(_Backend(_NoProtocol()))
     outcome = ctx.plan_partition_change("add", request_for("add", object()))
@@ -318,8 +324,8 @@ def test_native_without_protocol_is_unaddressable():
 
 def test_unknown_intent_is_rejected_only_after_capability_gate():
     class _NoProtocol:
-        def partition_capability(self):
-            return PartitionCapability.AUTOMATIC
+        def supports_automatic_partitioning(self):
+            return True
 
     ctx = MigrationContext(_Backend(_NoProtocol()))
     assert ctx.plan_partition_change("bogus", request_for("add", object())).operations is False
@@ -480,8 +486,9 @@ def test_outcome_types_are_frozen():
 
 
 def test_partition_capability_protocol_remains_conformant():
-    """The capability helper must read the protocol method, not a boolean."""
+    """The add-partition protocol stays structural; the mode comes from switches."""
     assert isinstance(_PartitionDialect(PartitionCapability.NATIVE), PartitionAddSuggestionSupport)
-    assert _PartitionDialect(PartitionCapability.AUTOMATIC).partition_capability() is (
-        PartitionCapability.AUTOMATIC
+    assert (
+        resolve_partition_capability(_PartitionDialect(PartitionCapability.AUTOMATIC))
+        is PartitionCapability.AUTOMATIC
     )

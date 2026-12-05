@@ -8,8 +8,6 @@ tests enforce.
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
-from ...partition_capability import PartitionCapability
-
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import (
         PartitionClause,
@@ -32,16 +30,16 @@ class PartitionSupport(Protocol):
         """Whether table partitioning is supported at the database level."""
         ...  # pragma: no cover
 
-    def partition_capability(self) -> PartitionCapability:
-        """How this dialect relates to table partitioning.
+    def supports_automatic_partitioning(self) -> bool:
+        """Whether the engine partitions and manages storage on its own.
 
-        ``NATIVE`` means the dialect renders partition DDL the caller can
-        address by name or id; ``AUTOMATIC`` means the engine partitions and
-        manages storage itself and there is no partition DDL to target;
-        ``UNSUPPORTED`` means no partitioning at all.
-
-        The default derives ``NATIVE`` / ``UNSUPPORTED`` from
-        :meth:`supports_table_partitioning`; automatic backends override this.
+        ``True`` means partitioning *exists* but no partition DDL does: the
+        engine divides every table on its own (micro-partitions, automatic
+        clustering), so there is nothing for the caller to name, create or
+        target. The consumer derives the three-way partition mode from this
+        switch and :meth:`supports_table_partitioning`; a dialect answers
+        ``False`` here and on :meth:`supports_table_partitioning` when it has
+        no partitioning at all.
         """
         ...  # pragma: no cover
 

@@ -1,18 +1,27 @@
 # src/rhosocial/activerecord/backend/dialect/partition_capability.py
-"""Dialect vocabulary for how a backend relates to table partitioning.
+"""Consumer-side vocabulary for how a backend relates to table partitioning.
 
-The historical single boolean -- ``supports_table_partitioning()`` -- can only
-answer "yes" or "no", but there are three distinct situations: a backend with
-native partition DDL the caller addresses by name, a backend whose engine
-partitions and manages storage on its own with no DDL to target, and a backend
-with no partitioning at all. This vocabulary names all three so the automatic
-case no longer has to be reported as either of the other two.
+The capability layer answers two booleans -- ``supports_table_partitioning()``
+(partition DDL exists and is addressable) and
+``supports_automatic_partitioning()`` (the engine partitions and manages
+storage on its own, with no DDL to target). Neither alone names the three
+distinct situations a consumer must tell apart: addressable partition DDL,
+engine-managed partitioning, and no partitioning at all. This vocabulary names
+the three, and :func:`resolve_partition_capability` derives one from the
+booleans in a single place.
+
+This module is deliberately *consumer-side*: no dialect method answers the
+three-way question, so there is no second declaration of the same facts to
+drift from the switches. A dialect states what it can do; the caller decides
+what that means for a decision point.
 """
+
 from enum import Enum
+from typing import Any
 
 
 class PartitionCapability(str, Enum):
-    """How a dialect relates to table partitioning."""
+    """How a backend relates to table partitioning."""
 
     #: A member *is* the word it carries; ``Enum.__str__`` would say
     #: ``PartitionCapability.NATIVE`` instead. Stated once here.
@@ -31,3 +40,27 @@ class PartitionCapability(str, Enum):
     #: No partitioning at all: the backend stores every table as a single
     #: unpartitioned unit.
     UNSUPPORTED = "unsupported"
+
+
+def resolve_partition_capability(target: Any) -> PartitionCapability:
+    """Derive the partition mode from the capability switches on *target*.
+
+    The one derivation point, shared by every consumer (the migration context
+    today, the query layer when it adopts the pruning advice): addressable
+    partition DDL wins over engine-managed partitioning, and a target that
+    exposes neither switch fails closed to ``UNSUPPORTED`` -- no partition DDL
+    is ever invented for a backend whose partitioning model is unknown.
+    """
+    native = getattr(target, "supports_table_partitioning", None)
+    if callable(native) and native() is True:
+        return PartitionCapability.NATIVE
+    automatic = getattr(target, "supports_automatic_partitioning", None)
+    if callable(automatic) and automatic() is True:
+        return PartitionCapability.AUTOMATIC
+    return PartitionCapability.UNSUPPORTED
+
+
+__all__ = [
+    "PartitionCapability",
+    "resolve_partition_capability",
+]

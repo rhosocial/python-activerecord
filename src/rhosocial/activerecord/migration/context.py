@@ -11,7 +11,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
-from ..backend.dialect.partition_capability import PartitionCapability
+from ..backend.dialect.partition_capability import (
+    PartitionCapability,
+    resolve_partition_capability,
+)
 from ..base.derivation import partition_suggestion_operations, partition_suggestion_outcome
 from .core import DEFAULT_DIRECTION
 
@@ -267,37 +270,29 @@ class _ContextBase(_SuggestionMixin):
         )
 
     def _partition_capability(self) -> PartitionCapability:
-        """Read the dialect's partitioning capability, failing closed.
+        """Derive the partition mode from the dialect's capability switches.
 
-        ``partition_capability()`` is the authoritative three-way answer. A
-        dialect that only exposes the older boolean is derived from it; with
-        neither, the result is ``UNSUPPORTED`` so no DDL is ever invented for a
-        backend whose partitioning model is unknown.
+        The mode is a consumer-side classification, not a dialect answer: it
+        comes from the two booleans through the one shared derivation
+        (:func:`resolve_partition_capability`), so a dialect never states the
+        same fact twice. A target exposing neither switch fails closed to
+        ``UNSUPPORTED`` -- no partition DDL is ever invented for a backend
+        whose partitioning model is unknown.
         """
-        target = self._suggestion_target()
-        getter = getattr(target, "partition_capability", None)
-        if callable(getter):
-            capability = getter()
-            try:
-                return PartitionCapability(capability)
-            except (TypeError, ValueError):
-                return capability
-        supports = getattr(target, "supports_table_partitioning", None)
-        if callable(supports) and supports() is True:
-            return PartitionCapability.NATIVE
-        return PartitionCapability.UNSUPPORTED
+        return resolve_partition_capability(self._suggestion_target())
 
     def plan_partition_change(
         self, intent: str, request: "PartitionRequest"
     ) -> "PartitionChangeOutcome":
         """Plan one partition lifecycle intent without fabricating DDL.
 
-        The dialect's ``partition_capability()`` is read **first**. ``AUTOMATIC``
-        (engine-managed storage) and ``UNSUPPORTED`` (no partitioning) return an
-        explicit unaddressable outcome with a report explaining why, and no
-        backend partition suggestion is called. Only ``NATIVE`` consults the
-        existing ``suggest_partition_*_raw`` accessor, keeping its tri-state
-        answer distinct.
+        The partition mode is derived from the dialect's two capability
+        switches **first**. ``AUTOMATIC`` (engine-managed storage) and
+        ``UNSUPPORTED`` (no partitioning) return an explicit unaddressable
+        outcome with a report explaining why, and no backend partition
+        suggestion is called. Only ``NATIVE`` consults the existing
+        ``suggest_partition_*_raw`` accessor, keeping its tri-state answer
+        distinct.
         """
         from .outcome import PARTITION_STATE_REASONS, PartitionChangeOutcome
 

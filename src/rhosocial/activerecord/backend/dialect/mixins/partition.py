@@ -10,7 +10,6 @@ unless a backend overrides it.
 from typing import Tuple, TYPE_CHECKING
 
 from ..exceptions import UnsupportedFeatureError
-from ..partition_capability import PartitionCapability
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import (
@@ -26,8 +25,6 @@ class PartitionMixin:
 
     Implements the PartitionSupport protocol with default behavior:
     - All supports_*() methods return False by default
-    - partition_capability() derives NATIVE / UNSUPPORTED from
-      supports_table_partitioning()
     - format_partition_clause() raises UnsupportedFeatureError by default
     """
     #: No group-level master gate: each member probe answers its own question.
@@ -43,32 +40,25 @@ class PartitionMixin:
             This boolean answers whether partition *DDL* exists and is
             addressable by name or id -- not whether the engine partitions
             storage in any form. A dialect whose partitioning is engine-managed
-            and automatic (no partition DDL) should answer ``False`` here and
-            override :meth:`partition_capability` to
-            :attr:`PartitionCapability.AUTOMATIC`.
+            and automatic (no partition DDL) answers ``False`` here and ``True``
+            on :meth:`supports_automatic_partitioning`.
         """
         return False
 
-    def partition_capability(self) -> PartitionCapability:
-        """How this dialect relates to table partitioning.
+    def supports_automatic_partitioning(self) -> bool:
+        """Whether the engine partitions and manages storage on its own.
 
-        Derived from :meth:`supports_table_partitioning` so every dialect keeps
-        its current meaning without edits: ``True`` maps to
-        :attr:`PartitionCapability.NATIVE`, ``False`` to
-        :attr:`PartitionCapability.UNSUPPORTED`.
-
-        A dialect whose engine partitions and manages storage on its own
-        (micro-partitions, automatic clustering, ...) must override this to
-        :attr:`PartitionCapability.AUTOMATIC`, while keeping
-        :meth:`supports_table_partitioning` honest about whether partition DDL
-        exists. ``AUTOMATIC`` therefore normally pairs with a ``False`` boolean:
-        the engine partitions, but there is no partition DDL to target.
+        Defaults to False. ``True`` means the table *is* partitioned even
+        though no partition DDL exists: the engine divides every table on its
+        own (micro-partitions, automatic clustering), so there is nothing for
+        the caller to name, create or target. It normally pairs with a
+        ``False`` :meth:`supports_table_partitioning` -- the engine partitions,
+        but there is no partition DDL to target -- and the consumer derives
+        ``PartitionCapability.AUTOMATIC`` from the pair (see
+        :func:`~rhosocial.activerecord.backend.dialect.partition_capability.
+        resolve_partition_capability`).
         """
-        return (
-            PartitionCapability.NATIVE
-            if self.supports_table_partitioning()
-            else PartitionCapability.UNSUPPORTED
-        )
+        return False
 
     def supports_partitioned_table_creation(self) -> bool:
         """Whether CREATE TABLE can create partitioned tables through this dialect.
