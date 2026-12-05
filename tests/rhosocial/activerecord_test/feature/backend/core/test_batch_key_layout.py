@@ -7,11 +7,9 @@ from rhosocial.activerecord.backend.suggestion import (
     BatchKeyLayout,
     DMLReturningSuggestion,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 from rhosocial.activerecord.base.bulk_operations import _first_generated_key
 
@@ -21,15 +19,13 @@ class _Record:
         self.id = value
 
 
-def _plan(layout, scope=ReturningScope.FIRST_OF_BATCH, step=1):
+def _plan(layout, scope=ReturningScope.BATCH_SCALAR, step=1):
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.LAST_INSERT_ID,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.SCALAR,
-        columns=ReturningColumns.PRIMARY_KEY_ONLY,
-        value_type=ReturningValueType.INTEGER,
+        columns=ReturningColumns.KEY_ONLY,
         scope=scope,
-        consistency=ReturningConsistency.NONE,
         batch_keys=layout,
         batch_key_step=step,
     )
@@ -70,6 +66,6 @@ def test_a_missing_reported_value_is_not_a_key():
     assert _first_generated_key(plan, None, 3, [_Record()] * 3, "id") is None
 
 
-def test_batch_keys_are_only_legal_on_a_first_of_batch_scope():
-    with pytest.raises(ValueError, match="FIRST_OF_BATCH"):
+def test_batch_keys_are_only_legal_on_a_batch_scalar_scope():
+    with pytest.raises(ValueError, match="BATCH_SCALAR"):
         _plan(BatchKeyLayout.FROM_FIRST, scope=ReturningScope.SINGLE)

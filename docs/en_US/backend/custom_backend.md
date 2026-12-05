@@ -356,8 +356,8 @@ The write path does not pick a method from a priority list. It asks
 
 | Mechanism | What the write path does |
 |----------|--------------------------|
-| `RETURNING` / `OUTPUT` / `RETURNING_INTO` | Request the key columns and read `result.data` |
-| `LAST_INSERT_ID` | Read `result.last_insert_id` (single integer key only) |
+| `IMMEDIATE` + `result=ROW` | Request the key columns and read `result.data` |
+| `IMMEDIATE` + `result=SCALAR`, `columns=KEY_ONLY` | Read `result.last_insert_id` (single integer key only) |
 | `FOLLOW_UP` | No immediate value; a caller/natural key is required for a later read |
 | `NONE` | Writable, but the new record cannot be handed back |
 
@@ -395,14 +395,12 @@ class MyDMLReturningSuggestionMixin:
         if self.supports_returning_insert():
             return DMLReturningSuggestion(
                 writable=True,
-                mechanism=ReturningMechanism.RETURNING,
+                mechanism=ReturningMechanism.IMMEDIATE,
                 result=ReturningResult.ROW,
                 columns=ReturningColumns.ANY,
-                value_type=ReturningValueType.ANY,
                 scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
-                consistency=ReturningConsistency.NONE,
             )
-        ...  # LAST_INSERT_ID / FOLLOW_UP / NONE
+        ...  # immediate scalar identity / FOLLOW_UP / NONE
 ```
 
 The suggestion mixin is composed into the dialect bases; a plain class is
@@ -424,11 +422,13 @@ limitations (all default optimistically):
 
 **If the database doesn't support RETURNING clause**:
 
-- The suggestion may return `LAST_INSERT_ID` only when the key is a single,
-  integer, database-generated column (`cursor.lastrowid` / `last_insert_id`).
+- The suggestion may answer `IMMEDIATE` with `result=SCALAR` and
+  `columns=KEY_ONLY` only when the key is a single, integer,
+  database-generated column (`cursor.lastrowid` / `last_insert_id`).
 - With a natural key or a caller-supplied key, `FOLLOW_UP` can promise a later
-  read. It must carry a `FollowUpReadPlan` (timing, key source, columns, scope,
-  consistency); ActiveRecord executes the SELECT with its query builder.
+  read. It must carry a `FollowUpReadPlan` (timing, key source, lock);
+  ActiveRecord executes the SELECT with its query builder in the write
+  transaction.
 - For UPDATE, a follow-up reads after the write; for DELETE it reads before the
   write and answers `NONE` when no key or pre-read is available.
 - `delete(keep_snapshot=True)` and `bulk_delete(records, keep_snapshot=True)`

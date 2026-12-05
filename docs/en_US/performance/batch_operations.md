@@ -100,10 +100,12 @@ for batch in backend.execute_batch_dml(
 For a bulk DML operation the dialect answers `suggest_dml_returning(request)` and
 the answer's `scope` decides how the results can be read:
 
-- `PER_ROW` — the mechanism returns one row per affected row (`RETURNING`,
-  SQL Server `OUTPUT`, Oracle's per-row `RETURNING INTO` loop).
-- `FIRST_OF_BATCH` — only the first generated identity is reliable; the
-  `last_insert_id + j` assignment is a consecutive-id assumption.
+- `PER_ROW` — the mechanism returns one row per affected row (immediate row
+  answers: PostgreSQL/SQLite `RETURNING`, SQL Server `OUTPUT`, Oracle's per-row
+  `RETURNING INTO` loop).
+- `BATCH_SCALAR` — one reported value stands for the whole batch; how the rest
+  follow from it is `BatchKeyLayout` (`FROM_FIRST`, `FROM_LAST`, `NONE`), not a
+  general guarantee.
 - `SINGLE` — the mechanism is defined for one row, not a batch.
 - `NONE` — no per-row backfill.
 
@@ -381,13 +383,13 @@ except IntegrityError as exc:
 
 | Backend | Batch DML | Batch DQL | RETURNING / bulk scope |
 |---------|-----------|-----------|-------------------------|
-| SQLite | Yes | Yes | 3.35+ `RETURNING` / `PER_ROW` |
-| MySQL | Yes | Yes | No / `FIRST_OF_BATCH` (`last_insert_id`) |
-| MariaDB | Yes | Yes | 10.5+ INSERT/DELETE `RETURNING` / `PER_ROW`; otherwise `FIRST_OF_BATCH` |
-| PostgreSQL | Yes | Yes | `RETURNING` / `PER_ROW` |
-| SQL Server | Yes | Yes | `OUTPUT` / `PER_ROW` |
-| Oracle | Yes | Yes | `RETURNING INTO` / `PER_ROW` (backend loops per row) |
-| Firebird | Yes | Yes | 3.0+ `RETURNING` / `PER_ROW` (backend loops per row) |
+| SQLite | Yes | Yes | 3.35+ immediate row / `PER_ROW`; earlier immediate scalar identity / `BATCH_SCALAR` |
+| MySQL | Yes | Yes | No immediate row / `BATCH_SCALAR` (`last_insert_id`) |
+| MariaDB | Yes | Yes | 10.5+ INSERT/DELETE immediate row / `PER_ROW`; otherwise `BATCH_SCALAR` |
+| PostgreSQL | Yes | Yes | immediate row / `PER_ROW` |
+| SQL Server | Yes | Yes | immediate row (`OUTPUT`) / `PER_ROW` |
+| Oracle | Yes | Yes | immediate row (`RETURNING INTO`) / `PER_ROW` (backend loops per row) |
+| Firebird | Yes | Yes | 3.0+ immediate row / `PER_ROW` (backend loops per row) |
 | Snowflake | Yes | Yes | No / `SINGLE` follow-up or `NONE` |
-| ClickHouse | Yes | Yes | No / `FIRST_OF_BATCH` (backend-generated id) |
-| BigQuery | Yes | Yes | No / `FIRST_OF_BATCH` (backend-generated id) |
+| ClickHouse | Yes | Yes | No immediate row / `BATCH_SCALAR` (backend-generated id) |
+| BigQuery | Yes | Yes | No immediate row / `BATCH_SCALAR` (backend-generated id) |

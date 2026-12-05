@@ -18,7 +18,6 @@ from ..backend.suggestion.definitions import (
     FollowUpKeySource,
     FollowUpLock,
     FollowUpReadPlan,
-    ReturningConsistency,
 )
 
 
@@ -97,13 +96,13 @@ class DMLFollowUpMixin:
     def _follow_up_transaction(
         self, plan: Optional[FollowUpReadPlan]
     ) -> Generator[None, None, None]:
-        """Open one transaction when the plan requires it and none is active."""
+        """Open one transaction when a follow-up read is planned and none is active.
+
+        ``FOLLOW_UP`` means "read the row in the write's transaction"; there is
+        no weaker answer to check, so the presence of the plan is the condition.
+        """
         backend = self.backend()
-        if (
-            plan is not None
-            and plan.consistency is ReturningConsistency.SAME_TRANSACTION
-            and not backend.in_transaction
-        ):
+        if plan is not None and not backend.in_transaction:
             with backend.transaction():
                 yield
             return
@@ -139,11 +138,7 @@ class AsyncDMLFollowUpMixin(DMLFollowUpMixin):
     ) -> AsyncGenerator[None, None]:
         """Async counterpart of :meth:`DMLFollowUpMixin._follow_up_transaction`."""
         backend = self.backend()
-        if (
-            plan is not None
-            and plan.consistency is ReturningConsistency.SAME_TRANSACTION
-            and not backend.in_transaction
-        ):
+        if plan is not None and not backend.in_transaction:
             async with backend.transaction():
                 yield
             return

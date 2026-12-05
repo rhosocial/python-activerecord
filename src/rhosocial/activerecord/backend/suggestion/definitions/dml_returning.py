@@ -9,6 +9,10 @@ chooses how to use it.
 The request is the shared middle layer: every backend receives the same fields,
 so the caller asks all dialects the same question. The dialect adds its own
 version by reading ``self.version``; version must not travel in the request.
+
+Only the *kind* of answer lives here. Which words an engine uses -- ``RETURNING``,
+``OUTPUT``, ``RETURNING INTO``, a session identity function -- are spelling and
+belong to the renderer or the driver, not to this value.
 """
 
 from __future__ import annotations
@@ -39,23 +43,23 @@ class DMLOperation(str, Enum):
 
 
 class ReturningMechanism(str, Enum):
-    """How the new record or identity comes back."""
+    """When the new record or identity comes back, not how it is spelled.
 
-    RETURNING = "returning"
-    OUTPUT = "output"
-    RETURNING_INTO = "returning_into"
-    LAST_INSERT_ID = "last_insert_id"
+    ``IMMEDIATE`` means the write statement itself carries the answer -- a
+    result row, a result set, or the driver's reported identity. The dialect's
+    renderer/driver decides the words; the shape is in ``result`` and
+    ``columns``. ``FOLLOW_UP`` means the row must be read afterwards in the same
+    transaction. ``NONE`` means the write cannot hand anything back.
+    """
+
+    IMMEDIATE = "immediate"
     FOLLOW_UP = "follow_up"
     NONE = "none"
 
     @property
     def is_immediate(self) -> bool:
         """Whether the result arrives with the write statement itself."""
-        return self in (
-            ReturningMechanism.RETURNING,
-            ReturningMechanism.OUTPUT,
-            ReturningMechanism.RETURNING_INTO,
-        )
+        return self is ReturningMechanism.IMMEDIATE
 
 
 class ReturningResult(str, Enum):
@@ -67,27 +71,27 @@ class ReturningResult(str, Enum):
 
 
 class ReturningColumns(str, Enum):
-    """Which columns the mechanism can return."""
+    """Which columns the mechanism can return.
+
+    ``KEY_ONLY`` means the driver reports only the key, not a full row; it is
+    what distinguishes a scalar identity answer from an ordinary returning row.
+    """
 
     ANY = "any"
-    PRIMARY_KEY_ONLY = "primary_key_only"
-    NONE = "none"
-
-
-class ReturningValueType(str, Enum):
-    """The value kind a scalar mechanism can return."""
-
-    ANY = "any"
-    INTEGER = "integer"
+    KEY_ONLY = "key_only"
     NONE = "none"
 
 
 class ReturningScope(str, Enum):
-    """How many affected rows the mechanism can answer for."""
+    """How many affected rows the mechanism can answer for.
+
+    ``BATCH_SCALAR`` means one reported value stands for the whole batch; how
+    the remaining keys follow from it is ``BatchKeyLayout``, not a naming hint.
+    """
 
     SINGLE = "single"
     PER_ROW = "per_row"
-    FIRST_OF_BATCH = "first_of_batch"
+    BATCH_SCALAR = "batch_scalar"
     NONE = "none"
 
 
@@ -104,21 +108,6 @@ class BatchKeyLayout(str, Enum):
 
     FROM_FIRST = "from_first"
     FROM_LAST = "from_last"
-    NONE = "none"
-
-
-class ReturningConsistency(str, Enum):
-    """The consistency a follow-up read needs.
-
-    ``SAME_TRANSACTION`` is the only usable form: the write and the read share
-    one explicit transaction, and the read observes the version the write
-    produced. A weaker guarantee cannot promise "the row you wrote", so a
-    dialect that cannot provide it must answer with no follow-up at all.
-    ``NONE`` is only for answers that carry no follow-up.
-    """
-
-    SAME_TRANSACTION = "same_transaction"
-
     NONE = "none"
 
 
@@ -167,16 +156,15 @@ class FollowUpKeySource(str, Enum):
 class FollowUpReadPlan:
     """How ActiveRecord executes a ``FOLLOW_UP`` read.
 
-    This is a recipe, not SQL: the dialect states the timing, identifying key,
-    column scope, batch scope and transaction requirement, and ActiveRecord
-    builds the read with its own query builder.
+    This is a recipe, not SQL: the dialect states the timing, the identifying
+    key and the lock, and ActiveRecord builds the read with its own query
+    builder. The read always runs in the same transaction as the write -- that
+    is what ``FOLLOW_UP`` means, so there is no separate consistency field to
+    disagree with it.
     """
 
     timing: FollowUpTiming
     key_source: FollowUpKeySource
-    columns: ReturningColumns
-    scope: ReturningScope
-    consistency: ReturningConsistency
     lock: FollowUpLock = FollowUpLock.NONE
 
 
@@ -184,7 +172,6 @@ def follow_up_read(
     key_source: FollowUpKeySource,
     *,
     timing: FollowUpTiming = FollowUpTiming.AFTER_WRITE,
-    consistency: ReturningConsistency = ReturningConsistency.SAME_TRANSACTION,
     lock: FollowUpLock = FollowUpLock.NONE,
 ) -> FollowUpReadPlan:
     """Build the common single-row follow-up recipe.
@@ -195,9 +182,6 @@ def follow_up_read(
     return FollowUpReadPlan(
         timing=timing,
         key_source=key_source,
-        columns=ReturningColumns.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=consistency,
         lock=lock,
     )
 
@@ -207,8 +191,8 @@ class PrimaryKeyShape:
     """The primary key facts a suggestion may condition on.
 
     ``integer`` and ``database_generated`` are what qualify a key for a
-    single-value identity mechanism such as ``last_insert_id``; a string key or
-    a caller-supplied key cannot use it.
+    single-value identity answer such as a session identity function; a string
+    key or a caller-supplied key cannot use one.
     """
 
     columns: Tuple[str, ...]
@@ -247,9 +231,7 @@ class DMLReturningSuggestion:
     mechanism: ReturningMechanism
     result: ReturningResult
     columns: ReturningColumns
-    value_type: ReturningValueType
     scope: ReturningScope
-    consistency: ReturningConsistency
     follow_up: Optional[FollowUpReadPlan] = None
     batch_keys: BatchKeyLayout = BatchKeyLayout.NONE
     batch_key_step: int = 1
@@ -270,10 +252,11 @@ class DMLReturningSuggestion:
             raise ValueError("FOLLOW_UP requires a FollowUpReadPlan")
         if self.mechanism is not ReturningMechanism.FOLLOW_UP and self.follow_up is not None:
             raise ValueError("only FOLLOW_UP may carry a FollowUpReadPlan")
-        if self.follow_up is not None and self.consistency is not ReturningConsistency.SAME_TRANSACTION:
-            raise ValueError("FOLLOW_UP requires SAME_TRANSACTION; a weaker read cannot hand the row back")
-        if self.batch_keys is not BatchKeyLayout.NONE and self.scope is not ReturningScope.FIRST_OF_BATCH:
-            raise ValueError("batch key derivation is only meaningful for FIRST_OF_BATCH")
+        if (
+            self.batch_keys is not BatchKeyLayout.NONE
+            and self.scope is not ReturningScope.BATCH_SCALAR
+        ):
+            raise ValueError("batch key derivation is only meaningful for BATCH_SCALAR")
         if self.batch_key_step < 1:
             raise ValueError("batch_key_step must be positive")
         if self.batch_keys is BatchKeyLayout.NONE and self.batch_key_step != 1:
@@ -286,10 +269,8 @@ __all__ = [
     "ReturningMechanism",
     "ReturningResult",
     "ReturningColumns",
-    "ReturningValueType",
     "ReturningScope",
     "BatchKeyLayout",
-    "ReturningConsistency",
     "FollowUpLock",
     "FollowUpTiming",
     "FollowUpKeySource",
