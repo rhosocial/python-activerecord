@@ -23,6 +23,10 @@ A capability answers syntax. A suggestion answers policy. They must not
 substitute for one another: a dialect may be able to spell `RETURNING` and
 still choose not to use it (Snowflake has neither, for example).
 
+The DML answer names the **kind** of read-back, never its spelling. `RETURNING`,
+`OUTPUT`, `RETURNING INTO` and a session identity function are all
+`IMMEDIATE`; which words appear is the renderer's or the driver's decision.
+
 ## Single-row insert (`save()` on a new record)
 
 ```mermaid
@@ -34,9 +38,9 @@ flowchart TD
     D --> E{"writable?"}
     E -->|"no"| R
     E -->|"yes"| F{"mechanism"}
-    F -->|"RETURNING / OUTPUT / RETURNING_INTO"| G["request the primary-key columns; read result.data"]
-    F -->|"LAST_INSERT_ID"| H["read result.last_insert_id"]
-    F -->|"FOLLOW_UP"| I["execute the structured follow-up read (timing + key + consistency)"]
+    F -->|"IMMEDIATE, result=ROW"| G["request the primary-key columns; read result.data"]
+    F -->|"IMMEDIATE, result=SCALAR, columns=KEY_ONLY"| H["read the driver's scalar identity (result.last_insert_id)"]
+    F -->|"FOLLOW_UP"| I["execute the structured follow-up read (timing + key + lock, in the write transaction)"]
     F -->|"NONE"| J{"caller supplied the primary key?"}
     J -->|"yes"| K["keep the supplied key"]
     J -->|"no"| L["raise a clear error or leave the key unset"]
@@ -47,19 +51,21 @@ What each branch means:
 - **View** — the suggestion answers `writable=False`; the write path refuses
   before issuing SQL. A model that maps a view declares
   `__object_kind__ = ObjectKind.VIEW`.
-- **Immediate returning** — `RETURNING`, SQL Server `OUTPUT`, or Oracle
-  `RETURNING INTO`. The write path asks the backend for the primary-key columns
-  and reads the returned row from `QueryResult.data`.
-- **Last insert id** — a single integer, database-generated key is available
-  through `QueryResult.last_insert_id` (for example MySQL, old MariaDB, SQLite
-  before 3.35, and the backend-generated integer keys in ClickHouse/BigQuery).
-  Other key shapes are not eligible.
+- **Immediate returning** — the statement itself carries the answer. With
+  `result=ROW` the write path asks the backend for the primary-key columns and
+  reads the returned row from `QueryResult.data`. This covers PostgreSQL
+  `RETURNING`, SQL Server `OUTPUT` and Oracle `RETURNING INTO`.
+- **Immediate scalar identity** — `result=SCALAR` with `columns=KEY_ONLY`: a
+  single integer, database-generated key is reported by the driver as
+  `QueryResult.last_insert_id` (for example MySQL, old MariaDB, SQLite before
+  3.35, and the backend-generated integer keys in ClickHouse/BigQuery). The
+  mechanism is still `IMMEDIATE`; the shape is what distinguishes it. Other key
+  shapes are not eligible.
 - **Follow-up** — the engine does not return the row with the write. The
   suggestion must then answer with a `FollowUpReadPlan`: timing, identifying
-  key, column scope, batch scope and transaction requirement. ActiveRecord
-  executes that recipe with its own query builder; the dialect never returns
-  SQL text. A follow-up without a usable key is reported as `NONE`, not as an
-  unexecutable promise.
+  key and lock. ActiveRecord executes that recipe with its own query builder in
+  the write's transaction; the dialect never returns SQL text. A follow-up
+  without a usable key is reported as `NONE`, not as an unexecutable promise.
 - **None** — the table is writable but no mechanism can hand the new record
   back. A generated key that cannot be read is reported rather than silently
   left `NULL`.
@@ -71,7 +77,7 @@ flowchart TD
     A["update() / delete()"] --> B["build request with operation = UPDATE / DELETE"]
     B --> C["dialect.suggest_dml_returning(request)"]
     C --> D{"mechanism"}
-    D -->|"RETURNING / OUTPUT / RETURNING_INTO"| E["request returning columns; consume result.data"]
+    D -->|"IMMEDIATE (result=ROW)"| E["request returning columns; consume result.data"]
     D -->|"FOLLOW_UP (UPDATE)"| F["read after the write by the current key or write predicate"]
     D -->|"FOLLOW_UP (DELETE)"| G["read before the delete; the row disappears afterwards"]
     D -->|"NONE"| H["affected_rows only"]
@@ -83,7 +89,7 @@ The operation changes the follow-up timing:
   the instance from the stored values (including trigger/default changes).
 - **DELETE** uses `BEFORE_WRITE`: a later SELECT cannot find the deleted row.
   The suggestion never offers an after-write read for DELETE; a backend with
-  no `RETURNING`/`OUTPUT` either offers a pre-read or answers `NONE`.
+  no immediate returning either offers a pre-read or answers `NONE`.
 - An immediate returning mechanism keeps the returned row with the statement
   itself, so UPDATE/DELETE can consume `result.data` without a second read.
 
@@ -96,15 +102,17 @@ a frozen `FollowUpReadPlan`:
 |---|---|
 | `timing` | `AFTER_WRITE` for INSERT/UPDATE; `BEFORE_WRITE` for DELETE |
 | `key_source` | `PRIMARY_KEY`, `NATURAL_KEY`, or `WRITE_PREDICATE` |
-| `columns` | which columns the read needs (`ANY` or `PRIMARY_KEY_ONLY`) |
-| `scope` | one row; a batch repeats the same recipe per row |
-| `consistency` | `SAME_TRANSACTION`, `SAME_SESSION`, or `NONE` |
+| `lock` | `NONE`, or `ROW` when the read happens before the write |
+
+The read always runs in the same transaction as the write — that is what
+`FOLLOW_UP` means, so the plan has no separate consistency field. One row per
+recipe; a batch repeats it for every record.
 
 The recipe is deliberately not an expression: the suggestion layer has no
 table name, no key values and no SQL renderer. ActiveRecord resolves the key
 from the model's own declarations and builds the SELECT with its query
 builder. A `FOLLOW_UP` suggestion without a plan is rejected when the value is
-constructed, and a `NON-follow-up` suggestion cannot carry one.
+constructed, and a non-follow-up suggestion cannot carry one.
 
 ## Delete snapshots
 
@@ -136,7 +144,7 @@ flowchart TD
     B --> C["dialect.suggest_dml_returning(request)"]
     C --> D{"scope"}
     D -->|"PER_ROW"| E["request returning columns; assign each returned row"]
-    D -->|"FIRST_OF_BATCH"| F["read last_insert_id; assign first + j only under the model's contiguous-ID policy"]
+    D -->|"BATCH_SCALAR"| F["read the reported scalar; derive the rest only when batch_keys says how"]
     D -->|"SINGLE"| G["no per-row backfill; fall back to per-row insert or refuse"]
     D -->|"NONE"| H["no backfill; caller keys or leave keys unset"]
 ```
@@ -144,32 +152,33 @@ flowchart TD
 Scope is the bulk contract:
 
 - **`PER_ROW`** — the mechanism returns one row per affected row. This covers
-  `RETURNING`, SQL Server `OUTPUT`, and Oracle's per-row `RETURNING INTO` loop.
-- **`FIRST_OF_BATCH`** — the mechanism reports only the first generated
-  identity of a batch. The `last_insert_id + j` rule lives here; it is an
-  assumption about consecutive ids, not a general guarantee.
+  immediate returning in row form.
+- **`BATCH_SCALAR`** — the mechanism reports one value for the whole batch.
+  How the remaining keys follow from it is `BatchKeyLayout`: `FROM_FIRST`
+  (`first + i`), `FROM_LAST` (`last - (count - 1)`), or `NONE` when they cannot
+  be derived and no caller may invent them.
 - **`SINGLE`** — the mechanism is defined for one row, not a batch. The write
   path must not pretend that one returned row describes every record.
 - **`NONE`** — no per-row backfill.
 
 If the suggestion carries a follow-up plan, `bulk_create` runs the same recipe
 for every record whose key is still unset. The batch already runs inside one
-transaction, so a `SAME_TRANSACTION` recipe is satisfied without reopening one.
+transaction, which is exactly the transaction the recipe assumes.
 
 ## Backend matrix
 
 | Backend | DDL generated value | Single insert read-back | Bulk scope |
 |---|---|---|---|
-| SQLite | `INTEGER PRIMARY KEY AUTOINCREMENT` | `RETURNING` (3.35+) or `lastrowid` | `PER_ROW`; before 3.35 `FIRST_OF_BATCH` |
-| MySQL | `AUTO_INCREMENT` | `last_insert_id` (single integer key only) | `FIRST_OF_BATCH` |
-| MariaDB | `AUTO_INCREMENT` | `RETURNING` (10.5+ INSERT/DELETE) or `last_insert_id` | `PER_ROW` with RETURNING; otherwise `FIRST_OF_BATCH` |
-| PostgreSQL | `SERIAL` / `BIGSERIAL` (sequence-backed) | `RETURNING` | `PER_ROW` |
-| SQL Server | `IDENTITY` | `OUTPUT` | `PER_ROW` |
-| Oracle | `IDENTITY` | `RETURNING INTO` | `PER_ROW` (backend loops per row) |
-| Firebird | `IDENTITY` | `RETURNING` | `PER_ROW` (backend loops per row) |
+| SQLite | `INTEGER PRIMARY KEY AUTOINCREMENT` | immediate row (`RETURNING`, 3.35+) or immediate scalar identity (`lastrowid`) | `PER_ROW`; before 3.35 `BATCH_SCALAR` (`FROM_LAST`) |
+| MySQL | `AUTO_INCREMENT` | immediate scalar identity (`last_insert_id`, single integer key only) | `BATCH_SCALAR` (`FROM_FIRST`) |
+| MariaDB | `AUTO_INCREMENT` | immediate row (`RETURNING`, 10.5+ INSERT/DELETE) or immediate scalar identity | `PER_ROW` with RETURNING; otherwise `BATCH_SCALAR` |
+| PostgreSQL | `SERIAL` / `BIGSERIAL` (sequence-backed) | immediate row (`RETURNING`) | `PER_ROW` |
+| SQL Server | `IDENTITY` | immediate row (`OUTPUT`) | `PER_ROW` |
+| Oracle | `IDENTITY` | immediate row (`RETURNING INTO`) | `PER_ROW` (backend loops per row) |
+| Firebird | `IDENTITY` | immediate row (`RETURNING`) | `PER_ROW` (backend loops per row) |
 | Snowflake | `IDENTITY` | no DML read-back; follow-up by key | `SINGLE` follow-up or `NONE` |
-| ClickHouse | client snowflake id in a plain integer column | backend-generated id via `last_insert_id` | `FIRST_OF_BATCH` |
-| BigQuery | client/embedded integer key | backend-generated id via `last_insert_id` | `FIRST_OF_BATCH` |
+| ClickHouse | client snowflake id in a plain integer column | immediate scalar identity (backend-generated id) | `BATCH_SCALAR` |
+| BigQuery | client/embedded integer key | immediate scalar identity (backend-generated id) | `BATCH_SCALAR` |
 | Dummy | none (test double) | returns what the dialect composition allows | follows the same plan |
 
 Snowflake is the important exception: it can declare an `IDENTITY` column, but
@@ -202,21 +211,21 @@ database-generated — and chooses a read-back route:
 
 | DDL declaration | DDL suggestion | Typical single-row DML answer |
 |---|---|---|
-| MySQL/MariaDB `AUTO_INCREMENT` | `generate` + auto-increment clause | `LAST_INSERT_ID` (single integer key); `RETURNING` on MariaDB 10.5+ |
-| SQLite `INTEGER PRIMARY KEY AUTOINCREMENT` | `generate` + SQLite clause | `RETURNING` (3.35+) else `LAST_INSERT_ID` (`lastrowid`) |
-| PostgreSQL `SERIAL` / `BIGSERIAL` (sequence-backed) | `embedded-in-type` | `RETURNING` |
-| SQL Server / Oracle / Firebird / Snowflake `IDENTITY` | `generate` + `IdentityClause` | `OUTPUT` / `RETURNING INTO` / `RETURNING`; Snowflake `FOLLOW_UP` or `NONE` |
-| ClickHouse / BigQuery plain integer filled by the backend | `embedded-in-type` | `LAST_INSERT_ID` (backend-generated id) |
-| Explicit `CREATE SEQUENCE` + `NEXTVAL` default | `suggest_generated_key` answers `SEQUENCE` with a plan where the backend adopts it; the compatibility value has no separate state | `RETURNING` / `RETURNING INTO`; a caller-side `seq.NEXTVAL` pre-fetch is the alternative |
+| MySQL/MariaDB `AUTO_INCREMENT` | `generate` + auto-increment clause | immediate scalar identity (single integer key); immediate row on MariaDB 10.5+ |
+| SQLite `INTEGER PRIMARY KEY AUTOINCREMENT` | `generate` + SQLite clause | immediate row (3.35+) else immediate scalar identity (`lastrowid`) |
+| PostgreSQL `SERIAL` / `BIGSERIAL` (sequence-backed) | `embedded-in-type` | immediate row |
+| SQL Server / Oracle / Firebird / Snowflake `IDENTITY` | `generate` + `IdentityClause` | immediate row; Snowflake `FOLLOW_UP` or `NONE` |
+| ClickHouse / BigQuery plain integer filled by the backend | `embedded-in-type` | immediate scalar identity (backend-generated id) |
+| Explicit `CREATE SEQUENCE` + `NEXTVAL` default | `suggest_generated_key` answers `SEQUENCE` with a plan where the backend adopts it; the compatibility value has no separate state | immediate row; a caller-side `seq.NEXTVAL` pre-fetch is the alternative |
 | No generated value (UUID, caller key, test double) | `no-action` / `unsupported` | no read-back needed; `caller_key=True` or `NONE` |
 
 The declaration and the read-back meet at the INSERT:
 
 - `generate` / `embedded-in-type` means the database (or the backend on its
-  behalf) supplies the value. The DML suggestion chooses an immediate
-  mechanism, a scalar `last_insert_id`, a follow-up read, or `NONE`.
+  behalf) supplies the value. The DML suggestion chooses an immediate row, an
+  immediate scalar identity, a follow-up read, or `NONE`.
 - A sequence-backed default (PostgreSQL `SERIAL`, Oracle/Firebird sequences)
-  can be returned by `RETURNING` / `RETURNING INTO`; a pre-fetch
+  can be returned by an immediate row; a pre-fetch
   `seq.NEXTVAL` is a caller-side alternative.
 - A client-generated UUID is known before the insert; the DML suggestion does
   not need to return it, and `caller_key` is true.
@@ -230,8 +239,8 @@ The declaration and the read-back meet at the INSERT:
   per-row insert or require explicit keys.
 - **`FOLLOW_UP` without a key** — cannot identify the row; the suggestion
   returns `NONE`.
-- **`LAST_INSERT_ID` with a composite/string key** — not eligible; the suggestion
-  does not choose it.
+- **Immediate scalar identity with a composite/string key** — not eligible; the
+  suggestion does not choose it.
 - **Generated key with no read-back** — the write succeeds only if the caller
   supplied the key; otherwise the key remains unknown and the write path
   reports it.

@@ -1,8 +1,8 @@
-# tests/rhosocial/activerecord_test/feature/backend/dummy/suggestion/test_dml_returning_suggestion.py
+# tests/rhosocial/activerecord_test/feature/backend/dummy/suggestion/test_dummy_dml_returning_suggestion.py
 """The dummy dialect's insert-return suggestion.
 
-The dummy dialect turns every switch on, so a table gets ``RETURNING``. The
-lower branches are still reachable when ``supports_returning_insert`` is
+The dummy dialect turns every switch on, so a table gets an immediate answer.
+The lower branches are still reachable when ``supports_returning_insert`` is
 withheld, which is how a caller tests the full decision without a server.
 """
 
@@ -21,11 +21,9 @@ from rhosocial.activerecord.backend.suggestion import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 
 _IMPLEMENTATION_MODULE = (
@@ -59,14 +57,12 @@ def _request(
     )
 
 
-def _assert_last_insert_id(suggestion: DMLReturningSuggestion, bulk: bool) -> None:
+def _assert_scalar_key(suggestion: DMLReturningSuggestion, bulk: bool) -> None:
     assert suggestion.writable
-    assert suggestion.mechanism is ReturningMechanism.LAST_INSERT_ID
+    assert suggestion.mechanism is ReturningMechanism.IMMEDIATE
     assert suggestion.result is ReturningResult.SCALAR
-    assert suggestion.columns is ReturningColumns.PRIMARY_KEY_ONLY
-    assert suggestion.value_type is ReturningValueType.INTEGER
-    assert suggestion.scope is (ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE)
-    assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.columns is ReturningColumns.KEY_ONLY
+    assert suggestion.scope is (ReturningScope.BATCH_SCALAR if bulk else ReturningScope.SINGLE)
 
 
 def _assert_follow_up(
@@ -75,22 +71,14 @@ def _assert_follow_up(
     timing: FollowUpTiming,
     key_source: FollowUpKeySource,
 ) -> None:
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_TRANSACTION
-    )
     assert suggestion.writable
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.columns is ReturningColumns.ANY
-    assert suggestion.value_type is ReturningValueType.ANY
     assert suggestion.scope is ReturningScope.SINGLE
-    assert suggestion.consistency is consistency
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is timing
     assert suggestion.follow_up.key_source is key_source
-    assert suggestion.follow_up.consistency is consistency
 
 
 @pytest.fixture
@@ -123,9 +111,7 @@ def test_a_view_is_not_writable():
     assert suggestion.mechanism is ReturningMechanism.NONE
     assert suggestion.result is ReturningResult.NONE
     assert suggestion.columns is ReturningColumns.NONE
-    assert suggestion.value_type is ReturningValueType.NONE
     assert suggestion.scope is ReturningScope.NONE
-    assert suggestion.consistency is ReturningConsistency.NONE
 
 
 @pytest.mark.parametrize("bulk", [False, True])
@@ -135,23 +121,23 @@ def test_a_table_uses_returning_when_the_dialect_offers_it(bulk):
     )
 
     assert suggestion.writable
-    assert suggestion.mechanism is ReturningMechanism.RETURNING
+    assert suggestion.mechanism is ReturningMechanism.IMMEDIATE
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.columns is ReturningColumns.ANY
-    assert suggestion.value_type is ReturningValueType.ANY
     assert suggestion.scope is (ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE)
-    assert suggestion.consistency is ReturningConsistency.NONE
 
 
 @pytest.mark.parametrize("bulk", [False, True])
-def test_a_generated_integer_key_uses_last_insert_id_without_returning(
+def test_a_generated_integer_key_uses_scalar_identity_without_returning(
     dialect_without_returning, bulk
 ):
     suggestion = dialect_without_returning.suggest_dml_returning(
         _request(primary_key=_pk(integer=True, generated=True), bulk=bulk)
     )
 
-    _assert_last_insert_id(suggestion, bulk)
+    _assert_scalar_key(suggestion, bulk)
+    if bulk:
+        assert suggestion.batch_keys is not None
 
 
 @pytest.mark.parametrize("bulk", [False, True])
@@ -208,9 +194,7 @@ def test_a_keyless_table_is_writable_without_a_return(dialect_without_returning)
     assert suggestion.mechanism is ReturningMechanism.NONE
     assert suggestion.result is ReturningResult.NONE
     assert suggestion.columns is ReturningColumns.NONE
-    assert suggestion.value_type is ReturningValueType.NONE
     assert suggestion.scope is ReturningScope.NONE
-    assert suggestion.consistency is ReturningConsistency.NONE
 
 
 @pytest.mark.parametrize(
@@ -223,7 +207,7 @@ def test_returning_answers_every_operation(operation):
         _request(primary_key=_pk(), operation=operation)
     )
 
-    assert suggestion.mechanism is ReturningMechanism.RETURNING
+    assert suggestion.mechanism is ReturningMechanism.IMMEDIATE
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.scope is ReturningScope.SINGLE
 

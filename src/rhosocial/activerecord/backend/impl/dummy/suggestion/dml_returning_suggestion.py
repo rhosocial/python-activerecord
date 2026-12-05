@@ -2,10 +2,10 @@
 """Dummy backend's DML-return suggestion.
 
 The dummy dialect answers capabilities as the shared SQL vocabulary, and its
-``supports_returning_*`` probes are True, so a table gets ``RETURNING`` for
-INSERT, UPDATE and DELETE. The paths below ``RETURNING`` mirror SQLite, which
-the dummy backend stands in for when a test drives the suggestion layer without
-a real server.
+``supports_returning_*`` probes are True, so a table gets an immediate answer for
+INSERT, UPDATE and DELETE. The paths below it mirror SQLite, which the dummy
+backend stands in for when a test drives the suggestion layer without a real
+server.
 """
 
 from typing import Optional
@@ -20,11 +20,9 @@ from ....suggestion import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
 )
 
@@ -33,9 +31,7 @@ _NOT_WRITABLE = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
 )
 
 _NO_RETURN = DMLReturningSuggestion(
@@ -43,14 +39,12 @@ _NO_RETURN = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
 )
 
 
 def _has_single_generated_integer_key(primary_key: Optional[PrimaryKeyShape]) -> bool:
-    """Whether ``last_insert_id`` can stand for the new row's key."""
+    """Whether the driver's scalar identity can stand for the new row's key."""
     if primary_key is None:
         return False
     return len(primary_key.columns) == 1 and primary_key.integer and primary_key.database_generated
@@ -59,24 +53,20 @@ def _has_single_generated_integer_key(primary_key: Optional[PrimaryKeyShape]) ->
 def _returning_plan(bulk: bool) -> DMLReturningSuggestion:
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.RETURNING,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
     )
 
 
-def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
+def _scalar_key_plan(bulk: bool) -> DMLReturningSuggestion:
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.LAST_INSERT_ID,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.SCALAR,
-        columns=ReturningColumns.PRIMARY_KEY_ONLY,
-        value_type=ReturningValueType.INTEGER,
-        scope=ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
+        columns=ReturningColumns.KEY_ONLY,
+        scope=ReturningScope.BATCH_SCALAR if bulk else ReturningScope.SINGLE,
         # The dummy backend stands in for SQLite; its fake id represents the
         # whole batch as consecutive values.
         batch_keys=BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE,
@@ -86,16 +76,13 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
 def _follow_up_plan(
     key_source: FollowUpKeySource, *, timing: FollowUpTiming
 ) -> DMLReturningSuggestion:
-    consistency = ReturningConsistency.SAME_TRANSACTION
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        follow_up=follow_up_read(key_source, timing=timing),
     )
 
 
@@ -110,7 +97,7 @@ class DummyDMLReturningSuggestionMixin:
             if self.supports_returning_insert():
                 return _returning_plan(request.bulk)
             if _has_single_generated_integer_key(request.primary_key):
-                return _last_insert_id_plan(request.bulk)
+                return _scalar_key_plan(request.bulk)
             if request.caller_key:
                 return _follow_up_plan(
                     FollowUpKeySource.PRIMARY_KEY, timing=FollowUpTiming.AFTER_WRITE

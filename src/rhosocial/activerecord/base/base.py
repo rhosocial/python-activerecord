@@ -359,7 +359,9 @@ class BaseActiveRecord(
                         retrieved_val is None
                         and col == pk_columns[0]
                         and result.last_insert_id is not None
-                        and plan.mechanism is ReturningMechanism.LAST_INSERT_ID
+                        and plan.mechanism is ReturningMechanism.IMMEDIATE
+                        and plan.result is ReturningResult.SCALAR
+                        and plan.columns is ReturningColumns.KEY_ONLY
                     ):
                         import types
 
@@ -1543,7 +1545,9 @@ class AsyncBaseActiveRecord(
                         retrieved_val is None
                         and col == pk_columns[0]
                         and result.last_insert_id is not None
-                        and plan.mechanism is ReturningMechanism.LAST_INSERT_ID
+                        and plan.mechanism is ReturningMechanism.IMMEDIATE
+                        and plan.result is ReturningResult.SCALAR
+                        and plan.columns is ReturningColumns.KEY_ONLY
                     ):
                         import types
 

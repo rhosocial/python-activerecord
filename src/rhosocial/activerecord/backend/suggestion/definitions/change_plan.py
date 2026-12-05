@@ -40,6 +40,7 @@ protocol is structurally absent, not explicitly unsupported).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Mapping, Optional, Sequence, Tuple, Union
 
@@ -56,6 +57,32 @@ if TYPE_CHECKING:  # pragma: no cover
 from .property import SuggestionPropertyReport
 
 Operations = Union[Tuple["BaseExpression", ...], bool, None]
+
+
+class ChangePointFallback(str, Enum):
+    """The mechanism kinds a change-point refusal can point at.
+
+    ``alternatives`` names what the caller can do instead, never how it is
+    spelled: the words stay in ``reason``. A member is the word it carries, so
+    the historical strings keep comparing equal underneath.
+    """
+
+    __str__ = str.__str__
+
+    #: Take the change outside this statement (a migration step, its own
+    #: statement, a named object addressed directly).
+    MIGRATION = "migration"
+    SEPARATE_STATEMENT = "separate_statement"
+    #: Rebuild the object with the target shape.
+    REBUILD = "rebuild"
+    #: The request is missing a named fact (table name, constraint name, ...).
+    SUPPLY_FIELD = "supply_field"
+    #: Supply the declaration the change point could not resolve on its own.
+    SUPPLY_DECLARATION = "supply_declaration"
+    #: The engine offers a different clause for the same intent.
+    OTHER_CLAUSE = "other_clause"
+    #: An explicitly authorised plan is required before the change is taken.
+    AUTHORISED_PLAN = "authorised_plan"
 
 
 class _LabelledPoint:
@@ -97,7 +124,7 @@ class ColumnReorderSuggestion(_LabelledPoint):
     new_order: Tuple[str, ...] = ()
     reordered_columns: Tuple[str, ...] = ()
     operations: Operations = None
-    alternatives: Tuple[str, ...] = ()
+    alternatives: Tuple[ChangePointFallback, ...] = ()
     reason: str = ""
     property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live typed column declarations keyed by column name. A backend that can
@@ -120,7 +147,7 @@ class TableConstraintChangeSuggestion(_LabelledPoint):
     old_constraints: Tuple[Any, ...] = ()
     new_constraints: Tuple[Any, ...] = ()
     operations: Operations = None
-    alternatives: Tuple[str, ...] = ()
+    alternatives: Tuple[ChangePointFallback, ...] = ()
     reason: str = ""
     property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live ``TableConstraint`` declarations. Their ``branch`` keeps the kind
@@ -140,7 +167,7 @@ class TableIndexChangeSuggestion(_LabelledPoint):
     old_indexes: Tuple[Any, ...] = ()
     new_indexes: Tuple[Any, ...] = ()
     operations: Operations = None
-    alternatives: Tuple[str, ...] = ()
+    alternatives: Tuple[ChangePointFallback, ...] = ()
     reason: str = ""
     property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live ``IndexDefinition`` declarations. A frozen column expression or a
@@ -158,7 +185,7 @@ class PartitionSchemeChangeSuggestion(_LabelledPoint):
     old_partition: Any = None
     new_partition: Any = None
     operations: Operations = None
-    alternatives: Tuple[str, ...] = ()
+    alternatives: Tuple[ChangePointFallback, ...] = ()
     reason: str = ""
     property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # The live ``table_partition()`` value (a ``PartitionClause`` or a sequence

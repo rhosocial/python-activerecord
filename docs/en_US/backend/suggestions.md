@@ -225,6 +225,43 @@ The concatenation answer is a separate, single-value suggestion:
 dialect concatenates with the `||` operator; a named function must also be in
 the catalogue above.
 
+## Partition DDL vocabulary
+
+The eight partition-lifecycle verbs (`build`, `add`, `drop`, `split`, `merge`,
+`retention`, `table_alter`, `table_drop`) plus `scheme_change` all take one
+`PartitionRequest`. Every closed set in that request and in the answers is an enum:
+
+| Enum | Where |
+|---|---|
+| `PartitionStrategy` | `request.strategy` (RANGE, RANGE COLUMNS, LIST, LIST COLUMNS, HASH, LINEAR HASH, KEY, LINEAR KEY, INTERVAL, REFERENCE, EXPRESSION) |
+| `PartitionKeyForm` / `PartitionMode` / `PartitionProperty` | key shape, table-wide mode, requested property reports |
+| `PartitionFallback` | `answer.alternatives` — a mechanism kind, not SQL text |
+| `PartitionSuggestionState` | consumed outcome: `ACTIONS` / `UNSUPPORTED` / `NO_ACTION` (the resolver's `no-protocol` is not a value state) |
+
+The request also carries `subpartition`, `interval`, `cluster_keys` and `source`
+so a dialect can express nested partitioning, interval bounds, BigQuery clustering
+and Oracle reference constraints without duck-typed plan objects:
+
+```python
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionRequest,
+    PartitionStrategy,
+    PartitionSubpartition,
+)
+
+request = PartitionRequest.for_build(
+    PartitionStrategy.RANGE,
+    keys=("created_at",),
+    definitions=(...),
+    subpartition=PartitionSubpartition(strategy=PartitionStrategy.HASH, count=2),
+)
+answer = dialect.suggest_partition_build(request)
+```
+
+An answer is an expression chain (apply it), `False` with `reason` and
+`alternatives` (this engine has no such mechanism), or `None` (no action needed).
+These three states are never collapsed into one another.
+
 ## Overriding a suggestion
 
 Suggestions are defaults, not commands. A model can state its own answer:

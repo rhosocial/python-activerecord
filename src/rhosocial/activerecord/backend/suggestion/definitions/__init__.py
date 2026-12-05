@@ -13,6 +13,7 @@ decision, not SQL and not a strategy.
 from .batch_limits import BatchLimitsSuggestion
 from .isolation_levels import IsolationLevelsSuggestion
 from .change_plan import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     SuggestionPoint,
@@ -30,7 +31,6 @@ from .data_types import (
 from .general import (
     ConcatenationFunctionSuggestion,
     IndexTypeSuggestion,
-    IntrospectionScopeSuggestion,
     CreateTableLayoutSuggestion,
 )
 from .generated_key import (
@@ -49,6 +49,7 @@ from .generated_key import (
 from .dml_returning import (
     BatchKeyLayout,
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -57,22 +58,27 @@ from .dml_returning import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     FollowUpLock,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
 )
+from ...partition_state import PartitionSuggestionState
 from .table_options import (
     ExplainFormatSuggestion,
     StorageEngineSuggestion,
     TextEncodingSuggestion,
 )
 from .partition import (
+    PartitionFallback,
+    PartitionKeyForm,
+    PartitionMode,
+    PartitionProperty,
     PartitionRequest,
     PartitionPropertyReport,
+    PartitionStrategy,
+    PartitionSubpartition,
     partition_property_reports,
     PartitionSuggestionOutcome,
     PartitionAddSuggestion,
@@ -88,6 +94,7 @@ from .property import SuggestionPropertyReport, suggestion_property_reports
 
 __all__ = [
     "ColumnReorderSuggestion",
+    "ChangePointFallback",
     "TableConstraintChangeSuggestion",
     "TableIndexChangeSuggestion",
     "PartitionSchemeChangeSuggestion",
@@ -104,7 +111,6 @@ __all__ = [
     "SubstituteTypeSuggestion",
     "ConcatenationFunctionSuggestion",
     "IndexTypeSuggestion",
-    "IntrospectionScopeSuggestion",
     "CreateTableLayoutSuggestion",
     "GeneratedKeyAction",
     "GeneratedKeyOptionReport",
@@ -120,19 +126,18 @@ __all__ = [
     "DMLReturningRequest",
     "DMLReturningSuggestion",
     "DMLOperation",
+    "DMLReturningFallback",
     "FollowUpKeySource",
     "FollowUpReadPlan",
     "FollowUpTiming",
     "ObjectKind",
     "PrimaryKeyShape",
     "ReturningColumns",
-    "ReturningConsistency",
     "FollowUpLock",
     "ReturningMechanism",
     "ReturningResult",
     "ReturningScope",
     "BatchKeyLayout",
-    "ReturningValueType",
     "follow_up_read",
     "TextEncodingSuggestion",
     "StorageEngineSuggestion",
@@ -142,6 +147,13 @@ __all__ = [
     "SuggestionPropertyReport",
     "suggestion_property_reports",
     "PartitionRequest",
+    "PartitionStrategy",
+    "PartitionKeyForm",
+    "PartitionMode",
+    "PartitionProperty",
+    "PartitionFallback",
+    "PartitionSuggestionState",
+    "PartitionSubpartition",
     "partition_property_reports",
     "PartitionSuggestionOutcome",
     "PartitionBuildSuggestion",

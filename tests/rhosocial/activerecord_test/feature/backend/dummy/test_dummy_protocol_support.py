@@ -295,7 +295,7 @@ class TestDummyProtocolSupport:
         assert dialect.supports_concurrent_index() is True
         # Check supported index types
         index_types = dialect.suggest_index_types().types
-        assert isinstance(index_types, list)
+        assert isinstance(index_types, tuple)
         assert len(index_types) > 0
         assert "BTREE" in index_types
 

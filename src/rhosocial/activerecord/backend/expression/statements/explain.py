@@ -70,6 +70,40 @@ class ExplainOptions:
     settings: bool = False  # Show settings impact (PostgreSQL)
     wal: bool = False  # Show WAL statistics
 
+    @classmethod
+    def resolve(cls, dialect, **kwargs) -> "ExplainOptions":
+        """Build options, filling in the dialect's recommended format when none was named.
+
+        The recommendation is only consulted when the caller did not choose a
+        ``format``/``format_name``; a backend whose dialect has no suggestion
+        (structural skip) keeps the historical "no FORMAT clause" behaviour.
+        The suggested format must also pass the dialect's per-format switch,
+        otherwise it is ignored rather than rendered and refused later.
+        """
+        if kwargs.get("format") is None and not kwargs.get("format_name"):
+            probe = getattr(dialect, "suggest_explain_format", None)
+            if probe is not None:
+                suggested = probe()
+                try:
+                    fmt = ExplainFormat(str(suggested.format).upper())
+                except ValueError:
+                    fmt = None
+                if fmt is not None and cls._format_is_supported(dialect, fmt):
+                    kwargs["format"] = fmt
+        return cls(**kwargs)
+
+    @staticmethod
+    def _format_is_supported(dialect, fmt: "ExplainFormat") -> bool:
+        probe = {
+            ExplainFormat.TEXT: "supports_explain_format_text",
+            ExplainFormat.JSON: "supports_explain_format_json",
+            ExplainFormat.XML: "supports_explain_format_xml",
+            ExplainFormat.YAML: "supports_explain_format_yaml",
+            ExplainFormat.TREE: "supports_explain_format_tree",
+            ExplainFormat.TRADITIONAL: "supports_explain_format_traditional",
+        }[fmt]
+        return bool(getattr(dialect, probe, lambda: False)())
+
 
 class ExplainStatement(BaseExpression):
     """

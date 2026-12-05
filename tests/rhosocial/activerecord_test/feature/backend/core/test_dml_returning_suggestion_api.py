@@ -14,20 +14,21 @@ import dataclasses
 import pytest
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpReadPlan,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
+    follow_up_read,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
@@ -43,9 +44,7 @@ class _ProbeDialect:
             mechanism=ReturningMechanism.NONE,
             result=ReturningResult.NONE,
             columns=ReturningColumns.NONE,
-            value_type=ReturningValueType.NONE,
             scope=ReturningScope.NONE,
-            consistency=ReturningConsistency.NONE,
         )
 
 
@@ -69,10 +68,7 @@ def test_the_controlled_vocabulary_is_complete():
         DMLOperation.DELETE,
     }
     assert set(ReturningMechanism) == {
-        ReturningMechanism.RETURNING,
-        ReturningMechanism.OUTPUT,
-        ReturningMechanism.RETURNING_INTO,
-        ReturningMechanism.LAST_INSERT_ID,
+        ReturningMechanism.IMMEDIATE,
         ReturningMechanism.FOLLOW_UP,
         ReturningMechanism.NONE,
     }
@@ -90,10 +86,13 @@ def test_the_controlled_vocabulary_is_complete():
         FollowUpKeySource.NATURAL_KEY,
         FollowUpKeySource.WRITE_PREDICATE,
     }
-    assert ReturningColumns.PRIMARY_KEY_ONLY.value == "primary_key_only"
-    assert ReturningValueType.INTEGER.value == "integer"
-    assert ReturningScope.FIRST_OF_BATCH.value == "first_of_batch"
-    assert ReturningConsistency.SAME_TRANSACTION.value == "same_transaction"
+    assert ReturningColumns.KEY_ONLY.value == "key_only"
+    assert ReturningScope.BATCH_SCALAR.value == "batch_scalar"
+    assert set(BatchKeyLayout) == {
+        BatchKeyLayout.FROM_FIRST,
+        BatchKeyLayout.FROM_LAST,
+        BatchKeyLayout.NONE,
+    }
 
 
 def test_the_request_defaults_to_an_insert():
@@ -103,51 +102,19 @@ def test_the_request_defaults_to_an_insert():
 
 
 def test_immediacy_is_a_property_of_the_mechanism():
-    assert ReturningMechanism.RETURNING.is_immediate is True
-    assert ReturningMechanism.OUTPUT.is_immediate is True
-    assert ReturningMechanism.RETURNING_INTO.is_immediate is True
-    assert ReturningMechanism.LAST_INSERT_ID.is_immediate is False
+    assert ReturningMechanism.IMMEDIATE.is_immediate is True
     assert ReturningMechanism.FOLLOW_UP.is_immediate is False
     assert ReturningMechanism.NONE.is_immediate is False
 
 
-def test_a_follow_up_answer_cannot_be_best_effort():
-    plan = FollowUpReadPlan(
-        timing=FollowUpTiming.AFTER_WRITE,
-        key_source=FollowUpKeySource.PRIMARY_KEY,
-        columns=ReturningColumns.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
-    )
-    with pytest.raises(ValueError, match="SAME_TRANSACTION"):
-        DMLReturningSuggestion(
-            writable=True,
-            mechanism=ReturningMechanism.FOLLOW_UP,
-            result=ReturningResult.ROW,
-            columns=ReturningColumns.ANY,
-            value_type=ReturningValueType.ANY,
-            scope=ReturningScope.SINGLE,
-            consistency=ReturningConsistency.NONE,
-            follow_up=plan,
-        )
-
-
-def test_follow_up_requires_an_executable_recipe():
-    plan = FollowUpReadPlan(
-        timing=FollowUpTiming.AFTER_WRITE,
-        key_source=FollowUpKeySource.NATURAL_KEY,
-        columns=ReturningColumns.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
-    )
+def test_a_follow_up_answer_requires_an_executable_recipe():
+    plan = follow_up_read(FollowUpKeySource.NATURAL_KEY)
     suggestion = DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
         follow_up=plan,
     )
 
@@ -158,9 +125,7 @@ def test_follow_up_requires_an_executable_recipe():
             mechanism=ReturningMechanism.FOLLOW_UP,
             result=ReturningResult.ROW,
             columns=ReturningColumns.ANY,
-            value_type=ReturningValueType.ANY,
             scope=ReturningScope.SINGLE,
-            consistency=ReturningConsistency.SAME_TRANSACTION,
         )
     with pytest.raises(ValueError):
         DMLReturningSuggestion(
@@ -168,18 +133,29 @@ def test_follow_up_requires_an_executable_recipe():
             mechanism=ReturningMechanism.NONE,
             result=ReturningResult.NONE,
             columns=ReturningColumns.NONE,
-            value_type=ReturningValueType.NONE,
             scope=ReturningScope.NONE,
-            consistency=ReturningConsistency.NONE,
             follow_up=plan,
         )
+
+
+def test_a_follow_up_plan_carries_timing_key_and_lock_only():
+    plan = follow_up_read(
+        FollowUpKeySource.WRITE_PREDICATE,
+        timing=FollowUpTiming.BEFORE_WRITE,
+        lock=FollowUpLock.ROW,
+    )
+
+    assert isinstance(plan, FollowUpReadPlan)
+    assert plan.timing is FollowUpTiming.BEFORE_WRITE
+    assert plan.key_source is FollowUpKeySource.WRITE_PREDICATE
+    assert plan.lock is FollowUpLock.ROW
 
 
 def test_a_dialect_implementing_the_method_satisfies_the_protocol():
     assert isinstance(_ProbeDialect(), DMLReturningSuggestionSupport)
 
 
-def test_the_key_shape_carries_the_last_insert_id_conditions():
+def test_the_key_shape_carries_the_scalar_identity_conditions():
     key = PrimaryKeyShape(columns=("id",), integer=True, database_generated=True)
 
     assert key.columns == ("id",)

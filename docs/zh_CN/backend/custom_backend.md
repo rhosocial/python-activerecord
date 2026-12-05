@@ -358,8 +358,8 @@ JSONTableExpression(
 
 | 机制 | 写路径动作 |
 |---|---|
-| `RETURNING` / `OUTPUT` / `RETURNING_INTO` | 请求主键列，读取 `result.data` |
-| `LAST_INSERT_ID` | 读取 `result.last_insert_id`（仅单列整型键） |
+| `IMMEDIATE` + `result=ROW` | 请求主键列，读取 `result.data` |
+| `IMMEDIATE` + `result=SCALAR`、`columns=KEY_ONLY` | 读取 `result.last_insert_id`（仅单列整型键） |
 | `FOLLOW_UP` | 没有即时值；需要调用方/自然键做后续读取 |
 | `NONE` | 可写，但无法交还新记录 |
 
@@ -395,14 +395,12 @@ class MyDMLReturningSuggestionMixin:
         if self.supports_returning_insert():
             return DMLReturningSuggestion(
                 writable=True,
-                mechanism=ReturningMechanism.RETURNING,
+                mechanism=ReturningMechanism.IMMEDIATE,
                 result=ReturningResult.ROW,
                 columns=ReturningColumns.ANY,
-                value_type=ReturningValueType.ANY,
                 scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
-                consistency=ReturningConsistency.NONE,
             )
-        ...  # LAST_INSERT_ID / FOLLOW_UP / NONE
+        ...  # 即时标量标识 / FOLLOW_UP / NONE
 ```
 
 建议 mixin 组合到方言 bases；普通类即可（runtime-checkable 协议按结构满足，
@@ -421,10 +419,10 @@ class MyDMLReturningSuggestionMixin:
 
 **如果数据库不支持 RETURNING 子句**：
 
-- 仅当主键是单列、整型、数据库生成时，建议才返回 `LAST_INSERT_ID`
-  （`cursor.lastrowid` / `last_insert_id`）。
+- 仅当主键是单列、整型、数据库生成时，建议才返回 `IMMEDIATE` +
+  `result=SCALAR` + `columns=KEY_ONLY`（`cursor.lastrowid` / `last_insert_id`）。
 - 有自然键或调用方提供的键时，`FOLLOW_UP` 可以承诺后续读取；它必须携带
-  `FollowUpReadPlan`（时机、键来源、列、scope、一致性），ActiveRecord 用查询
+  `FollowUpReadPlan`（时机、键来源、锁），ActiveRecord 在写事务内用查询
   构建器执行 SELECT。
 - UPDATE 的 follow-up 在写后读取；DELETE 在写前读取，没有键或无法预读时返回
   `NONE`。

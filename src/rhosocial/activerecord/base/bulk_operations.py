@@ -186,8 +186,10 @@ class BulkOperationsMixin(_BatchSizingMixin):
         # no returning columns and skip the identity bookkeeping below.
         returning_columns = list(pk_columns) if returns_rows else None
         uses_last_insert_id = (
-            plan.mechanism is ReturningMechanism.LAST_INSERT_ID
-            and plan.scope is ReturningScope.FIRST_OF_BATCH
+            plan.mechanism is ReturningMechanism.IMMEDIATE
+            and plan.result is ReturningResult.SCALAR
+            and plan.columns is ReturningColumns.KEY_ONLY
+            and plan.scope is ReturningScope.BATCH_SCALAR
         )
 
         def _do_batch(batch_rows, batch_records):
@@ -671,8 +673,10 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         # no returning columns and skip the identity bookkeeping below.
         returning_columns = list(pk_columns) if returns_rows else None
         uses_last_insert_id = (
-            plan.mechanism is ReturningMechanism.LAST_INSERT_ID
-            and plan.scope is ReturningScope.FIRST_OF_BATCH
+            plan.mechanism is ReturningMechanism.IMMEDIATE
+            and plan.result is ReturningResult.SCALAR
+            and plan.columns is ReturningColumns.KEY_ONLY
+            and plan.scope is ReturningScope.BATCH_SCALAR
         )
 
         async def _do_batch(batch_rows, batch_records):

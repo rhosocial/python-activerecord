@@ -193,6 +193,41 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 拼接答案是另一个单值建议：`ConcatenationFunctionSuggestion(function=...)`。
 `function=None` 表示方言用 `||` 运算符拼接；返回函数名时，该名字也必须出现在上面的目录中。
 
+## 分区 DDL 词汇
+
+八个分区生命周期动词（`build`、`add`、`drop`、`split`、`merge`、`retention`、
+`table_alter`、`table_drop`）以及 `scheme_change` 都接收同一个 `PartitionRequest`。
+请求与答案中的每个封闭集合都是枚举：
+
+| 枚举 | 位置 |
+|---|---|
+| `PartitionStrategy` | `request.strategy`（RANGE、RANGE COLUMNS、LIST、LIST COLUMNS、HASH、LINEAR HASH、KEY、LINEAR KEY、INTERVAL、REFERENCE、EXPRESSION） |
+| `PartitionKeyForm` / `PartitionMode` / `PartitionProperty` | 键形态、表级模式、请求报告的属性 |
+| `PartitionFallback` | `answer.alternatives` —— 机制种类，不是 SQL 文本 |
+| `PartitionSuggestionState` | 消费结果：`ACTIONS` / `UNSUPPORTED` / `NO_ACTION`（解析层的 `no-protocol` 不是值状态） |
+
+请求还携带 `subpartition`、`interval`、`cluster_keys`、`source`，使方言无需鸭子类型
+的 plan 对象即可表达嵌套分区、间隔边界、BigQuery 聚簇与 Oracle 引用分区：
+
+```python
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionRequest,
+    PartitionStrategy,
+    PartitionSubpartition,
+)
+
+request = PartitionRequest.for_build(
+    PartitionStrategy.RANGE,
+    keys=("created_at",),
+    definitions=(...),
+    subpartition=PartitionSubpartition(strategy=PartitionStrategy.HASH, count=2),
+)
+answer = dialect.suggest_partition_build(request)
+```
+
+答案是表达式链（可执行）、`False`（带 `reason` 与 `alternatives`，表示无此机制）
+或 `None`（无需动作）。三态绝不合并。
+
 ## 覆盖建议
 
 建议是默认值，不是命令。模型可以给出自己的答案：

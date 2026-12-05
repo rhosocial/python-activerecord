@@ -127,11 +127,12 @@ class TestIntrospectionCapabilities:
         """Test that SQLite backend supports trigger introspection."""
         assert sqlite_backend.dialect.supports_trigger_introspection() is True
 
-    def test_suggest_introspection_scopes(self, sqlite_backend):
-        """Test that all expected introspection scopes are supported."""
+    def test_introspection_scope_catalogue(self, sqlite_backend):
+        """The catalogue is exactly what the capability switches declare."""
+        from rhosocial.activerecord.backend.introspection import introspection_scopes
         from rhosocial.activerecord.backend.introspection.types import IntrospectionScope
 
-        scopes = sqlite_backend.dialect.suggest_introspection_scopes().scopes
+        scopes = introspection_scopes(sqlite_backend.dialect)
 
         expected_scopes = [
             IntrospectionScope.DATABASE,

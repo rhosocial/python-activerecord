@@ -140,6 +140,7 @@ from .suggestion.general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
 )
+from .suggestion.explain_format_suggestion import DummyExplainFormatSuggestionMixin
 from .expression import _DummyTypeAlterAction, _DummyTypeDefinition
 from rhosocial.activerecord.backend.expression.statements import (
     TypeAlterAction,
@@ -297,6 +298,7 @@ class DummyDialect(
     DummyDataTypeSuggestionsMixin,
     DummyCreateTableLayoutSuggestionMixin,
     DummyIndexSuggestionMixin,
+    DummyExplainFormatSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
     DummyGeneratedKeySuggestionMixin,
     DummyDMLReturningSuggestionMixin,

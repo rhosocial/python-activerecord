@@ -244,7 +244,7 @@ class SetOperationQuery(ISetOperationQuery):
             from ..backend.expression.statements import ExplainOptions, ExplainStatement
 
             # Create ExplainStatement with the set operation expression and options
-            explain_options = ExplainOptions(**self._explain_options)
+            explain_options = ExplainOptions.resolve(dialect, **self._explain_options)
             explain_expr = ExplainStatement(dialect, self._set_op_expr, explain_options)
 
             # Generate SQL for the EXPLAIN statement
@@ -479,7 +479,7 @@ class AsyncSetOperationQuery(IAsyncSetOperationQuery):
             from ..backend.expression.statements import ExplainOptions, ExplainStatement
 
             # Create ExplainStatement with the set operation expression and options
-            explain_options = ExplainOptions(**self._explain_options)
+            explain_options = ExplainOptions.resolve(dialect, **self._explain_options)
             explain_expr = ExplainStatement(dialect, self._set_op_expr, explain_options)
 
             # Generate SQL for the EXPLAIN statement

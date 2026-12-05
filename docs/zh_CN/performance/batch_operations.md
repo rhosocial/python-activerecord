@@ -100,10 +100,10 @@ for batch in backend.execute_batch_dml(
 批量 DML 时，方言通过 `suggest_dml_returning(request)` 回答，答案的 `scope`
 决定结果如何读取：
 
-- `PER_ROW`：机制对每个受影响行返回一行（`RETURNING`、SQL Server `OUTPUT`、
-  Oracle 逐行 `RETURNING INTO` 循环）。
-- `FIRST_OF_BATCH`：只能可靠拿到第一个生成标识；`last_insert_id + j` 是对连续
-  ID 的假设。
+- `PER_ROW`：机制对每个受影响行返回一行（即时行答案：PostgreSQL/SQLite
+  `RETURNING`、SQL Server `OUTPUT`、Oracle 逐行 `RETURNING INTO` 循环）。
+- `BATCH_SCALAR`：机制只报告整批的一个值；其余键如何由它推导由 `BatchKeyLayout`
+  （`FROM_FIRST`、`FROM_LAST`、`NONE`）表达，不是通用保证。
 - `SINGLE`：机制只对单行定义，不适用于批量。
 - `NONE`：没有逐行回填。
 
@@ -379,13 +379,13 @@ except IntegrityError as exc:
 
 | 后端 | 批量 DML | 批量 DQL | RETURNING / 批量 scope |
 |------|----------|----------|-------------------------|
-| SQLite | 支持 | 支持 | 3.35+ `RETURNING` / `PER_ROW` |
-| MySQL | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（`last_insert_id`） |
-| MariaDB | 支持 | 支持 | INSERT/DELETE 10.5+ `RETURNING` / `PER_ROW`；否则 `FIRST_OF_BATCH` |
-| PostgreSQL | 支持 | 支持 | `RETURNING` / `PER_ROW` |
-| SQL Server | 支持 | 支持 | `OUTPUT` / `PER_ROW` |
-| Oracle | 支持 | 支持 | `RETURNING INTO` / `PER_ROW`（后端逐行循环） |
-| Firebird | 支持 | 支持 | 3.0+ `RETURNING` / `PER_ROW`（后端逐行循环） |
-| Snowflake | 支持 | 支持 | 不支持 / `SINGLE` 回查或 `NONE` |
-| ClickHouse | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（后端生成 id） |
-| BigQuery | 支持 | 支持 | 不支持 / `FIRST_OF_BATCH`（后端生成 id） |
+| SQLite | 支持 | 支持 | 3.35+ 即时行 / `PER_ROW`；更早为即时标量标识 / `BATCH_SCALAR` |
+| MySQL | 支持 | 支持 | 不支持即时行 / `BATCH_SCALAR`（`last_insert_id`） |
+| MariaDB | 支持 | 支持 | INSERT/DELETE 10.5+ 即时行 / `PER_ROW`；否则 `BATCH_SCALAR` |
+| PostgreSQL | 支持 | 支持 | 即时行 / `PER_ROW` |
+| SQL Server | 支持 | 支持 | 即时行（`OUTPUT`）/ `PER_ROW` |
+| Oracle | 支持 | 支持 | 即时行（`RETURNING INTO`）/ `PER_ROW`（后端逐行循环） |
+| Firebird | 支持 | 支持 | 3.0+ 即时行 / `PER_ROW`（后端逐行循环） |
+| Snowflake | 支持 | 支持 | 不支持即时行 / `SINGLE` 回查或 `NONE` |
+| ClickHouse | 支持 | 支持 | 不支持即时行 / `BATCH_SCALAR`（后端生成 id） |
+| BigQuery | 支持 | 支持 | 不支持即时行 / `BATCH_SCALAR`（后端生成 id） |

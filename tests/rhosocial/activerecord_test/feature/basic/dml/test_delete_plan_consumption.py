@@ -12,11 +12,9 @@ from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionCo
 from rhosocial.activerecord.backend.suggestion import (
     DMLReturningSuggestion,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 from rhosocial.activerecord.base import DeletedRecordSnapshot, FieldProxy
 from rhosocial.activerecord.field import IntegerPKMixin
@@ -175,11 +173,9 @@ def test_a_locked_pre_read_does_not_add_a_row_limit(plan_model, monkeypatch):
         FollowUpReadPlan,
         FollowUpTiming,
         ReturningColumns,
-        ReturningConsistency,
         ReturningMechanism,
         ReturningResult,
         ReturningScope,
-        ReturningValueType,
     )
     from rhosocial.activerecord.query.active_query import ActiveQuery
 
@@ -189,15 +185,10 @@ def test_a_locked_pre_read_does_not_add_a_row_limit(plan_model, monkeypatch):
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
         follow_up=FollowUpReadPlan(
             timing=FollowUpTiming.BEFORE_WRITE,
             key_source=FollowUpKeySource.PRIMARY_KEY,
-            columns=ReturningColumns.ANY,
-            scope=ReturningScope.SINGLE,
-            consistency=ReturningConsistency.SAME_TRANSACTION,
             lock=FollowUpLock.ROW,
         ),
     )
@@ -222,11 +213,9 @@ def test_keep_snapshot_refuses_when_the_plan_has_no_read_back(plan_model):
     from rhosocial.activerecord.backend.suggestion import (
         DMLReturningSuggestion,
         ReturningColumns,
-        ReturningConsistency,
         ReturningMechanism,
         ReturningResult,
         ReturningScope,
-        ReturningValueType,
     )
 
     record = _make_record(plan_model, name="refused")
@@ -235,9 +224,7 @@ def test_keep_snapshot_refuses_when_the_plan_has_no_read_back(plan_model):
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
     )
     plan_model.backend().dialect.suggest_dml_returning = lambda request: plan
 
@@ -255,9 +242,7 @@ def test_delete_refuses_a_non_writable_plan(plan_model):
             mechanism=ReturningMechanism.NONE,
             result=ReturningResult.NONE,
             columns=ReturningColumns.NONE,
-            value_type=ReturningValueType.NONE,
             scope=ReturningScope.NONE,
-            consistency=ReturningConsistency.NONE,
         )
 
     dialect.suggest_dml_returning = not_writable
@@ -275,9 +260,7 @@ def test_bulk_delete_refuses_a_non_writable_plan(plan_model):
             mechanism=ReturningMechanism.NONE,
             result=ReturningResult.NONE,
             columns=ReturningColumns.NONE,
-            value_type=ReturningValueType.NONE,
             scope=ReturningScope.NONE,
-            consistency=ReturningConsistency.NONE,
         )
 
     dialect.suggest_dml_returning = not_writable

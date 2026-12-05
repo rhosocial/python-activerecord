@@ -26,11 +26,9 @@ from ....suggestion import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
 )
 
@@ -39,9 +37,7 @@ _NOT_WRITABLE = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
 )
 
 _NO_RETURN = DMLReturningSuggestion(
@@ -49,14 +45,12 @@ _NO_RETURN = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
 )
 
 
 def _has_single_generated_integer_key(primary_key: Optional[PrimaryKeyShape]) -> bool:
-    """Whether ``last_insert_id`` can stand for the new row's key."""
+    """Whether the driver's scalar identity can stand for the new row's key."""
     if primary_key is None:
         return False
     return len(primary_key.columns) == 1 and primary_key.integer and primary_key.database_generated
@@ -65,24 +59,20 @@ def _has_single_generated_integer_key(primary_key: Optional[PrimaryKeyShape]) ->
 def _returning_plan(bulk: bool) -> DMLReturningSuggestion:
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.RETURNING,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
     )
 
 
-def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
+def _scalar_key_plan(bulk: bool) -> DMLReturningSuggestion:
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.LAST_INSERT_ID,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.SCALAR,
-        columns=ReturningColumns.PRIMARY_KEY_ONLY,
-        value_type=ReturningValueType.INTEGER,
-        scope=ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
+        columns=ReturningColumns.KEY_ONLY,
+        scope=ReturningScope.BATCH_SCALAR if bulk else ReturningScope.SINGLE,
         # sqlite3 reports lastrowid after the statement, which is the last
         # inserted row of a multi-row INSERT, not the first.
         batch_keys=BatchKeyLayout.FROM_LAST if bulk else BatchKeyLayout.NONE,
@@ -92,16 +82,13 @@ def _last_insert_id_plan(bulk: bool) -> DMLReturningSuggestion:
 def _follow_up_plan(
     key_source: FollowUpKeySource, *, timing: FollowUpTiming
 ) -> DMLReturningSuggestion:
-    consistency = ReturningConsistency.SAME_TRANSACTION
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        follow_up=follow_up_read(key_source, timing=timing),
     )
 
 
@@ -124,7 +111,7 @@ class SQLiteDMLReturningSuggestionMixin:
             if self.supports_returning_insert():
                 return _returning_plan(request.bulk)
             if _has_single_generated_integer_key(request.primary_key):
-                return _last_insert_id_plan(request.bulk)
+                return _scalar_key_plan(request.bulk)
             key_source = _insert_follow_up_key(request)
             if key_source is not None:
                 return _follow_up_plan(key_source, timing=FollowUpTiming.AFTER_WRITE)
