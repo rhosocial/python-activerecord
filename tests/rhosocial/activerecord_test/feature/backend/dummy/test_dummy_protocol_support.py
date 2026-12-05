@@ -77,7 +77,6 @@ class TestDummyProtocolSupport:
     def test_upsert_support_methods(self, dialect):
         """Test UpsertSupport protocol methods."""
         assert dialect.supports_upsert() is True
-        assert dialect.suggest_upsert_syntax_type().syntax == "ON CONFLICT"
 
     # endregion
 
@@ -101,7 +100,6 @@ class TestDummyProtocolSupport:
     def test_json_support_methods(self, dialect):
         """Test JSONSupport protocol methods."""
         assert dialect.supports_json_type() is True
-        assert dialect.suggest_json_access_operator().operator == "->"
         assert dialect.supports_json_table() is True
 
     # endregion

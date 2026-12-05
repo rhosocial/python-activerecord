@@ -5,7 +5,7 @@ Test for JSONSupport protocol implementation.
 This test creates a dialect that does not support JSON features and verifies that
 the JSON formatting methods raise appropriate errors.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import JSONAccessOperatorSuggestion  # noqa: E402
+from rhosocial.activerecord.backend.dialect import SQLDialectBase, JSONMixin, JSONSupport, UnsupportedFeatureError
 
 
 import pytest
@@ -20,9 +20,6 @@ class NoJSONDialect(SQLDialectBase, JSONMixin, JSONSupport):
     def supports_json_type(self) -> bool:
         return False
 
-    def suggest_json_access_operator(self) -> str:
-        return JSONAccessOperatorSuggestion(operator="->")
-
     def supports_json_table(self) -> bool:
         return False  # Disable JSON_TABLE support for this dialect
 
@@ -34,7 +31,6 @@ def test_no_json_dialect_does_not_support_json_features():
     # Verify protocol implementation
     assert isinstance(dialect, JSONSupport)
     assert not dialect.supports_json_type()
-    assert dialect.suggest_json_access_operator().operator == "->"
     assert not dialect.supports_json_table()
 
 

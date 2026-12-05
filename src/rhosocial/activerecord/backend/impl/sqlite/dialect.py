@@ -157,16 +157,12 @@ from rhosocial.activerecord.backend.expression.sources import JSONTableExpressio
 from .suggestion.general_suggestions import (
     SQLiteCreateTableLayoutSuggestionMixin,
     SQLiteIntrospectionSuggestionMixin,
-    SQLiteJSONSuggestionMixin,
     SQLiteStringConcatenationSuggestionMixin,
-    SQLiteUpsertSuggestionMixin,
 )
 
 class SQLiteDialect(
     SQLiteDataTypeSuggestionsMixin,
     SQLiteCreateTableLayoutSuggestionMixin,
-    SQLiteJSONSuggestionMixin,
-    SQLiteUpsertSuggestionMixin,
     SQLiteIntrospectionSuggestionMixin,
     SQLiteStringConcatenationSuggestionMixin,
     SQLiteIndexSuggestionMixin,

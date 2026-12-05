@@ -29,12 +29,9 @@ from .data_types import (
 )
 from .general import (
     ConcatenationFunctionSuggestion,
-    IndexStatementSuggestion,
     IndexTypeSuggestion,
     IntrospectionScopeSuggestion,
-    JSONAccessOperatorSuggestion,
     CreateTableLayoutSuggestion,
-    UpsertSyntaxSuggestion,
 )
 from .generated_key import (
     GeneratedKeyAction,
@@ -106,12 +103,9 @@ __all__ = [
     "SpecificDataTypeSuggestion",
     "SubstituteTypeSuggestion",
     "ConcatenationFunctionSuggestion",
-    "IndexStatementSuggestion",
     "IndexTypeSuggestion",
     "IntrospectionScopeSuggestion",
-    "JSONAccessOperatorSuggestion",
     "CreateTableLayoutSuggestion",
-    "UpsertSyntaxSuggestion",
     "GeneratedKeyAction",
     "GeneratedKeyOptionReport",
     "GeneratedKeyOptions",

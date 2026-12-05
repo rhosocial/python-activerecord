@@ -7,14 +7,10 @@ Moved to :mod:`rhosocial.activerecord.backend.impl.dummy.suggestion.general_sugg
 
 from .suggestion.general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
-    DummyJSONSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
-    DummyUpsertSuggestionMixin,
 )
 
 __all__ = [
     "DummyCreateTableLayoutSuggestionMixin",
-    "DummyJSONSuggestionMixin",
     "DummyStringConcatenationSuggestionMixin",
-    "DummyUpsertSuggestionMixin",
 ]

@@ -26,9 +26,7 @@ from .partition_suggestion import (
 from .partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
-    DummyJSONSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
-    DummyUpsertSuggestionMixin,
 )
 
 __all__ = [
@@ -42,9 +40,7 @@ __all__ = [
     "DummyDataAdapterSuggestionMixin",
     "DummySpecificDataAdapterSuggestionMixin",
     "DummyCreateTableLayoutSuggestionMixin",
-    "DummyJSONSuggestionMixin",
     "DummyStringConcatenationSuggestionMixin",
-    "DummyUpsertSuggestionMixin",
     "DummyGeneratedKeySuggestionMixin",
     "DummyDMLReturningSuggestionMixin",
     "DummyFunctionsSuggestionMixin",

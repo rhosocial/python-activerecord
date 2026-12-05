@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, List, Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...introspection.types import IntrospectionScope
@@ -14,13 +14,6 @@ class IndexTypeSuggestion:
     """Index type names this backend offers."""
 
     types: List[str]
-
-
-@dataclass(frozen=True)
-class IndexStatementSuggestion:
-    """Preferred CREATE/DROP INDEX statement form (None = generic)."""
-
-    statement: Optional[Any]
 
 
 @dataclass(frozen=True)
@@ -51,20 +44,6 @@ class IntrospectionScopeSuggestion:
 
 
 @dataclass(frozen=True)
-class JSONAccessOperatorSuggestion:
-    """The JSON access operator this backend uses."""
-
-    operator: str
-
-
-@dataclass(frozen=True)
-class UpsertSyntaxSuggestion:
-    """The UPSERT syntax form this backend uses."""
-
-    syntax: str
-
-
-@dataclass(frozen=True)
 class ConcatenationFunctionSuggestion:
     """Function name for concatenation (None = the ``||`` operator)."""
 
@@ -73,10 +52,7 @@ class ConcatenationFunctionSuggestion:
 
 __all__ = [
     "IndexTypeSuggestion",
-    "IndexStatementSuggestion",
     "CreateTableLayoutSuggestion",
     "IntrospectionScopeSuggestion",
-    "JSONAccessOperatorSuggestion",
-    "UpsertSyntaxSuggestion",
     "ConcatenationFunctionSuggestion",
 ]

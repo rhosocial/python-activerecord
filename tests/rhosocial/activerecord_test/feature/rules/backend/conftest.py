@@ -76,12 +76,8 @@ CORE_SUGGESTION_BASELINE = {
     "SUG-04": frozenset(
         {
             "DataTypeSuggestionSupport::suggest_substitute_types",
-            "IndexSuggestionSupport::suggest_create_index_statement",
-            "IndexSuggestionSupport::suggest_drop_index_statement",
             "IntrospectionSuggestionSupport::suggest_introspection_scopes",
-            "JSONSuggestionSupport::suggest_json_access_operator",
             "StringConcatenationSuggestionSupport::suggest_concatenation_function",
-            "UpsertSuggestionSupport::suggest_upsert_syntax_type",
         }
     ),
     "SUG-07": frozenset(

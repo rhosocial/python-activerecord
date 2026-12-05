@@ -1,29 +1,23 @@
 # src/rhosocial/activerecord/backend/suggestion/protocols/index_suggestion.py
-"""IndexSuggestionSupport -- backend's index-related production suggestions.
+"""IndexTypeSuggestionSupport -- the index types this backend offers.
 
-The core declares only the protocol; each backend supplies its own answers:
-which index types it offers, and which statement classes it prefers for
-CREATE/DROP INDEX. Suggestions are values, not SQL.
+The core declares only the protocol; each backend supplies its own answer.
+Index *statement* forms are not a decision point: the expression layer already
+renders CREATE/DROP INDEX per dialect, so suggesting a statement class would be
+a second spelling surface. Suggestions are values, not SQL.
 """
-from typing import List, Protocol, TYPE_CHECKING, runtime_checkable
-from ..definitions import IndexStatementSuggestion, IndexTypeSuggestion
+from typing import Protocol, runtime_checkable
 
-if TYPE_CHECKING:  # pragma: no cover
-    pass
+from ..definitions import IndexTypeSuggestion
 
 
 @runtime_checkable
-class IndexSuggestionSupport(Protocol):
-    """Index production suggestions (types + preferred statement forms)."""
+class IndexTypeSuggestionSupport(Protocol):
+    """Index production suggestions (types only)."""
 
-    def suggest_index_types(self) -> 'IndexTypeSuggestion':
+    def suggest_index_types(self) -> "IndexTypeSuggestion":
         """Index type names this backend offers, e.g. ``["BTREE"]``."""
         ...  # pragma: no cover
 
-    def suggest_create_index_statement(self) -> 'IndexStatementSuggestion':
-        """Preferred CREATE INDEX statement class, or None for the generic one."""
-        ...  # pragma: no cover
 
-    def suggest_drop_index_statement(self) -> 'IndexStatementSuggestion':
-        """Preferred DROP INDEX statement class, or None for the generic one."""
-        ...  # pragma: no cover
+__all__ = ["IndexTypeSuggestionSupport"]

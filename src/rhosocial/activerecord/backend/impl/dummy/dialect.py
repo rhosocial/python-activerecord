@@ -136,8 +136,10 @@ from .suggestion.partition_suggestion import (
     DummyPartitionTableDropSuggestionMixin,
 )
 from .suggestion.partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
-from .suggestion.general_suggestions import (DummyCreateTableLayoutSuggestionMixin, DummyJSONSuggestionMixin,
-    DummyStringConcatenationSuggestionMixin, DummyUpsertSuggestionMixin)
+from .suggestion.general_suggestions import (
+    DummyCreateTableLayoutSuggestionMixin,
+    DummyStringConcatenationSuggestionMixin,
+)
 from .expression import _DummyTypeAlterAction, _DummyTypeDefinition
 from rhosocial.activerecord.backend.expression.statements import (
     TypeAlterAction,
@@ -295,8 +297,6 @@ class DummyDialect(
     DummyDataTypeSuggestionsMixin,
     DummyCreateTableLayoutSuggestionMixin,
     DummyIndexSuggestionMixin,
-    DummyJSONSuggestionMixin,
-    DummyUpsertSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,
     DummyGeneratedKeySuggestionMixin,
     DummyDMLReturningSuggestionMixin,

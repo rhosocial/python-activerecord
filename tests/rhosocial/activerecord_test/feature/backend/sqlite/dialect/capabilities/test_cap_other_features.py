@@ -55,8 +55,3 @@ class TestSQLiteDialectOtherFeatures:
         """Test FOR UPDATE support - SQLite uses database-level locking, not row-level."""
         dialect = SQLiteDialect()
         assert not dialect.supports_for_update()
-
-    def test_get_upsert_syntax_type(self):
-        """Test UPSERT syntax type retrieval"""
-        dialect = SQLiteDialect()
-        assert dialect.suggest_upsert_syntax_type().syntax == "ON CONFLICT"
