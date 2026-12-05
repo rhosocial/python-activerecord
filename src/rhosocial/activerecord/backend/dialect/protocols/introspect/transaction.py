@@ -55,12 +55,13 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def supports_isolation_level(self, level: "IsolationLevel") -> bool:
-        """Whether this dialect can request *level* for a transaction.
+    def supported_isolation_levels(self) -> Tuple["IsolationLevel", ...]:
+        """The isolation levels this dialect can request for a transaction.
 
-        Defaults to False on the mixin: a dialect states its supported set
-        explicitly instead of inheriting an assumption. ``None`` (no level
-        requested) is never passed to this probe.
+        A capability switch takes no argument (SW-01), so the answer is the
+        supported set. An empty tuple means the engine cannot be asked for any
+        level -- ``None`` (no level requested) is not a member and never
+        travels through this probe.
         """
         ...  # pragma: no cover
 

@@ -27,14 +27,15 @@ def sqlite_backend(tmp_path):
 class TestSQLiteLevels:
     def test_sqlite_claims_the_levels_its_manager_implements(self, sqlite_backend):
         dialect = sqlite_backend.dialect
-        assert dialect.supports_isolation_level(IsolationLevel.SERIALIZABLE) is True
-        assert dialect.supports_isolation_level(IsolationLevel.READ_UNCOMMITTED) is True
+        claimed = dialect.supported_isolation_levels()
+        assert IsolationLevel.SERIALIZABLE in claimed
+        assert IsolationLevel.READ_UNCOMMITTED in claimed
         for level in (
             IsolationLevel.READ_COMMITTED,
             IsolationLevel.REPEATABLE_READ,
             IsolationLevel.SNAPSHOT,
         ):
-            assert dialect.supports_isolation_level(level) is False, level
+            assert level not in claimed, level
 
     def test_setting_an_unsupported_level_is_refused(self, sqlite_backend):
         manager = sqlite_backend.transaction_manager
@@ -62,4 +63,4 @@ class TestDummyLevels:
     def test_dummy_claims_every_level(self):
         dialect = DummyDialect()
         for level in IsolationLevel:
-            assert dialect.supports_isolation_level(level) is True, level
+            assert level in dialect.supported_isolation_levels(), level
