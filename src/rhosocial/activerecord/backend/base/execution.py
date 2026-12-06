@@ -22,6 +22,7 @@ from .execution_logging import (
     log_execution_start,
     log_execution_summary,
 )
+from .statement_scale import warn_statement_scale
 
 
 class ExecutionMixin:
@@ -123,6 +124,7 @@ class ExecutionMixin:
                 prepared_params = self.prepare_parameters(params, param_adapters)
 
             final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
+            warn_statement_scale(self, final_sql, len(final_params or ()))
             cursor = self._execute_query(cursor, final_sql, final_params)
             data = self._process_result_set(cursor, is_select, options.column_adapters, options.column_mapping)
             duration = time.perf_counter() - start_time
@@ -187,6 +189,11 @@ class ExecutionMixin:
                 self.connect()
             cursor = self._get_cursor()
             final_sql, _ = self._prepare_sql_and_params(sql, None)
+            # One execution's scale is the statement plus one parameter set;
+            # the repetition count is the batch layer's concern, not this one's.
+            warn_statement_scale(
+                self, final_sql, len(params_list[0]) if params_list else 0
+            )
             cursor.executemany(final_sql, params_list)
             duration = time.perf_counter() - start_time
             log_batch_summary(self, sql, params_list, cursor.rowcount, duration, options)
@@ -299,6 +306,7 @@ class AsyncExecutionMixin:
                 prepared_params = self.prepare_parameters(params, param_adapters)
 
             final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
+            warn_statement_scale(self, final_sql, len(final_params or ()))
             cursor = await self._execute_query(cursor, final_sql, final_params)
             data = await self._process_result_set(cursor, is_select, options.column_adapters, options.column_mapping)
             duration = time.perf_counter() - start_time
@@ -359,6 +367,10 @@ class AsyncExecutionMixin:
             if not self._connection:
                 await self.connect()
             cursor = await self._get_cursor()
+            # Same advisory as the sync twin: one execution's scale.
+            warn_statement_scale(
+                self, sql, len(params_list[0]) if params_list else 0
+            )
             await cursor.executemany(sql, params_list)
             await self._handle_auto_commit_if_needed()
             duration = time.perf_counter() - start_time
