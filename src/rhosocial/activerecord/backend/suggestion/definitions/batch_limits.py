@@ -7,6 +7,12 @@ size, which is a runtime setting). The framework never invents a number: it
 sends the caller's ``batch_size`` when given, and otherwise caps the batch at
 the smallest declared limit. A declared ceiling must be one a statement can
 actually be sent with, not merely the server's documented maximum.
+
+``max_sql_length`` is the one dimension a backend can only answer as a
+documented constant: the expression layer never renders SQL, so the length of
+the statement is known at execution time and nowhere earlier. It is counted in
+characters, not bytes -- the encoded byte count belongs to the driver and the
+network, which no static answer can see.
 """
 
 from dataclasses import dataclass
@@ -24,6 +30,12 @@ class BatchLimitsSuggestion:
         through the driver this framework uses. It may be smaller than the
         server's documented limit: the driver can wrap a statement in its own
         request and count its bookkeeping arguments against the same budget.
+    ``max_sql_length``
+        The largest rendered SQL text one statement may carry, in characters.
+        ``None`` means no static length is stateable (a runtime packet setting,
+        a deployment-dependent limit). Unlike the two count dimensions, a
+        declared ``0`` is meaningless -- a statement with no text is not a
+        statement -- and is refused.
     ``default_rows``
         The batch size to use when the caller names none, when that is smaller
         than what the hard limits permit. ``None`` leaves the caller's own
@@ -32,7 +44,13 @@ class BatchLimitsSuggestion:
 
     max_rows: Optional[int] = None
     max_parameters: Optional[int] = None
+    max_sql_length: Optional[int] = None
     default_rows: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        """A declared length must be a length; the count dims keep their ``0``."""
+        if self.max_sql_length is not None and self.max_sql_length <= 0:
+            raise ValueError("max_sql_length must be positive when declared")
 
     def rows_per_batch(self, parameters_per_row: int) -> Optional[int]:
         """The largest safe row count for one statement, or ``None`` for no limit.
