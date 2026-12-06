@@ -4,30 +4,30 @@
 import logging
 from typing import Any, Dict, List, Optional, Type
 
-from .aggregate import AggregateQueryMixin, AsyncAggregateQueryMixin
-from .base import BaseQueryMixin, reject_explain_on_model_query
-from .join import JoinQueryMixin
-from .range import RangeQueryMixin
-from .relational import RelationalQueryMixin
-from .async_join import AsyncJoinQueryMixin
-from .async_relational import AsyncRelationalQueryMixin
-from .set_operation import SetOperationQuery
-from ..backend.base import StorageBackend, AsyncStorageBackend
-from ..backend.base.partition_pruning import advise_partition_pruning
-from ..backend.expression import AllColumnsWildcard, statements, LimitOffsetClause, bases
+from ..backend.base import AsyncStorageBackend, StorageBackend
+from ..backend.expression import AllColumnsWildcard, LimitOffsetClause, bases, statements
 from ..backend.expression.bases import referenced_columns
 from ..backend.expression.objects import Table
 from ..backend.expression.sources import NamedRelationRef
 from ..interface.model import IActiveRecord, IAsyncActiveRecord
 from ..interface.query import (
-    IQuery,
-    IAsyncQuery,
     IActiveQuery,
     IAsyncActiveQuery,
-    ISetOperationQuery,
+    IAsyncQuery,
     IAsyncSetOperationQuery,
+    IQuery,
+    ISetOperationQuery,
     ThreadSafeDict,
 )
+from ..partition_advisory import warn_if_not_used
+from .aggregate import AggregateQueryMixin, AsyncAggregateQueryMixin
+from .async_join import AsyncJoinQueryMixin
+from .async_relational import AsyncRelationalQueryMixin
+from .base import BaseQueryMixin, reject_explain_on_model_query
+from .join import JoinQueryMixin
+from .range import RangeQueryMixin
+from .relational import RelationalQueryMixin
+from .set_operation import SetOperationQuery
 
 
 def _warn_partial_key_scope(query: "IQuery") -> None:
@@ -80,17 +80,14 @@ def _warn_partial_key_scope(query: "IQuery") -> None:
                 "every value those columns can hold, so it is not a row "
                 "lookup -- and on a table partitioned by one of them it scans "
                 "every partition. Add the column(s) to the query if that is "
-                "not the intent."
-                % (model.table_name(), ", ".join(uncovered)),
+                "not the intent." % (model.table_name(), ", ".join(uncovered)),
             )
     partitioned_by = set(model.partition_key_columns())
     if not partitioned_by:
         return
     if referenced is None:
         referenced = referenced_columns(query.where_clause)
-    answered = advise_partition_pruning(
-        model, query.where_clause, _query_backend(query)
-    )
+    answered = warn_if_not_used(model, query.where_clause, _query_backend(query))
     if answered is not None:
         # The dialect answered for its engine's rules: a not-used verdict has
         # already warned (as a filterable PartitionPruningWarning), and the
@@ -233,7 +230,9 @@ class ActiveQuery(
         )
 
         field_data_rows = [self.model_class._adapt_row_from_database(row) for row in rows]
-        records = [self.model_class.create_from_database(field_data) for field_data in field_data_rows]
+        records = [
+            self.model_class.create_from_database(field_data) for field_data in field_data_rows
+        ]
 
         # Apply eager loading if configured via with_()
         self._apply_eager_loading(records)
@@ -456,7 +455,9 @@ class ActiveQuery(
             data[col_name] = value
 
         if not self.where_clause:
-            raise ValueError("update_all requires a WHERE clause. Use .where() to specify conditions.")
+            raise ValueError(
+                "update_all requires a WHERE clause. Use .where() to specify conditions."
+            )
 
         update_opts = UpdateOptions(
             table=self.model_class.table_name(),
@@ -489,7 +490,9 @@ class ActiveQuery(
         backend = self.backend()
 
         if not self.where_clause:
-            raise ValueError("delete_all requires a WHERE clause. Use .where() to specify conditions.")
+            raise ValueError(
+                "delete_all requires a WHERE clause. Use .where() to specify conditions."
+            )
 
         delete_opts = DeleteOptions(
             table=self.model_class.table_name(),
@@ -505,6 +508,7 @@ class ActiveQuery(
         Delegates to RelationalQueryMixin._execute_eager_loading_for with a
         sync loader closure that calls batch_load directly.
         """
+
         def _sync_loader(relation, recs, base_query):
             return relation.batch_load(recs, base_query)
 
@@ -627,7 +631,9 @@ class AsyncActiveQuery(
         )
 
         field_data_rows = [self.model_class._adapt_row_from_database(row) for row in rows]
-        records = [self.model_class.create_from_database(field_data) for field_data in field_data_rows]
+        records = [
+            self.model_class.create_from_database(field_data) for field_data in field_data_rows
+        ]
 
         # Apply eager loading if configured via with_()
         await self._apply_eager_loading(records)
@@ -834,7 +840,9 @@ class AsyncActiveQuery(
             data[col_name] = value
 
         if not self.where_clause:
-            raise ValueError("update_all requires a WHERE clause. Use .where() to specify conditions.")
+            raise ValueError(
+                "update_all requires a WHERE clause. Use .where() to specify conditions."
+            )
 
         update_opts = UpdateOptions(
             table=self.model_class.table_name(),
@@ -864,7 +872,9 @@ class AsyncActiveQuery(
         backend = self.backend()
 
         if not self.where_clause:
-            raise ValueError("delete_all requires a WHERE clause. Use .where() to specify conditions.")
+            raise ValueError(
+                "delete_all requires a WHERE clause. Use .where() to specify conditions."
+            )
 
         delete_opts = DeleteOptions(
             table=self.model_class.table_name(),
@@ -880,6 +890,7 @@ class AsyncActiveQuery(
         Delegates to AsyncRelationalQueryMixin._execute_eager_loading_for
         with an async loader closure that awaits batch_load.
         """
+
         async def _async_loader(relation, recs, base_query):
             return await relation.batch_load(recs, base_query)
 

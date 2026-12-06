@@ -2,26 +2,33 @@
 """The partition-pruning advisory, shared by the query and DML paths.
 
 Efficiency advice (rule S15): the backend answers whether the partition layout
-will be used, and this module turns that answer into caller-layer behaviour --
-a warning when the answer is ``not-used`` and the caller holds nothing that
-would change it, silence otherwise. It never refuses and never rewrites.
+will be used, and this module asks that question from the facts a caller can
+state. It never refuses and never rewrites, and it never words anything either
+-- the answer is handed back so the caller layer, which knows which operation
+and which table it is running, decides what the answer is worth saying.
 
-One implementation for DQL and DML, because the facts are the same either way:
-the model names the partition key, the WHERE tree says what it constrains, and
-the dialect answers for its engine's rules. A second copy of that comparison
-would be a second place for it to drift.
+The request arrives carrying the declaration half (built by the model layer, in
+the contract's own shape) and leaves carrying the statement half too: the
+condition facts come from walking the WHERE tree, which is expression-layer
+knowledge and belongs here. One implementation for DQL and DML, because the
+facts are the same either way; a second copy of that comparison would be a
+second place for it to drift.
 
 Structurally absent is a first-class outcome: a backend that does not implement
 the protocol keeps the engine-neutral advisory the query layer has always had
 (``None`` is returned so the caller falls back), and a mode of ``UNSUPPORTED``
 means there is no partitioning to advise about in the first place.
+
+Nothing in this module knows that the model layer exists. The caller passes a
+request value, not an object that can be asked things.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import warnings
 from types import MappingProxyType
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 from ..dialect.partition_capability import (
     PartitionCapability,
@@ -32,10 +39,7 @@ from ..suggestion.definitions import (
     ConstraintKind,
     PartitionPruningRequest,
     PartitionPruningSuggestion,
-    PartitionStrategy,
-    PruningVerdict,
 )
-from ..warnings import PartitionPruningWarning
 
 #: The neutral shape words the expression walk reports, mapped onto the
 #: suggestion vocabulary this module owns. A shape the walk does not name is
@@ -44,17 +48,27 @@ _SHAPES = {"equality": ConstraintKind.EQUALITY, "range": ConstraintKind.RANGE}
 
 
 def advise_partition_pruning(
-    model: Any, where: Any, backend: Any
+    backend: Any, request: Any, where: Any = None
 ) -> Optional[PartitionPruningSuggestion]:
-    """Warn when the operation will not use the table's partitioning.
+    """Answer whether the described operation will use the table's partitioning.
 
-    Returns the answer that drove the behaviour, or ``None`` when no answer was
-    reachable -- no partitioning declared, no dialect to ask, a mode of
-    ``UNSUPPORTED``, or a structurally absent protocol. The caller treats
-    ``None`` as "keep the engine-neutral behaviour you had".
+    Returns the answer, or ``None`` when no answer was reachable -- no partition
+    key columns declared, no dialect to ask, a mode of ``UNSUPPORTED``, or a
+    structurally absent protocol. The caller treats ``None`` as "keep the
+    engine-neutral behaviour you had".
+
+    The caller's request is never modified: the statement-side facts this
+    function derives produce a new value.
+
+    The first parameter also accepts a model for one development cycle: the
+    spelling ``advise_partition_pruning(model, where, backend)`` is recognised
+    by the model having a ``partition_request()`` of its own, the declaration
+    is read through it, and a ``DeprecationWarning`` says so. Removed in
+    ``release/v1.0.0.dev31``.
     """
-    key_columns = tuple(getattr(model, "partition_key_columns", lambda: ())())
-    if not key_columns:
+    if hasattr(backend, "partition_request"):
+        return _advise_from_model(backend, request, where)
+    if not request.key_columns:
         return None
     dialect = getattr(backend, "dialect", None)
     if dialect is None:
@@ -64,104 +78,53 @@ def advise_partition_pruning(
     protocol = getattr(dialect, "suggest_partition_pruning", None)
     if not callable(protocol):
         return None
-    answer = protocol(_pruning_request(model, where, key_columns))
-    if answer.verdict is PruningVerdict.NOT_USED:
-        warnings.warn(
-            PartitionPruningWarning(_message(model, key_columns, answer)),
-            stacklevel=2,
-        )
-    return answer
+    return protocol(_completed_request(request, where))
 
 
-def advise_from_options(
-    backend: Any, log_context: Any, where: Any
-) -> Optional[PartitionPruningSuggestion]:
-    """The DML entry point: the model travels in the execution's log context.
+def _completed_request(request: PartitionPruningRequest, where: Any) -> PartitionPruningRequest:
+    """The request with the statement-side facts the WHERE tree states.
 
-    Returns ``None`` when the context carries no model class (a raw expression
-    statement knows no partition declaration, so there is nothing to advise).
+    ``constrained`` names the declared key columns the conditions mention, and
+    ``constraint_kinds`` the shape each is mentioned in. The declaration half
+    travels through untouched -- it was read once, by the layer that owns the
+    declaration, and re-reading it here would be that drift all over again.
     """
-    model = getattr(log_context, "model", None)
-    if model is None or not hasattr(model, "partition_key_columns"):
-        return None
-    return advise_partition_pruning(model, where, backend)
-
-
-def _pruning_request(
-    model: Any, where: Any, key_columns: Tuple[str, ...]
-) -> PartitionPruningRequest:
-    """Build the request from declaration facts; no value ever travels."""
     referenced = referenced_columns(where)
-    constrained = tuple(name for name in key_columns if name in referenced)
-    shapes = {name: shape for name, shape in iter_constrained_columns(where) if name in key_columns}
+    constrained = tuple(name for name in request.key_columns if name in referenced)
+    shapes = {
+        name: shape
+        for name, shape in iter_constrained_columns(where)
+        if name in request.key_columns
+    }
     kinds = {name: _SHAPES.get(shapes.get(name), ConstraintKind.OTHER) for name in constrained}
-    clauses = _declared_clauses(model)
-    return PartitionPruningRequest(
-        key_columns=key_columns,
-        strategy=_declared_strategy(clauses),
-        subpartition=len(clauses) > 1,
+    return dataclasses.replace(
+        request,
         constrained=constrained,
         constraint_kinds=MappingProxyType(kinds),
-        required_filter=_declares_required_filter(model),
     )
 
 
-def _declared_clauses(model: Any) -> Tuple[Any, ...]:
-    """The model's partition declaration, as a tuple of clause nodes."""
-    declaration = model.table_partition()
-    if declaration is None:
-        return ()
-    if isinstance(declaration, (list, tuple)):
-        return tuple(declaration)
-    return (declaration,)
+def _advise_from_model(
+    model: Any, where: Any, backend: Any
+) -> Optional[PartitionPruningSuggestion]:
+    """Deprecated: hand a model, and the declaration is read from it here.
 
-
-def _declared_strategy(clauses: Tuple[Any, ...]) -> Optional[PartitionStrategy]:
-    """The first clause's strategy word, when the vocabulary names it."""
-    if not clauses:
-        return None
-    method = getattr(clauses[0], "method", None)
-    if not isinstance(method, str):
-        return None
-    try:
-        return PartitionStrategy(method.strip().upper())
-    except ValueError:
-        return None
-
-
-def _declares_required_filter(model: Any) -> bool:
-    """Whether the declared table options make the engine refuse unfiltered reads.
-
-    Recognised by name (a partition-filter option says so), never by position:
-    a backend whose option node is named otherwise reports ``False`` and the
-    advice stays silent about a gate it cannot see.
+    Kept for one development cycle so callers outside this repository that pass
+    a model keep working. The new path builds the declaration half with the
+    model's own ``partition_request()`` and passes it here as a value.
     """
-    options = model.table_options()
-    if not options:
-        return False
-    declared = options if isinstance(options, (list, tuple)) else (options,)
-    for option in declared:
-        text = type(option).__name__
-        for value in vars(option).values() if hasattr(option, "__dict__") else ():
-            if isinstance(value, str):
-                text = f"{text} {value}"
-        if "partition_filter" in text.lower():
-            return True
-    return False
-
-
-def _message(model: Any, key_columns: Tuple[str, ...], answer: PartitionPruningSuggestion) -> str:
-    """Name the table, name the columns, name the action that would prune."""
-    actions = ", ".join(str(alternative) for alternative in answer.alternatives) or answer.reason
-    return (
-        f"query on {model.table_name()} constrains none of its partition key "
-        f"column(s) {', '.join(key_columns)}: it reads every partition instead "
-        f"of the one(s) those columns select ({actions}). Add the column(s) to "
-        f"the query if that is not the intent."
+    warnings.warn(
+        "advise_partition_pruning no longer takes a model; pass the request "
+        "the model's partition_request() returns",
+        DeprecationWarning,
+        stacklevel=3,
     )
+    request_builder = getattr(model, "partition_request", None)
+    if request_builder is None or where is None:
+        return None
+    return advise_partition_pruning(backend, request_builder(), where)
 
 
 __all__ = [
     "advise_partition_pruning",
-    "advise_from_options",
 ]

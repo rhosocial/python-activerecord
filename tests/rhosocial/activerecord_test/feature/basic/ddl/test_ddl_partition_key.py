@@ -7,6 +7,10 @@ Exactly one of the two faces (annotations, direct dunder) may declare the
 key; the query layer warns when a lookup skips every partition column, and
 the CLI says the same out loud at filter time.
 """
+
+import logging
+import warnings
+from types import SimpleNamespace
 from typing import Optional
 
 from rhosocial.activerecord.backend.expression import (
@@ -14,20 +18,16 @@ from rhosocial.activerecord.backend.expression import (
     ComparisonPredicate,
     Parameter,
 )
+from rhosocial.activerecord.backend.expression.bases import iter_constrained_columns
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
-from rhosocial.activerecord.backend.base.partition_pruning import advise_from_options
-from rhosocial.activerecord.backend.expression.bases import iter_constrained_columns
 from rhosocial.activerecord.backend.warnings import PartitionPruningWarning
-from rhosocial.activerecord.model import ActiveRecord
 from rhosocial.activerecord.base import UseColumn, UsePartitionKey
-from rhosocial.activerecord.query.active_query import _warn_partial_key_scope
 from rhosocial.activerecord.cli.runtime import apply_filters
-
-import logging
-import warnings
-from types import SimpleNamespace
+from rhosocial.activerecord.model import ActiveRecord
+from rhosocial.activerecord.partition_advisory import warn_if_not_used
+from rhosocial.activerecord.query.active_query import _warn_partial_key_scope
 
 try:
     from typing import Annotated
@@ -72,6 +72,7 @@ class DirectPartitioned(ActiveRecord):
 
 class Unpartitioned(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "unpartitioned"
@@ -96,6 +97,7 @@ class TestDeclarationSurface:
 
     def test_both_declared_is_rejected(self):
         with pytest.raises(TypeError, match="twice"):
+
             class Both(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -117,6 +119,7 @@ class TestPartitionKeyValidation:
 
     def test_bare_string_is_rejected_tuple_required(self):
         with pytest.raises(TypeError, match="must be a tuple"):
+
             class BareString(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -131,6 +134,7 @@ class TestPartitionKeyValidation:
         # The first round accepts plain column tuples only: a non-string
         # entry (an expression key would arrive this way) is refused.
         with pytest.raises(TypeError, match="non-empty column-name strings"):
+
             class ExpressionKey(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -143,6 +147,7 @@ class TestPartitionKeyValidation:
 
     def test_unknown_column_is_rejected(self):
         with pytest.raises(TypeError, match="does not define"):
+
             class UnknownColumn(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -155,6 +160,7 @@ class TestPartitionKeyValidation:
 
     def test_partition_key_outside_pk_warns(self):
         with pytest.warns(UserWarning, match="partition key"):
+
             class LoosePartition(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -169,6 +175,7 @@ class TestPartitionKeyValidation:
 
     def test_direct_declaration_outside_pk_also_warns(self):
         with pytest.warns(UserWarning, match="partition key"):
+
             class LooseDirect(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -186,6 +193,7 @@ class TestPartitionKeyValidation:
     def test_partition_key_inside_pk_is_silent(self):
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("error", UserWarning)
+
             class CoveredPartition(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -231,8 +239,7 @@ class TestQueryPartitionScopeWarning:
         query = _QueryStub(PartitionedLog)
         _warn_partial_key_scope(query)
         assert any(
-            level == logging.WARNING and "partition key" in msg
-            for level, msg in query.records
+            level == logging.WARNING and "partition key" in msg for level, msg in query.records
         )
 
     def test_partition_column_constrained_is_silent(self):
@@ -252,6 +259,7 @@ class TestQueryPartitionScopeWarning:
         # key columns, which an auto-generated key would not report.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
+
             class NaturalKeyPartitioned(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -272,6 +280,7 @@ class TestQueryPartitionScopeWarning:
         # The independence case: no primary key means the PK check
         # early-returns, and the partition check must not be swallowed.
         with pytest.warns(UserWarning, match="partition key"):
+
             class KeylessPartitioned(ActiveRecord):
                 @classmethod
                 def table_name(cls):
@@ -289,8 +298,7 @@ class TestQueryPartitionScopeWarning:
         query = _QueryStub(KeylessPartitioned)
         _warn_partial_key_scope(query)
         assert any(
-            level == logging.WARNING and "partition key" in msg
-            for level, msg in query.records
+            level == logging.WARNING and "partition key" in msg for level, msg in query.records
         )
 
     def test_non_partitioned_model_is_silent(self):
@@ -446,8 +454,7 @@ class TestPruningAdvisory:
         # primary-key half still logs for this keyed model without a WHERE --
         # that is the other check, and it is not what this test is about.)
         assert not any(
-            "constrains none of its partition key column" in msg
-            for _, msg in query.records
+            "constrains none of its partition key column" in msg for _, msg in query.records
         )
         request = dialect.requests[0]
         assert request.key_columns == ("bucket", "created_day")
@@ -491,8 +498,7 @@ class TestPruningAdvisory:
                 warnings.simplefilter("error", PartitionPruningWarning)
                 _warn_partial_key_scope(query)
             assert not any(
-                "constrains none of its partition key column" in msg
-                for _, msg in query.records
+                "constrains none of its partition key column" in msg for _, msg in query.records
             )
 
     def test_absent_protocol_keeps_the_engine_neutral_warning(self):
@@ -501,8 +507,7 @@ class TestPruningAdvisory:
         query = _QueryStub(PartitionedLog)
         _warn_partial_key_scope(query)
         assert any(
-            level == logging.WARNING and "partition key" in msg
-            for level, msg in query.records
+            level == logging.WARNING and "partition key" in msg for level, msg in query.records
         )
 
     def test_unsupported_mode_keeps_the_engine_neutral_warning(self):
@@ -516,8 +521,7 @@ class TestPruningAdvisory:
         query = _PruningQueryStub(PartitionedLog, dialect)
         _warn_partial_key_scope(query)
         assert any(
-            level == logging.WARNING and "partition key" in msg
-            for level, msg in query.records
+            level == logging.WARNING and "partition key" in msg for level, msg in query.records
         )
 
     def test_unpartitioned_model_never_reaches_the_dialect(self):
@@ -530,22 +534,18 @@ class TestPruningAdvisory:
         assert query.records == []
 
     def test_dml_write_path_warns_on_the_same_answer(self):
-        from rhosocial.activerecord.backend.options import LogContext
-
         dialect = _PruningDialect(_not_used())
         with pytest.warns(PartitionPruningWarning, match="supply_range"):
-            advise_from_options(
-                _PruningBackend(dialect),
-                LogContext(model=PartitionedLog),
-                _where(("id", 1)),
-            )
+            warn_if_not_used(PartitionedLog, _where(("id", 1)), _PruningBackend(dialect))
         assert dialect.requests[0].constrained == ()
 
-    def test_dml_without_a_model_context_is_silent(self):
+    def test_a_model_with_no_partition_key_is_silent(self):
         dialect = _PruningDialect(_not_used())
         with warnings.catch_warnings():
             warnings.simplefilter("error", PartitionPruningWarning)
-            assert advise_from_options(_PruningBackend(dialect), None, _where(("id", 1))) is None
+            assert (
+                warn_if_not_used(Unpartitioned, _where(("id", 1)), _PruningBackend(dialect)) is None
+            )
         assert dialect.requests == []
 
 

@@ -5,30 +5,28 @@ implementing an Options-based pattern for clean, extensible, and type-safe APIs.
 These mixins are designed to be composed into StorageBackend classes.
 """
 
-from typing import Dict, Tuple, Type
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple, Type
 
 from ..dialect.base import SQLDialectBase
-from ..expression import InsertStatement, UpdateStatement, DeleteStatement, Parameter, Column
-from ..expression.objects import Table
+from ..expression import Column, DeleteStatement, InsertStatement, Parameter, UpdateStatement
 from ..expression.bases.bases import ToSQLProtocol
-from ..expression.statements import ReturningClause, ValuesSource
-from ..expression.predicates.predicates import InPredicate, ComparisonPredicate
 from ..expression.functions.advanced_functions import CaseExpression
+from ..expression.objects import Table
+from ..expression.predicates.predicates import ComparisonPredicate, InPredicate
+from ..expression.statements import ReturningClause, ValuesSource
 from ..options import (
-    ExecutionOptions,
-    InsertOptions,
-    UpdateOptions,
-    DeleteOptions,
     BulkInsertOptions,
     BulkUpdateOptions,
+    DeleteOptions,
+    ExecutionOptions,
+    InsertOptions,
     LogContext,
+    UpdateOptions,
     derive_log_context,
 )
 from ..result import QueryResult
 from ..schema import StatementType
 from ..type_adapter import SQLTypeAdapter
-from .partition_pruning import advise_from_options
 
 
 def execution_log_context(
@@ -93,7 +91,9 @@ class SQLOperationsMixin:
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         insert_expr = InsertStatement(
@@ -114,7 +114,9 @@ class SQLOperationsMixin:
             stmt_type=StatementType.DML,  # Keep as DML since it's still a data manipulation operation
             column_adapters=options.column_adapters,
             column_mapping=options.column_mapping,
-            process_result_set=bool(options.returning_columns),  # Process result set if returning columns specified
+            process_result_set=bool(
+                options.returning_columns
+            ),  # Process result set if returning columns specified
             log_context=execution_log_context(options, "insert"),
         )
 
@@ -137,10 +139,6 @@ class SQLOperationsMixin:
         Returns:
             QueryResult: The result of the update operation.
         """
-        # The write path advises on the partition layout exactly like the read
-        # path does: same request, same verdict, a warning where the answer is
-        # not-used. The write itself is never refused and never rewritten.
-        advise_from_options(self, options.log_context, options.where)
         # Handle assignments - options.data may contain both literal values and expression objects
         assignments = {}
 
@@ -159,7 +157,9 @@ class SQLOperationsMixin:
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         update_expr = UpdateStatement(
@@ -180,7 +180,9 @@ class SQLOperationsMixin:
             stmt_type=StatementType.DML,  # Keep as DML since it's still a data manipulation operation
             column_adapters=options.column_adapters,
             column_mapping=options.column_mapping,
-            process_result_set=bool(options.returning_columns),  # Process result set if returning columns specified
+            process_result_set=bool(
+                options.returning_columns
+            ),  # Process result set if returning columns specified
             log_context=execution_log_context(options, "update"),
         )
 
@@ -203,15 +205,14 @@ class SQLOperationsMixin:
         Returns:
             QueryResult: The result of the delete operation.
         """
-        # The write path advises on the partition layout exactly like the read
-        # path does; see update() for the full note.
-        advise_from_options(self, options.log_context, options.where)
         # Create ReturningClause if returning_columns is specified
         returning_clause = None
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         delete_expr = DeleteStatement(
@@ -231,7 +232,9 @@ class SQLOperationsMixin:
             stmt_type=StatementType.DML,  # Keep as DML since it's still a data manipulation operation
             column_adapters=options.column_adapters,
             column_mapping=options.column_mapping,
-            process_result_set=bool(options.returning_columns),  # Process result set if returning columns specified
+            process_result_set=bool(
+                options.returning_columns
+            ),  # Process result set if returning columns specified
             log_context=execution_log_context(options, "delete"),
         )
 
@@ -327,7 +330,9 @@ class SQLOperationsMixin:
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         insert_expr = InsertStatement(
@@ -380,7 +385,9 @@ class SQLOperationsMixin:
         for field_name, values in options.field_values.items():
             cases = []
             for pk_val, field_val in zip(options.pk_values, values):
-                condition = ComparisonPredicate(self.dialect, "=", pk_col, Parameter(self.dialect, pk_val))
+                condition = ComparisonPredicate(
+                    self.dialect, "=", pk_col, Parameter(self.dialect, pk_val)
+                )
                 result_expr = Parameter(self.dialect, field_val)
                 cases.append((condition, result_expr))
             case_expr = CaseExpression(self.dialect, cases=cases)
@@ -448,7 +455,9 @@ class AsyncSQLOperationsMixin:
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         insert_expr = InsertStatement(
@@ -469,7 +478,9 @@ class AsyncSQLOperationsMixin:
             stmt_type=StatementType.DML,  # Keep as DML since it's still a data manipulation operation
             column_adapters=options.column_adapters,
             column_mapping=options.column_mapping,
-            process_result_set=bool(options.returning_columns),  # Process result set if returning columns specified
+            process_result_set=bool(
+                options.returning_columns
+            ),  # Process result set if returning columns specified
             log_context=execution_log_context(options, "insert"),
         )
 
@@ -489,9 +500,6 @@ class AsyncSQLOperationsMixin:
         Returns:
             QueryResult: The result of the update operation.
         """
-        # Same advisory as the sync twin: the answer does not depend on which
-        # one asks.
-        advise_from_options(self, options.log_context, options.where)
         # Handle assignments - options.data may contain both literal values and expression objects
         assignments = {}
 
@@ -510,7 +518,9 @@ class AsyncSQLOperationsMixin:
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         update_expr = UpdateStatement(
@@ -531,7 +541,9 @@ class AsyncSQLOperationsMixin:
             stmt_type=StatementType.DML,  # Keep as DML since it's still a data manipulation operation
             column_adapters=options.column_adapters,
             column_mapping=options.column_mapping,
-            process_result_set=bool(options.returning_columns),  # Process result set if returning columns specified
+            process_result_set=bool(
+                options.returning_columns
+            ),  # Process result set if returning columns specified
             log_context=execution_log_context(options, "update"),
         )
 
@@ -551,14 +563,14 @@ class AsyncSQLOperationsMixin:
         Returns:
             QueryResult: The result of the delete operation.
         """
-        # Same advisory as the sync twin; see update() for the full note.
-        advise_from_options(self, options.log_context, options.where)
         # Create ReturningClause if returning_columns is specified
         returning_clause = None
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         delete_expr = DeleteStatement(
@@ -578,7 +590,9 @@ class AsyncSQLOperationsMixin:
             stmt_type=StatementType.DML,  # Keep as DML since it's still a data manipulation operation
             column_adapters=options.column_adapters,
             column_mapping=options.column_mapping,
-            process_result_set=bool(options.returning_columns),  # Process result set if returning columns specified
+            process_result_set=bool(
+                options.returning_columns
+            ),  # Process result set if returning columns specified
             log_context=execution_log_context(options, "delete"),
         )
 
@@ -672,7 +686,9 @@ class AsyncSQLOperationsMixin:
         if options.returning_columns:
             from ..expression import Column as ExprColumn
 
-            returning_expressions = [ExprColumn(self.dialect, col) for col in options.returning_columns]
+            returning_expressions = [
+                ExprColumn(self.dialect, col) for col in options.returning_columns
+            ]
             returning_clause = ReturningClause(self.dialect, returning_expressions)
 
         insert_expr = InsertStatement(
@@ -719,7 +735,9 @@ class AsyncSQLOperationsMixin:
         for field_name, values in options.field_values.items():
             cases = []
             for pk_val, field_val in zip(options.pk_values, values):
-                condition = ComparisonPredicate(self.dialect, "=", pk_col, Parameter(self.dialect, pk_val))
+                condition = ComparisonPredicate(
+                    self.dialect, "=", pk_col, Parameter(self.dialect, pk_val)
+                )
                 result_expr = Parameter(self.dialect, field_val)
                 cases.append((condition, result_expr))
             case_expr = CaseExpression(self.dialect, cases=cases)
