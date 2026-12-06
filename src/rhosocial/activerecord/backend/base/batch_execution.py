@@ -26,6 +26,7 @@ from ..result import QueryResult, BatchDMLResult, BatchDQLResult, BatchCommitMod
 from ..suggestion.protocols import BatchLimitsSuggestionSupport
 from ..type_adapter import SQLTypeAdapter
 from ..expression import InsertStatement, UpdateStatement, DeleteStatement
+from .statement_scale import warn_statement_scale
 
 if TYPE_CHECKING:
     from ..expression import (
@@ -537,6 +538,7 @@ class BatchExecutionMixin(_BatchExecutionSizeMixin):
             Total number of affected rows.
         """
         cursor = self._get_cursor()
+        warn_statement_scale(self, sql, len(params_list[0]) if params_list else 0)
         cursor.executemany(sql, params_list)
         affected = cursor.rowcount
         self._handle_auto_commit_if_needed()
@@ -565,6 +567,7 @@ class BatchExecutionMixin(_BatchExecutionSizeMixin):
             List of QueryResult objects, one per expression.
         """
         results = []
+        warn_statement_scale(self, sql, len(params_list[0]) if params_list else 0)
 
         for params in params_list:
             # Prepare parameters with type conversion
@@ -938,6 +941,7 @@ class AsyncBatchExecutionMixin(_BatchExecutionSizeMixin):
     ) -> int:
         """Execute batch DML using async executemany."""
         cursor = await self._get_cursor()
+        warn_statement_scale(self, sql, len(params_list[0]) if params_list else 0)
         await cursor.executemany(sql, params_list)
         affected = cursor.rowcount
         await self._handle_auto_commit_if_needed()
@@ -952,6 +956,7 @@ class AsyncBatchExecutionMixin(_BatchExecutionSizeMixin):
     ) -> List[QueryResult]:
         """Execute batch DML with RETURNING clause asynchronously."""
         results = []
+        warn_statement_scale(self, sql, len(params_list[0]) if params_list else 0)
 
         for params in params_list:
             prepared_params = params
