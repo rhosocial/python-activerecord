@@ -563,6 +563,37 @@ PARTITION_STATE_REASONS = {
 }
 
 
+class PartitionChangeState(str, Enum):
+    """What a caller is told about one partition lifecycle intent.
+
+    Closed vocabulary (rule S16), and deliberately not
+    :class:`PartitionSuggestionState`: that vocabulary names the three states a
+    suggestion *value* can carry, while this one names what a caller decided
+    after asking -- including the two answers that precede any question.
+
+    A state this vocabulary does not name cannot be passed: the outcome's field
+    is typed by it, so a caller comparing states across intents compares members
+    of one closed set rather than strings they hope agree.
+    """
+
+    __str__ = str.__str__
+
+    #: A concrete chain the caller may execute.
+    ACTIONS = "actions"
+    #: The backend answered and said nothing needs doing.
+    NO_ACTION = "no-action"
+    #: The backend answered and refused the intent.
+    UNSUPPORTED = "unsupported"
+    #: The dialect does not implement the matching protocol: nobody was asked,
+    #: so nothing was refused. Belongs to the resolution layer, never to a
+    #: suggestion value (SUG-02), and this outcome is a resolution.
+    NO_PROTOCOL = "no-protocol"
+    #: The engine manages partitioning itself; no partition DDL to address.
+    ENGINE_MANAGED = "engine-managed"
+    #: The backend has no table partitioning at all.
+    NOT_SUPPORTED = "not-supported"
+
+
 @dataclass(frozen=True)
 class PartitionChangeOutcome:
     """Result of planning one partition lifecycle intent.
@@ -583,14 +614,18 @@ class PartitionChangeOutcome:
 
     capability: "PartitionCapability"
     operations: Union[Tuple[Any, ...], bool] = False
-    state: str = "not-supported"
+    state: PartitionChangeState = PartitionChangeState.NOT_SUPPORTED
     intent: str = ""
     reason: str = ""
+    #: What the backend offered instead of doing the thing itself -- the routes
+    #: a caller can name to an operator. Empty for every state that has nothing
+    #: to offer, which is why it is not the reason.
+    alternatives: Tuple[Any, ...] = ()
 
     @property
     def is_actionable(self) -> bool:
         """True only when there is a concrete expression chain to apply."""
-        return self.state == "actions" and bool(self.operations)
+        return self.state == PartitionChangeState.ACTIONS and bool(self.operations)
 
     @property
     def is_complete(self) -> bool:
@@ -599,7 +634,7 @@ class PartitionChangeOutcome:
 
     def report(self) -> str:
         """A text description of the capability, state and applicability."""
-        if self.state == "actions" and not self.is_actionable:
+        if self.state == PartitionChangeState.ACTIONS and not self.is_actionable:
             detail = "the backend returned an empty chain; nothing to apply."
         elif self.is_actionable:
             detail = f"{len(self.operations)} operation(s) ready to apply."
@@ -639,5 +674,6 @@ __all__ = [
     "PartitionPruningRequest",
     "PartitionPruningSuggestion",
     "PARTITION_STATE_REASONS",
+    "PartitionChangeState",
     "PartitionChangeOutcome",
 ]

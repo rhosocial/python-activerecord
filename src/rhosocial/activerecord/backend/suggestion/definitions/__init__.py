@@ -71,6 +71,7 @@ from .partition import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
     PartitionChangeOutcome,
+    PartitionChangeState,
     PartitionDropSuggestion,
     PartitionFallback,
     PartitionKeyForm,
@@ -176,5 +177,6 @@ __all__ = [
     "PartitionPruningRequest",
     "PartitionPruningSuggestion",
     "PARTITION_STATE_REASONS",
+    "PartitionChangeState",
     "PartitionChangeOutcome",
 ]

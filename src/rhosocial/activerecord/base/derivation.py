@@ -10,7 +10,7 @@ are inlined is the caller's explicit choice.
 from __future__ import annotations
 
 import copy
-from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..backend.suggestion.definitions import PartitionRequest, PartitionSuggestionOutcome
@@ -18,12 +18,6 @@ if TYPE_CHECKING:  # pragma: no cover
 from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
     UnsupportedFeatureError,
-)
-from ..backend.suggestion.protocols import GeneratedKeySuggestionSupport
-from ..backend.suggestion.definitions import (
-    GeneratedKeyAction,
-    GeneratedKeyOptions,
-    GeneratedKeyRequest,
 )
 from ..backend.expression.bases import BaseExpression
 from ..backend.expression.objects import Index, Table
@@ -33,18 +27,22 @@ from ..backend.expression.statements import (
     ColumnDefinition,
     CommentObjectType,
     CommentOnStatement,
+    CreateIndexStatement,
     CreateTableOptions,
     CreateTableStatement,
+    DropIndexStatement,
     DropTableStatement,
     IndexDefinition,
 )
-from ..backend.expression.statements import (
-    CreateIndexStatement,
-    DropIndexStatement,
-)
 from ..backend.expression.types import DataType
+from ..backend.suggestion.definitions import (
+    GeneratedKeyAction,
+    GeneratedKeyOptions,
+    GeneratedKeyRequest,
+)
+from ..backend.suggestion.protocols import GeneratedKeySuggestionSupport
 from .annotation_lookup import describe_annotation, strip_annotation, table_entry_for
-from .ddl import ModelDDLDeclaration, ColumnOptions, IdentityAttribute
+from .ddl import ColumnOptions, IdentityAttribute, ModelDDLDeclaration
 from .fields import UseFieldGenerator, UseSqlType
 
 __all__ = [
@@ -58,9 +56,7 @@ __all__ = [
 ]
 
 
-def _translated_column_attributes(
-    source: ModelDDLDeclaration, field: str, dialect: Any
-) -> list:
+def _translated_column_attributes(source: ModelDDLDeclaration, field: str, dialect: Any) -> list:
     """Translate AR-layer column attributes into expression-layer clauses.
 
     Translation is the deriver's job. The dialect's ``translate_ar_attribute``
@@ -71,11 +67,11 @@ def _translated_column_attributes(
     ``IdentityAttribute`` is a marker — the generated-value suggestion decides
     the actual mechanism — so it is consumed here rather than rendered.
     """
-    from .ddl import CharacterSetAttribute, CollationAttribute, IdentityAttribute
     from ..backend.expression.statements import (
         CharacterSetClause,
         CollationClause,
     )
+    from .ddl import CharacterSetAttribute, CollationAttribute, IdentityAttribute
 
     translated: list = []
     for attribute in source.column_attributes(field):
@@ -190,9 +186,7 @@ def build_column_definitions(
     for field in fields:
         data_type = _resolve_type(source, field, dialect)
         if data_type is None:
-            raise ValueError(
-                f"{source.table_name()}.{field} declares no SQL type"
-            )
+            raise ValueError(f"{source.table_name()}.{field} declares no SQL type")
         comment_text = source.column_comment(field)
         comment = (
             ColumnCommentClause(dialect, comment_text)
@@ -200,9 +194,7 @@ def build_column_definitions(
             else None
         )
         generated = source.generated_column(field)
-        generated_expression = (
-            generated(dialect) if generated is not None else None
-        )
+        generated_expression = generated(dialect) if generated is not None else None
         # Distinguish an explicit IdentityAttribute from a framework-inferred
         # identity (Optional[int] single-column PK). An inferred key degrades to
         # a plain column when the backend has no mechanism — that is the default
@@ -224,8 +216,7 @@ def build_column_definitions(
                 refused = [option for option in answer.options if not option.honoured]
                 if refused and declared_identity:
                     names = ", ".join(
-                        f"{option.name}={option.value} ({option.reason})"
-                        for option in refused
+                        f"{option.name}={option.value} ({option.reason})" for option in refused
                     )
                     raise ValueError(
                         f"{source.table_name()}.{field} requests generated-key "
@@ -409,10 +400,7 @@ def build_create_index_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
 ) -> Tuple[CreateIndexStatement, ...]:
-    return tuple(
-        _create_index_statement(source, index, dialect)
-        for index in _indexes(source)
-    )
+    return tuple(_create_index_statement(source, index, dialect) for index in _indexes(source))
 
 
 def build_drop_index_statements(
@@ -465,7 +453,9 @@ def build_comment_statements(
 # -- columns ---------------------------------------------------------------
 
 
-def _ordered_fields(source: ModelDDLDeclaration, column_order: Optional[Sequence[str]]) -> List[str]:
+def _ordered_fields(
+    source: ModelDDLDeclaration, column_order: Optional[Sequence[str]]
+) -> List[str]:
     fields = list(source.ddl_field_names())
     if column_order is None:
         return fields
@@ -473,18 +463,12 @@ def _ordered_fields(source: ModelDDLDeclaration, column_order: Optional[Sequence
     requested = list(column_order)
     unknown = [column for column in requested if column not in by_column]
     if unknown:
-        raise ValueError(
-            f"{source.table_name()}: column_order names unknown column(s) {unknown!r}"
-        )
+        raise ValueError(f"{source.table_name()}: column_order names unknown column(s) {unknown!r}")
     missing = [column for column in by_column if column not in requested]
     if missing:
-        raise ValueError(
-            f"{source.table_name()}: column_order is missing column(s) {missing!r}"
-        )
+        raise ValueError(f"{source.table_name()}: column_order is missing column(s) {missing!r}")
     if len(requested) != len(by_column):
-        raise ValueError(
-            f"{source.table_name()}: column_order repeats a column"
-        )
+        raise ValueError(f"{source.table_name()}: column_order repeats a column")
     return [by_column[column] for column in requested]
 
 
@@ -540,21 +524,17 @@ def _has_value_generation_annotation(source: ModelDDLDeclaration, field: str) ->
     annotations (``UseColumn``, ``UseSqlType``, ...) are not value generators.
     """
     return any(
-        isinstance(annotation, UseFieldGenerator)
-        for annotation in source.column_annotations(field)
+        isinstance(annotation, UseFieldGenerator) for annotation in source.column_annotations(field)
     )
 
 
 def _has_declared_identity(source: ModelDDLDeclaration, field: str) -> bool:
     return any(
-        isinstance(attribute, IdentityAttribute)
-        for attribute in source.column_attributes(field)
+        isinstance(attribute, IdentityAttribute) for attribute in source.column_attributes(field)
     )
 
 
-def _generated_key_options(
-    source: ModelDDLDeclaration, field: str
-) -> "GeneratedKeyOptions":
+def _generated_key_options(source: ModelDDLDeclaration, field: str) -> "GeneratedKeyOptions":
     """The identity options a declared ``IdentityAttribute`` asks for.
 
     An inferred key declares no attribute, so its request carries the defaults;
@@ -701,9 +681,7 @@ def _resolve_type(source: ModelDDLDeclaration, field: str, dialect: Any) -> Opti
     )
 
 
-def _suggested_storage_type(
-    source: ModelDDLDeclaration, field: str, dialect: Any
-) -> DataType:
+def _suggested_storage_type(source: ModelDDLDeclaration, field: str, dialect: Any) -> DataType:
     """The dialect's suggested declaration for a field that declares none.
 
     Lookup order matches the column-class tables: the suggested table first,
@@ -768,17 +746,6 @@ def _bind(node: Any, dialect: Any) -> Any:
 # layer lives in backend.suggestion.
 # ---------------------------------------------------------------------------
 
-_PARTITION_INTENTS = {
-    "build": ("PartitionBuildSuggestionSupport", "suggest_partition_build"),
-    "add": ("PartitionAddSuggestionSupport", "suggest_partition_add"),
-    "drop": ("PartitionDropSuggestionSupport", "suggest_partition_drop"),
-    "retention": ("PartitionRetentionSuggestionSupport", "suggest_partition_retention"),
-    "table_drop": ("PartitionTableDropSuggestionSupport", "suggest_partition_table_drop"),
-    "table_alter": ("PartitionTableAlterSuggestionSupport", "suggest_partition_table_alter"),
-    "split": ("PartitionSplitSuggestionSupport", "suggest_partition_split"),
-    "merge": ("PartitionMergeSuggestionSupport", "suggest_partition_merge"),
-}
-
 
 def partition_suggestion_outcome(
     dialect: Any, intent: str, request: "PartitionRequest"
@@ -790,32 +757,16 @@ def partition_suggestion_outcome(
     The returned outcome's ``state`` is one of ``actions`` / ``unsupported`` /
     ``no-action`` / ``no-protocol`` so an operator-facing caller can report an
     unsupported operation instead of silently skipping it.
-    """
-    from ..backend.suggestion import protocols as suggestion_protocols
-    from ..backend.suggestion.definitions import PartitionSuggestionOutcome
 
-    try:
-        protocol_name, method_name = _PARTITION_INTENTS[intent]
-    except KeyError as exc:
-        raise ValueError(f"unknown partition suggestion intent: {intent!r}") from exc
-    protocol = getattr(suggestion_protocols, protocol_name)
-    if not isinstance(dialect, protocol):
-        return PartitionSuggestionOutcome(state="no-protocol")
-    suggestion = getattr(dialect, method_name)(request)
-    operations = suggestion.operations
-    # Keep the operator-facing parts of the answer; a refusal without its
-    # alternatives is indistinguishable from "nothing to do" to a caller.
-    extras = {
-        "alternatives": tuple(suggestion.alternatives),
-        "reason": suggestion.reason,
-        "property_reports": tuple(suggestion.property_reports),
-    }
-    if isinstance(operations, (list, tuple)):
-        exprs = tuple(expr for expr in operations if isinstance(expr, BaseExpression))
-        return PartitionSuggestionOutcome(state="actions", operations=exprs, **extras)
-    if operations is False:
-        return PartitionSuggestionOutcome(state="unsupported", **extras)
-    return PartitionSuggestionOutcome(state="no-action", **extras)
+    The asking itself is the backend layer's, and this name has always pointed
+    at it: reading a suggestion and keeping its three states apart is a
+    contract-level act, not an ActiveRecord one. A second copy of that
+    comparison on this side would be a second place for it to drift, so there
+    is none -- the implementation is the backend's and this is its spelling.
+    """
+    from ..backend.base.partition_change import partition_suggestion_outcome as _advise
+
+    return _advise(dialect, intent, request)
 
 
 def partition_suggestion_operations(
@@ -835,15 +786,12 @@ def partition_suggestion_operations(
 def integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
     """Return ``(storage type, auto-increment attributes)`` for a bare int field."""
     if isinstance(dialect, GeneratedKeySuggestionSupport):
-        answer = dialect.suggest_generated_key(
-            GeneratedKeyRequest(default_type=data_type)
-        )
+        answer = dialect.suggest_generated_key(GeneratedKeyRequest(default_type=data_type))
         if answer.action is GeneratedKeyAction.UNSUPPORTED:
             raise UnsupportedFeatureError(
                 dialect.name,
                 "generated key column",
-                answer.reason
-                or "the dialect reports no generated-key mechanism for this column",
+                answer.reason or "the dialect reports no generated-key mechanism for this column",
             )
         if answer.actionable:
             attributes = [answer.clause] if answer.clause is not None else []

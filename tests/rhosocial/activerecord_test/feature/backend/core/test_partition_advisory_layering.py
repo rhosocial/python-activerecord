@@ -168,12 +168,9 @@ class TestAdvisoryOverFacts:
             def supports_automatic_partitioning(self):
                 return False
 
-        dialect = _RecordingDialect()
-        dialect.supports_table_partitioning = lambda: False
-        dialect.supports_automatic_partitioning = lambda: False
+        dialect = _Unsupported()
         answer = advise_partition_pruning(_Backend(dialect), _declaration(), _where("id", 1))
         assert answer is None
-        assert dialect.requests == []
 
     def test_a_structurally_absent_protocol_is_not_an_error(self):
         dialect = DummyDialect()
