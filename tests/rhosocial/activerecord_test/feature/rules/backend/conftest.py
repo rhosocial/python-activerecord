@@ -67,11 +67,7 @@ CORE_SUGGESTION_BASELINE = {
             "general_suggestions.py::state=actions",
         }
     ),
-    "SUG-02": frozenset(
-        {
-            "base/derivation.py::no-protocol",
-        }
-    ),
+    "SUG-02": frozenset(),
     "SUG-03": frozenset(),
     "SUG-04": frozenset(
         {
