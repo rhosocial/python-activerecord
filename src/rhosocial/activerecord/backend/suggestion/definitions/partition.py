@@ -495,7 +495,10 @@ class PartitionPruningRequest:
     """
 
     key_columns: Tuple[str, ...] = ()
-    strategy: PartitionStrategy = PartitionStrategy.RANGE
+    #: The declared strategy word, when the model's partition declaration
+    #: carries one this vocabulary names (None otherwise -- honest absence,
+    #: never a default standing in for a fact the caller does not have).
+    strategy: Optional[PartitionStrategy] = None
     subpartition: bool = False
     #: The partition key columns the statement's conditions mention.
     constrained: Tuple[str, ...] = ()
