@@ -282,7 +282,7 @@ outcome 携带的那条链；计划中的破坏性部分还需 `authorized_destr
 
 | 家族 | 值对象 | 调用方层如何用它 |
 |---|---|---|
-| 批量上限 | `BatchLimitsSuggestion`（`max_rows`、`max_parameters`、`default_rows`） | 批量路径用 `rows_per_batch(parameters_per_row)` 问一条语句能安全承载的最大行数，调用方未指定时用 `default_batch_size(fallback)`。`None` 表示没有静态上限；答案为 `0` 表示一行就已超出参数预算，调用方必须拒绝，而不是发出装不下的语句。声明的上限必须是语句真发得出去的，不能只取服务器文档最大值。 |
+| 批量上限 | `BatchLimitsSuggestion`（`max_rows`、`max_parameters`、`max_sql_length`、`default_rows`） | 批量路径用 `rows_per_batch(parameters_per_row)` 问一条语句能安全承载的最大行数，调用方未指定时用 `default_batch_size(fallback)`。`None` 表示没有静态上限；答案为 `0` 表示一行就已超出参数预算，调用方必须拒绝，而不是发出装不下的语句。声明的上限必须是语句真发得出去的，不能只取服务器文档最大值。 |
 | EXPLAIN 格式 | `ExplainFormatSuggestion`（`format`、`reason`） | `ExplainOptions.resolve` 只在调用方未指定格式、且该格式的能力开关允许时，才把方言推荐填进去。显式的 `format` / `format_name` 永远优先；结构性缺席的探针保持历史上的"无 FORMAT 子句"行为。 |
 | 索引类型 | `IndexTypeSuggestion`（`types`、`published`） | 与函数目录一样是集合：`verdict(name)` 回答 `listed` / `unlisted` / `unpublished`，"本后端不发布集合"与"集合存在但该成员缺席"可区分。 |
 | 隔离级别 | `IsolationLevelsSuggestion`（`levels`、`published`） | 同为三态集合。事务管理器把它当能力问题应用：不在 `listed` 中的级别会抛 `UnsupportedIsolationLevelError`；无探针的方言保持历史上的不校验行为。这一族是门禁，不是优化。 |
@@ -290,6 +290,13 @@ outcome 携带的那条链；计划中的破坏性部分还需 `authorized_destr
 内省范围刻意**不**做建议：目录由各范围的能力开关推导而来
 （`backend.introspection.introspection_scopes`），同一答案只有一处，不会有第二份
 契约可以漂移。
+
+第三个批量维度 `max_sql_length` 以**渲染后 SQL 的字符数**计量，且只在执行边界检查、
+更早一概不查——表达式方言系统不渲染 SQL，构建表达式时无从得知长度。
+`backend.execute` / `backend.execute_many`（以及绕过它们的批量路径）把绑定参数个数与
+渲染长度对照后端声明，一次性警告，同时点名两个维度与"语句照常执行"：
+`StatementScaleWarning` 绝不拒绝，后端未声明的维度也绝不触发。字面量 IN 列表正由此
+被捕获——它不绑定任何参数，计数维度看不见它，而其渲染文本巨大。
 
 表级选项补全全景：`suggest_create_table_layout`（单条 `CREATE TABLE` 内联还是拆成
 多条语句）由 DDL 推导层消费——`state` 为 `"unsupported"` 是一次被报告的拒绝，
