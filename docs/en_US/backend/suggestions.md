@@ -326,7 +326,7 @@ check whether the advice held.
 
 | Family | Value | How the caller layer uses it |
 |---|---|---|
-| Batch limits | `BatchLimitsSuggestion` (`max_rows`, `max_parameters`, `default_rows`) | The bulk path asks `rows_per_batch(parameters_per_row)` for the largest safe statement and `default_batch_size(fallback)` when the caller names none. `None` means no static limit; an answer of `0` means a single row already exceeds the parameter budget, so the caller refuses rather than sending a statement that cannot fit. A declared ceiling must be one a statement can actually be sent with, not the server's documented maximum. |
+| Batch limits | `BatchLimitsSuggestion` (`max_rows`, `max_parameters`, `max_sql_length`, `default_rows`) | The bulk path asks `rows_per_batch(parameters_per_row)` for the largest safe statement and `default_batch_size(fallback)` when the caller names none. `None` means no static limit; an answer of `0` means a single row already exceeds the parameter budget, so the caller refuses rather than sending a statement that cannot fit. A declared ceiling must be one a statement can actually be sent with, not the server's documented maximum. |
 | Explain format | `ExplainFormatSuggestion` (`format`, `reason`) | `ExplainOptions.resolve` fills the format from the dialect's recommendation only when the caller named none *and* the per-format capability switch allows it. An explicit `format` / `format_name` always wins; a structurally absent probe keeps the historical "no FORMAT clause" behaviour. |
 | Index types | `IndexTypeSuggestion` (`types`, `published`) | A collection, like the function catalogue: `verdict(name)` answers `listed` / `unlisted` / `unpublished`, so "this backend publishes no set" is distinguishable from "the set exists and the member is absent". |
 | Isolation levels | `IsolationLevelsSuggestion` (`levels`, `published`) | A collection with the same three verdicts. The transaction manager applies it as a capability question: a level that is not `listed` raises `UnsupportedIsolationLevelError`, and a dialect without the probe keeps the historical no-validation behaviour. This one gates rather than optimizes. |
@@ -336,6 +336,17 @@ Introspection scopes are deliberately *not* a suggestion: the catalogue is
 derived from the per-scope capability switches
 (`backend.introspection.introspection_scopes`), which is the same answer without
 a second place to drift.
+
+The third batch dimension, `max_sql_length`, is measured in **characters of
+rendered SQL** and is checked at the execution boundary and nowhere earlier --
+the expression dialect system never renders SQL, so the length is unknowable
+while expressions are built. `backend.execute` and `backend.execute_many`
+(and the batch paths that bypass them) compare the bound parameter count and
+the rendered length against what the backend declares and warn once, naming
+both dimensions and that the statement runs as given: `StatementScaleWarning`
+never refuses, and a dimension the backend did not declare never fires it.
+That is what catches the literal IN list, which binds no parameter and so is
+invisible to the count dimensions while its rendered text is enormous.
 
 ### Partition pruning: whether the layout will be used
 
