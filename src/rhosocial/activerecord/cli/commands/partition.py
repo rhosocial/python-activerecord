@@ -187,13 +187,41 @@ def build_request(args) -> PartitionRequest:
 
 
 def _context(ctx: RuntimeContext):
-    """The schema-change planning context over the model's own backend."""
-    from ...migration.context import MigrationContext
+    """The schema-change planning context over the model's own backend.
+
+    The async twin gets ``AsyncMigrationContext``: its ``apply_change`` is a
+    coroutine, and handing the synchronous one to the awaited path fails at
+    the first write -- a plan that looks decided and then cannot be applied.
+    """
+    from ...migration.context import AsyncMigrationContext, MigrationContext
 
     backend = ctx.model.backend()
     if backend is None:
         raise CLIError("the model has no backend; pass the connection arguments")
+    if getattr(ctx, "is_async", False):
+        return AsyncMigrationContext(backend, dry_run=bool(getattr(ctx.args, "dry_run", False)))
     return MigrationContext(backend, dry_run=bool(getattr(ctx.args, "dry_run", False)))
+
+
+def _model_table(model) -> Optional[str]:
+    """The table a model maps to, in either of the two shapes core allows.
+
+    A model either declares ``__table_name__`` directly or overrides the
+    ``table_name`` classmethod; both are read, so the default below works for
+    every model rather than for the attribute spelling alone.
+    """
+    attribute = getattr(model, "__table_name__", None)
+    if isinstance(attribute, str) and attribute:
+        return attribute
+    method = getattr(model, "table_name", None)
+    if callable(method):
+        try:
+            name = method()
+        except Exception:  # noqa: BLE001 - a model's own failure is not ours to crash on
+            return None
+        if isinstance(name, str) and name:
+            return name
+    return None
 
 
 def _resolve_table(ctx: RuntimeContext) -> None:
@@ -206,7 +234,7 @@ def _resolve_table(ctx: RuntimeContext) -> None:
     """
     if getattr(ctx.args, "table", None):
         return
-    table = getattr(ctx.model, "__table_name__", None)
+    table = _model_table(ctx.model)
     if table:
         ctx.args.table = table
 
