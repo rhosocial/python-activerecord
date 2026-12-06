@@ -25,6 +25,7 @@ from rhosocial.activerecord.backend.warnings import PartitionPruningWarning
 __all__ = [
     "advise",
     "warn_if_not_used",
+    "warn_write",
 ]
 
 
@@ -36,6 +37,17 @@ def advise(model: Any, where: Any, backend: Any) -> Optional[Any]:
     engine-neutral behaviour it had before the suggestion existed.
     """
     return advise_partition_pruning(backend, model.partition_request(), where)
+
+
+def warn_write(model: Any, options: Any, backend: Any) -> Optional[Any]:
+    """The write path's entry: the conditions travel on the write options.
+
+    Named because writes ask the same question reads do -- the partition
+    layout does not care which direction the statement goes -- and because
+    the options object is where a write's conditions already live, so no
+    caller has to reach into it for the WHERE tree.
+    """
+    return warn_if_not_used(model, getattr(options, "where", None), backend)
 
 
 def warn_if_not_used(model: Any, where: Any, backend: Any) -> Optional[Any]:

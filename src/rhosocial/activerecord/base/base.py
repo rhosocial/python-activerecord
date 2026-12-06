@@ -29,17 +29,6 @@ from ..backend.errors import (
     UnaddressableRecordError,
 )
 from ..backend.errors import ValidationError as DBValidationError
-from ..backend.suggestion.definitions import (
-    DMLOperation,
-    FollowUpLock,
-    FollowUpTiming,
-    ReturningColumns,
-    ReturningMechanism,
-    ReturningResult,
-)
-from .deleted_snapshot import AsyncDeletedSnapshotMixin, DeletedSnapshotMixin
-from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
-from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
     ColumnBase,
@@ -50,11 +39,23 @@ from ..backend.expression import (
 )
 from ..backend.expression.bases import QueryWithParams
 from ..backend.options import DeleteOptions, InsertOptions, LogContext, UpdateOptions
+from ..backend.suggestion.definitions import (
+    DMLOperation,
+    FollowUpLock,
+    FollowUpTiming,
+    ReturningColumns,
+    ReturningMechanism,
+    ReturningResult,
+)
 from ..interface import IActiveRecord, IAsyncActiveRecord, ModelEvent
 from ..interface.update import IDataPreparationBehavior, IDeleteBehavior, IUpdateBehavior
 from ..logging import LoggingConfig, LoggingMixin
+from ..partition_advisory import warn_write
 from ..types import WriteOperation
 from .bulk_operations import AsyncBulkOperationsMixin, BulkOperationsMixin
+from .deleted_snapshot import AsyncDeletedSnapshotMixin, DeletedSnapshotMixin
+from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
+from .dml_returning import DMLReturningMixin
 from .field_generation import apply_field_generators
 
 
@@ -515,6 +516,7 @@ class BaseActiveRecord(
             f"Executing update operation on table '{self.table_name()}' with {len(data)} field(s) to update",
         )
         with self._follow_up_transaction(plan.follow_up):
+            warn_write(self.__class__, update_options, backend)
             result = backend.update(update_options)
             self.__class__._adapt_result_rows(result)
             if result.data and isinstance(result.data[0], dict):
@@ -1118,6 +1120,7 @@ class BaseActiveRecord(
                         schema=self.schema_name(),
                     ),
                 )
+                warn_write(self.__class__, update_opts, backend)
                 return backend.update(update_opts)
 
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
@@ -1133,6 +1136,7 @@ class BaseActiveRecord(
                     schema=self.schema_name(),
                 ),
             )
+            warn_write(self.__class__, delete_opts, backend)
             return backend.delete(delete_opts)
 
         if keep_snapshot and returning_snapshot:
@@ -1145,7 +1149,7 @@ class BaseActiveRecord(
             # the returned row must identify this record.
             identity = self._snapshot_identity()
             matches = []
-            for row in (result.data or []):
+            for row in result.data or []:
                 if not isinstance(row, dict):
                     continue
                 returned = self.__class__._snapshot_identity_of(row)
@@ -1163,9 +1167,7 @@ class BaseActiveRecord(
                 )
         elif keep_snapshot:
             with self._snapshot_transaction():
-                snapshot_row = self._read_snapshot_row(
-                    lock=snapshot_lock is FollowUpLock.ROW
-                )
+                snapshot_row = self._read_snapshot_row(lock=snapshot_lock is FollowUpLock.ROW)
                 result = _run_delete()
                 affected_rows = result.affected_rows
                 if affected_rows > 0 and snapshot_row is not None:
@@ -1701,6 +1703,7 @@ class AsyncBaseActiveRecord(
             f"Executing update operation on table '{self.table_name()}' with {len(data)} field(s) to update",
         )
         async with self._follow_up_transaction(plan.follow_up):
+            warn_write(self.__class__, update_options, backend)
             result = await backend.update(update_options)
             self.__class__._adapt_result_rows(result)
             if result.data and isinstance(result.data[0], dict):
@@ -2305,6 +2308,7 @@ class AsyncBaseActiveRecord(
                         schema=self.schema_name(),
                     ),
                 )
+                warn_write(self.__class__, update_opts, backend)
                 return await backend.update(update_opts)
 
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
@@ -2320,6 +2324,7 @@ class AsyncBaseActiveRecord(
                     schema=self.schema_name(),
                 ),
             )
+            warn_write(self.__class__, delete_opts, backend)
             return await backend.delete(delete_opts)
 
         if keep_snapshot and returning_snapshot:
@@ -2332,7 +2337,7 @@ class AsyncBaseActiveRecord(
             # the returned row must identify this record.
             identity = self._snapshot_identity()
             matches = []
-            for row in (result.data or []):
+            for row in result.data or []:
                 if not isinstance(row, dict):
                     continue
                 returned = self.__class__._snapshot_identity_of(row)
@@ -2350,9 +2355,7 @@ class AsyncBaseActiveRecord(
                 )
         elif keep_snapshot:
             async with self._snapshot_transaction():
-                snapshot_row = await self._read_snapshot_row(
-                    lock=snapshot_lock is FollowUpLock.ROW
-                )
+                snapshot_row = await self._read_snapshot_row(lock=snapshot_lock is FollowUpLock.ROW)
                 result = await _run_delete()
                 affected_rows = result.affected_rows
                 if affected_rows > 0 and snapshot_row is not None:

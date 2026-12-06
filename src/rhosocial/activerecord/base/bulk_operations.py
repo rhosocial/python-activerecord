@@ -2,15 +2,18 @@
 """Bulk operations mixin for ActiveRecord models."""
 
 from datetime import datetime, timezone
-from typing import List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, List, Optional
 
+from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.errors import (
     BulkStateError,
     BulkValidationError,
     DatabaseError,
     UnaddressableRecordError,
 )
-from ..backend.dialect.exceptions import UnsupportedFeatureError
+from ..backend.expression import Column, Parameter
+from ..backend.expression.predicates import InPredicate
+from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
 from ..backend.suggestion.definitions import (
     BatchKeyLayout,
     DMLOperation,
@@ -23,13 +26,11 @@ from ..backend.suggestion.definitions import (
     ReturningScope,
 )
 from ..backend.suggestion.protocols import BatchLimitsSuggestionSupport
-from ..backend.expression import Column, Parameter
-from ..backend.expression.predicates import InPredicate
-from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
 from ..interface import ModelEvent
+from ..partition_advisory import warn_write
 
 if TYPE_CHECKING:
-    from .base import BaseActiveRecord, AsyncBaseActiveRecord
+    from .base import AsyncBaseActiveRecord, BaseActiveRecord
 
 
 class _BatchSizingMixin:
@@ -500,6 +501,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
                     data=data,
                     where=where_predicate,
                 )
+                warn_write(cls, update_opts, backend)
                 result = backend.update(update_opts)
             else:
                 delete_opts = DeleteOptions(
@@ -508,6 +510,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
                     where=where_predicate,
                     returning_columns=snapshot_columns,
                 )
+                warn_write(cls, delete_opts, backend)
                 result = backend.delete(delete_opts)
 
             if returning_snapshot:
@@ -984,6 +987,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                     data=data,
                     where=where_predicate,
                 )
+                warn_write(cls, update_opts, backend)
                 result = await backend.update(update_opts)
             else:
                 delete_opts = DeleteOptions(
@@ -992,6 +996,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                     where=where_predicate,
                     returning_columns=snapshot_columns,
                 )
+                warn_write(cls, delete_opts, backend)
                 result = await backend.delete(delete_opts)
 
             if returning_snapshot:
