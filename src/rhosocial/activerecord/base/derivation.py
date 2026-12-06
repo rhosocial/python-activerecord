@@ -13,7 +13,10 @@ import copy
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..backend.suggestion.definitions import PartitionRequest, PartitionSuggestionOutcome
+    from ..backend.suggestion.definitions import (
+        PartitionRequest,
+        PartitionSuggestionResolution,
+    )
 
 from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
@@ -768,68 +771,49 @@ def _bind(node: Any, dialect: Any) -> Any:
 # layer lives in backend.suggestion.
 # ---------------------------------------------------------------------------
 
-_PARTITION_INTENTS = {
-    "build": ("PartitionBuildSuggestionSupport", "suggest_partition_build"),
-    "add": ("PartitionAddSuggestionSupport", "suggest_partition_add"),
-    "drop": ("PartitionDropSuggestionSupport", "suggest_partition_drop"),
-    "retention": ("PartitionRetentionSuggestionSupport", "suggest_partition_retention"),
-    "table_drop": ("PartitionTableDropSuggestionSupport", "suggest_partition_table_drop"),
-    "table_alter": ("PartitionTableAlterSuggestionSupport", "suggest_partition_table_alter"),
-    "split": ("PartitionSplitSuggestionSupport", "suggest_partition_split"),
-    "merge": ("PartitionMergeSuggestionSupport", "suggest_partition_merge"),
-}
+_PARTITION_MAINTENANCE_PROTOCOL = "PartitionMaintenanceSuggestionSupport"
+_PARTITION_MAINTENANCE_METHOD = "suggest_partition_maintenance"
 
 
 def partition_suggestion_outcome(
-    dialect: Any, intent: str, request: "PartitionRequest"
-) -> "PartitionSuggestionOutcome":
-    """Consume a partition suggestion keeping all three states distinct.
+    dialect: Any, request: "PartitionRequest"
+) -> "PartitionSuggestionResolution":
+    """Consume the partition-maintenance suggestion, keeping structure distinct.
 
-    Unlike :func:`partition_suggestion_operations`, this never collapses the
-    backend's ``False`` ("explicitly unsupported") into ``None`` ("no action").
-    The returned outcome's ``state`` is one of ``actions`` / ``unsupported`` /
-    ``no-action`` / ``no-protocol`` so an operator-facing caller can report an
-    unsupported operation instead of silently skipping it.
+    A dialect that does not implement
+    :class:`PartitionMaintenanceSuggestionSupport` gets
+    ``implemented=False``. That is a structural skip, not an ``absent`` value:
+    the decision point does not exist for the dialect. When the protocol is
+    present, the backend's answer is carried through unchanged -- its
+    ``status``/``state`` vocabulary already distinguishes a valued chain, an
+    absorbed answer, no action and a refusal with alternatives.
     """
     from ..backend.suggestion import protocols as suggestion_protocols
-    from ..backend.suggestion.definitions import PartitionSuggestionOutcome
+    from ..backend.suggestion.definitions import PartitionSuggestionResolution
 
-    try:
-        protocol_name, method_name = _PARTITION_INTENTS[intent]
-    except KeyError as exc:
-        raise ValueError(f"unknown partition suggestion intent: {intent!r}") from exc
-    protocol = getattr(suggestion_protocols, protocol_name)
+    protocol = getattr(suggestion_protocols, _PARTITION_MAINTENANCE_PROTOCOL)
     if not isinstance(dialect, protocol):
-        return PartitionSuggestionOutcome(state="no-protocol")
-    suggestion = getattr(dialect, method_name)(request)
-    operations = suggestion.operations
-    # Keep the operator-facing parts of the answer; a refusal without its
-    # alternatives is indistinguishable from "nothing to do" to a caller.
-    extras = {
-        "alternatives": tuple(suggestion.alternatives),
-        "reason": suggestion.reason,
-        "property_reports": tuple(suggestion.property_reports),
-    }
-    if isinstance(operations, (list, tuple)):
-        exprs = tuple(expr for expr in operations if isinstance(expr, BaseExpression))
-        return PartitionSuggestionOutcome(state="actions", operations=exprs, **extras)
-    if operations is False:
-        return PartitionSuggestionOutcome(state="unsupported", **extras)
-    return PartitionSuggestionOutcome(state="no-action", **extras)
+        return PartitionSuggestionResolution(implemented=False)
+    answer = getattr(dialect, _PARTITION_MAINTENANCE_METHOD)(request)
+    return PartitionSuggestionResolution(implemented=True, answer=answer)
 
 
 def partition_suggestion_operations(
-    dialect: Any, intent: str, request: "PartitionRequest"
+    dialect: Any, request: "PartitionRequest"
 ) -> Optional[List[Any]]:
-    """The ordered expression chain a backend suggests for a partition intent.
+    """The ordered expression chain a backend suggests for a partition request.
 
     Returns ``None`` when the dialect has no matching suggestion protocol, or
-    when the suggestion is a structural "no" (``False``/``None`` operations).
-    For callers that need to tell "unsupported" from "no action", use
+    when the answer is not ``valued`` (absorbed, no action, refused). For
+    callers that must tell those apart, use
     :func:`partition_suggestion_outcome` instead.
     """
-    outcome = partition_suggestion_outcome(dialect, intent, request)
-    return list(outcome.operations) if outcome.is_actionable else None
+    resolution = partition_suggestion_outcome(dialect, request)
+    if not resolution.implemented or resolution.answer is None:
+        return None
+    if not resolution.answer.is_actionable:
+        return None
+    return list(resolution.answer.operations)
 
 
 def integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:

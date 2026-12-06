@@ -5,8 +5,9 @@ Re-exported from :mod:`rhosocial.activerecord.backend.suggestion.protocols`.
 
 Backend suggestion capability: the dialect answers how to move a table from
 one partitioning scheme to another. This is the migration-time counterpart of
-``PartitionTableAlterSuggestion``: the latter answers a caller-supplied
-strategy, while this one is driven by the old/new declarations in the point.
+``PartitionMaintenanceSuggestionSupport``: the latter answers a caller-supplied
+maintenance operation, while this one is driven by the old/new declarations in
+the point.
 Minimal protocol (one ``suggest_*`` method, no ``supports``/``format``),
 immutable tri-state value, no core mixin default -- per the spec (§9.4).
 """

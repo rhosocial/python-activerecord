@@ -25,14 +25,7 @@ from .function_suggestion import FunctionSuggestionSupport
 from .text_encoding_suggestion import TextEncodingSuggestionSupport
 from .storage_engine_suggestion import StorageEngineSuggestionSupport
 from .explain_format_suggestion import ExplainFormatSuggestionSupport
-from .partition_add_suggestion import PartitionAddSuggestionSupport
-from .partition_build_suggestion import PartitionBuildSuggestionSupport
-from .partition_drop_suggestion import PartitionDropSuggestionSupport
-from .partition_merge_suggestion import PartitionMergeSuggestionSupport
-from .partition_retention_suggestion import PartitionRetentionSuggestionSupport
-from .partition_split_suggestion import PartitionSplitSuggestionSupport
-from .partition_table_alter_suggestion import PartitionTableAlterSuggestionSupport
-from .partition_table_drop_suggestion import PartitionTableDropSuggestionSupport
+from .partition_maintenance_suggestion import PartitionMaintenanceSuggestionSupport
 
 __all__ = [
     "BatchLimitsSuggestionSupport",
@@ -53,12 +46,5 @@ __all__ = [
     "TextEncodingSuggestionSupport",
     "StorageEngineSuggestionSupport",
     "ExplainFormatSuggestionSupport",
-    "PartitionAddSuggestionSupport",
-    "PartitionBuildSuggestionSupport",
-    "PartitionDropSuggestionSupport",
-    "PartitionMergeSuggestionSupport",
-    "PartitionRetentionSuggestionSupport",
-    "PartitionSplitSuggestionSupport",
-    "PartitionTableAlterSuggestionSupport",
-    "PartitionTableDropSuggestionSupport",
+    "PartitionMaintenanceSuggestionSupport",
 ]

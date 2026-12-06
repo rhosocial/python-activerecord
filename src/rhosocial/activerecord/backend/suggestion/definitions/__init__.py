@@ -64,7 +64,10 @@ from .dml_returning import (
     ReturningScope,
     follow_up_read,
 )
-from ...partition_state import PartitionSuggestionState
+from .state import SuggestionAnswerStatus, SuggestionValueState
+
+#: Historical alias: the value-state vocabulary is declared once in ``.state``.
+PartitionSuggestionState = SuggestionValueState
 from .table_options import (
     ExplainFormatSuggestion,
     StorageEngineSuggestion,
@@ -73,22 +76,20 @@ from .table_options import (
 from .partition import (
     PartitionFallback,
     PartitionKeyForm,
-    PartitionMode,
+    PartitionMaintenanceSuggestion,
+    PartitionMoveTarget,
+    PartitionOperation,
     PartitionProperty,
     PartitionRequest,
     PartitionPropertyReport,
     PartitionStrategy,
     PartitionSubpartition,
+    PartitionSuggestionResolution,
     partition_property_reports,
-    PartitionSuggestionOutcome,
-    PartitionAddSuggestion,
-    PartitionBuildSuggestion,
-    PartitionDropSuggestion,
-    PartitionMergeSuggestion,
-    PartitionRetentionSuggestion,
-    PartitionSplitSuggestion,
-    PartitionTableAlterSuggestion,
-    PartitionTableDropSuggestion,
+    partition_absorbed,
+    partition_no_action,
+    partition_refusal,
+    partition_valued,
 )
 from .property import SuggestionPropertyReport, suggestion_property_reports
 
@@ -142,25 +143,25 @@ __all__ = [
     "TextEncodingSuggestion",
     "StorageEngineSuggestion",
     "ExplainFormatSuggestion",
-    "PartitionAddSuggestion",
+    "SuggestionValueState",
+    "SuggestionAnswerStatus",
     "PartitionPropertyReport",
     "SuggestionPropertyReport",
     "suggestion_property_reports",
     "PartitionRequest",
     "PartitionStrategy",
     "PartitionKeyForm",
-    "PartitionMode",
+    "PartitionOperation",
+    "PartitionMoveTarget",
     "PartitionProperty",
     "PartitionFallback",
     "PartitionSuggestionState",
     "PartitionSubpartition",
     "partition_property_reports",
-    "PartitionSuggestionOutcome",
-    "PartitionBuildSuggestion",
-    "PartitionDropSuggestion",
-    "PartitionMergeSuggestion",
-    "PartitionRetentionSuggestion",
-    "PartitionSplitSuggestion",
-    "PartitionTableAlterSuggestion",
-    "PartitionTableDropSuggestion",
+    "PartitionMaintenanceSuggestion",
+    "PartitionSuggestionResolution",
+    "partition_valued",
+    "partition_no_action",
+    "partition_absorbed",
+    "partition_refusal",
 ]

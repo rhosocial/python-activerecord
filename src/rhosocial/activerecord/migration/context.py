@@ -9,7 +9,7 @@ backend-suggestion "how-to" answers as ordinary methods, and a single
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from ..backend.dialect.partition_capability import PartitionCapability
 from ..base.derivation import partition_suggestion_operations, partition_suggestion_outcome
@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
         ColumnReorderSuggestion,
         PartitionRequest,
         PartitionSchemeChangeSuggestion,
-        PartitionSuggestionOutcome,
+        PartitionSuggestionResolution,
         TableConstraintChangeSuggestion,
         TableIndexChangeSuggestion,
     )
@@ -31,31 +31,16 @@ if TYPE_CHECKING:  # pragma: no cover
     from .schema_change import ChangePlan, ResolvedSuggestion, SuggestionResolution
 
 
-#: Intent -> the existing raw partition-suggestion accessor on this mixin.
-#: Only consulted when the dialect reports ``PartitionCapability.NATIVE``.
-_PARTITION_INTENT_RAW: Dict[str, str] = {
-    "build": "suggest_partition_build_raw",
-    "table_drop": "suggest_partition_table_drop_raw",
-    "table_alter": "suggest_partition_table_alter_raw",
-    "add": "suggest_partition_add_raw",
-    "drop": "suggest_partition_drop_raw",
-    "split": "suggest_partition_split_raw",
-    "merge": "suggest_partition_merge_raw",
-    "retention": "suggest_partition_retention_raw",
-}
-
-
 class _SuggestionMixin:
     """Backend-suggestion accessors, shared by sync and async contexts.
 
-    Each ``suggest_partition_*`` accessor reads a backend suggestion value's
-    expression chain. Returns ``None`` when the backend has no answer (no
-    suggestion support, explicit unsupported, or a no-op) — the historical,
-    convenience behaviour; ``apply`` ignores ``None``.
+    ``suggest_partition_maintenance`` reads the backend answer's expression
+    chain. Returns ``None`` when the backend has no actionable answer (no
+    protocol, absorbed, no action, or refused) -- the historical convenience
+    behaviour; ``apply`` ignores ``None``.
 
-    Each ``suggest_partition_*_raw`` counterpart returns the full
-    ``PartitionSuggestionOutcome`` instead, keeping "explicitly unsupported"
-    distinct from "no action", for callers that must report that difference.
+    ``suggest_partition_maintenance_raw`` returns the resolution-layer value:
+    whether the dialect implements the protocol at all, plus the answer it gave.
 
     The four ``suggest_*`` change accessors return a ``ResolvedSuggestion``:
     a tri-state answer (actions / explicit unsupported / no answer / missing
@@ -71,93 +56,15 @@ class _SuggestionMixin:
         """
         return getattr(self.backend, "dialect", self.backend)
 
-    def _suggest(
-        self, intent: str, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return partition_suggestion_operations(self._suggestion_target(), intent, request)
-
-    def _outcome(self, intent: str, request: "PartitionRequest"):
-        return partition_suggestion_outcome(self._suggestion_target(), intent, request)
-
-    def suggest_partition_build(
+    def suggest_partition_maintenance(
         self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("build", request)
+        return partition_suggestion_operations(self._suggestion_target(), request)
 
-    def suggest_partition_build_raw(
+    def suggest_partition_maintenance_raw(
         self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("build", request)
-
-    def suggest_partition_table_drop(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("table_drop", request)
-
-    def suggest_partition_table_drop_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("table_drop", request)
-
-    def suggest_partition_table_alter(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("table_alter", request)
-
-    def suggest_partition_table_alter_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("table_alter", request)
-
-    def suggest_partition_add(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("add", request)
-
-    def suggest_partition_add_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("add", request)
-
-    def suggest_partition_drop(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("drop", request)
-
-    def suggest_partition_drop_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("drop", request)
-
-    def suggest_partition_split(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("split", request)
-
-    def suggest_partition_split_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("split", request)
-
-    def suggest_partition_merge(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("merge", request)
-
-    def suggest_partition_merge_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("merge", request)
-
-    def suggest_partition_retention(
-        self, request: "PartitionRequest"
-    ) -> Optional[List["BaseExpression"]]:
-        return self._suggest("retention", request)
-
-    def suggest_partition_retention_raw(
-        self, request: "PartitionRequest"
-    ) -> "PartitionSuggestionOutcome":
-        return self._outcome("retention", request)
+    ) -> "PartitionSuggestionResolution":
+        return partition_suggestion_outcome(self._suggestion_target(), request)
 
     def _change_suggestion(self, point: "SuggestionPoint") -> "ResolvedSuggestion":
         """Consume one frozen change point against the suggestion target."""
@@ -267,75 +174,60 @@ class _ContextBase(_SuggestionMixin):
         )
 
     def _partition_capability(self) -> PartitionCapability:
-        """Read the dialect's partitioning capability, failing closed.
+        """Derive the three-way capability from the dialect's own probes.
 
-        ``partition_capability()`` is the authoritative three-way answer. A
-        dialect that only exposes the older boolean is derived from it; with
-        neither, the result is ``UNSUPPORTED`` so no DDL is ever invented for a
-        backend whose partitioning model is unknown.
+        ``supports_automatic_partitioning()`` answers ``AUTOMATIC`` first (there
+        is no partition DDL to target), then ``supports_table_partitioning()``
+        answers ``NATIVE``/``UNSUPPORTED``. A target exposing neither probe is
+        ``UNSUPPORTED`` so no DDL is ever invented for an unknown backend.
         """
         target = self._suggestion_target()
-        getter = getattr(target, "partition_capability", None)
-        if callable(getter):
-            capability = getter()
-            try:
-                return PartitionCapability(capability)
-            except (TypeError, ValueError):
-                return capability
+        automatic = getattr(target, "supports_automatic_partitioning", None)
+        if callable(automatic) and automatic() is True:
+            return PartitionCapability.AUTOMATIC
         supports = getattr(target, "supports_table_partitioning", None)
         if callable(supports) and supports() is True:
             return PartitionCapability.NATIVE
         return PartitionCapability.UNSUPPORTED
 
     def plan_partition_change(
-        self, intent: str, request: "PartitionRequest"
+        self, operation: Any, request: "PartitionRequest"
     ) -> "PartitionChangeOutcome":
-        """Plan one partition lifecycle intent without fabricating DDL.
+        """Plan one partition-maintenance operation without fabricating DDL.
 
-        The dialect's ``partition_capability()`` is read **first**. ``AUTOMATIC``
+        The dialect's capability is derived **first**. ``AUTOMATIC``
         (engine-managed storage) and ``UNSUPPORTED`` (no partitioning) return an
-        explicit unaddressable outcome with a report explaining why, and no
-        backend partition suggestion is called. Only ``NATIVE`` consults the
-        existing ``suggest_partition_*_raw`` accessor, keeping its tri-state
-        answer distinct.
+        outcome with ``applicable=False`` and no suggestion is called. For
+        ``NATIVE`` the single family protocol is consulted once; a missing
+        protocol yields ``implemented=False``. The backend's answer is carried
+        through unchanged for a planner to inspect or apply.
         """
-        from .outcome import PARTITION_STATE_REASONS, PartitionChangeOutcome
+        from ..backend.suggestion.definitions import PartitionOperation
+        from .outcome import PartitionChangeOutcome
+
+        operation = PartitionOperation(operation)
+        if request.operation is not operation:
+            raise ValueError(
+                f"partition change operation {operation!r} does not match the "
+                f"request operation {request.operation!r}"
+            )
 
         capability = self._partition_capability()
-        if capability is PartitionCapability.AUTOMATIC:
-            return PartitionChangeOutcome(
-                capability=capability,
-                operations=False,
-                state="engine-managed",
-                intent=intent,
-                reason=PARTITION_STATE_REASONS["engine-managed"],
-            )
         if capability is not PartitionCapability.NATIVE:
             return PartitionChangeOutcome(
                 capability=capability,
-                operations=False,
-                state="not-supported",
-                intent=intent,
-                reason=PARTITION_STATE_REASONS["not-supported"],
+                operation=operation,
+                applicable=False,
+                implemented=False,
             )
 
-        try:
-            method_name = _PARTITION_INTENT_RAW[intent]
-        except KeyError as exc:
-            raise ValueError(f"unknown partition change intent: {intent!r}") from exc
-        raw = getattr(self, method_name)(request)
-        if raw.state == "actions":
-            operations: Any = tuple(raw.operations)
-        elif raw.state == "no-action":
-            operations = ()
-        else:
-            operations = False
+        resolution = self.suggest_partition_maintenance_raw(request)
         return PartitionChangeOutcome(
             capability=capability,
-            operations=operations,
-            state=raw.state,
-            intent=intent,
-            reason=PARTITION_STATE_REASONS.get(raw.state, ""),
+            operation=operation,
+            applicable=True,
+            implemented=resolution.implemented,
+            answer=resolution.answer,
         )
 
     # -- Shared guard for applying an outcome ---------------------------------
@@ -365,15 +257,12 @@ class _ContextBase(_SuggestionMixin):
                 )
             statements = [expr for expr in outcome.statements if expr is not None]
         elif isinstance(outcome, PartitionChangeOutcome):
-            if outcome.operations is False:
-                if not allow_incomplete:
-                    raise ValueError(
-                        "unaddressable partition change outcome; pass "
-                        "allow_incomplete=True to skip it:\n" + outcome.report()
-                    )
-                statements = []
-            else:
-                statements = [expr for expr in outcome.operations if expr is not None]
+            if not outcome.is_complete and not allow_incomplete:
+                raise ValueError(
+                    "incomplete partition change outcome; pass "
+                    "allow_incomplete=True to skip it:\n" + outcome.report()
+                )
+            statements = [expr for expr in outcome.operations if expr is not None]
         else:
             raise TypeError(f"unsupported change outcome type: {type(outcome).__name__}")
 

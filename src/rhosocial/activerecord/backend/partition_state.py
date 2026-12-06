@@ -1,22 +1,12 @@
 # src/rhosocial/activerecord/backend/partition_state.py
-"""Value-side state vocabulary for consumed partition suggestions.
+"""Compatibility alias for the canonical suggestion value-state vocabulary.
 
-The structural "no protocol" state belongs to the resolution layer, never to a
-suggestion value (rule SUG-02). This enum therefore declares only the three states
-a value may itself carry; the resolver reports the fourth as a plain string.
+The value states are declared once, in
+:mod:`rhosocial.activerecord.backend.suggestion.definitions.state`. This module
+keeps the historical import path working without introducing a second
+vocabulary.
 """
 
-from enum import Enum
-
-
-class PartitionSuggestionState(str, Enum):
-    """The states a suggestion value itself can be in."""
-
-    __str__ = str.__str__
-
-    ACTIONS = "actions"
-    UNSUPPORTED = "unsupported"
-    NO_ACTION = "no-action"
-
+from .suggestion.definitions.state import SuggestionValueState as PartitionSuggestionState
 
 __all__ = ["PartitionSuggestionState"]

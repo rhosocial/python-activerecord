@@ -10,8 +10,7 @@ No backend migration runtime system is involved.
 import pytest
 from support.partition_requests import request_for
 
-from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
-from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.suggestion import PartitionStrategy
 from rhosocial.activerecord.migration import (
     AsyncMigration,
     AsyncMigrationContext,
@@ -28,8 +27,7 @@ from rhosocial.activerecord.migration import (
 
 
 def _range_strategy():
-    dialect = DummyDialect()
-    return PartitionByRangeClause(dialect, [Column(dialect, "created_at")])
+    return PartitionStrategy.RANGE
 
 
 class FakeExpr:
@@ -80,25 +78,27 @@ def test_context_apply_real_executes():
     assert ctx.dry_run_sql == []
 
 
-def test_context_exposes_eight_partition_suggestions():
+def test_context_exposes_one_partition_maintenance_suggestion():
     ctx = MigrationContext(FakeBackend())
     names = [n for n in dir(ctx) if n.startswith("suggest_partition_")]
-    # The migration-time partition-scheme change accessor is a separate intent;
-    # the eight lifecycle intents below each have a *-raw counterpart.
-    names = [n for n in names if n != "suggest_partition_scheme_change"]
+    # One family accessor plus its *_raw counterpart; the migration-time
+    # partition-scheme change accessor is a separate intent.
     assert hasattr(ctx, "suggest_partition_scheme_change")
-    # Eight intent accessors plus eight *_raw counterparts (tri-state outcome).
-    assert len(names) == 16
-    raw_names = [n for n in names if n.endswith("_raw")]
-    assert len(raw_names) == 8
-    assert len(set(names) - set(raw_names)) == 8
-    # FakeBackend has no dialect/protocol -> suggestion returns None (structural/no)
+    assert "suggest_partition_maintenance" in names
+    assert "suggest_partition_maintenance_raw" in names
+    assert set(names) == {
+        "suggest_partition_maintenance",
+        "suggest_partition_maintenance_raw",
+        "suggest_partition_scheme_change",
+    }
+    # FakeBackend has no dialect/protocol -> no actionable answer.
     request = request_for("add", _range_strategy())
-    assert ctx.suggest_partition_add(request) is None
-    assert ctx.apply(ctx.suggest_partition_add(request)) == 0
-    # The raw counterpart keeps the state distinct (no-protocol for a fake backend).
-    raw = ctx.suggest_partition_add_raw(request)
-    assert raw.state == "no-protocol"
+    assert ctx.suggest_partition_maintenance(request) is None
+    assert ctx.apply(ctx.suggest_partition_maintenance(request)) == 0
+    # The raw counterpart reports the structural skip, not an absent value.
+    raw = ctx.suggest_partition_maintenance_raw(request)
+    assert raw.implemented is False
+    assert raw.answer is None
 
 
 def test_runner_up_records_and_down_reverses_and_clears():

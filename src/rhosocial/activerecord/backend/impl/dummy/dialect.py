@@ -125,16 +125,7 @@ from .suggestion.index_suggestion import DummyIndexSuggestionMixin
 from .suggestion.generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .suggestion.dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
-from .suggestion.partition_suggestion import (
-    DummyPartitionBuildSuggestionMixin,
-    DummyPartitionAddSuggestionMixin,
-    DummyPartitionDropSuggestionMixin,
-    DummyPartitionSplitSuggestionMixin,
-    DummyPartitionMergeSuggestionMixin,
-    DummyPartitionRetentionSuggestionMixin,
-    DummyPartitionTableAlterSuggestionMixin,
-    DummyPartitionTableDropSuggestionMixin,
-)
+from .suggestion.partition_maintenance_suggestion import DummyPartitionMaintenanceSuggestionMixin
 from .suggestion.partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .suggestion.general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
@@ -181,14 +172,7 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import PartitionByClause
     from rhosocial.activerecord.backend.expression.types import DataType
     from rhosocial.activerecord.backend.suggestion.definitions import (
-        PartitionAddSuggestion,
-        PartitionBuildSuggestion,
-        PartitionDropSuggestion,
-        PartitionMergeSuggestion,
-        PartitionRetentionSuggestion,
-        PartitionSplitSuggestion,
-        PartitionTableAlterSuggestion,
-        PartitionTableDropSuggestion,
+        PartitionMaintenanceSuggestion,
     )
     from rhosocial.activerecord.backend.expression.statements import (
         BeginTransactionStatement,
@@ -302,14 +286,7 @@ class DummyDialect(
     DummyStringConcatenationSuggestionMixin,
     DummyGeneratedKeySuggestionMixin,
     DummyDMLReturningSuggestionMixin,
-    DummyPartitionRetentionSuggestionMixin,
-    DummyPartitionBuildSuggestionMixin,
-    DummyPartitionAddSuggestionMixin,
-    DummyPartitionDropSuggestionMixin,
-    DummyPartitionTableDropSuggestionMixin,
-    DummyPartitionTableAlterSuggestionMixin,
-    DummyPartitionSplitSuggestionMixin,
-    DummyPartitionMergeSuggestionMixin,
+    DummyPartitionMaintenanceSuggestionMixin,
     DummyPartitionSchemeChangeSuggestionMixin,
     DummyFunctionsSuggestionMixin,
     DataTypeMixin,

@@ -13,16 +13,7 @@ from .specific_data_adapter_suggestion import DummySpecificDataAdapterSuggestion
 from .generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .function_suggestion import DummyFunctionsSuggestionMixin
-from .partition_suggestion import (
-    DummyPartitionAddSuggestionMixin,
-    DummyPartitionBuildSuggestionMixin,
-    DummyPartitionDropSuggestionMixin,
-    DummyPartitionMergeSuggestionMixin,
-    DummyPartitionRetentionSuggestionMixin,
-    DummyPartitionSplitSuggestionMixin,
-    DummyPartitionTableAlterSuggestionMixin,
-    DummyPartitionTableDropSuggestionMixin,
-)
+from .partition_maintenance_suggestion import DummyPartitionMaintenanceSuggestionMixin
 from .partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
@@ -46,13 +37,6 @@ __all__ = [
     "DummyGeneratedKeySuggestionMixin",
     "DummyDMLReturningSuggestionMixin",
     "DummyFunctionsSuggestionMixin",
-    "DummyPartitionAddSuggestionMixin",
-    "DummyPartitionBuildSuggestionMixin",
-    "DummyPartitionDropSuggestionMixin",
-    "DummyPartitionMergeSuggestionMixin",
-    "DummyPartitionRetentionSuggestionMixin",
-    "DummyPartitionSplitSuggestionMixin",
-    "DummyPartitionTableAlterSuggestionMixin",
-    "DummyPartitionTableDropSuggestionMixin",
+    "DummyPartitionMaintenanceSuggestionMixin",
     "DummyPartitionSchemeChangeSuggestionMixin",
 ]

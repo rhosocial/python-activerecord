@@ -14,14 +14,7 @@ from .specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestio
 from .generated_key_suggestion import SQLiteGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import SQLiteDMLReturningSuggestionMixin
 from .batch_limits_suggestion import SQLiteBatchLimitsSuggestionMixin
-from .partition_add_suggestion import SQLitePartitionAddSuggestionMixin
-from .partition_build_suggestion import SQLitePartitionBuildSuggestionMixin
-from .partition_drop_suggestion import SQLitePartitionDropSuggestionMixin
-from .partition_merge_suggestion import SQLitePartitionMergeSuggestionMixin
-from .partition_retention_suggestion import SQLitePartitionRetentionSuggestionMixin
-from .partition_split_suggestion import SQLitePartitionSplitSuggestionMixin
-from .partition_table_alter_suggestion import SQLitePartitionTableAlterSuggestionMixin
-from .partition_table_drop_suggestion import SQLitePartitionTableDropSuggestionMixin
+from .partition_maintenance_suggestion import SQLitePartitionMaintenanceSuggestionMixin
 from .partition_scheme_change_suggestion import SQLitePartitionSchemeChangeSuggestionMixin
 
 __all__ = [
@@ -38,13 +31,6 @@ __all__ = [
     "SQLiteGeneratedKeySuggestionMixin",
     "SQLiteDMLReturningSuggestionMixin",
     "SQLiteBatchLimitsSuggestionMixin",
-    "SQLitePartitionAddSuggestionMixin",
-    "SQLitePartitionBuildSuggestionMixin",
-    "SQLitePartitionDropSuggestionMixin",
-    "SQLitePartitionMergeSuggestionMixin",
-    "SQLitePartitionRetentionSuggestionMixin",
-    "SQLitePartitionSplitSuggestionMixin",
-    "SQLitePartitionTableAlterSuggestionMixin",
-    "SQLitePartitionTableDropSuggestionMixin",
+    "SQLitePartitionMaintenanceSuggestionMixin",
     "SQLitePartitionSchemeChangeSuggestionMixin",
 ]
