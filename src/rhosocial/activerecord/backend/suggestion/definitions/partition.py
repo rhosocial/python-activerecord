@@ -14,11 +14,10 @@ from enum import Enum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Iterable, Mapping, Optional, Tuple, Union
 
+from ...dialect.partition_capability import PartitionCapability
 from ...partition_state import PartitionSuggestionState
-from .property import (
-    SuggestionPropertyReport as PartitionPropertyReport,
-    suggestion_property_reports as partition_property_reports,
-)
+from .property import SuggestionPropertyReport as PartitionPropertyReport
+from .property import suggestion_property_reports as partition_property_reports
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -165,8 +164,12 @@ class PartitionRequest:
         return cls(
             strategy=strategy,
             requested=requested
-            or (PartitionProperty.STRATEGY, PartitionProperty.KEYS,
-                PartitionProperty.DEFINITIONS, PartitionProperty.COUNT),
+            or (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.COUNT,
+            ),
             keys=tuple(keys),
             definitions=tuple(definitions),
             count=count,
@@ -252,8 +255,12 @@ class PartitionRequest:
         return cls(
             strategy=strategy,
             requested=requested
-            or (PartitionProperty.STRATEGY, PartitionProperty.TABLE,
-                PartitionProperty.SOURCE, PartitionProperty.TARGET),
+            or (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
             table=table,
             source=source,
             target=tuple(target),
@@ -273,8 +280,12 @@ class PartitionRequest:
         return cls(
             strategy=strategy,
             requested=requested
-            or (PartitionProperty.STRATEGY, PartitionProperty.CUTOFF,
-                PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+            or (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.TABLE,
+                PartitionProperty.DEFINITIONS,
+            ),
             table=table,
             definitions=tuple(definitions),
             cutoff=cutoff,
@@ -294,8 +305,12 @@ class PartitionRequest:
         return cls(
             strategy=strategy,
             requested=requested
-            or (PartitionProperty.TABLE, PartitionProperty.STRATEGY,
-                PartitionProperty.COUNT, PartitionProperty.MODE),
+            or (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+                PartitionProperty.MODE,
+            ),
             table=table,
             count=count,
             mode=mode,
@@ -537,6 +552,67 @@ class PartitionPruningSuggestion:
             raise ValueError("USED carries no alternatives")
 
 
+#: Reasons for the partition-change states, in operator language. No SQL is
+#: stored or rendered: these are descriptions, not statements.
+PARTITION_STATE_REASONS = {
+    "unsupported": "the backend explicitly reported this partition intent is unsupported",
+    "no-action": "the backend reported no action is needed",
+    "no-protocol": "the backend does not implement the matching partition suggestion protocol",
+    "engine-managed": "the engine manages partitioning itself; there is no partition DDL to target",
+    "not-supported": "the backend has no table partitioning",
+}
+
+
+@dataclass(frozen=True)
+class PartitionChangeOutcome:
+    """Result of planning one partition lifecycle intent.
+
+    ``capability`` is read from the dialect **before** any suggestion is asked.
+    When it is ``AUTOMATIC`` or ``UNSUPPORTED`` there is nothing addressable by
+    name, so ``operations`` is the sentinel ``False`` and ``state`` names the
+    engine-managed / not-supported reason. No backend partition suggestion is
+    consulted in those cases, and no DDL is fabricated.
+
+    When the capability is ``NATIVE``, the backend's raw suggestion decides the
+    state: ``actions`` (``operations`` is an expression tuple), ``no-action``
+    (empty tuple), ``unsupported`` / ``no-protocol`` (``False``).
+
+    The chain is exactly the one a dialect returned through ``\\mathcal{I}``:
+    this value holds no expression it did not receive, and it renders none.
+    """
+
+    capability: "PartitionCapability"
+    operations: Union[Tuple[Any, ...], bool] = False
+    state: str = "not-supported"
+    intent: str = ""
+    reason: str = ""
+
+    @property
+    def is_actionable(self) -> bool:
+        """True only when there is a concrete expression chain to apply."""
+        return self.state == "actions" and bool(self.operations)
+
+    @property
+    def is_complete(self) -> bool:
+        """True when the intent is fully addressed (or needs no action)."""
+        return self.operations is not False
+
+    def report(self) -> str:
+        """A text description of the capability, state and applicability."""
+        if self.state == "actions" and not self.is_actionable:
+            detail = "the backend returned an empty chain; nothing to apply."
+        elif self.is_actionable:
+            detail = f"{len(self.operations)} operation(s) ready to apply."
+        elif self.operations is False:
+            detail = f"unaddressable; {self.reason}."
+        else:
+            detail = f"nothing to apply; {self.reason}."
+        return (
+            f"Partition change '{self.intent}': capability={self.capability}, "
+            f"state={self.state}; {detail}"
+        )
+
+
 __all__ = [
     "PartitionStrategy",
     "PartitionKeyForm",
@@ -562,4 +638,6 @@ __all__ = [
     "PartitionPruningFallback",
     "PartitionPruningRequest",
     "PartitionPruningSuggestion",
+    "PARTITION_STATE_REASONS",
+    "PartitionChangeOutcome",
 ]

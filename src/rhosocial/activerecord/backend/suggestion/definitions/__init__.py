@@ -10,8 +10,8 @@ and caller policy are deliberately absent -- a suggestion is a complete
 decision, not SQL and not a strategy.
 """
 
+from ...partition_state import PartitionSuggestionState
 from .batch_limits import BatchLimitsSuggestion
-from .isolation_levels import IsolationLevelsSuggestion
 from .change_plan import (
     ChangePointFallback,
     ColumnReorderSuggestion,
@@ -21,17 +21,35 @@ from .change_plan import (
     TableIndexChangeSuggestion,
 )
 from .column_types import ColumnTypeSuggestion, SpecificColumnTypeSuggestion
-from .functions import FunctionSuggestion
 from .data_adapters import DataAdapterSuggestion, SpecificDataAdapterSuggestion
 from .data_types import (
     DataTypeSuggestion,
     SpecificDataTypeSuggestion,
     SubstituteTypeSuggestion,
 )
+from .dml_returning import (
+    BatchKeyLayout,
+    DMLOperation,
+    DMLReturningFallback,
+    DMLReturningRequest,
+    DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpLock,
+    FollowUpReadPlan,
+    FollowUpTiming,
+    ObjectKind,
+    PrimaryKeyShape,
+    ReturningColumns,
+    ReturningMechanism,
+    ReturningResult,
+    ReturningScope,
+    follow_up_read,
+)
+from .functions import FunctionSuggestion
 from .general import (
     ConcatenationFunctionSuggestion,
-    IndexTypeSuggestion,
     CreateTableLayoutSuggestion,
+    IndexTypeSuggestion,
 )
 from .generated_key import (
     GeneratedKeyAction,
@@ -46,56 +64,40 @@ from .generated_key import (
     accepted_option_values,
     option_reports,
 )
-from .dml_returning import (
-    BatchKeyLayout,
-    DMLOperation,
-    DMLReturningFallback,
-    DMLReturningRequest,
-    DMLReturningSuggestion,
-    FollowUpKeySource,
-    FollowUpReadPlan,
-    FollowUpTiming,
-    ObjectKind,
-    PrimaryKeyShape,
-    ReturningColumns,
-    FollowUpLock,
-    ReturningMechanism,
-    ReturningResult,
-    ReturningScope,
-    follow_up_read,
+from .isolation_levels import IsolationLevelsSuggestion
+from .partition import (
+    PARTITION_STATE_REASONS,
+    ConstraintKind,
+    PartitionAddSuggestion,
+    PartitionBuildSuggestion,
+    PartitionChangeOutcome,
+    PartitionDropSuggestion,
+    PartitionFallback,
+    PartitionKeyForm,
+    PartitionMergeSuggestion,
+    PartitionMode,
+    PartitionProperty,
+    PartitionPropertyReport,
+    PartitionPruningFallback,
+    PartitionPruningRequest,
+    PartitionPruningSuggestion,
+    PartitionRequest,
+    PartitionRetentionSuggestion,
+    PartitionSplitSuggestion,
+    PartitionStrategy,
+    PartitionSubpartition,
+    PartitionSuggestionOutcome,
+    PartitionTableAlterSuggestion,
+    PartitionTableDropSuggestion,
+    PruningVerdict,
+    partition_property_reports,
 )
-from ...partition_state import PartitionSuggestionState
+from .property import SuggestionPropertyReport, suggestion_property_reports
 from .table_options import (
     ExplainFormatSuggestion,
     StorageEngineSuggestion,
     TextEncodingSuggestion,
 )
-from .partition import (
-    PartitionFallback,
-    PartitionKeyForm,
-    PartitionMode,
-    PartitionProperty,
-    PartitionRequest,
-    PartitionPropertyReport,
-    PartitionStrategy,
-    PartitionSubpartition,
-    partition_property_reports,
-    PartitionSuggestionOutcome,
-    PartitionAddSuggestion,
-    PartitionBuildSuggestion,
-    PartitionDropSuggestion,
-    PartitionMergeSuggestion,
-    PartitionRetentionSuggestion,
-    PartitionSplitSuggestion,
-    PartitionTableAlterSuggestion,
-    PartitionTableDropSuggestion,
-    ConstraintKind,
-    PruningVerdict,
-    PartitionPruningFallback,
-    PartitionPruningRequest,
-    PartitionPruningSuggestion,
-)
-from .property import SuggestionPropertyReport, suggestion_property_reports
 
 __all__ = [
     "ColumnReorderSuggestion",
@@ -173,4 +175,6 @@ __all__ = [
     "PartitionPruningFallback",
     "PartitionPruningRequest",
     "PartitionPruningSuggestion",
+    "PARTITION_STATE_REASONS",
+    "PartitionChangeOutcome",
 ]
