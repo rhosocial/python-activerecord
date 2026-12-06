@@ -134,6 +134,13 @@ class TestSQLiteLimits:
         dialect = SQLiteDialect()
         assert dialect.suggest_batch_limits().max_parameters == 32766
 
+    def test_the_rendered_length_is_the_documented_default(self):
+        """SQLITE_MAX_LENGTH's default -- the dimension a literal IN list
+        answers to, since it binds no parameter (locally measured: 60000
+        literals run while the 32767th bound variable is refused)."""
+        dialect = SQLiteDialect()
+        assert dialect.suggest_batch_limits().max_sql_length == 1_000_000_000
+
         dialect.version = (3, 31, 0)
         assert dialect.suggest_batch_limits().max_parameters == 999
 
