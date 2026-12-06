@@ -176,6 +176,7 @@
     * [Bulk DML](cli/bulk.md)
     * [DQL](cli/dql.md)
     * [Set operations and CTEs](cli/set-cte.md)
+    * [Partition maintenance](cli/partition.md)
     * [Connections](cli/connections.md)
     * [Output and pipes](cli/output.md)
     * [Errors](cli/errors.md)

@@ -23,6 +23,7 @@ CLI 只是薄适配层，不拼接 SQL：DML 调用 ActiveRecord 方法，DQL �
 | [批量 DML](bulk.md) | `dml bulk create/update/delete`、JSON/JSONL 输入、分批 |
 | [DQL](dql.md) | `dql get/list/count/exists/aggregate/run`、过滤、分页、聚合 |
 | [集合操作与 CTE](set-cte.md) | `set union/union-all/intersect/except`、`set run`、`cte run` |
+| [分区维护](partition.md) | `partition build/add/drop/split/merge/retention/table_alter/table_drop` |
 | [连接与模型引用](connections.md) | 模型引用、后端/配置类、命名连接、异步模型 |
 | [输出与管道](output.md) | 输出格式、字段、管道、日志、退出码 |
 | [错误](errors.md) | 异常映射、校验语义、取消操作 |
@@ -65,8 +66,17 @@ rhosocial-activerecord
 │   ├── intersect
 │   ├── except
 │   └── run
-└── cte
-    └── run
+├── cte
+│   └── run
+└── partition
+    ├── build
+    ├── add
+    ├── drop
+    ├── split
+    ├── merge
+    ├── retention
+    ├── table_alter
+    └── table_drop
 ```
 
 ## 功能汇总
@@ -88,6 +98,14 @@ rhosocial-activerecord
 | `set union` 等 | 合并两个模型查询 | `--left-model`、`--right-model`、`--left-where`、`--right-where` | 行 |
 | `set run` | 执行用户传入的 `SetOperationQuery` | `--query` | 行 |
 | `cte run` | 执行用户传入的 `CTEQuery` | `--query` | 行 |
+| `partition build` | 在建表时声明分区 | `--strategy`、`--table`、`--key`、`--definition`、`--dry-run` | 计划；dry-run 下附渲染出的语句 |
+| `partition add` | 添加一个分区 | `--strategy`、`--table`、`--definition`、`--name` | 计划；dry-run 下附渲染出的语句 |
+| `partition drop` | 删除分区 | `--strategy`、`--table`、`--name`、`--yes`、`--dry-run` | 计划；dry-run 下附渲染出的语句 |
+| `partition split` | 拆分一个分区 | `--strategy`、`--table`、`--source`、`--target`、`--yes` | 计划；dry-run 下附渲染出的语句 |
+| `partition merge` | 合并相邻分区 | `--strategy`、`--table`、`--source`、`--target`、`--yes` | 计划；dry-run 下附渲染出的语句 |
+| `partition retention` | 按截止值退役旧分区 | `--strategy`、`--table`、`--cutoff`、`--yes` | 计划；dry-run 下附渲染出的语句 |
+| `partition table_alter` | 改表的分区方案 | `--strategy`、`--table`、`--mode`、`--count`、`--yes` | 计划；dry-run 下附渲染出的语句 |
+| `partition table_drop` | 删除整个分区表 | `--strategy`、`--table`、`--yes`、`--dry-run` | 计划；dry-run 下附渲染出的语句 |
 
 所有命令都遵循：
 
@@ -95,6 +113,8 @@ rhosocial-activerecord
 - `-o` 在 TTY 下默认 `table`，非 TTY 默认 `json`。
 - 退出码稳定，见[输出与管道](output.md#退出码)。
 - 非交互环境下的破坏性命令不会弹提示，缺少 `--yes` 时以退出码 5 结束。
+- 被后端拒绝的分区动词是报告而非失败：退出码 0、什么都不执行，并打印该后端
+  给出的 `alternatives`。
 
 ## 快速开始
 

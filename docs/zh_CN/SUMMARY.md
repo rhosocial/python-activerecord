@@ -176,6 +176,7 @@
     * [批量 DML](cli/bulk.md)
     * [DQL](cli/dql.md)
     * [集合操作与 CTE](cli/set-cte.md)
+    * [分区维护](cli/partition.md)
     * [连接与模型引用](cli/connections.md)
     * [输出与管道](cli/output.md)
     * [错误](cli/errors.md)

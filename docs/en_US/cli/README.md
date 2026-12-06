@@ -27,6 +27,7 @@ methods, DQL calls `ActiveQuery`, and `set` / `cte` execute user-supplied
 | [Bulk DML](bulk.md) | `dml bulk create/update/delete`, JSON and JSONL input, batching |
 | [DQL](dql.md) | `dql get/list/count/exists/aggregate/run`, filters, pagination, aggregates |
 | [Set operations and CTEs](set-cte.md) | `set union/union-all/intersect/except`, `set run`, `cte run` |
+| [Partition maintenance](partition.md) | `partition build/add/drop/split/merge/retention/table_alter/table_drop` |
 | [Connections](connections.md) | Model references, backend/config classes, named connections, async models |
 | [Output and pipes](output.md) | Formats, fields, pipes, logging, exit codes |
 | [Errors](errors.md) | Exception mapping, validation semantics, cancellation |
@@ -70,8 +71,17 @@ rhosocial-activerecord
 │   ├── intersect
 │   ├── except
 │   └── run
-└── cte
-    └── run
+├── cte
+│   └── run
+└── partition
+    ├── build
+    ├── add
+    ├── drop
+    ├── split
+    ├── merge
+    ├── retention
+    ├── table_alter
+    └── table_drop
 ```
 
 ## Feature summary
@@ -93,6 +103,14 @@ rhosocial-activerecord
 | `set union` etc. | Combine two model queries | `--left-model`, `--right-model`, `--left-where`, `--right-where` | rows |
 | `set run` | Execute a user-supplied `SetOperationQuery` | `--query` | rows |
 | `cte run` | Execute a user-supplied `CTEQuery` | `--query` | rows |
+| `partition build` | Declare a partitioned table at CREATE time | `--strategy`, `--table`, `--key`, `--definition`, `--dry-run` | the plan, and its statements under `--dry-run` |
+| `partition add` | Add a partition | `--strategy`, `--table`, `--definition`, `--name` | the plan, and its statements under `--dry-run` |
+| `partition drop` | Drop partitions | `--strategy`, `--table`, `--name`, `--yes`, `--dry-run` | the plan, and its statements under `--dry-run` |
+| `partition split` | Split one partition into replacements | `--strategy`, `--table`, `--source`, `--target`, `--yes` | the plan, and its statements under `--dry-run` |
+| `partition merge` | Merge adjacent partitions | `--strategy`, `--table`, `--source`, `--target`, `--yes` | the plan, and its statements under `--dry-run` |
+| `partition retention` | Retire partitions older than a cutoff | `--strategy`, `--table`, `--cutoff`, `--yes` | the plan, and its statements under `--dry-run` |
+| `partition table_alter` | Change the table's partitioning scheme | `--strategy`, `--table`, `--mode`, `--count`, `--yes` | the plan, and its statements under `--dry-run` |
+| `partition table_drop` | Drop the whole partitioned table | `--strategy`, `--table`, `--yes`, `--dry-run` | the plan, and its statements under `--dry-run` |
 
 Rules that apply to every command:
 
@@ -101,6 +119,8 @@ Rules that apply to every command:
 - Exit codes are stable; see [Output and pipes](output.md#exit-codes).
 - Destructive commands never prompt in a non-interactive context; they fail
   with exit code 5 unless `--yes` is given.
+- A partition verb the backend refuses is a report, not a failure: exit 0,
+  nothing applied, and the `alternatives` the backend offered are printed.
 
 ## Quick start
 
