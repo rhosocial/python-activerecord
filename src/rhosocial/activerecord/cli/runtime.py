@@ -240,10 +240,7 @@ def _hint_partition_scope(query, model, referenced, args) -> None:
     on a scan they did not mean to ask for. Suppressed by ``--quiet`` like
     every other advisory line.
     """
-    partitioned_by = getattr(model, "partition_key_columns", None)
-    if not callable(partitioned_by):
-        return
-    partition_columns = set(partitioned_by() or ())
+    partition_columns = set(model.partition_request().key_columns)
     if not partition_columns or partition_columns & referenced:
         return
     if getattr(args, "quiet", False):
