@@ -506,8 +506,13 @@ class TestPruningAdvisory:
         )
 
     def test_unsupported_mode_keeps_the_engine_neutral_warning(self):
-        dialect = _PruningDialect(_not_used())
-        dialect.supports_table_partitioning = lambda: False
+        class _UnsupportedDialect(_PruningDialect):
+            """A dialect whose engine has no partitioning at all."""
+
+            def supports_table_partitioning(self):
+                return False
+
+        dialect = _UnsupportedDialect(_not_used())
         query = _PruningQueryStub(PartitionedLog, dialect)
         _warn_partial_key_scope(query)
         assert any(
