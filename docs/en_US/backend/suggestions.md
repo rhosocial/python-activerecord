@@ -35,7 +35,7 @@ and the suggestion layer never renders SQL or queries the database.
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` — **1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` — **8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
 | Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` — **4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
-| Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` — **4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
+| Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels`, `suggest_partition_pruning` — **5 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion`, `PartitionPruningSuggestion` |
 | Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` — **3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
 
 The first four families shape what a statement *is*; the rest answer what to do
@@ -330,11 +330,34 @@ check whether the advice held.
 | Explain format | `ExplainFormatSuggestion` (`format`, `reason`) | `ExplainOptions.resolve` fills the format from the dialect's recommendation only when the caller named none *and* the per-format capability switch allows it. An explicit `format` / `format_name` always wins; a structurally absent probe keeps the historical "no FORMAT clause" behaviour. |
 | Index types | `IndexTypeSuggestion` (`types`, `published`) | A collection, like the function catalogue: `verdict(name)` answers `listed` / `unlisted` / `unpublished`, so "this backend publishes no set" is distinguishable from "the set exists and the member is absent". |
 | Isolation levels | `IsolationLevelsSuggestion` (`levels`, `published`) | A collection with the same three verdicts. The transaction manager applies it as a capability question: a level that is not `listed` raises `UnsupportedIsolationLevelError`, and a dialect without the probe keeps the historical no-validation behaviour. This one gates rather than optimizes. |
+| Partition pruning | `PartitionPruningRequest` / `PartitionPruningSuggestion` (`verdict`, `alternatives`, `reason`) | Whether a DQL or DML statement will use the table's partitioning. The request carries declaration facts only — the partition key columns and the shape (`equality` / `range` / `other`) of the conditions that mention them — never a value. The mode is read first from the two capability switches (`supports_table_partitioning` / `supports_automatic_partitioning`); a backend that does not implement the probe keeps the engine-neutral key-coverage advisory. See below. |
 
 Introspection scopes are deliberately *not* a suggestion: the catalogue is
 derived from the per-scope capability switches
 (`backend.introspection.introspection_scopes`), which is the same answer without
 a second place to drift.
+
+### Partition pruning: whether the layout will be used
+
+An operation can be perfectly valid and still read every partition. This family
+answers that question from declaration facts: the verdict is `used` (the layout
+does the work), `not-used` (the statement reads every partition), or `unknown`
+(the request lacks the facts — for example the engine decides at execution time
+over the values, which the request does not carry). `unknown` is honest and is
+never reported as `used`.
+
+The caller layer applies the advice and warns when it cannot follow it: a
+`not-used` verdict raises `PartitionPruningWarning`, which names the table, the
+partition key columns and the `alternatives` that would prune (`SUPPLY_EQUALITY`,
+`SUPPLY_RANGE`, `SUPPLY_KEY_COLUMN`, or `ENGINE_MANAGED` for an engine that
+partitions on its own) — and the statement then runs unoptimized. The advice
+never refuses and never rewrites a predicate: an engine-enforced partition-filter
+gate (BigQuery's `require_partition_filter`) is a table-option fact the answer
+*reports*, not a suggestion-side rejection.
+
+A subpartitioned table is one request per level: each declared level is judged
+by the same rules, so a statement addressing the second level prunes there and
+nowhere else.
 
 The table-level options complete the picture: `suggest_create_table_layout`
 (one inlined `CREATE TABLE` versus separate statements) is consumed by the DDL
@@ -422,6 +445,8 @@ The per-group contracts live in the testsuite:
   — framework keys answered, renderable declarations, fresh tables, module placement;
 - [DML returning](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/dml/test_dml_returning_suggestion_contract.py)
   — writable/read-back policy, follow-up plans, scopes.
+- [partition pruning](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/suggestions/test_partition_pruning.py)
+  — three-state verdicts, actionable refusals, pure answers, automatic-mode honesty.
 
 The four data-shaped families are then exercised together from
 `feature/suggestions/` (bridged in this repository under

@@ -31,7 +31,7 @@
 | DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | 分区 DDL | `suggest_partition_build`、`suggest_partition_add`、`suggest_partition_drop`、`suggest_partition_split`、`suggest_partition_merge`、`suggest_partition_retention`、`suggest_partition_table_alter`、`suggest_partition_table_drop` —— **8 个动词，各收一个 `PartitionRequest`** | `PartitionRequest` 与各动词的答案 |
 | 迁移变更点 | `suggest_column_reorder`、`suggest_table_index_change`、`suggest_table_constraint_change`、`suggest_partition_scheme_change` —— **4 个方法** | `ColumnReorderSuggestion`、`TableIndexChangeSuggestion`、`TableConstraintChangeSuggestion`、`PartitionSchemeChangeSuggestion` |
-| 效率建议 | `suggest_batch_limits`、`suggest_explain_format`、`suggest_index_types`、`suggest_isolation_levels` —— **4 个方法** | `BatchLimitsSuggestion`、`ExplainFormatSuggestion`、`IndexTypeSuggestion`、`IsolationLevelsSuggestion` |
+| 效率建议 | `suggest_batch_limits`、`suggest_explain_format`、`suggest_index_types`、`suggest_isolation_levels`、`suggest_partition_pruning` —— **5 个方法** | `BatchLimitsSuggestion`、`ExplainFormatSuggestion`、`IndexTypeSuggestion`、`IsolationLevelsSuggestion`、`PartitionPruningSuggestion` |
 | 表级选项 | `suggest_create_table_layout`、`suggest_storage_engine`、`suggest_text_encoding` —— **3 个方法** | `CreateTableLayoutSuggestion`、`StorageEngineSuggestion`、`TextEncodingSuggestion` |
 
 前四族决定语句*是什么*；其余各族回答*对这台引擎该怎么做*。本页说明这些答案如何互相
@@ -286,10 +286,28 @@ outcome 携带的那条链；计划中的破坏性部分还需 `authorized_destr
 | EXPLAIN 格式 | `ExplainFormatSuggestion`（`format`、`reason`） | `ExplainOptions.resolve` 只在调用方未指定格式、且该格式的能力开关允许时，才把方言推荐填进去。显式的 `format` / `format_name` 永远优先；结构性缺席的探针保持历史上的"无 FORMAT 子句"行为。 |
 | 索引类型 | `IndexTypeSuggestion`（`types`、`published`） | 与函数目录一样是集合：`verdict(name)` 回答 `listed` / `unlisted` / `unpublished`，"本后端不发布集合"与"集合存在但该成员缺席"可区分。 |
 | 隔离级别 | `IsolationLevelsSuggestion`（`levels`、`published`） | 同为三态集合。事务管理器把它当能力问题应用：不在 `listed` 中的级别会抛 `UnsupportedIsolationLevelError`；无探针的方言保持历史上的不校验行为。这一族是门禁，不是优化。 |
+| 分区裁剪 | `PartitionPruningRequest` / `PartitionPruningSuggestion`（`verdict`、`alternatives`、`reason`） | 一条 DQL/DML 语句会不会用上这张表的分区布局。请求只携带声明事实——分区键列，以及提及它们的条件的形态（`equality` / `range` / `other`）——绝不携带值。模式先从两个能力开关（`supports_table_partitioning` / `supports_automatic_partitioning`）读出；不实现该探针的后端保持引擎中立的键覆盖提示。见下。 |
 
 内省范围刻意**不**做建议：目录由各范围的能力开关推导而来
 （`backend.introspection.introspection_scopes`），同一答案只有一处，不会有第二份
 契约可以漂移。
+
+### 分区裁剪：布局会不会被用上
+
+一条操作可以完全合法，却仍然读遍每个分区。本族从声明事实回答这个问题：裁决是
+`used`（布局确实在干活）、`not-used`（语句读遍每个分区）或 `unknown`（请求缺少
+事实——例如引擎要在执行期对照值才能决定，而请求不携带值）。`unknown` 是诚实的
+答案，且绝不冒充 `used`。
+
+调用层按建议执行，跟不上时只警告：`not-used` 会抛 `PartitionPruningWarning`，
+其中点名表、分区键列，以及能够剪枝的 `alternatives`（`SUPPLY_EQUALITY`、
+`SUPPLY_RANGE`、`SUPPLY_KEY_COLUMN`，或引擎自分区时的 `ENGINE_MANAGED`）——随后
+语句按未优化方式照常执行。建议绝不拒绝，也绝不改写谓词：引擎强制的分区过滤器门
+（BigQuery 的 `require_partition_filter`）是答案**报告**的表选项事实，不是建议侧
+的拒绝。
+
+带子分区的表是按层一问一答：每一层声明都是一次独立请求，适用同一套规则——语句
+寻址第二层，就在第二层剪枝，其它层照旧全读。
 
 表级选项补全全景：`suggest_create_table_layout`（单条 `CREATE TABLE` 内联还是拆成
 多条语句）由 DDL 推导层消费——`state` 为 `"unsupported"` 是一次被报告的拒绝，
@@ -371,6 +389,8 @@ class Explicit(ActiveRecord):
   ——框架键全部作答、声明可渲染、表是每次新建的、模块位置正确；
 - [DML 返回](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/dml/test_dml_returning_suggestion_contract.py)
   ——可写性与读回策略、紧跟回查计划、作用域。
+- [分区裁剪](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/suggestions/test_partition_pruning.py)
+  ——三态裁决、可行动的拒绝、纯函数答案、引擎自管模式的诚实。
 
 数据类四族的联合验证入口是 `feature/suggestions/`（本仓库通过
 [`tests/.../feature/suggestions/`](../../../tests/rhosocial/activerecord_test/feature/suggestions/)
