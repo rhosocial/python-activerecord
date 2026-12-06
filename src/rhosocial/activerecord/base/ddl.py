@@ -8,6 +8,7 @@ import warnings
 from dataclasses import dataclass
 from enum import Enum
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     ClassVar,
@@ -22,37 +23,39 @@ from typing import (
     Union,
     cast,
     runtime_checkable,
-    TYPE_CHECKING,
 )
 
 from rhosocial.activerecord.backend.expression.statements import (
+    ColumnConstraint,
+    ColumnDefinition,
     ColumnGeneratedConstraint,
     ColumnNotNullConstraint,
     ColumnNullableConstraint,
     ColumnPrimaryKeyConstraint,
+    CreateTableOptions,
+    IndexDefinition,
+    PartitionClause,
+    StorageOptionsExpression,
+    TableConstraint,
     TablePrimaryKeyConstraint,
 )
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    PartitionPruningRequest,
+    PartitionStrategy,
+)
+
 from .fields import (
     DDLAnnotation,
     UseColumn,
     UseColumnAttributes,
+    UseColumnType,
     UseComment,
     UseConstraint,
-    UseColumnType,
     UseGeneratedColumn,
     UseIndex,
     UsePartitionKey,
     UseSqlType,
 )
-from rhosocial.activerecord.backend.expression.statements import (
-    ColumnConstraint,
-    ColumnDefinition,
-    CreateTableOptions,
-    IndexDefinition,
-    StorageOptionsExpression,
-    TableConstraint,
-)
-from rhosocial.activerecord.backend.expression.statements import PartitionClause
 
 try:
     from typing import Annotated
@@ -76,9 +79,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 DDLColumnDataType = Union["UseSqlType", "DataType", Sequence["DataType"]]
 DDLColumnType = Union["UseColumnType", Type["ColumnBase"], Sequence[Type["ColumnBase"]]]
-DDLGeneratedColumn = Union[
-    Callable[["SQLDialectBase"], ColumnGeneratedConstraint],
-]
+DDLGeneratedColumn = Union[Callable[["SQLDialectBase"], ColumnGeneratedConstraint],]
 
 
 class ObjectDeclaration(Enum):
@@ -389,25 +390,30 @@ class DDLAnnotationHandler:
             for marker in getattr(metadata, "indexes", ()) or ():
                 if marker.columns is not None:
                     cls._validate_columns_list(
-                        new_class, "UseIndex", field_name, marker.name,
-                        anchor_column, marker.columns, columns_set,
+                        new_class,
+                        "UseIndex",
+                        field_name,
+                        marker.name,
+                        anchor_column,
+                        marker.columns,
+                        columns_set,
                     )
-                index_name_sources.append(
-                    (marker.name, f"field-level index on '{field_name}'")
-                )
+                index_name_sources.append((marker.name, f"field-level index on '{field_name}'"))
             for marker in getattr(metadata, "constraints", ()) or ():
                 if marker.columns is not None:
                     cls._validate_columns_list(
-                        new_class, "UseConstraint", field_name,
+                        new_class,
+                        "UseConstraint",
+                        field_name,
                         marker.table_constraint.branch.__class__.__name__,
-                        anchor_column, marker.columns, columns_set,
+                        anchor_column,
+                        marker.columns,
+                        columns_set,
                     )
         for index in getattr(new_class, "__table_indexes__", ()) or ():
             name = getattr(index, "name", None)
             if name is not None:
-                index_name_sources.append(
-                    (name, "table-level __table_indexes__ entry")
-                )
+                index_name_sources.append((name, "table-level __table_indexes__ entry"))
         seen: Dict[str, str] = {}
         for name, origin in index_name_sources:
             if name in seen:
@@ -520,12 +526,8 @@ class DDLAnnotationHandler:
                 )
         declared_columns = set(declared)
         model_columns = set()
-        for field_name, metadata in (
-            getattr(new_class, "__table_ddl_fields__", {}) or {}
-        ).items():
-            model_columns.add(
-                DDLAnnotationHandler._resolve_field_column(field_name, metadata)
-            )
+        for field_name, metadata in (getattr(new_class, "__table_ddl_fields__", {}) or {}).items():
+            model_columns.add(DDLAnnotationHandler._resolve_field_column(field_name, metadata))
         unknown = declared_columns - model_columns
         if unknown:
             raise TypeError(
@@ -586,9 +588,7 @@ class DDLAnnotationHandler:
                 f"model fields."
             )
         if len(set(declared)) != len(declared):
-            raise TypeError(
-                f"{new_class.__name__}: natural_key() repeats a field: {declared!r}."
-            )
+            raise TypeError(f"{new_class.__name__}: natural_key() repeats a field: {declared!r}.")
 
 
 @runtime_checkable
@@ -621,47 +621,33 @@ class ModelDDLDeclaration(Protocol):
     their complete signatures.
     """
 
-    def table_name(self) -> str:
-        ...
+    def table_name(self) -> str: ...
 
-    def schema_name(self) -> Optional[str]:
-        ...
+    def schema_name(self) -> Optional[str]: ...
 
-    def primary_key_columns(self) -> Tuple[str, ...]:
-        ...
+    def primary_key_columns(self) -> Tuple[str, ...]: ...
 
-    def partition_key_columns(self) -> Tuple[str, ...]:
-        ...
+    def partition_key_columns(self) -> Tuple[str, ...]: ...
 
-    def is_composite_pk(self) -> bool:
-        ...
+    def is_composite_pk(self) -> bool: ...
 
-    def ddl_field_names(self) -> Tuple[str, ...]:
-        ...
+    def ddl_field_names(self) -> Tuple[str, ...]: ...
 
-    def is_derived_field(self, field: str) -> bool:
-        ...
+    def is_derived_field(self, field: str) -> bool: ...
 
-    def field_python_type(self, field: str) -> Type[Any]:
-        ...
+    def field_python_type(self, field: str) -> Type[Any]: ...
 
-    def field_is_optional(self, field: str) -> bool:
-        ...
+    def field_is_optional(self, field: str) -> bool: ...
 
-    def column_name(self, field: str) -> str:
-        ...
+    def column_name(self, field: str) -> str: ...
 
-    def column_data_type(self, field: str) -> Optional[DDLColumnDataType]:
-        ...
+    def column_data_type(self, field: str) -> Optional[DDLColumnDataType]: ...
 
-    def column_type(self, field: str) -> Optional[DDLColumnType]:
-        ...
+    def column_type(self, field: str) -> Optional[DDLColumnType]: ...
 
-    def column_constraints(self, field: str) -> Sequence[ColumnConstraint]:
-        ...
+    def column_constraints(self, field: str) -> Sequence[ColumnConstraint]: ...
 
-    def column_attributes(self, field: str) -> Sequence[ColumnAttribute]:
-        ...
+    def column_attributes(self, field: str) -> Sequence[ColumnAttribute]: ...
 
     def column_annotations(self, field: str) -> Tuple[Any, ...]:
         """Every annotation recorded on *field*, exactly as written.
@@ -673,49 +659,37 @@ class ModelDDLDeclaration(Protocol):
         """
         ...
 
-    def column_indexes(self, field: str) -> Sequence[IndexDefinition]:
-        ...
+    def column_indexes(self, field: str) -> Sequence[IndexDefinition]: ...
 
-    def column_comment(self, field: str) -> Optional[str]:
-        ...
+    def column_comment(self, field: str) -> Optional[str]: ...
 
-    def generated_column(self, field: str) -> Optional[DDLGeneratedColumn]:
-        ...
+    def generated_column(self, field: str) -> Optional[DDLGeneratedColumn]: ...
 
     def column_options(
         self, field: str
-    ) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]:
-        ...
+    ) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]: ...
 
     def table_options(
         cls,
-    ) -> Optional[Union[CreateTableOptions, Sequence[CreateTableOptions]]]:
-        ...
+    ) -> Optional[Union[CreateTableOptions, Sequence[CreateTableOptions]]]: ...
 
     def table_storage_options(
         cls,
-    ) -> Optional[Union[StorageOptionsExpression, Sequence[StorageOptionsExpression]]]:
-        ...
+    ) -> Optional[Union[StorageOptionsExpression, Sequence[StorageOptionsExpression]]]: ...
 
     def table_partition(
         cls,
-    ) -> Optional[Union[PartitionClause, Sequence[PartitionClause]]]:
-        ...
+    ) -> Optional[Union[PartitionClause, Sequence[PartitionClause]]]: ...
 
-    def table_indexes(self) -> Sequence[IndexDefinition]:
-        ...
+    def table_indexes(self) -> Sequence[IndexDefinition]: ...
 
-    def table_constraints(self) -> Sequence[TableConstraint]:
-        ...
+    def table_constraints(self) -> Sequence[TableConstraint]: ...
 
-    def table_inherits(self) -> Optional[List[str]]:
-        ...
+    def table_inherits(self) -> Optional[List[str]]: ...
 
-    def table_tablespace(self) -> Optional[str]:
-        ...
+    def table_tablespace(self) -> Optional[str]: ...
 
-    def object_type(self) -> ObjectDeclaration:
-        ...
+    def object_type(self) -> ObjectDeclaration: ...
 
 
 class ModelDDLDeclarationMixin:
@@ -779,6 +753,38 @@ class ModelDDLDeclarationMixin:
         against WHERE trees.
         """
         return tuple(getattr(cls, "__partition_key__", ()) or ())
+
+    @classmethod
+    def partition_request(cls) -> PartitionPruningRequest:
+        """The declaration half of the pruning decision point, in the contract's shape.
+
+        "声明怎么读"留在这里（模型层）；"这个布局会不会被用上"留给建议层。
+        The returned request carries what a declaration can state -- table-side
+        facts only.  ``constrained`` and ``constraint_kinds`` stay empty on
+        purpose: they describe the statement's conditions, and there is no
+        statement yet, so an empty one is honest absence rather than a default
+        standing in for a fact nobody has.  The advisory fills them in once it
+        is handed the WHERE tree.
+
+        A model that declares no partition key returns the empty request: there
+        is nothing to advise about, which is not an error.
+        """
+        keys = cls.partition_key_columns()
+        if not keys:
+            return PartitionPruningRequest()
+        clauses = cls.table_partition()
+        if clauses is None:
+            nodes: Tuple[Any, ...] = ()
+        elif isinstance(clauses, (list, tuple)):
+            nodes = tuple(clauses)
+        else:
+            nodes = (clauses,)
+        return PartitionPruningRequest(
+            key_columns=tuple(keys),
+            strategy=_declared_strategy(nodes),
+            subpartition=len(nodes) > 1,
+            required_filter=_declared_required_filter(cls),
+        )
 
     @classmethod
     def table_constraints(cls) -> Sequence[TableConstraint]:
@@ -939,9 +945,7 @@ class ModelDDLDeclarationMixin:
         # surface through table_constraints(); they are not column-level
         # clauses and must not render inside a column definition.
         constraints = [
-            marker.constraint
-            for marker in metadata.constraints
-            if marker.constraint is not None
+            marker.constraint for marker in metadata.constraints if marker.constraint is not None
         ]
         declared_types = {type(constraint.branch) for constraint in constraints}
         explicit_not_null = ColumnNotNullConstraint in declared_types
@@ -950,7 +954,9 @@ class ModelDDLDeclarationMixin:
         pk_member = cls.column_name(field) in source.primary_key_columns()
         if pk_member and not source.is_composite_pk():
             constraints.append(
-                ColumnConstraint(cast(Any, None), branch=ColumnPrimaryKeyConstraint(cast(Any, None)))
+                ColumnConstraint(
+                    cast(Any, None), branch=ColumnPrimaryKeyConstraint(cast(Any, None))
+                )
             )
         if pk_member:
             if explicit_nullable:
@@ -961,7 +967,9 @@ class ModelDDLDeclarationMixin:
                 ]
             if not explicit_not_null:
                 constraints.append(
-                    ColumnConstraint(cast(Any, None), branch=ColumnNotNullConstraint(cast(Any, None)))
+                    ColumnConstraint(
+                        cast(Any, None), branch=ColumnNotNullConstraint(cast(Any, None))
+                    )
                 )
         elif not explicit_not_null and not explicit_nullable and not metadata.is_optional:
             constraints.append(
@@ -976,9 +984,7 @@ class ModelDDLDeclarationMixin:
         if metadata is None:
             return []
         return [
-            attribute
-            for marker in metadata.column_attributes
-            for attribute in marker.attributes
+            attribute for marker in metadata.column_attributes for attribute in marker.attributes
         ]
 
     @classmethod
@@ -1001,10 +1007,7 @@ class ModelDDLDeclarationMixin:
         metadata = cls._field_metadata(field)
         if metadata is None:
             return []
-        return [
-            cls.index_definition(marker, cls.column_name(field))
-            for marker in metadata.indexes
-        ]
+        return [cls.index_definition(marker, cls.column_name(field)) for marker in metadata.indexes]
 
     @classmethod
     def column_comment(cls, field: str) -> Optional[str]:
@@ -1021,9 +1024,7 @@ class ModelDDLDeclarationMixin:
         return marker.expression if marker is not None else None
 
     @classmethod
-    def column_options(
-        cls, field: str
-    ) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]:
+    def column_options(cls, field: str) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]:
         cls._validate_ddl_annotations()
         metadata = cls._field_metadata(field)
         if metadata is None or not metadata.column_options:
@@ -1066,9 +1067,7 @@ class ModelDDLDeclarationMixin:
         return {field: cls.column_indexes(field) for field in cls._batch_fields(fields)}
 
     @classmethod
-    def columns_comment(
-        cls, fields: Optional[List[str]] = None
-    ) -> Dict[str, Optional[str]]:
+    def columns_comment(cls, fields: Optional[List[str]] = None) -> Dict[str, Optional[str]]:
         return {field: cls.column_comment(field) for field in cls._batch_fields(fields)}
 
     @classmethod
@@ -1094,9 +1093,7 @@ class ModelDDLDeclarationMixin:
         cls._validate_ddl_annotations()
         derived = getattr(cls, "__derived_fields__", {}) or {}
         return tuple(
-            field
-            for field in (getattr(cls, "model_fields", {}) or {})
-            if field not in derived
+            field for field in (getattr(cls, "model_fields", {}) or {}) if field not in derived
         )
 
     @classmethod
@@ -1118,6 +1115,58 @@ class ModelDDLDeclarationMixin:
     @classmethod
     def field_is_optional(cls, field: str) -> bool:
         return cls.ddl_field_metadata(field).is_optional
+
+
+#: The declaration attribute that says the engine refuses an unfiltered read
+#: against this table (BigQuery's ``require_partition_filter``). Declared, not
+#: sniffed: a comment mentioning the word is not a gate, and a backend option
+#: node that does not carry the field is not one either.
+__partition_required_filter__: ClassVar[bool] = False
+
+
+def _declared_strategy(nodes: Tuple[Any, ...]) -> Optional[PartitionStrategy]:
+    """The first partition clause's strategy, mapped onto the contract's vocabulary.
+
+    The declared word is read once, here, where every other declaration is
+    decoded: a word the closed vocabulary does not name reports ``None`` rather
+    than a guess, so the request the advisory hands on is always well-typed.
+    """
+    if not nodes:
+        return None
+    method = getattr(nodes[0], "method", None)
+    if not isinstance(method, str) or not method.strip():
+        return None
+    try:
+        return PartitionStrategy(method.strip().upper())
+    except ValueError:
+        return None
+
+
+def _declared_required_filter(model: Any) -> bool:
+    """Whether the declaration makes the engine refuse an unfiltered statement.
+
+    Two declared sources, read in order, and neither of them a name sniff:
+
+    1. a typed boolean field on a backend option node -- a backend that grows
+       one is read here without this module changing;
+    2. the model's own ``__partition_required_filter__`` declaration.
+
+    Nothing else counts. The old implementation walked an option object's
+    ``vars()`` looking for the substring ``partition_filter``, which made a
+    comment carrying the word act like a gate; that reading is gone.
+    """
+    options = model.table_options()
+    if options:
+        for option in options if isinstance(options, (list, tuple)) else (options,):
+            for attribute in (
+                "require_partition_filter",
+                "partition_filter_required",
+            ):
+                value = getattr(option, attribute, None)
+                if isinstance(value, bool):
+                    return value
+    declared = getattr(model, "__partition_required_filter__", None)
+    return declared is True
 
 
 __all__ = [
