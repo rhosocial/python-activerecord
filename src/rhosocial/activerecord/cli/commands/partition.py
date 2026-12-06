@@ -24,7 +24,7 @@ from ...backend.suggestion.definitions import (
     PartitionStrategy,
     PartitionSubpartition,
 )
-from ..errors import CLIError, EXIT_USAGE
+from ..errors import EXIT_USAGE, CLIError
 from ..interaction import confirm
 from ..runtime import RuntimeContext
 
@@ -234,7 +234,10 @@ def _confirm_destructive(ctx: RuntimeContext) -> bool:
     if ctx.args.command not in _DESTRUCTIVE_INTENTS:
         return False
     if getattr(ctx.args, "dry_run", False):
-        return False
+        # Nothing is written under dry-run, so the render is always safe:
+        # the point of the dry run is to show what the destructive verb
+        # would do, refusal included.
+        return True
     confirm(
         f"partition {ctx.args.command} on this backend changes live " "partitioning; continue?",
         ctx.args,
@@ -246,12 +249,21 @@ def _plan_and_apply_sync(ctx: RuntimeContext) -> int:
     request = build_request(ctx.args)
     context = _context(ctx)
     outcome = context.plan_partition_change(ctx.args.command, request)
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
     if not outcome.is_actionable:
-        return _emit(ctx, outcome, [], 0)
+        # Nothing to apply. A dry run still shows what the plan holds; a
+        # live run reports the refusal and writes nothing.
+        if dry_run:
+            context.apply_change(
+                outcome,
+                allow_incomplete=True,
+                authorized_destructive=True,
+            )
+        return _emit(ctx, outcome, context.dry_run_sql, 0)
     destructive = _confirm_destructive(ctx)
     applied = context.apply_change(
         outcome,
-        allow_incomplete=False,
+        allow_incomplete=dry_run,
         authorized_destructive=destructive,
     )
     return _emit(ctx, outcome, context.dry_run_sql, applied)
@@ -261,12 +273,19 @@ async def _plan_and_apply_async(ctx: RuntimeContext) -> int:
     request = build_request(ctx.args)
     context = _context(ctx)
     outcome = context.plan_partition_change(ctx.args.command, request)
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
     if not outcome.is_actionable:
-        return _emit(ctx, outcome, [], 0)
+        if dry_run:
+            await context.apply_change(
+                outcome,
+                allow_incomplete=True,
+                authorized_destructive=True,
+            )
+        return _emit(ctx, outcome, context.dry_run_sql, 0)
     destructive = _confirm_destructive(ctx)
     applied = await context.apply_change(
         outcome,
-        allow_incomplete=False,
+        allow_incomplete=dry_run,
         authorized_destructive=destructive,
     )
     return _emit(ctx, outcome, context.dry_run_sql, applied)

@@ -16,6 +16,8 @@ from contextlib import redirect_stderr, redirect_stdout
 
 import pytest
 
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.cli import build_parser, main
 from rhosocial.activerecord.cli.commands import partition
 from rhosocial.activerecord.cli.errors import CLIError
@@ -174,6 +176,75 @@ class TestRequestMapping:
     def test_an_unknown_strategy_word_is_a_usage_error(self):
         with pytest.raises(CLIError):
             partition.build_request(self._args(command="drop", strategy=["NOPE"]))
+
+
+class TestDryRunDestructive:
+    """A destructive verb under --dry-run renders the plan and refuses nothing."""
+
+    class _DropStatement(BaseExpression):
+        def __init__(self):
+            super().__init__(DummyDialect())
+
+        def to_sql(self):
+            return "DROP TABLE events", ()
+
+    class _DropDialect:
+        def supports_table_partitioning(self):
+            return True
+
+        def supports_automatic_partitioning(self):
+            return False
+
+        def suggest_partition_table_drop(self, request):
+            from rhosocial.activerecord.backend.suggestion import (
+                PartitionTableDropSuggestion,
+            )
+
+            return PartitionTableDropSuggestion(
+                operations=(TestDryRunDestructive._DropStatement(),)
+            )
+
+    class _DropBackend:
+        def __init__(self):
+            self.dialect = TestDryRunDestructive._DropDialect()
+            self.executed = []
+
+        def execute(self, sql, params=None, options=None):
+            self.executed.append(sql)
+
+        def change_chain_refusals(self, statements, *, authorized_destructive=False):
+            if authorized_destructive:
+                return []
+            return ["refused destructive DDL (DropTableStatement)"]
+
+    class _Model:
+        model_fields = {"id": object()}
+
+        def backend(self):
+            return TestDryRunDestructive._DropBackend()
+
+    def _ctx(self, argv):
+        from rhosocial.activerecord.cli.runtime import RuntimeContext
+
+        args = build_parser().parse_args(argv)
+        return RuntimeContext(args, self._Model(), False)
+
+    def test_dry_run_renders_the_destructive_plan(self, capsys):
+        ctx = self._ctx(
+            ["partition", "table_drop", "--strategy", "RANGE", "--model", "m:C", "--dry-run"]
+        )
+        code = partition.SYNC_HANDLERS["partition"](ctx)
+        out = capsys.readouterr().out
+        assert code == 0
+        assert "DROP TABLE events" in out
+        assert "no changes written" in out
+
+    def test_live_destructive_run_without_yes_is_refused(self):
+        from rhosocial.activerecord.cli.errors import ConfirmationRequiredError
+
+        ctx = self._ctx(["partition", "table_drop", "--strategy", "RANGE", "--model", "m:C"])
+        with pytest.raises(ConfirmationRequiredError):
+            partition.SYNC_HANDLERS["partition"](ctx)
 
 
 class TestEndToEnd:
