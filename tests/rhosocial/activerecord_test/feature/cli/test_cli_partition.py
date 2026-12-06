@@ -182,11 +182,12 @@ class TestDryRunDestructive:
     """A destructive verb under --dry-run renders the plan and refuses nothing."""
 
     class _DropStatement(BaseExpression):
-        def __init__(self):
+        def __init__(self, table):
             super().__init__(DummyDialect())
+            self.table = table
 
         def to_sql(self):
-            return "DROP TABLE events", ()
+            return f"DROP TABLE {self.table}", ()
 
     class _DropDialect:
         def supports_table_partitioning(self):
@@ -201,7 +202,7 @@ class TestDryRunDestructive:
             )
 
             return PartitionTableDropSuggestion(
-                operations=(TestDryRunDestructive._DropStatement(),)
+                operations=(TestDryRunDestructive._DropStatement(request.table),)
             )
 
     class _DropBackend:
@@ -219,6 +220,7 @@ class TestDryRunDestructive:
 
     class _Model:
         model_fields = {"id": object()}
+        __table_name__ = "events"
 
         def backend(self):
             return TestDryRunDestructive._DropBackend()
@@ -230,6 +232,18 @@ class TestDryRunDestructive:
         return RuntimeContext(args, self._Model(), False)
 
     def test_dry_run_renders_the_destructive_plan(self, capsys):
+        ctx = self._ctx(
+            ["partition", "table_drop", "--strategy", "RANGE", "--model", "m:C", "--dry-run"]
+        )
+        code = partition.SYNC_HANDLERS["partition"](ctx)
+        out = capsys.readouterr().out
+        assert code == 0
+        assert "DROP TABLE events" in out
+        assert "no changes written" in out
+
+    def test_dry_run_addresses_the_models_own_table_by_default(self, capsys):
+        # ``--table`` is left unset: the request must still name a table,
+        # and the model's own is the documented default.
         ctx = self._ctx(
             ["partition", "table_drop", "--strategy", "RANGE", "--model", "m:C", "--dry-run"]
         )
@@ -264,6 +278,27 @@ class TestDryRunDestructive:
         assert code == 0
         assert "1 statement(s) applied" in out
         assert backend.executed == ["DROP TABLE events"]
+
+    def test_dry_run_json_claims_nothing_was_applied(self, capsys):
+        ctx = self._ctx(
+            [
+                "partition",
+                "table_drop",
+                "--strategy",
+                "RANGE",
+                "--model",
+                "m:C",
+                "--dry-run",
+                "-o",
+                "json",
+            ]
+        )
+        code = partition.SYNC_HANDLERS["partition"](ctx)
+        out = capsys.readouterr().out
+        payload = json.loads(out)
+        assert code == 0
+        assert payload["applied"] == 0
+        assert [stmt["sql"] for stmt in payload["statements"]] == ["DROP TABLE events"]
 
 
 class TestEndToEnd:

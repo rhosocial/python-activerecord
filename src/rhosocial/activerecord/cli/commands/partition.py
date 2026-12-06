@@ -196,8 +196,24 @@ def _context(ctx: RuntimeContext):
     return MigrationContext(backend, dry_run=bool(getattr(ctx.args, "dry_run", False)))
 
 
+def _resolve_table(ctx: RuntimeContext) -> None:
+    """Fill the intent's table from the model when the caller left it unset.
+
+    The parser leaves ``--table`` empty rather than guessing, and every
+    suggestion refuses a nameless table -- so the documented default ("the
+    model's table") is filled in here, from the model this command already
+    resolved, instead of being a promise only the help text made.
+    """
+    if getattr(ctx.args, "table", None):
+        return
+    table = getattr(ctx.model, "__table_name__", None)
+    if table:
+        ctx.args.table = table
+
+
 def _emit(ctx: RuntimeContext, outcome, statements: List[tuple], applied: int) -> int:
     """Print the plan, then what happened to it."""
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
     if getattr(ctx.args, "output", "text") == "json":
         import json
 
@@ -207,7 +223,10 @@ def _emit(ctx: RuntimeContext, outcome, statements: List[tuple], applied: int) -
             "capability": str(outcome.capability),
             "state": outcome.state,
             "report": outcome.report(),
-            "applied": applied,
+            # Under a dry run nothing is applied: the render count is what
+            # the statements list carries, and "applied" must not claim a
+            # write that never happened.
+            "applied": 0 if dry_run else applied,
         }
         if getattr(ctx.args, "dry_run", False):
             payload["statements"] = [{"sql": sql, "params": params} for sql, params in statements]
@@ -223,7 +242,7 @@ def _emit(ctx: RuntimeContext, outcome, statements: List[tuple], applied: int) -
             print(f"-- {sql}  params={params}")
         else:
             print(f"-- {sql}")
-    if getattr(ctx.args, "dry_run", False):
+    if dry_run:
         print(f"-- {len(statements)} statement(s) rendered; no changes written")
     elif applied:
         print(f"{applied} statement(s) applied")
@@ -247,6 +266,7 @@ def _confirm_destructive(ctx: RuntimeContext) -> bool:
 
 
 def _plan_and_apply_sync(ctx: RuntimeContext) -> int:
+    _resolve_table(ctx)
     request = build_request(ctx.args)
     context = _context(ctx)
     outcome = context.plan_partition_change(ctx.args.command, request)
@@ -271,6 +291,7 @@ def _plan_and_apply_sync(ctx: RuntimeContext) -> int:
 
 
 async def _plan_and_apply_async(ctx: RuntimeContext) -> int:
+    _resolve_table(ctx)
     request = build_request(ctx.args)
     context = _context(ctx)
     outcome = context.plan_partition_change(ctx.args.command, request)
