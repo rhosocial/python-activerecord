@@ -215,8 +215,9 @@ def _emit(ctx: RuntimeContext, outcome, statements: List[tuple], applied: int) -
         return 0
 
     print(outcome.report())
-    if not statements:
-        return 0
+    # A live apply records no rendered SQL -- the context keeps the render for
+    # the dry run -- so the count is the only trace of what ran. A refusal
+    # applied nothing and says so in its report already.
     for sql, params in statements:
         if params:
             print(f"-- {sql}  params={params}")
@@ -224,7 +225,7 @@ def _emit(ctx: RuntimeContext, outcome, statements: List[tuple], applied: int) -
             print(f"-- {sql}")
     if getattr(ctx.args, "dry_run", False):
         print(f"-- {len(statements)} statement(s) rendered; no changes written")
-    else:
+    elif applied:
         print(f"{applied} statement(s) applied")
     return 0
 

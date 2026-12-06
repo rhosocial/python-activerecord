@@ -294,23 +294,41 @@ def build_parser() -> argparse.ArgumentParser:
     _add_partition_common(_partition_build)
     _add_dry_run(_partition_build)
     _partition_build.add_argument(
-        "--key", action="append", default=None, metavar="COLUMN", help="A partition key column (repeatable)"
+        "--key",
+        action="append",
+        default=None,
+        metavar="COLUMN",
+        help="A partition key column (repeatable)",
     )
     _partition_build.add_argument(
-        "--definition", action="append", default=None, metavar="TEXT", help="A partition definition (repeatable)"
+        "--definition",
+        action="append",
+        default=None,
+        metavar="TEXT",
+        help="A partition definition (repeatable)",
     )
-    _partition_build.add_argument("--count", default=None, type=int, metavar="N", help="Partition count (HASH / KEY)")
+    _partition_build.add_argument(
+        "--count", default=None, type=int, metavar="N", help="Partition count (HASH / KEY)"
+    )
     _partition_build.add_argument(
         "--subpartition-by", default=None, metavar="WORD", help="Subpartition strategy (HASH / KEY)"
     )
     _partition_build.add_argument(
         "--subpartition-count", default=None, type=int, metavar="N", help="Subpartition count"
     )
-    _partition_build.add_argument("--interval", default=None, metavar="TEXT", help="Interval expression (INTERVAL)")
     _partition_build.add_argument(
-        "--cluster-key", action="append", default=None, metavar="COLUMN", help="A clustering key column (repeatable)"
+        "--interval", default=None, metavar="TEXT", help="Interval expression (INTERVAL)"
     )
-    _partition_build.add_argument("--source", default=None, metavar="NAME", help="Reference constraint (REFERENCE)")
+    _partition_build.add_argument(
+        "--cluster-key",
+        action="append",
+        default=None,
+        metavar="COLUMN",
+        help="A clustering key column (repeatable)",
+    )
+    _partition_build.add_argument(
+        "--source", default=None, metavar="NAME", help="Reference constraint (REFERENCE)"
+    )
 
     _partition_add = partition_sub.add_parser(
         "add",
@@ -320,13 +338,25 @@ def build_parser() -> argparse.ArgumentParser:
     _add_partition_common(_partition_add)
     _add_dry_run(_partition_add)
     _partition_add.add_argument(
-        "--definition", action="append", default=None, metavar="TEXT", help="A partition definition (repeatable)"
+        "--definition",
+        action="append",
+        default=None,
+        metavar="TEXT",
+        help="A partition definition (repeatable)",
     )
     _partition_add.add_argument(
-        "--name", action="append", default=None, metavar="NAME", help="A partition name (repeatable)"
+        "--name",
+        action="append",
+        default=None,
+        metavar="NAME",
+        help="A partition name (repeatable)",
     )
-    _partition_add.add_argument("--subpartition-by", default=None, metavar="WORD", help="Subpartition strategy")
-    _partition_add.add_argument("--subpartition-count", default=None, type=int, metavar="N", help="Subpartition count")
+    _partition_add.add_argument(
+        "--subpartition-by", default=None, metavar="WORD", help="Subpartition strategy"
+    )
+    _partition_add.add_argument(
+        "--subpartition-count", default=None, type=int, metavar="N", help="Subpartition count"
+    )
 
     _partition_drop = partition_sub.add_parser(
         "drop",
@@ -336,7 +366,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_partition_common(_partition_drop)
     _add_dry_run(_partition_drop)
     _partition_drop.add_argument(
-        "--name", action="append", default=None, metavar="NAME", help="A partition name (repeatable)"
+        "--name",
+        action="append",
+        default=None,
+        metavar="NAME",
+        help="A partition name (repeatable)",
     )
 
     _partition_split = partition_sub.add_parser(
@@ -346,9 +380,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_partition_common(_partition_split)
     _add_dry_run(_partition_split)
-    _partition_split.add_argument("--source", default=None, metavar="NAME", help="The partition to split")
     _partition_split.add_argument(
-        "--target", action="append", default=None, metavar="TEXT", help="A replacement boundary (repeatable)"
+        "--source", default=None, metavar="NAME", help="The partition to split"
+    )
+    _partition_split.add_argument(
+        "--target",
+        action="append",
+        default=None,
+        metavar="TEXT",
+        help="A replacement boundary (repeatable)",
     )
 
     _partition_merge = partition_sub.add_parser(
@@ -358,7 +398,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_partition_common(_partition_merge)
     _add_dry_run(_partition_merge)
-    _partition_merge.add_argument("--source", default=None, metavar="NAME", help="The first partition to merge")
+    _partition_merge.add_argument(
+        "--source", default=None, metavar="NAME", help="The first partition to merge"
+    )
     _partition_merge.add_argument(
         "--target", action="append", default=None, metavar="TEXT", help="A boundary (repeatable)"
     )
@@ -371,9 +413,15 @@ def build_parser() -> argparse.ArgumentParser:
     _add_partition_common(_partition_retention)
     _add_dry_run(_partition_retention)
     _partition_retention.add_argument(
-        "--definition", action="append", default=None, metavar="TEXT", help="A partition boundary (repeatable)"
+        "--definition",
+        action="append",
+        default=None,
+        metavar="TEXT",
+        help="A partition boundary (repeatable)",
     )
-    _partition_retention.add_argument("--cutoff", default=None, metavar="TEXT", help="The cutoff value")
+    _partition_retention.add_argument(
+        "--cutoff", default=None, metavar="TEXT", help="The cutoff value"
+    )
 
     _partition_table_alter = partition_sub.add_parser(
         "table_alter",
@@ -383,9 +431,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_partition_common(_partition_table_alter)
     _add_dry_run(_partition_table_alter)
     _partition_table_alter.add_argument(
-        "--mode", default=None, metavar="WORD", help="The table-wide mode (remove / coalesce / reorganize)"
+        "--mode",
+        default=None,
+        metavar="WORD",
+        help="The table-wide mode (remove / coalesce / reorganize)",
     )
-    _partition_table_alter.add_argument("--count", default=None, type=int, metavar="N", help="Target count")
+    _partition_table_alter.add_argument(
+        "--count", default=None, type=int, metavar="N", help="Target count"
+    )
 
     _partition_table_drop = partition_sub.add_parser(
         "table_drop",
@@ -561,9 +614,7 @@ def _run_partition(model_ref, args):
         return _configure_async(
             model_ref.model, args, lambda: partition.ASYNC_HANDLERS["partition"](ctx)
         )
-    return _configure_sync(
-        model_ref.model, args, lambda: partition.SYNC_HANDLERS["partition"](ctx)
-    )
+    return _configure_sync(model_ref.model, args, lambda: partition.SYNC_HANDLERS["partition"](ctx))
 
 
 def _run_migrate(args):
@@ -755,8 +806,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.section is None:
+        groups = list(COMMAND_NAMES)
         print(
-            "Error: Please specify a command group: dml, dql, set, cte, or migrate", file=sys.stderr
+            "Error: Please specify a command group: "
+            + ", ".join(groups[:-1])
+            + ", or "
+            + groups[-1],
+            file=sys.stderr,
         )
         print("Use --help for more information.", file=sys.stderr)
         return EXIT_ERROR

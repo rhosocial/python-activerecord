@@ -246,6 +246,25 @@ class TestDryRunDestructive:
         with pytest.raises(ConfirmationRequiredError):
             partition.SYNC_HANDLERS["partition"](ctx)
 
+    def test_live_authorised_run_reports_what_it_applied(self, capsys):
+        backend = TestDryRunDestructive._DropBackend()
+
+        class _OneModel(TestDryRunDestructive._Model):
+            def backend(self):
+                return backend
+
+        args = build_parser().parse_args(
+            ["partition", "table_drop", "--strategy", "RANGE", "--model", "m:C", "--yes"]
+        )
+        from rhosocial.activerecord.cli.runtime import RuntimeContext
+
+        ctx = RuntimeContext(args, _OneModel(), False)
+        code = partition.SYNC_HANDLERS["partition"](ctx)
+        out = capsys.readouterr().out
+        assert code == 0
+        assert "1 statement(s) applied" in out
+        assert backend.executed == ["DROP TABLE events"]
+
 
 class TestEndToEnd:
     def test_unsupported_capability_reports_and_runs_nothing(self, tmp_path, events_db):
