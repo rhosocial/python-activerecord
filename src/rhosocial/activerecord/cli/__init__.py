@@ -8,6 +8,8 @@ The command tree is split by responsibility:
 * ``set``: SetOperationQuery combinations.
 * ``cte``: CTEQuery execution.
 * ``migrate``: ``@migration`` functions run as one transactional group.
+* ``partition``: partition lifecycle intents, planned by the backend's
+  suggestions and reported before anything runs.
 
 Example:
     rhosocial-activerecord dql list --model app.models:User \\
@@ -37,7 +39,7 @@ from .args import (
     write_parent,
 )
 from .backends import resolve_connection
-from .commands import cte, dml, dql, migrate, setop
+from .commands import cte, dml, dql, migrate, partition, setop
 from .error_mapping import operation_label, translate_error
 from .errors import (
     EXIT_BROKEN_PIPE,
@@ -57,6 +59,7 @@ COMMAND_NAMES = {
     "set": ("union", "union-all", "intersect", "except", "run"),
     "cte": ("run",),
     "migrate": (),
+    "partition": partition.INTENTS,
 }
 
 
@@ -258,6 +261,140 @@ def build_parser() -> argparse.ArgumentParser:
         "may use explicit backend/config options instead",
     )
 
+    # partition
+    partition_parser = groups.add_parser(
+        "partition",
+        help="Plan and apply a partition lifecycle intent",
+    )
+    partition_sub = partition_parser.add_subparsers(
+        dest="command", help="Available partition intents"
+    )
+
+    def _add_partition_common(parser) -> None:
+        parser.add_argument(
+            "--strategy",
+            required=True,
+            metavar="WORD",
+            help="The partition scheme this intent speaks about (RANGE, LIST, HASH, "
+            "KEY, RANGE COLUMNS, LIST COLUMNS, LINEAR HASH, LINEAR KEY, INTERVAL, "
+            "REFERENCE, EXPRESSION)",
+        )
+        parser.add_argument(
+            "--table",
+            default=None,
+            metavar="NAME",
+            help="The table the intent addresses; the model's table by default",
+        )
+
+    _partition_build = partition_sub.add_parser(
+        "build",
+        parents=[connection_parent, model_parent, output_parent],
+        help="Declare a partitioned table at CREATE time",
+    )
+    _add_partition_common(_partition_build)
+    _add_dry_run(_partition_build)
+    _partition_build.add_argument(
+        "--key", action="append", default=None, metavar="COLUMN", help="A partition key column (repeatable)"
+    )
+    _partition_build.add_argument(
+        "--definition", action="append", default=None, metavar="TEXT", help="A partition definition (repeatable)"
+    )
+    _partition_build.add_argument("--count", default=None, type=int, metavar="N", help="Partition count (HASH / KEY)")
+    _partition_build.add_argument(
+        "--subpartition-by", default=None, metavar="WORD", help="Subpartition strategy (HASH / KEY)"
+    )
+    _partition_build.add_argument(
+        "--subpartition-count", default=None, type=int, metavar="N", help="Subpartition count"
+    )
+    _partition_build.add_argument("--interval", default=None, metavar="TEXT", help="Interval expression (INTERVAL)")
+    _partition_build.add_argument(
+        "--cluster-key", action="append", default=None, metavar="COLUMN", help="A clustering key column (repeatable)"
+    )
+    _partition_build.add_argument("--source", default=None, metavar="NAME", help="Reference constraint (REFERENCE)")
+
+    _partition_add = partition_sub.add_parser(
+        "add",
+        parents=[connection_parent, model_parent, output_parent],
+        help="Add a partition to an existing table",
+    )
+    _add_partition_common(_partition_add)
+    _add_dry_run(_partition_add)
+    _partition_add.add_argument(
+        "--definition", action="append", default=None, metavar="TEXT", help="A partition definition (repeatable)"
+    )
+    _partition_add.add_argument(
+        "--name", action="append", default=None, metavar="NAME", help="A partition name (repeatable)"
+    )
+    _partition_add.add_argument("--subpartition-by", default=None, metavar="WORD", help="Subpartition strategy")
+    _partition_add.add_argument("--subpartition-count", default=None, type=int, metavar="N", help="Subpartition count")
+
+    _partition_drop = partition_sub.add_parser(
+        "drop",
+        parents=[connection_parent, model_parent, output_parent, confirm_parent],
+        help="Drop partitions from an existing table",
+    )
+    _add_partition_common(_partition_drop)
+    _add_dry_run(_partition_drop)
+    _partition_drop.add_argument(
+        "--name", action="append", default=None, metavar="NAME", help="A partition name (repeatable)"
+    )
+
+    _partition_split = partition_sub.add_parser(
+        "split",
+        parents=[connection_parent, model_parent, output_parent, confirm_parent],
+        help="Split one partition into replacements",
+    )
+    _add_partition_common(_partition_split)
+    _add_dry_run(_partition_split)
+    _partition_split.add_argument("--source", default=None, metavar="NAME", help="The partition to split")
+    _partition_split.add_argument(
+        "--target", action="append", default=None, metavar="TEXT", help="A replacement boundary (repeatable)"
+    )
+
+    _partition_merge = partition_sub.add_parser(
+        "merge",
+        parents=[connection_parent, model_parent, output_parent, confirm_parent],
+        help="Merge adjacent partitions",
+    )
+    _add_partition_common(_partition_merge)
+    _add_dry_run(_partition_merge)
+    _partition_merge.add_argument("--source", default=None, metavar="NAME", help="The first partition to merge")
+    _partition_merge.add_argument(
+        "--target", action="append", default=None, metavar="TEXT", help="A boundary (repeatable)"
+    )
+
+    _partition_retention = partition_sub.add_parser(
+        "retention",
+        parents=[connection_parent, model_parent, output_parent, confirm_parent],
+        help="Retire partitions older than a cutoff",
+    )
+    _add_partition_common(_partition_retention)
+    _add_dry_run(_partition_retention)
+    _partition_retention.add_argument(
+        "--definition", action="append", default=None, metavar="TEXT", help="A partition boundary (repeatable)"
+    )
+    _partition_retention.add_argument("--cutoff", default=None, metavar="TEXT", help="The cutoff value")
+
+    _partition_table_alter = partition_sub.add_parser(
+        "table_alter",
+        parents=[connection_parent, model_parent, output_parent, confirm_parent],
+        help="Alter the table's partitioning scheme",
+    )
+    _add_partition_common(_partition_table_alter)
+    _add_dry_run(_partition_table_alter)
+    _partition_table_alter.add_argument(
+        "--mode", default=None, metavar="WORD", help="The table-wide mode (remove / coalesce / reorganize)"
+    )
+    _partition_table_alter.add_argument("--count", default=None, type=int, metavar="N", help="Target count")
+
+    _partition_table_drop = partition_sub.add_parser(
+        "table_drop",
+        parents=[connection_parent, model_parent, output_parent, confirm_parent],
+        help="Drop the whole partitioned table",
+    )
+    _add_partition_common(_partition_table_drop)
+    _add_dry_run(_partition_table_drop)
+
     return parser
 
 
@@ -409,6 +546,24 @@ def _model_kind(model) -> bool:
     from ..interface import IAsyncActiveRecord
 
     return issubclass(model, IAsyncActiveRecord)
+
+
+def _run_partition(model_ref, args):
+    """Plan one partition intent, report it, and apply it when authorised."""
+    if args.command is None:
+        print(
+            "Error: Please specify a partition intent: " + ", ".join(partition.INTENTS),
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+    ctx = RuntimeContext(args, model_ref.model, model_ref.is_async)
+    if model_ref.is_async:
+        return _configure_async(
+            model_ref.model, args, lambda: partition.ASYNC_HANDLERS["partition"](ctx)
+        )
+    return _configure_sync(
+        model_ref.model, args, lambda: partition.SYNC_HANDLERS["partition"](ctx)
+    )
 
 
 def _run_migrate(args):
@@ -639,6 +794,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if args.section == "migrate":
             return _run_migrate(args)
+        if args.section == "partition":
+            model_ref = load_model(args.model)
+            return _run_partition(model_ref, args)
         if args.section == "dml":
             if operation is None:
                 print("Error: Please specify a DML command", file=sys.stderr)
