@@ -38,6 +38,24 @@ class TestSuggestionValue:
         assert limits.rows_per_batch(50) == 2  # 100 // 50 = 2
         assert limits.default_batch_size(100) == 5
 
+    def test_sql_length_defaults_to_none(self):
+        """No length is stateable by default: the value only carries what a
+        backend can declare statically."""
+        assert BatchLimitsSuggestion().max_sql_length is None
+
+    def test_a_declared_length_must_be_a_length(self):
+        """Unlike the count dimensions, 0 has no meaning for rendered text."""
+        assert BatchLimitsSuggestion(max_sql_length=1).max_sql_length == 1
+        for bad in (0, -1):
+            with pytest.raises(ValueError, match="max_sql_length"):
+                BatchLimitsSuggestion(max_sql_length=bad)
+
+    def test_the_count_dimensions_keep_their_zero_meaning(self):
+        """A 0 parameter budget is the legitimate "one row already exceeds"
+        answer; the new invariant does not touch it."""
+        limits = BatchLimitsSuggestion(max_parameters=0)
+        assert limits.rows_per_batch(3) == 0
+
     def test_no_parameters_means_only_the_row_limits_apply(self):
         limits = BatchLimitsSuggestion(max_parameters=100)
         assert limits.rows_per_batch(0) is None
