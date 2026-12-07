@@ -1,16 +1,27 @@
 # src/rhosocial/activerecord/backend/impl/dummy/suggestion/partition_table_drop_suggestion.py
 """Dummy's partition table-drop adapter."""
 
-from rhosocial.activerecord.backend.suggestion.table_lifecycle import (
-    partition_table_drop_answer,
+from __future__ import annotations
+
+from ....suggestion import (
+    PartitionOperation,
+    PartitionTableDropSuggestion,
+    SuggestionAnswerStatus,
 )
+
+__all__ = ["DummyPartitionTableDropSuggestionMixin"]
 
 
 class DummyPartitionTableDropSuggestionMixin:
-    """Reuse the independent DROP TABLE answer for the partition operation."""
+    """Adapt this backend's DROP TABLE answer to the partition operation value."""
 
-    def suggest_partition_table_drop(self, request):
-        return partition_table_drop_answer(self, request)
-
-
-__all__ = ["DummyPartitionTableDropSuggestionMixin"]
+    def suggest_partition_table_drop(self, request) -> PartitionTableDropSuggestion:
+        answer = self.suggest_drop_table(request)
+        refused = answer.status is SuggestionAnswerStatus.REFUSED
+        return PartitionTableDropSuggestion(
+            status=answer.status,
+            state=answer.state,
+            operations=answer.statements,
+            alternatives=(PartitionOperation.TABLE_DROP,) if refused else (),
+            property_reports=answer.property_reports,
+        )
