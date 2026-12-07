@@ -131,6 +131,9 @@ from .suggestion.general_suggestions import (
     DummyStringConcatenationSuggestionMixin,
 )
 from .suggestion.explain_format_suggestion import DummyExplainFormatSuggestionMixin
+from .suggestion.create_table_suggestion import DummyCreateTableSuggestionMixin
+from .suggestion.drop_table_suggestion import DummyDropTableSuggestionMixin
+from .suggestion.partition_table_drop_suggestion import DummyPartitionTableDropSuggestionMixin
 from .expression import _DummyTypeAlterAction, _DummyTypeDefinition
 from rhosocial.activerecord.backend.expression.statements import (
     TypeAlterAction,
@@ -154,7 +157,6 @@ from .mixins import (
 from rhosocial.activerecord.backend.textscan import is_identifier
 from typing import Tuple, Type, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
 
 
 # ---------------------------------------------------------------------------
@@ -168,11 +170,6 @@ from rhosocial.activerecord.backend.suggestion.definitions import FunctionSugges
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.functions import CollateFunction
     from rhosocial.activerecord.backend.expression.statements import ColumnDefinition
-    from rhosocial.activerecord.backend.expression.statements import PartitionByClause
-    from rhosocial.activerecord.backend.expression.types import DataType
-    from rhosocial.activerecord.backend.suggestion.definitions import (
-        PartitionMaintenanceSuggestion,
-    )
     from rhosocial.activerecord.backend.expression.statements import (
         BeginTransactionStatement,
         CommitStatement,
@@ -286,6 +283,9 @@ class DummyDialect(
     DummyGeneratedKeySuggestionMixin,
     DummyDMLReturningSuggestionMixin,
     DummyPartitionSchemeChangeSuggestionMixin,
+    DummyCreateTableSuggestionMixin,
+    DummyDropTableSuggestionMixin,
+    DummyPartitionTableDropSuggestionMixin,
     DummyFunctionsSuggestionMixin,
     DataTypeMixin,
     DummyColumnTypeMixin,

@@ -287,6 +287,8 @@ SQLITE_PROTOCOLS = [
 
 
     dialect_protocols.PartitionSupport,
+    dialect_protocols.PartitionMaintenanceSupport,
+    dialect_protocols.SubpartitionMaintenanceSupport,
 
 
     dialect_protocols.ColumnAttributeSupport,

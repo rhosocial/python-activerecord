@@ -54,6 +54,8 @@ from .ddl.index.create_index import CreateIndexSupport
 from .ddl.index.drop_index import DropIndexSupport
 from .ddl.index.fulltext import FulltextIndexSupport
 from .ddl.partition import PartitionSupport
+from .ddl.partition_maintenance import PartitionMaintenanceSupport
+from .ddl.subpartition_maintenance import SubpartitionMaintenanceSupport
 from .ddl.transactional_ddl import TransactionalDDLSupport
 from .ddl.routine.create_function import CreateRoutineSupport
 from .ddl.routine.drop_function import DropRoutineSupport
@@ -216,6 +218,8 @@ __all__ = [
     "NamespaceSupport",
     "OrderedSetAggregationSupport",
     "PartitionSupport",
+    "PartitionMaintenanceSupport",
+    "SubpartitionMaintenanceSupport",
     "PivotSupport",
     "QualifyClauseSupport",
     "ReturningDeleteSupport",

@@ -6,9 +6,10 @@ The dialect answers whether it can inline the whole declaration in one statement
 and whether its DDL is transactional, then returns the statement chain. A backend
 either implements this protocol or it does not; there is no third state.
 """
+
 from typing import Protocol, runtime_checkable
 
-from ..definitions import CreateTableSuggestion
+from ..definitions import CreateTableRequest, CreateTableSuggestion
 
 
 @runtime_checkable

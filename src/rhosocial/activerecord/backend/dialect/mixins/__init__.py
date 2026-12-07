@@ -31,7 +31,11 @@ from .temporal import TemporalTableMixin
 from .pivot import PivotMixin
 from .set_operation import SetOperationMixin
 from .partition import PartitionMixin
+from .partition_maintenance import PartitionMaintenanceMixin
+from .subpartition_maintenance import SubpartitionMaintenanceMixin
 from .ddl_table import TableMixin
+from .create_table import CreateTableMixin
+from .drop_table import DropTableMixin
 from .constraint import ConstraintMixin
 from .ddl_comment import CommentMixin
 from .ddl_schema import SchemaMixin
@@ -127,7 +131,11 @@ __all__ = [
     "PivotMixin",
     "SetOperationMixin",
     "PartitionMixin",
+    "PartitionMaintenanceMixin",
+    "SubpartitionMaintenanceMixin",
     "TableMixin",
+    "CreateTableMixin",
+    "DropTableMixin",
     "ConstraintMixin",
     "CommentMixin",
     "ViewMixin",

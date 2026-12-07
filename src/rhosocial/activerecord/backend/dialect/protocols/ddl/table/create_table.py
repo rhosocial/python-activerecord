@@ -8,12 +8,12 @@ Naming an object is not here -- that is
 :mod:`~rhosocial.activerecord.backend.dialect.protocols.object`.
 """
 
-from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, Tuple, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover
     from .....expression.statements import (
-        CreateTableStatement,
         CreateTableOptions,
+        CreateTableStatement,
         TableCommentClause,
     )
 
@@ -25,6 +25,8 @@ class CreateTableSupport(Protocol):
     One protocol per statement expression: the ``format_*`` methods below are
     the counterparts of the ``format_method`` those expressions declare.
     """
+
+    __capability_group__ = "create_table"
 
     def supports_create_table(self) -> bool:
         """Whether the engine accepts the form ``create_table``.
@@ -112,7 +114,9 @@ class CreateTableSupport(Protocol):
         """One check: table inheritance is supported. Returns True or raises."""
         ...  # pragma: no cover
 
-    def validate_create_table_options_or_replace_supported(self, expr: "CreateTableOptions") -> bool:
+    def validate_create_table_options_or_replace_supported(
+        self, expr: "CreateTableOptions"
+    ) -> bool:
         """One check: CREATE OR REPLACE TABLE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
@@ -136,7 +140,6 @@ class CreateTableSupport(Protocol):
         """
         ...  # pragma: no cover
 
-
     def format_table_comment(self, expr: str) -> Tuple[str, tuple]:
         """Mirror of the dialect method; see the concrete implementation."""
         ...  # pragma: no cover
@@ -144,4 +147,3 @@ class CreateTableSupport(Protocol):
     def format_table_comment_clause(self, expr: "TableCommentClause") -> Tuple[str, tuple]:
         """Mirror of the dialect method; see the concrete implementation."""
         ...  # pragma: no cover
-

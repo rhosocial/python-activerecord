@@ -7,9 +7,12 @@ capability flags default to False; inline partition definitions have no
 portable generic syntax, so ``format_partition_definition`` always raises
 unless a backend overrides it.
 """
-from typing import Tuple, TYPE_CHECKING
+
+from typing import TYPE_CHECKING, Tuple
 
 from ..exceptions import UnsupportedFeatureError
+from .partition_maintenance import PartitionMaintenanceMixin
+from .subpartition_maintenance import SubpartitionMaintenanceMixin
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import (
@@ -20,16 +23,16 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 
-class PartitionMixin:
+class PartitionMixin(PartitionMaintenanceMixin, SubpartitionMaintenanceMixin):
     """Mixin for table partitioning support.
 
     Implements the PartitionSupport protocol with default behavior:
     - All supports_*() methods return False by default
     - format_partition_clause() raises UnsupportedFeatureError by default
     """
+
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
-
 
     def supports_table_partitioning(self) -> bool:
         """Whether table partitioning is supported at the database level.
@@ -142,7 +145,9 @@ class PartitionMixin:
             params.extend(key_params)
         return f" PARTITION BY {method} ({', '.join(key_parts)})", tuple(params)
 
-    def format_partition_definition_expression(self, expr: "PartitionDefinitionExpression") -> Tuple[str, tuple]:
+    def format_partition_definition_expression(
+        self, expr: "PartitionDefinitionExpression"
+    ) -> Tuple[str, tuple]:
         """Format an inline partition definition.
 
         There is no portable generic syntax for a partition boundary
@@ -167,17 +172,22 @@ class PartitionMixin:
             "partition rendering; use a concrete backend such as MySQL or Oracle.",
         )
 
-
-    def format_subpartition_definition_expression(self, expr: "SubpartitionDefinitionExpression") -> Tuple[str, tuple]:
+    def format_subpartition_definition_expression(
+        self, expr: "SubpartitionDefinitionExpression"
+    ) -> Tuple[str, tuple]:
         """Format a subpartition definition; backends with inline partitioning override."""
         raise UnsupportedFeatureError(
-            self.name, "subpartition definition",
+            self.name,
+            "subpartition definition",
             "subpartition definitions require a dialect implementing inline partition rendering.",
         )
 
-    def format_partition_options_expression(self, expr: "PartitionOptionsExpression") -> Tuple[str, tuple]:
+    def format_partition_options_expression(
+        self, expr: "PartitionOptionsExpression"
+    ) -> Tuple[str, tuple]:
         """Format partition storage options; backends with inline partitioning override."""
         raise UnsupportedFeatureError(
-            self.name, "partition options",
+            self.name,
+            "partition options",
             "partition options require a dialect implementing inline partition rendering.",
         )

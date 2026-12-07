@@ -8,7 +8,7 @@ Naming an object is not here -- that is
 :mod:`~rhosocial.activerecord.backend.dialect.protocols.object`.
 """
 
-from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, Tuple, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover
     from .....expression.statements import (
@@ -23,6 +23,8 @@ class DropTableSupport(Protocol):
     One protocol per statement expression: the ``format_*`` methods below are
     the counterparts of the ``format_method`` those expressions declare.
     """
+
+    __capability_group__ = "drop_table"
 
     def supports_drop_table(self) -> bool:
         """Whether the engine accepts the form ``drop_table``.
@@ -82,5 +84,3 @@ class DropTableSupport(Protocol):
         engine cannot parse is not a statement worth producing.
         """
         ...  # pragma: no cover
-
-

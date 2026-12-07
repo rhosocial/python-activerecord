@@ -19,6 +19,9 @@ from .general_suggestions import (
     DummyStringConcatenationSuggestionMixin,
 )
 from .explain_format_suggestion import DummyExplainFormatSuggestionMixin
+from .create_table_suggestion import DummyCreateTableSuggestionMixin
+from .drop_table_suggestion import DummyDropTableSuggestionMixin
+from .partition_table_drop_suggestion import DummyPartitionTableDropSuggestionMixin
 
 __all__ = [
     "DummyDataTypeSuggestionsMixin",
@@ -36,6 +39,8 @@ __all__ = [
     "DummyGeneratedKeySuggestionMixin",
     "DummyDMLReturningSuggestionMixin",
     "DummyFunctionsSuggestionMixin",
-    "DummyPartitionMaintenanceSuggestionMixin",
+    "DummyCreateTableSuggestionMixin",
+    "DummyDropTableSuggestionMixin",
+    "DummyPartitionTableDropSuggestionMixin",
     "DummyPartitionSchemeChangeSuggestionMixin",
 ]

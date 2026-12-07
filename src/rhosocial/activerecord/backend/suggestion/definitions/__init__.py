@@ -66,8 +66,6 @@ from .dml_returning import (
 )
 from .state import SuggestionAnswerStatus, SuggestionValueState
 
-#: Historical alias: the value-state vocabulary is declared once in ``.state``.
-PartitionSuggestionState = SuggestionValueState
 from .table_options import (
     ExplainFormatSuggestion,
     StorageEngineSuggestion,
@@ -100,6 +98,8 @@ from .partition_sub_move_suggestion import PartitionSubMoveSuggestion
 from .partition_sub_exchange_suggestion import PartitionSubExchangeSuggestion
 from .partition_sub_coalesce_suggestion import PartitionSubCoalesceSuggestion
 from .create_table_suggestion import CreateTableSuggestion
+from .drop_table_suggestion import DropTableSuggestion
+from .table_lifecycle import CreateTableRequest, DropTableRequest
 from .partition import (
     PartitionKeyForm,
     PartitionMoveTarget,
@@ -113,6 +113,9 @@ from .partition import (
     partition_property_reports,
 )
 from .property import SuggestionPropertyReport, suggestion_property_reports
+
+#: Historical alias: the value-state vocabulary is declared once in ``.state``.
+PartitionSuggestionState = SuggestionValueState
 
 __all__ = [
     "ColumnReorderSuggestion",
@@ -222,6 +225,9 @@ __all__ = [
     "PartitionSubExchangeSuggestion",
     "PartitionSubCoalesceSuggestion",
     "CreateTableSuggestion",
+    "DropTableSuggestion",
+    "CreateTableRequest",
+    "DropTableRequest",
     "PartitionSubpartition",
     "partition_property_reports",
     "PartitionSuggestionResolution",

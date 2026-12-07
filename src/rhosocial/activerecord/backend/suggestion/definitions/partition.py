@@ -17,17 +17,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, ClassVar, Iterable, Optional, Tuple
+from typing import Any, ClassVar, Optional, Tuple
 
 from .property import (
     SuggestionPropertyReport as PartitionPropertyReport,
     suggestion_property_reports as partition_property_reports,
 )
 from .state import SuggestionAnswerStatus, SuggestionValueState
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.bases.bases import BaseExpression
-
 
 class PartitionStrategy(str, Enum):
     """The layout choice a partition declaration can make."""
@@ -763,7 +759,16 @@ class PartitionRequest:
         table: Any = None,
         requested: Optional[Tuple[PartitionProperty, ...]] = None,
     ) -> "PartitionRequest":
-        """A request to drop the whole partitioned table."""
+        """A request to drop the whole partitioned table.
+
+        ``table`` is an expression :class:`Table` reference, never a bare name;
+        this preserves the catalog/schema identity through the DROP suggestion.
+        """
+        if table is not None:
+            from ...expression.objects import Table
+
+            if not isinstance(table, Table):
+                raise TypeError("table must be an expression Table reference, not a string")
         return cls._make(
             PartitionOperation.TABLE_DROP,
             strategy,
