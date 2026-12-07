@@ -11,10 +11,10 @@ import pytest
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
 from rhosocial.activerecord.backend.suggestion import (
     PartitionDetachSuggestion,
     PartitionOperation,
-    PartitionProperty,
     PartitionRequest,
     PartitionStrategy,
     SuggestionAnswerStatus,
@@ -30,8 +30,11 @@ class _ActionsDialect(DummyDialect):
     """A dialect whose detach answer offers a concrete expression chain."""
 
     def suggest_partition_detach(self, request):
-
-        return PartitionDetachSuggestion(status=SuggestionAnswerStatus.SATISFIED, state=SuggestionValueState.VALUED, operations=(Column(self, "created_at"),))
+        return PartitionDetachSuggestion(
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.VALUED,
+            operations=(Column(self, "created_at"),),
+        )
 
 
 class _RefusingDialect(DummyDialect):
@@ -108,14 +111,23 @@ def test_a_refusal_must_be_absent_with_alternatives():
 
 
 def test_every_operation_dispatches_to_its_own_protocol():
-    """A backend that implements only detach is structurally absent elsewhere."""
+    """Protocol presence, including inherited lifecycle points, drives dispatch."""
     dialect = _ActionsDialect()
     for operation in PartitionOperation:
         if operation is PartitionOperation.DETACH:
             continue
-        request = PartitionRequest.for_build(PartitionStrategy.RANGE)
-        # the request's operation drives the dispatch, so build a matching one
-        request = PartitionRequest(operation=operation, strategy=PartitionStrategy.RANGE, requested=())
+        protocol_name = "Partition{}SuggestionSupport".format(
+            "".join(part.capitalize() for part in operation.value.split("_"))
+        )
+        offered = isinstance(dialect, getattr(suggestion_protocols, protocol_name))
+        request = PartitionRequest(
+            operation=operation,
+            strategy=PartitionStrategy.RANGE,
+            requested=(),
+        )
         resolution = partition_suggestion_outcome(dialect, request)
-        assert resolution.implemented is False
-        assert resolution.answer is None
+        assert resolution.implemented is offered, operation
+        if offered:
+            assert resolution.answer is not None, operation
+        else:
+            assert resolution.answer is None, operation

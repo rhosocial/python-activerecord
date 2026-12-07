@@ -11,6 +11,7 @@ import dataclasses
 import pytest
 
 from rhosocial.activerecord.backend.dialect import mixins as core_mixins
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
@@ -21,8 +22,7 @@ from rhosocial.activerecord.backend.suggestion import (
     SuggestionValueState,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
-    PartitionDetachSuggestionSupport,
-    PartitionSubAddSuggestionSupport,
+    PartitionTableDropSuggestionSupport,
 )
 from rhosocial.activerecord.base.derivation import partition_suggestion_operations
 
@@ -60,19 +60,18 @@ def test_a_value_is_frozen_and_uses_the_canonical_vocabulary():
         answer.state = SuggestionValueState.VALUED
 
 
-def test_builtin_backends_implement_no_partition_protocol():
+def test_builtin_backends_offer_the_drop_lifecycle_point():
+    """DROP TABLE is real on both built-ins even though partition DDL is absent."""
     for dialect in (DummyDialect(), SQLiteDialect()):
-        for operation in PartitionOperation:
-            protocol_name = (
-                "Partition%sSuggestionSupport"
-                % "".join(part.capitalize() for part in operation.value.split("_"))
-            )
-            import rhosocial.activerecord.backend.suggestion.protocols as protocols
-
-            protocol = getattr(protocols, protocol_name)
-            assert not isinstance(dialect, protocol), (
-                f"{type(dialect).__name__} unexpectedly implements {protocol_name}"
-            )
+        assert isinstance(dialect, PartitionTableDropSuggestionSupport)
+        request = PartitionRequest.for_table_drop(
+            PartitionStrategy.RANGE,
+            table=Table(dialect, "orders"),
+        )
+        answer = dialect.suggest_partition_table_drop(request)
+        assert answer.status is SuggestionAnswerStatus.SATISFIED
+        assert answer.state is SuggestionValueState.VALUED
+        assert answer.operations[0].to_sql()[0]
 
 
 def test_helper_returns_none_for_a_structural_skip():
