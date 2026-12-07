@@ -1,55 +1,57 @@
 # tests/rhosocial/activerecord_test/feature/basic/ddl/test_partition_maintenance_suggestions.py
-"""Contracts for the single partition-maintenance suggestion family.
+"""Contracts for the per-operation partition suggestion family.
 
-- one runtime-checkable protocol with one ``suggest_partition_maintenance``
-  method; the operation is a request field, not a new protocol;
-- one frozen answer value with the canonical value/answer vocabulary;
-- no core default mixin (a backend either implements or is structurally "no");
-- dummy and SQLite implement the protocol and refuse every operation with a
-  named fallback and a reason;
-- the consumption helper gates on the protocol and on ``valued``.
+One operation, one protocol, one method, one value class. There is no
+``PartitionFallback`` and no ``reason``: a refusal is stated by ``status`` and
+``state`` and a tuple of ``PartitionOperation`` alternatives.
 """
 
 import dataclasses
 
 import pytest
 
-from support.partition_requests import request_for
-
 from rhosocial.activerecord.backend.dialect import mixins as core_mixins
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionMaintenanceSuggestion,
     PartitionOperation,
+    PartitionRequest,
     PartitionStrategy,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
-    PartitionMaintenanceSuggestionSupport,
+    PartitionDetachSuggestionSupport,
+    PartitionSubAddSuggestionSupport,
 )
 from rhosocial.activerecord.base.derivation import partition_suggestion_operations
 
 
-def test_protocol_is_runtime_checkable_and_minimal():
-    methods = [
-        name
-        for name in vars(PartitionMaintenanceSuggestionSupport)
-        if not name.startswith("_")
-    ]
-    assert methods == ["suggest_partition_maintenance"]
-    assert isinstance(DummyDialect(), PartitionMaintenanceSuggestionSupport)
-    assert isinstance(SQLiteDialect(), PartitionMaintenanceSuggestionSupport)
+def test_each_protocol_has_exactly_one_method():
+    for operation in PartitionOperation:
+        protocol_name = (
+            "Partition%sSuggestionSupport"
+            % "".join(part.capitalize() for part in operation.value.split("_"))
+        )
+        import rhosocial.activerecord.backend.suggestion.protocols as protocols
+
+        protocol = getattr(protocols, protocol_name)
+        methods = [name for name in vars(protocol) if not name.startswith("_")]
+        assert len(methods) == 1, protocol_name
+        assert methods[0].startswith("suggest_partition_")
 
 
-def test_core_ships_no_default_mixin():
+def test_no_core_default_mixin_exists():
     assert not hasattr(core_mixins, "PartitionMaintenanceSuggestionMixin")
 
 
-def test_answer_is_frozen_and_uses_the_canonical_vocabulary():
-    answer = DummyDialect().suggest_partition_maintenance(
-        request_for("build", PartitionStrategy.RANGE)
+def test_a_value_is_frozen_and_uses_the_canonical_vocabulary():
+    from rhosocial.activerecord.backend.suggestion import PartitionDetachSuggestion
+
+    answer = PartitionDetachSuggestion(
+        status=SuggestionAnswerStatus.REFUSED,
+        state=SuggestionValueState.ABSENT,
+        alternatives=(PartitionOperation.EXCHANGE,),
     )
     assert dataclasses.is_dataclass(answer)
     assert answer.status is SuggestionAnswerStatus.REFUSED
@@ -58,26 +60,22 @@ def test_answer_is_frozen_and_uses_the_canonical_vocabulary():
         answer.state = SuggestionValueState.VALUED
 
 
-def test_every_operation_gets_an_answer_from_both_builtin_backends():
-    for operation in PartitionOperation:
-        request = request_for(operation.value, PartitionStrategy.RANGE)
-        for dialect in (DummyDialect(), SQLiteDialect()):
-            answer = dialect.suggest_partition_maintenance(request)
-            assert isinstance(answer, PartitionMaintenanceSuggestion)
-            assert answer.operation is operation
-            assert answer.status is SuggestionAnswerStatus.REFUSED
-            assert answer.state is SuggestionValueState.ABSENT
-            assert answer.alternatives
-            assert answer.reason
-            assert answer.reports_cover(request.requested)
+def test_builtin_backends_implement_no_partition_protocol():
+    for dialect in (DummyDialect(), SQLiteDialect()):
+        for operation in PartitionOperation:
+            protocol_name = (
+                "Partition%sSuggestionSupport"
+                % "".join(part.capitalize() for part in operation.value.split("_"))
+            )
+            import rhosocial.activerecord.backend.suggestion.protocols as protocols
+
+            protocol = getattr(protocols, protocol_name)
+            assert not isinstance(dialect, protocol), (
+                f"{type(dialect).__name__} unexpectedly implements {protocol_name}"
+            )
 
 
-def test_helper_returns_none_for_a_refusal_and_a_structural_skip():
-    request = request_for("build", PartitionStrategy.RANGE)
+def test_helper_returns_none_for_a_structural_skip():
+    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
     assert partition_suggestion_operations(DummyDialect(), request) is None
     assert partition_suggestion_operations(SQLiteDialect(), request) is None
-
-    class _NoSuggestion:
-        pass
-
-    assert partition_suggestion_operations(_NoSuggestion(), request) is None

@@ -125,7 +125,6 @@ from .suggestion.index_suggestion import DummyIndexSuggestionMixin
 from .suggestion.generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .suggestion.dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
-from .suggestion.partition_maintenance_suggestion import DummyPartitionMaintenanceSuggestionMixin
 from .suggestion.partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .suggestion.general_suggestions import (
     DummyCreateTableLayoutSuggestionMixin,
@@ -286,7 +285,6 @@ class DummyDialect(
     DummyStringConcatenationSuggestionMixin,
     DummyGeneratedKeySuggestionMixin,
     DummyDMLReturningSuggestionMixin,
-    DummyPartitionMaintenanceSuggestionMixin,
     DummyPartitionSchemeChangeSuggestionMixin,
     DummyFunctionsSuggestionMixin,
     DataTypeMixin,

@@ -86,6 +86,13 @@ class PartitionOperation(str, Enum):
     REPAIR = "repair"
     RETENTION = "retention"
     TABLE_DROP = "table_drop"
+    SUB_ADD = "sub_add"
+    SUB_DROP = "sub_drop"
+    SUB_SPLIT = "sub_split"
+    SUB_MERGE = "sub_merge"
+    SUB_MOVE = "sub_move"
+    SUB_EXCHANGE = "sub_exchange"
+    SUB_COALESCE = "sub_coalesce"
 
 
 class PartitionMoveTarget(str, Enum):
@@ -122,44 +129,6 @@ class PartitionProperty(str, Enum):
     VALIDATION = "validation"
     INCLUDING_INDEXES = "including_indexes"
     CONCURRENTLY = "concurrently"
-
-
-class PartitionFallback(str, Enum):
-    """A mechanism a refusal can point to; spelling stays with the renderer."""
-
-    __str__ = str.__str__
-
-    REBUILD = "rebuild"
-    COALESCE = "coalesce"
-    EXCHANGE = "exchange"
-    REORGANIZE = "reorganize"
-    DETACH_ATTACH = "detach_attach"
-    ATTACH = "attach"
-    DETACH = "detach"
-    SPLIT = "split"
-    MERGE = "merge"
-    SWITCH = "switch"
-    TABLE_OPTION = "table_option"
-    TABLE_DROP = "table_drop"
-    CLUSTER_BY = "cluster_by"
-    DML = "dml"
-    MANUAL_MIGRATION = "manual_migration"
-    TTL = "ttl"
-    SUPPLY_FIELD = "supply_field"
-    ADD_PARTITION = "add_partition"
-    SPECIFY_PARTITIONS = "specify_partitions"
-    WRITE_SEPARATE_TABLES = "write_separate_tables"
-    CREATE_OR_REPLACE = "create_or_replace"
-    REMOVE_PARTITIONING = "remove_partitioning"
-    MOVE = "move"
-    TRUNCATE = "truncate"
-    ANALYZE = "analyze"
-    CHECK = "check"
-    OPTIMIZE = "optimize"
-    REPAIR = "repair"
-    INDEX_REBUILD = "index_rebuild"
-    PARTITION_EXPIRATION = "partition_expiration"
-    COPY = "copy"
 
 
 @dataclass(frozen=True)
@@ -243,6 +212,36 @@ _DEFAULT_REQUESTED = {
         PartitionProperty.DEFINITIONS,
     ),
     PartitionOperation.TABLE_DROP: (PartitionProperty.TABLE,),
+    PartitionOperation.SUB_ADD: (
+        PartitionProperty.TABLE,
+        PartitionProperty.NAMES,
+        PartitionProperty.DEFINITIONS,
+    ),
+    PartitionOperation.SUB_DROP: (PartitionProperty.TABLE, PartitionProperty.NAMES),
+    PartitionOperation.SUB_SPLIT: (
+        PartitionProperty.TABLE,
+        PartitionProperty.SOURCE,
+        PartitionProperty.TARGET,
+    ),
+    PartitionOperation.SUB_MERGE: (
+        PartitionProperty.TABLE,
+        PartitionProperty.NAMES,
+        PartitionProperty.TARGET,
+    ),
+    PartitionOperation.SUB_MOVE: (
+        PartitionProperty.TABLE,
+        PartitionProperty.NAMES,
+        PartitionProperty.DESTINATION,
+    ),
+    PartitionOperation.SUB_EXCHANGE: (
+        PartitionProperty.TABLE,
+        PartitionProperty.NAMES,
+        PartitionProperty.TARGET,
+    ),
+    PartitionOperation.SUB_COALESCE: (
+        PartitionProperty.TABLE,
+        PartitionProperty.COUNT,
+    ),
 }
 
 
@@ -772,75 +771,147 @@ class PartitionRequest:
             table=table,
         )
 
-
-@dataclass(frozen=True)
-class PartitionMaintenanceSuggestion:
-    """The one answer a dialect returns for a partition-maintenance request.
-
-    ``status`` says whether the point was answered or refused; ``state`` says
-    what the value carries. ``refused`` is never a state: a refusal is an
-    ``absent`` value with at least one alternative and a human-readable reason.
-    """
-
-    operation: PartitionOperation
-    status: SuggestionAnswerStatus
-    state: SuggestionValueState
-    operations: Tuple["BaseExpression", ...] = ()
-    alternatives: Tuple[PartitionFallback, ...] = ()
-    reason: str = ""
-    property_reports: Tuple[PartitionPropertyReport, ...] = ()
-
-    def __post_init__(self) -> None:
-        """Normalise the closed vocabularies and enforce the value invariants."""
-        object.__setattr__(self, "operation", PartitionOperation(self.operation))
-        object.__setattr__(self, "status", SuggestionAnswerStatus(self.status))
-        object.__setattr__(self, "state", SuggestionValueState(self.state))
-        object.__setattr__(
-            self,
-            "alternatives",
-            tuple(PartitionFallback(item) for item in self.alternatives),
+    @classmethod
+    def for_sub_add(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        names: Any = (),
+        definitions: Any = (),
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to add a subpartition."""
+        return cls._make(
+            PartitionOperation.SUB_ADD,
+            strategy,
+            requested,
+            table=table,
+            names=names,
+            definitions=definitions,
         )
 
-        operations = self.operations
-        if operations is None:
-            operations = ()
-        elif not isinstance(operations, (list, tuple)):
-            operations = (operations,)
-        else:
-            operations = tuple(operations)
-        object.__setattr__(self, "operations", operations)
+    @classmethod
+    def for_sub_drop(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        names: Any = (),
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to drop a subpartition."""
+        return cls._make(
+            PartitionOperation.SUB_DROP,
+            strategy,
+            requested,
+            table=table,
+            names=names,
+        )
 
-        # Answer-level invariants come first: a refused suggestion is a distinct
-        # promise (absent + fallback + reason) and its violations should not be
-        # reported as a value-shape problem.
-        if self.status is SuggestionAnswerStatus.REFUSED:
-            if self.state is not SuggestionValueState.ABSENT:
-                raise ValueError("a refused suggestion must be absent")
-            if not self.alternatives:
-                raise ValueError("a refused suggestion must name at least one alternative")
-            if not self.reason:
-                raise ValueError("a refused suggestion must explain itself")
+    @classmethod
+    def for_sub_split(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        source: Optional[str] = None,
+        target: Any = (),
+        definitions: Any = (),
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to split a subpartition."""
+        return cls._make(
+            PartitionOperation.SUB_SPLIT,
+            strategy,
+            requested,
+            table=table,
+            source=source,
+            target=target,
+            definitions=definitions,
+        )
 
-        if self.state is SuggestionValueState.VALUED and not operations:
-            raise ValueError("a valued suggestion must carry at least one operation")
-        if self.state is not SuggestionValueState.VALUED and operations:
-            raise ValueError(
-                f"a {self.state.value} suggestion must not carry operations"
-            )
+    @classmethod
+    def for_sub_merge(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        names: Any = (),
+        target: Any = (),
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to merge subpartitions."""
+        return cls._make(
+            PartitionOperation.SUB_MERGE,
+            strategy,
+            requested,
+            table=table,
+            names=names,
+            target=target,
+        )
 
-    @property
-    def is_actionable(self) -> bool:
-        """True only when there is a concrete expression chain to apply."""
-        return self.state is SuggestionValueState.VALUED
+    @classmethod
+    def for_sub_move(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        names: Any = (),
+        destination: Optional[str] = None,
+        destination_kind: Optional[PartitionMoveTarget] = None,
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to move a subpartition's storage."""
+        return cls._make(
+            PartitionOperation.SUB_MOVE,
+            strategy,
+            requested,
+            table=table,
+            names=names,
+            destination=destination,
+            destination_kind=destination_kind,
+        )
 
-    def operations_or_none(self) -> Tuple["BaseExpression", ...] | None:
-        """Return the expression chain, or ``None`` for every non-valued state."""
-        return self.operations if self.is_actionable else None
+    @classmethod
+    def for_sub_exchange(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        names: Any = (),
+        target: Any = (),
+        validation: Optional[bool] = None,
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to exchange a subpartition with a table."""
+        return cls._make(
+            PartitionOperation.SUB_EXCHANGE,
+            strategy,
+            requested,
+            table=table,
+            names=names,
+            target=target,
+            validation=validation,
+        )
 
-    def reports_cover(self, requested: Iterable[PartitionProperty]) -> bool:
-        """Whether every requested property has a report in this answer."""
-        reported = {report.name for report in self.property_reports}
-        return all(name in reported for name in requested)
+    @classmethod
+    def for_sub_coalesce(
+        cls,
+        strategy: PartitionStrategy,
+        *,
+        table: Any = None,
+        count: Optional[int] = None,
+        requested: Optional[Tuple[PartitionProperty, ...]] = None,
+    ) -> "PartitionRequest":
+        """A request to coalesce subpartitions."""
+        return cls._make(
+            PartitionOperation.SUB_COALESCE,
+            strategy,
+            requested,
+            table=table,
+            count=count,
+        )
 
 
 @dataclass(frozen=True)
@@ -848,12 +919,12 @@ class PartitionSuggestionResolution:
     """The resolution layer's structural view of a partition suggestion.
 
     ``implemented`` is ``False`` when the dialect does not implement
-    :class:`PartitionMaintenanceSuggestionSupport` at all. That is not an
+    :class:`the operation's protocol` at all. That is not an
     ``absent`` value: the decision point does not exist for this dialect.
     """
 
     implemented: bool
-    answer: Optional[PartitionMaintenanceSuggestion] = None
+    answer: Optional[Any] = None
 
     def __post_init__(self) -> None:
         if self.implemented and self.answer is None:
@@ -862,104 +933,6 @@ class PartitionSuggestionResolution:
             raise ValueError("an unimplemented resolution must not carry an answer")
 
 
-def partition_valued(
-    request: PartitionRequest,
-    operations: Iterable[Any],
-    *,
-    honoured: Optional[Iterable[PartitionProperty]] = None,
-    reason: str = "",
-    reasons: Optional[dict] = None,
-) -> PartitionMaintenanceSuggestion:
-    """Build a ``satisfied`` + ``valued`` answer with per-property reports."""
-    requested = tuple(request.requested)
-    used = requested if honoured is None else tuple(honoured)
-    reports = partition_property_reports(requested, used, reasons)
-    return PartitionMaintenanceSuggestion(
-        operation=request.operation,
-        status=SuggestionAnswerStatus.SATISFIED,
-        state=SuggestionValueState.VALUED,
-        operations=tuple(operations),
-        reason=reason,
-        property_reports=reports,
-    )
-
-
-def partition_no_action(
-    request: PartitionRequest,
-    reason: str = "",
-    *,
-    honoured: Optional[Iterable[PartitionProperty]] = None,
-    reasons: Optional[dict] = None,
-) -> PartitionMaintenanceSuggestion:
-    """Build a ``satisfied`` + ``absent`` answer: nothing needs appending.
-
-    ``honoured`` names the properties the dialect did satisfy even though no
-    expression came out of them -- a well-formed request whose answer is
-    "nothing to do" honours every property it was asked about.
-    """
-    used = () if honoured is None else tuple(honoured)
-    reports = partition_property_reports(
-        request.requested,
-        used,
-        reasons if reasons is not None else {item: reason for item in request.requested},
-    )
-    return PartitionMaintenanceSuggestion(
-        operation=request.operation,
-        status=SuggestionAnswerStatus.SATISFIED,
-        state=SuggestionValueState.ABSENT,
-        reason=reason,
-        property_reports=reports,
-    )
-
-
-def partition_absorbed(
-    request: PartitionRequest, reason: str
-) -> PartitionMaintenanceSuggestion:
-    """Build a ``satisfied`` + ``absorbed`` answer: the engine does the work."""
-    reports = partition_property_reports(
-        request.requested, request.requested, {item: reason for item in request.requested}
-    )
-    return PartitionMaintenanceSuggestion(
-        operation=request.operation,
-        status=SuggestionAnswerStatus.SATISFIED,
-        state=SuggestionValueState.ABSORBED,
-        reason=reason,
-        property_reports=reports,
-    )
-
-
-def partition_refusal(
-    request: PartitionRequest,
-    reason: str,
-    alternatives: Iterable[PartitionFallback] = (),
-    *,
-    honoured: Optional[Iterable[PartitionProperty]] = None,
-    reasons: Optional[dict] = None,
-) -> PartitionMaintenanceSuggestion:
-    """Build a ``refused`` + ``absent`` answer with a fallback and a reason.
-
-    A refusal must tell the caller what to do instead; ``MANUAL_MIGRATION`` is
-    the conservative default when the backend has no more specific mechanism.
-    ``honoured`` and ``reasons`` keep the per-property reports precise: a
-    refusal still reports which requested properties it could have honoured,
-    and why the rest it could not.
-    """
-    fallbacks = tuple(alternatives) or (PartitionFallback.MANUAL_MIGRATION,)
-    used = () if honoured is None else tuple(honoured)
-    reports = partition_property_reports(
-        request.requested,
-        used,
-        reasons if reasons is not None else {item: reason for item in request.requested},
-    )
-    return PartitionMaintenanceSuggestion(
-        operation=request.operation,
-        status=SuggestionAnswerStatus.REFUSED,
-        state=SuggestionValueState.ABSENT,
-        alternatives=fallbacks,
-        reason=reason,
-        property_reports=reports,
-    )
-
 
 __all__ = [
     "PartitionStrategy",
@@ -967,17 +940,11 @@ __all__ = [
     "PartitionOperation",
     "PartitionMoveTarget",
     "PartitionProperty",
-    "PartitionFallback",
     "SuggestionValueState",
     "SuggestionAnswerStatus",
     "PartitionSubpartition",
     "PartitionRequest",
     "PartitionPropertyReport",
     "partition_property_reports",
-    "PartitionMaintenanceSuggestion",
     "PartitionSuggestionResolution",
-    "partition_valued",
-    "partition_no_action",
-    "partition_absorbed",
-    "partition_refusal",
 ]

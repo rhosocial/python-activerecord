@@ -14,7 +14,6 @@ from .specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestio
 from .generated_key_suggestion import SQLiteGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import SQLiteDMLReturningSuggestionMixin
 from .batch_limits_suggestion import SQLiteBatchLimitsSuggestionMixin
-from .partition_maintenance_suggestion import SQLitePartitionMaintenanceSuggestionMixin
 from .partition_scheme_change_suggestion import SQLitePartitionSchemeChangeSuggestionMixin
 
 __all__ = [

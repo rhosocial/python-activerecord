@@ -36,13 +36,13 @@ from rhosocial.activerecord.backend.expression.statements.dml import DeleteState
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionFallback,
+    PartitionAddSuggestion,
     PartitionOperation,
     PartitionSchemeChangeSuggestion,
     PartitionStrategy,
-    partition_no_action,
-    partition_refusal,
-    partition_valued,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionSchemeChangeSuggestionSupport,
@@ -180,15 +180,15 @@ class _PartitionDialect:
     def supports_table_partitioning(self):
         return self.capability is PartitionCapability.NATIVE
 
-    def suggest_partition_maintenance(self, request):
+    def suggest_partition_add(self, request):
         self.calls.append(request)
         if self.refused:
-            return partition_refusal(
-                request, "no mechanism", (PartitionFallback.MANUAL_MIGRATION,)
+            return PartitionAddSuggestion(
+                status=SuggestionAnswerStatus.REFUSED, state=SuggestionValueState.ABSENT, alternatives=(PartitionOperation.EXCHANGE,)
             )
         if self.operations:
-            return partition_valued(request, self.operations)
-        return partition_no_action(request, "nothing to do")
+            return PartitionAddSuggestion(status=SuggestionAnswerStatus.SATISFIED, state=SuggestionValueState.VALUED, operations=self.operations)
+        return PartitionAddSuggestion(status=SuggestionAnswerStatus.SATISFIED, state=SuggestionValueState.ABSENT)
 
 
 # -- Schema outcome ----------------------------------------------------------

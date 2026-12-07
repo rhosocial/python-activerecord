@@ -23,7 +23,6 @@ from typing import Any, Optional, Tuple
 
 from ..backend.dialect.partition_capability import PartitionCapability
 from ..backend.suggestion.definitions import (
-    PartitionMaintenanceSuggestion,
     PartitionOperation,
     SuggestionAnswerStatus,
 )
@@ -100,7 +99,7 @@ class PartitionChangeOutcome:
     When it is ``AUTOMATIC`` or ``UNSUPPORTED`` there is nothing addressable by
     name, so ``applicable`` is ``False`` and no backend suggestion is
     consulted. When it is ``NATIVE`` but the dialect does not implement
-    ``PartitionMaintenanceSuggestionSupport``, ``implemented`` is ``False``.
+    the operation's own protocol, ``implemented`` is ``False``.
     Neither case is an ``absent`` value: the decision point is structurally
     skipped.
 
@@ -113,7 +112,7 @@ class PartitionChangeOutcome:
     operation: PartitionOperation
     applicable: bool
     implemented: bool
-    answer: Optional[PartitionMaintenanceSuggestion] = None
+    answer: Optional[Any] = None
 
     @property
     def status(self) -> str:

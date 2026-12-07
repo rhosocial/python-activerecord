@@ -73,10 +73,35 @@ from .table_options import (
     StorageEngineSuggestion,
     TextEncodingSuggestion,
 )
+from .partition_build_suggestion import PartitionBuildSuggestion
+from .partition_add_suggestion import PartitionAddSuggestion
+from .partition_drop_suggestion import PartitionDropSuggestion
+from .partition_truncate_suggestion import PartitionTruncateSuggestion
+from .partition_detach_suggestion import PartitionDetachSuggestion
+from .partition_attach_suggestion import PartitionAttachSuggestion
+from .partition_exchange_suggestion import PartitionExchangeSuggestion
+from .partition_split_suggestion import PartitionSplitSuggestion
+from .partition_merge_suggestion import PartitionMergeSuggestion
+from .partition_coalesce_suggestion import PartitionCoalesceSuggestion
+from .partition_remove_partitioning_suggestion import PartitionRemovePartitioningSuggestion
+from .partition_move_suggestion import PartitionMoveSuggestion
+from .partition_analyze_suggestion import PartitionAnalyzeSuggestion
+from .partition_check_suggestion import PartitionCheckSuggestion
+from .partition_optimize_suggestion import PartitionOptimizeSuggestion
+from .partition_rebuild_suggestion import PartitionRebuildSuggestion
+from .partition_repair_suggestion import PartitionRepairSuggestion
+from .partition_retention_suggestion import PartitionRetentionSuggestion
+from .partition_table_drop_suggestion import PartitionTableDropSuggestion
+from .partition_sub_add_suggestion import PartitionSubAddSuggestion
+from .partition_sub_drop_suggestion import PartitionSubDropSuggestion
+from .partition_sub_split_suggestion import PartitionSubSplitSuggestion
+from .partition_sub_merge_suggestion import PartitionSubMergeSuggestion
+from .partition_sub_move_suggestion import PartitionSubMoveSuggestion
+from .partition_sub_exchange_suggestion import PartitionSubExchangeSuggestion
+from .partition_sub_coalesce_suggestion import PartitionSubCoalesceSuggestion
+from .create_table_suggestion import CreateTableSuggestion
 from .partition import (
-    PartitionFallback,
     PartitionKeyForm,
-    PartitionMaintenanceSuggestion,
     PartitionMoveTarget,
     PartitionOperation,
     PartitionProperty,
@@ -86,10 +111,6 @@ from .partition import (
     PartitionSubpartition,
     PartitionSuggestionResolution,
     partition_property_reports,
-    partition_absorbed,
-    partition_no_action,
-    partition_refusal,
-    partition_valued,
 )
 from .property import SuggestionPropertyReport, suggestion_property_reports
 
@@ -154,14 +175,54 @@ __all__ = [
     "PartitionOperation",
     "PartitionMoveTarget",
     "PartitionProperty",
-    "PartitionFallback",
     "PartitionSuggestionState",
+    "PartitionBuildSuggestion",
+    "PartitionAddSuggestion",
+    "PartitionDropSuggestion",
+    "PartitionTruncateSuggestion",
+    "PartitionDetachSuggestion",
+    "PartitionAttachSuggestion",
+    "PartitionExchangeSuggestion",
+    "PartitionSplitSuggestion",
+    "PartitionMergeSuggestion",
+    "PartitionCoalesceSuggestion",
+    "PartitionRemovePartitioningSuggestion",
+    "PartitionMoveSuggestion",
+    "PartitionAnalyzeSuggestion",
+    "PartitionCheckSuggestion",
+    "PartitionOptimizeSuggestion",
+    "PartitionRebuildSuggestion",
+    "PartitionRepairSuggestion",
+    "PartitionRetentionSuggestion",
+    "PartitionTableDropSuggestion",
+    "PartitionBuildSuggestion",
+    "PartitionAddSuggestion",
+    "PartitionDropSuggestion",
+    "PartitionTruncateSuggestion",
+    "PartitionDetachSuggestion",
+    "PartitionAttachSuggestion",
+    "PartitionExchangeSuggestion",
+    "PartitionSplitSuggestion",
+    "PartitionMergeSuggestion",
+    "PartitionCoalesceSuggestion",
+    "PartitionRemovePartitioningSuggestion",
+    "PartitionMoveSuggestion",
+    "PartitionAnalyzeSuggestion",
+    "PartitionCheckSuggestion",
+    "PartitionOptimizeSuggestion",
+    "PartitionRebuildSuggestion",
+    "PartitionRepairSuggestion",
+    "PartitionRetentionSuggestion",
+    "PartitionTableDropSuggestion",
+    "PartitionSubAddSuggestion",
+    "PartitionSubDropSuggestion",
+    "PartitionSubSplitSuggestion",
+    "PartitionSubMergeSuggestion",
+    "PartitionSubMoveSuggestion",
+    "PartitionSubExchangeSuggestion",
+    "PartitionSubCoalesceSuggestion",
+    "CreateTableSuggestion",
     "PartitionSubpartition",
     "partition_property_reports",
-    "PartitionMaintenanceSuggestion",
     "PartitionSuggestionResolution",
-    "partition_valued",
-    "partition_no_action",
-    "partition_absorbed",
-    "partition_refusal",
 ]

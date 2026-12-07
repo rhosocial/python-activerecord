@@ -771,30 +771,69 @@ def _bind(node: Any, dialect: Any) -> Any:
 # layer lives in backend.suggestion.
 # ---------------------------------------------------------------------------
 
-_PARTITION_MAINTENANCE_PROTOCOL = "PartitionMaintenanceSuggestionSupport"
-_PARTITION_MAINTENANCE_METHOD = "suggest_partition_maintenance"
+#: operation -> (protocol name, method name). Each operation has its own
+#: protocol and its own method; a backend implements only the ones it supports.
+_OPERATION_PROTOCOLS = {
+    "build": ("PartitionBuildSuggestionSupport", "suggest_partition_build"),
+    "add": ("PartitionAddSuggestionSupport", "suggest_partition_add"),
+    "drop": ("PartitionDropSuggestionSupport", "suggest_partition_drop"),
+    "truncate": ("PartitionTruncateSuggestionSupport", "suggest_partition_truncate"),
+    "detach": ("PartitionDetachSuggestionSupport", "suggest_partition_detach"),
+    "attach": ("PartitionAttachSuggestionSupport", "suggest_partition_attach"),
+    "exchange": ("PartitionExchangeSuggestionSupport", "suggest_partition_exchange"),
+    "split": ("PartitionSplitSuggestionSupport", "suggest_partition_split"),
+    "merge": ("PartitionMergeSuggestionSupport", "suggest_partition_merge"),
+    "coalesce": ("PartitionCoalesceSuggestionSupport", "suggest_partition_coalesce"),
+    "remove_partitioning": (
+        "PartitionRemovePartitioningSuggestionSupport",
+        "suggest_partition_remove_partitioning",
+    ),
+    "move": ("PartitionMoveSuggestionSupport", "suggest_partition_move"),
+    "analyze": ("PartitionAnalyzeSuggestionSupport", "suggest_partition_analyze"),
+    "check": ("PartitionCheckSuggestionSupport", "suggest_partition_check"),
+    "optimize": ("PartitionOptimizeSuggestionSupport", "suggest_partition_optimize"),
+    "rebuild": ("PartitionRebuildSuggestionSupport", "suggest_partition_rebuild"),
+    "repair": ("PartitionRepairSuggestionSupport", "suggest_partition_repair"),
+    "retention": ("PartitionRetentionSuggestionSupport", "suggest_partition_retention"),
+    "table_drop": ("PartitionTableDropSuggestionSupport", "suggest_partition_table_drop"),
+    "sub_add": ("PartitionSubAddSuggestionSupport", "suggest_partition_sub_add"),
+    "sub_drop": ("PartitionSubDropSuggestionSupport", "suggest_partition_sub_drop"),
+    "sub_split": ("PartitionSubSplitSuggestionSupport", "suggest_partition_sub_split"),
+    "sub_merge": ("PartitionSubMergeSuggestionSupport", "suggest_partition_sub_merge"),
+    "sub_move": ("PartitionSubMoveSuggestionSupport", "suggest_partition_sub_move"),
+    "sub_exchange": (
+        "PartitionSubExchangeSuggestionSupport",
+        "suggest_partition_sub_exchange",
+    ),
+    "sub_coalesce": (
+        "PartitionSubCoalesceSuggestionSupport",
+        "suggest_partition_sub_coalesce",
+    ),
+}
 
 
 def partition_suggestion_outcome(
     dialect: Any, request: "PartitionRequest"
 ) -> "PartitionSuggestionResolution":
-    """Consume the partition-maintenance suggestion, keeping structure distinct.
+    """Consume one partition operation's suggestion, keeping structure distinct.
 
-    A dialect that does not implement
-    :class:`PartitionMaintenanceSuggestionSupport` gets
-    ``implemented=False``. That is a structural skip, not an ``absent`` value:
-    the decision point does not exist for the dialect. When the protocol is
-    present, the backend's answer is carried through unchanged -- its
-    ``status``/``state`` vocabulary already distinguishes a valued chain, an
-    absorbed answer, no action and a refusal with alternatives.
+    Each operation has its own protocol and its own method. A dialect that does
+    not implement the operation's protocol gets ``implemented=False`` -- that is
+    a structural skip, not an ``absent`` value: the decision point does not
+    exist for this backend. When the protocol is present, the backend's answer
+    is carried through unchanged; its ``status``/``state`` vocabulary already
+    distinguishes a valued chain, an absorbed answer, no action and a refusal
+    with alternatives.
     """
     from ..backend.suggestion import protocols as suggestion_protocols
     from ..backend.suggestion.definitions import PartitionSuggestionResolution
 
-    protocol = getattr(suggestion_protocols, _PARTITION_MAINTENANCE_PROTOCOL)
+    operation = request.operation.value
+    protocol_name, method_name = _OPERATION_PROTOCOLS[operation]
+    protocol = getattr(suggestion_protocols, protocol_name)
     if not isinstance(dialect, protocol):
         return PartitionSuggestionResolution(implemented=False)
-    answer = getattr(dialect, _PARTITION_MAINTENANCE_METHOD)(request)
+    answer = getattr(dialect, method_name)(request)
     return PartitionSuggestionResolution(implemented=True, answer=answer)
 
 

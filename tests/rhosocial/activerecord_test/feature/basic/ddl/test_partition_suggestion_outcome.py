@@ -1,27 +1,24 @@
 # tests/rhosocial/activerecord_test/feature/basic/ddl/test_partition_suggestion_outcome.py
-"""The resolution layer and the canonical value vocabulary stay distinct."""
+"""The resolution layer and the canonical value vocabulary stay distinct.
+
+Each operation has its own protocol and its own method. ``implemented=False``
+means the backend does not implement that operation's protocol -- a structural
+skip, not an ``absent`` value.
+"""
 
 import pytest
-
-from support.partition_requests import request_for
 
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionFallback,
-    PartitionMaintenanceSuggestion,
+    PartitionDetachSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionPropertyReport,
     PartitionRequest,
     PartitionStrategy,
     SuggestionAnswerStatus,
     SuggestionValueState,
-    partition_property_reports,
-    partition_no_action,
-    partition_refusal,
-    partition_valued,
 )
 from rhosocial.activerecord.base.derivation import (
     partition_suggestion_operations,
@@ -29,163 +26,96 @@ from rhosocial.activerecord.base.derivation import (
 )
 
 
-def _request(intent="build", **kwargs):
-    return request_for(intent, PartitionStrategy.RANGE, kwargs or None)
-
-
 class _ActionsDialect(DummyDialect):
-    """A dialect whose maintenance answer offers a concrete expression chain."""
+    """A dialect whose detach answer offers a concrete expression chain."""
 
-    def suggest_partition_maintenance(self, request):
-        return partition_valued(request, (Column(self, "created_at"),))
+    def suggest_partition_detach(self, request):
 
-
-class _NoActionDialect(DummyDialect):
-    """A dialect that answers "satisfied + absent": nothing to append."""
-
-    def suggest_partition_maintenance(self, request):
-        return partition_no_action(request, "the engine already holds the layout")
+        return PartitionDetachSuggestion(status=SuggestionAnswerStatus.SATISFIED, state=SuggestionValueState.VALUED, operations=(Column(self, "created_at"),))
 
 
-def test_valued_answer_is_actionable():
-    request = _request("build")
+class _RefusingDialect(DummyDialect):
+    """A dialect whose detach answer is an explicit refusal."""
+
+    def suggest_partition_detach(self, request):
+        return PartitionDetachSuggestion(
+            status=SuggestionAnswerStatus.REFUSED,
+            state=SuggestionValueState.ABSENT,
+            alternatives=(PartitionOperation.EXCHANGE,),
+        )
+
+
+def test_a_valued_answer_is_actionable():
+    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
     resolution = partition_suggestion_outcome(_ActionsDialect(), request)
     assert resolution.implemented is True
-    assert resolution.answer is not None
-    answer = resolution.answer
-    assert answer.status is SuggestionAnswerStatus.SATISFIED
-    assert answer.state is SuggestionValueState.VALUED
-    assert answer.is_actionable is True
-    assert len(answer.operations) == 1
-    assert answer.operations_or_none() == answer.operations
+    assert resolution.answer.is_actionable is True
+    assert len(resolution.answer.operations) == 1
+    operations = partition_suggestion_operations(_ActionsDialect(), request)
+    assert len(operations) == 1 and type(operations[0]).__name__ == "Column"
 
 
-def test_absent_answer_is_not_actionable():
-    resolution = partition_suggestion_outcome(_NoActionDialect(), _request("build"))
-    assert resolution.implemented is True
-    answer = resolution.answer
-    assert answer.status is SuggestionAnswerStatus.SATISFIED
-    assert answer.state is SuggestionValueState.ABSENT
-    assert answer.is_actionable is False
-    assert answer.operations == ()
-    assert answer.alternatives == ()
-
-
-def test_refusal_is_absent_with_alternatives_and_reason():
-    resolution = partition_suggestion_outcome(SQLiteDialect(), _request("build"))
+def test_a_refusal_is_absent_with_alternatives():
+    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
+    resolution = partition_suggestion_outcome(_RefusingDialect(), request)
     answer = resolution.answer
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
     assert answer.is_actionable is False
-    assert answer.operations == ()
-    assert answer.alternatives
-    assert answer.reason
+    assert answer.alternatives == (PartitionOperation.EXCHANGE,)
+    assert partition_suggestion_operations(_RefusingDialect(), request) is None
 
 
-def test_no_protocol_is_a_structural_skip_not_an_absent_value():
-    class _NoSuggestion:
-        pass
-
-    resolution = partition_suggestion_outcome(_NoSuggestion(), _request("build"))
+def test_an_unimplemented_protocol_is_a_structural_skip():
+    """SQLite implements no partition protocol, so the point does not exist."""
+    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
+    resolution = partition_suggestion_outcome(SQLiteDialect(), request)
     assert resolution.implemented is False
     assert resolution.answer is None
-    assert partition_suggestion_operations(_NoSuggestion(), _request("build")) is None
+    assert partition_suggestion_operations(SQLiteDialect(), request) is None
 
 
-def test_refusal_keeps_its_alternatives_and_property_reports():
-    report = PartitionPropertyReport("strategy", False, "HASH is unavailable")
-
-    class _RefusingDialect(DummyDialect):
-        def suggest_partition_maintenance(self, request):
-            return PartitionMaintenanceSuggestion(
-                operation=request.operation,
-                status=SuggestionAnswerStatus.REFUSED,
-                state=SuggestionValueState.ABSENT,
-                alternatives=(PartitionFallback.ADD_PARTITION, PartitionFallback.REBUILD),
-                reason="no inline clause on this server",
-                property_reports=(report,),
-            )
-
-    resolution = partition_suggestion_outcome(_RefusingDialect(), _request("build"))
-    answer = resolution.answer
-    assert answer.alternatives == (
-        PartitionFallback.ADD_PARTITION,
-        PartitionFallback.REBUILD,
-    )
-    assert answer.reason == "no inline clause on this server"
-    assert answer.property_reports == (report,)
-
-
-def test_valued_without_operations_is_rejected():
+def test_a_valued_answer_without_operations_is_rejected():
     with pytest.raises(ValueError, match="valued suggestion must carry"):
-        PartitionMaintenanceSuggestion(
-            operation=PartitionOperation.BUILD,
+        PartitionDetachSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
             state=SuggestionValueState.VALUED,
         )
 
 
-def test_non_valued_with_operations_is_rejected():
+def test_a_non_valued_answer_with_operations_is_rejected():
     with pytest.raises(ValueError, match="must not carry operations"):
-        PartitionMaintenanceSuggestion(
-            operation=PartitionOperation.BUILD,
+        PartitionDetachSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
             state=SuggestionValueState.ABSENT,
             operations=(object(),),
         )
 
 
-def test_refused_must_be_absent_with_a_fallback_and_a_reason():
+def test_a_refusal_must_be_absent_with_alternatives():
     with pytest.raises(ValueError, match="must be absent"):
-        PartitionMaintenanceSuggestion(
-            operation=PartitionOperation.BUILD,
+        PartitionDetachSuggestion(
             status=SuggestionAnswerStatus.REFUSED,
             state=SuggestionValueState.VALUED,
-            alternatives=(PartitionFallback.REBUILD,),
-            reason="x",
+            alternatives=(PartitionOperation.EXCHANGE,),
         )
     with pytest.raises(ValueError, match="at least one alternative"):
-        PartitionMaintenanceSuggestion(
-            operation=PartitionOperation.BUILD,
+        PartitionDetachSuggestion(
             status=SuggestionAnswerStatus.REFUSED,
             state=SuggestionValueState.ABSENT,
-            reason="x",
-        )
-    with pytest.raises(ValueError, match="explain itself"):
-        PartitionMaintenanceSuggestion(
-            operation=PartitionOperation.BUILD,
-            status=SuggestionAnswerStatus.REFUSED,
-            state=SuggestionValueState.ABSENT,
-            alternatives=(PartitionFallback.REBUILD,),
+            alternatives=(),
         )
 
 
-def test_refusal_helper_supplies_a_conservative_default():
-    request = request_for("add", PartitionStrategy.RANGE)
-    answer = partition_refusal(request, "no mechanism")
-    assert answer.alternatives == (PartitionFallback.MANUAL_MIGRATION,)
-    assert answer.reports_cover(request.requested)
-
-
-def test_suggestion_fields_default_to_empty():
-    answer = partition_refusal(_request("build"), "no mechanism")
-    assert answer.operations == ()
-    assert answer.property_reports
-    assert answer.reason == "no mechanism"
-
-
-def test_property_reports_cover_the_request_only():
-    reports = partition_property_reports(
-        ("table", "keys", "cutoff", "keys"),
-        ("table",),
-        {"keys": "no key supplied"},
-    )
-    assert [report.name for report in reports] == ["table", "keys", "cutoff"]
-    assert [report.honoured for report in reports] == [True, False, False]
-    assert reports[0].reason == ""
-    assert reports[1].reason == "no key supplied"
-    assert "strategy" not in [report.name for report in reports]
-
-    answer = partition_refusal(_request("build"), "no mechanism")
-    assert answer.reports_cover((PartitionProperty.STRATEGY,)) is True
-    assert not answer.reports_cover((PartitionProperty.TABLE,))
+def test_every_operation_dispatches_to_its_own_protocol():
+    """A backend that implements only detach is structurally absent elsewhere."""
+    dialect = _ActionsDialect()
+    for operation in PartitionOperation:
+        if operation is PartitionOperation.DETACH:
+            continue
+        request = PartitionRequest.for_build(PartitionStrategy.RANGE)
+        # the request's operation drives the dispatch, so build a matching one
+        request = PartitionRequest(operation=operation, strategy=PartitionStrategy.RANGE, requested=())
+        resolution = partition_suggestion_outcome(dialect, request)
+        assert resolution.implemented is False
+        assert resolution.answer is None
