@@ -59,6 +59,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
     PartitionMixin,
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     # Composed so the domains these answer exist as groups; the SQLite-specific
     # answers for the two whose value differs from the generic default live in
     # mixins/database_assigned_column.py and mixins/transactional_d_d_l.py.
@@ -273,6 +275,10 @@ class SQLiteDialect(
     # inside INTEGER PRIMARY KEY. The suggestion mixin placed first in the
     # bases supplies the rowid-alias form through its own attribute clause.
     PartitionMixin,
+    # Maintenance is an independent generic subset; SQLite introduces neither
+    # provider's statements, so the default-negative surface is the answer.
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     # New Mixins (without SQLite overrides)
     # SQLiteFunctionMixin rides first among them: it carries the dialect's
     # function spellings and emulations, and those must win over the generic

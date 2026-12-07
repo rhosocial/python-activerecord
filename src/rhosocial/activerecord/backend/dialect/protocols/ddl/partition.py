@@ -8,9 +8,6 @@ tests enforce.
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
-from .partition_maintenance import PartitionMaintenanceSupport
-from .subpartition_maintenance import SubpartitionMaintenanceSupport
-
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import (
         PartitionClause,
@@ -21,7 +18,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 @runtime_checkable
-class PartitionSupport(PartitionMaintenanceSupport, SubpartitionMaintenanceSupport, Protocol):
+class PartitionSupport(Protocol):
     """Protocol for generic table partitioning expression support.
 
     The protocol covers capability detection, ``PARTITION BY`` clause

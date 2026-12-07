@@ -85,6 +85,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     # DDL Mixins
     TableMixin,
     PartitionMixin,
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     ConstraintMixin,
     CommentMixin,
     ViewMixin,
@@ -241,6 +243,8 @@ class DummyDialect(
     # DDL Mixins
     TableMixin,
     PartitionMixin,
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     ConstraintMixin,
     CommentMixin,
     ViewMixin,

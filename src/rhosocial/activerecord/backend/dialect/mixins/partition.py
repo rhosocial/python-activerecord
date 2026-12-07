@@ -11,8 +11,6 @@ unless a backend overrides it.
 from typing import TYPE_CHECKING, Tuple
 
 from ..exceptions import UnsupportedFeatureError
-from .partition_maintenance import PartitionMaintenanceMixin
-from .subpartition_maintenance import SubpartitionMaintenanceMixin
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import (
@@ -23,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 
-class PartitionMixin(PartitionMaintenanceMixin, SubpartitionMaintenanceMixin):
+class PartitionMixin:
     """Mixin for table partitioning support.
 
     Implements the PartitionSupport protocol with default behavior:

@@ -78,10 +78,26 @@ def test_generic_protocols_declare_the_maintenance_vocabulary():
     assert isinstance(PartitionMixin(), PartitionSupport)
 
 
-@pytest.mark.parametrize("dialect", [PartitionMixin(), DummyDialect(), SQLiteDialect()])
+@pytest.mark.parametrize(
+    "dialect",
+    [PartitionMaintenanceMixin(), SubpartitionMaintenanceMixin(), DummyDialect(), SQLiteDialect()],
+)
 def test_unconfigured_partition_maintenance_is_default_negative(dialect):
-    for name in PARENT_PROBES + SUBPARTITION_PROBES:
+    names = (
+        SUBPARTITION_PROBES
+        if type(dialect) is SubpartitionMaintenanceMixin
+        else PARENT_PROBES
+    )
+    for name in names:
         assert getattr(dialect, name)() is False, name
+
+
+def test_partition_declaration_group_is_pure():
+    """A capability group class owns one group and inherits none of its siblings."""
+    declaration = PartitionMixin()
+    assert isinstance(declaration, PartitionSupport)
+    for name in PARENT_PROBES + SUBPARTITION_PROBES:
+        assert not hasattr(declaration, name), name
 
 
 @pytest.mark.parametrize("dialect_cls", [DummyDialect, SQLiteDialect])
