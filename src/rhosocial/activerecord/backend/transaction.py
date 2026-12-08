@@ -86,6 +86,11 @@ class TransactionState(Enum):
     ACTIVE = auto()
     COMMITTED = auto()
     ROLLED_BACK = auto()
+    #: A commit/rollback statement failed (typically because the connection
+    #: died). The server has already rolled the old session's work back, so the
+    #: manager must not let the caller continue as if the transaction were
+    #: still open; only an explicit rollback or a new begin clears it.
+    FAILED = auto()
 
 
 class TransactionEvent(Enum):
@@ -151,6 +156,10 @@ class TransactionManagerBase(ABC):
         self._savepoint_count = 0  # Track savepoint count
         self._active_savepoints = []  # Track active savepoints
         self._state = TransactionState.INACTIVE  # Track transaction state
+        # Set when a commit or rollback failed: the connection may be dead and
+        # the server may already have rolled the work back. Cleared by a
+        # successful outermost end or by an explicit reconnect.
+        self._failed = False
         # Per-instance transaction lifecycle event handlers.
         # Lazily initialised on first `on()` registration; absent attribute
         # means "no handlers" so the_hot path (`commit()`/`rollback()`)
@@ -258,6 +267,18 @@ class TransactionManagerBase(ABC):
         _transaction_level for testing purposes.
         """
         return self._transaction_level > 0
+
+    @property
+    def is_failed(self) -> bool:
+        """Whether a commit or rollback failed and left the state unresolved.
+
+        A failed manager refuses to begin or commit again: the connection may
+        be dead and the server may already have rolled the work back, so
+        continuing would let a later statement auto-commit outside the
+        caller's transaction. ``rollback()`` (or an explicit reconnect) is the
+        way out.
+        """
+        return self._failed or self._state is TransactionState.FAILED
 
     @property
     def transaction_level(self) -> int:
@@ -558,6 +579,12 @@ class TransactionManager(TransactionManagerBase):
         """
         self.log(logging.DEBUG, f"Committing transaction (level {self._transaction_level})")
 
+        if self._state is TransactionState.FAILED:
+            raise TransactionError(
+                "the transaction has failed after a commit/rollback error; "
+                "roll it back before committing again"
+            )
+
         if not self.is_active:
             error_msg = "No active transaction to commit"
             self.log(logging.DEBUG, error_msg)
@@ -623,6 +650,9 @@ class TransactionManager(TransactionManagerBase):
             self.log(logging.DEBUG, error_msg)
             # Restore transaction level on failure
             self._transaction_level += 1
+            # A failed commit means the session's fate is unknown: mark the
+            # transaction failed so the caller cannot continue silently.
+            self._state = TransactionState.FAILED
             raise TransactionError(error_msg) from e
 
     def rollback(self) -> None:
@@ -698,6 +728,7 @@ class TransactionManager(TransactionManagerBase):
             self.log(logging.DEBUG, error_msg)
             # Restore transaction level on failure
             self._transaction_level += 1
+            self._state = TransactionState.FAILED
             raise TransactionError(error_msg) from e
 
     def savepoint(self, name: Optional[str] = None) -> str:
