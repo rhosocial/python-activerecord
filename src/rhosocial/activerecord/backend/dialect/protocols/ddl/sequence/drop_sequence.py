@@ -41,6 +41,15 @@ class DropSequenceSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def drops_owned_sequence_with_table(self) -> bool:
+        """Whether DROP TABLE also drops sequences owned by its columns.
+
+        Defaults to ``False``: most engines keep a sequence alive after the
+        table it served, so a caller that wants it gone drops it explicitly.
+        A caller must never infer the answer from the model.
+        """
+        ...  # pragma: no cover
+
     def validate_drop_sequence_supported(self, expr: "DropSequenceStatement") -> bool:
         """One check: the dialect has a sequence object to drop. Returns True or raises."""
         ...  # pragma: no cover
