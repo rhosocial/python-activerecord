@@ -31,6 +31,8 @@ from ..backend.suggestion.definitions import (
 from ..backend.expression.bases import BaseExpression
 from ..backend.expression.objects import Index, Table
 from ..backend.expression.statements import (
+    AddTableConstraintAction,
+    AlterTableStatement,
     ColumnCommentClause,
     ColumnConstraint,
     ColumnDefinition,
@@ -40,6 +42,10 @@ from ..backend.expression.statements import (
     CreateTableStatement,
     DropTableStatement,
     IndexDefinition,
+    TableCheckConstraint,
+    TableForeignKeyConstraint,
+    TablePrimaryKeyConstraint,
+    TableUniqueConstraint,
 )
 from ..backend.expression.statements import (
     CreateIndexStatement,
@@ -53,8 +59,10 @@ from .fields import UseFieldGenerator, UseSqlType
 __all__ = [
     "build_column_definitions",
     "build_create_table_statement",
+    "build_create_table_request",
     "build_create_table_statements",
     "build_drop_table_statement",
+    "build_drop_table_statements",
     "build_create_index_statements",
     "build_drop_index_statements",
     "build_comment_statements",
@@ -284,6 +292,7 @@ def build_create_table_statement(
     column_order: Optional[Sequence[str]] = None,
     include_indexes: bool = False,
     include_comments: bool = False,
+    include_foreign_keys: bool = True,
 ) -> CreateTableStatement:
     """Build a CREATE TABLE statement from *source*.
 
@@ -298,6 +307,9 @@ def build_create_table_statement(
     exactly once (an incomplete list would silently append the rest).
     ``include_indexes`` / ``include_comments`` are explicit policy choices:
     this function never consults dialect capabilities to decide them.
+    ``include_foreign_keys=False`` leaves table-level foreign keys out so a
+    caller can add them after the table exists (they are the last step of the
+    planned chain); every other constraint stays in the declaration.
     """
     columns = build_column_definitions(
         source, dialect, column_order=column_order, include_comments=include_comments
@@ -306,6 +318,14 @@ def build_create_table_statement(
     indexes: List[IndexDefinition] = []
     if include_indexes:
         indexes = [_inline_index(source, index, dialect) for index in _indexes(source)]
+
+    table_constraints = list(source.table_constraints())
+    if not include_foreign_keys:
+        table_constraints = [
+            constraint
+            for constraint in table_constraints
+            if not isinstance(constraint.branch, TableForeignKeyConstraint)
+        ]
 
     options = _table_options(source)
     if options is not None:
@@ -324,12 +344,80 @@ def build_create_table_statement(
         table=Table(dialect, source.table_name()),
         columns=columns,
         indexes=indexes,
-        table_constraints=list(source.table_constraints()),
+        table_constraints=table_constraints,
         table_options=options,
         storage_options=source.table_storage_options(),
         partition=partition,
         tablespace=source.table_tablespace(),
         inherits=source.table_inherits(),
+    )
+
+
+def build_create_table_request(
+    source: ModelDDLDeclaration,
+    dialect: Any,
+    *,
+    column_order: Optional[Sequence[str]] = None,
+) -> Any:
+    """The facts-only CREATE TABLE request derived from *source*.
+
+    It carries shapes, never SQL: column facts, the primary-key shape, index
+    and constraint shapes, comment presence, the partition declaration and
+    the generated-key preference. The dialect turns them into an answer.
+    """
+    from ..backend.suggestion.definitions import (
+        ColumnShape,
+        CommentShape,
+        CreateTableRequest,
+        IndexShape,
+        PartitionProperty,
+        PartitionRequest,
+        TableKind,
+    )
+
+    fields = _ordered_fields(source, column_order)
+    columns = tuple(
+        ColumnShape(
+            name=source.column_name(field),
+            nullable=source.field_is_optional(field),
+            generated=source.generated_column(field) is not None,
+            has_comment=source.column_comment(field) is not None,
+        )
+        for field in fields
+    )
+    options = _table_options(source)
+    partition = _table_partition(source)
+    partition_request = None
+    if partition is not None:
+        partition_request = PartitionRequest.for_build(
+            strategy=getattr(partition, "method", "RANGE"),
+            keys=tuple(getattr(partition, "keys", ())),
+            requested=(PartitionProperty.TABLE,),
+        )
+    return CreateTableRequest(
+        table=Table(dialect, source.table_name()),
+        table_kind=TableKind.PARTITIONED if partition is not None else TableKind.REGULAR,
+        columns=columns,
+        primary_key=_primary_key_shape(source, fields),
+        indexes=tuple(
+            IndexShape(
+                name=index.name or "",
+                columns=tuple(_column_label(column) for column in index.columns or ()),
+                unique=bool(index.unique),
+            )
+            for index in _indexes(source)
+        ),
+        constraints=_constraint_shapes(source),
+        comments=CommentShape(
+            table=options is not None and options.comment is not None,
+            columns=tuple(
+                source.column_name(field)
+                for field in fields
+                if source.column_comment(field) is not None
+            ),
+        ),
+        partition=partition_request,
+        generated_key=_generated_key_request(source, dialect, fields),
     )
 
 
@@ -344,17 +432,37 @@ def build_create_table_statements(
 
     The layout (one statement with inline indexes/comments, or a CREATE TABLE
     followed by standalone CREATE INDEX / COMMENT ON statements) comes from the
-    backend's ``CreateTableLayoutSuggestionSupport``. ``prefer_inline`` overrides
-    that decision explicitly: ``True`` inlines, ``False`` splits.
+    backend's ``CreateTableLayoutSuggestionSupport``. When the backend also
+    answers the table-lifecycle suggestion, its ordered plan is consumed
+    instead: a generated-key sequence comes first, foreign keys come last, and
+    indexes/comments follow the layout's inline flags. ``prefer_inline``
+    overrides the layout decision explicitly: ``True`` inlines, ``False``
+    splits, and the plan is not consulted.
 
     When the dialect implements no layout protocol, the safe SQL-standard
     default is split. A suggestion whose ``state`` is "unsupported" raises so
     the caller gets a clear signal rather than a silently skipped table.
     """
-    from ..backend.suggestion.protocols import CreateTableLayoutSuggestionSupport
+    from ..backend.suggestion.definitions import TableStepRole
+    from ..backend.suggestion.protocols import (
+        CreateTableLayoutSuggestionSupport,
+        CreateTableSuggestionSupport,
+    )
 
-    if prefer_inline is None:
-        if isinstance(dialect, CreateTableLayoutSuggestionSupport):
+    plan = ()
+    layout = None
+    if prefer_inline is not None:
+        inline = prefer_inline
+    else:
+        suggestion = None
+        if isinstance(dialect, CreateTableSuggestionSupport):
+            request = build_create_table_request(source, dialect, column_order=column_order)
+            suggestion = dialect.suggest_create_table(request)
+        if suggestion is not None and suggestion.steps:
+            plan = suggestion.steps
+            layout = suggestion.layout
+            inline = False
+        elif isinstance(dialect, CreateTableLayoutSuggestionSupport):
             layout = dialect.suggest_create_table_layout()
             if layout.state == "unsupported":
                 raise ValueError(
@@ -364,23 +472,66 @@ def build_create_table_statements(
             inline = layout.strategy == "single"
         else:
             inline = False  # SQL-standard safe default: split
-    else:
-        inline = prefer_inline
 
+    if not plan:
+        create = build_create_table_statement(
+            source,
+            dialect,
+            column_order=column_order,
+            include_indexes=inline,
+            include_comments=inline,
+        )
+        if inline:
+            return (create,)
+        statements: List[Any] = [create]
+        statements.extend(build_create_index_statements(source, dialect))
+        statements.extend(build_comment_statements(source, dialect))
+        return tuple(statements)
+
+    inline_index = bool(layout.inline_index) if layout is not None else False
+    inline_comment = bool(layout.inline_comment) if layout is not None else False
+    defers_foreign_keys = any(
+        step.role is TableStepRole.CONSTRAINT for step in plan
+    )
     create = build_create_table_statement(
         source,
         dialect,
         column_order=column_order,
-        include_indexes=inline,
-        include_comments=inline,
+        include_indexes=inline_index,
+        include_comments=inline_comment,
+        include_foreign_keys=not defers_foreign_keys,
     )
-    if inline:
-        return (create,)
-
-    statements: List[Any] = [create]
-    statements.extend(build_create_index_statements(source, dialect))
-    statements.extend(build_comment_statements(source, dialect))
-    return tuple(statements)
+    pools = {
+        TableStepRole.GENERATED_KEY_OBJECT: [
+            step.statement
+            for step in plan
+            if step.role is TableStepRole.GENERATED_KEY_OBJECT
+            and step.statement is not None
+        ],
+        TableStepRole.TABLE: [create],
+        TableStepRole.PARTITION_CHILD: [],
+        TableStepRole.INDEX: (
+            [] if inline_index else list(build_create_index_statements(source, dialect))
+        ),
+        TableStepRole.COMMENT: (
+            [] if inline_comment else list(build_comment_statements(source, dialect))
+        ),
+        TableStepRole.CONSTRAINT: (
+            list(_build_foreign_key_statements(source, dialect))
+            if defers_foreign_keys
+            else []
+        ),
+    }
+    ordered: List[Any] = []
+    for step in plan:
+        pool = pools.get(step.role)
+        if pool:
+            ordered.append(pool.pop(0))
+    # A plan that named fewer steps than there are statements must not lose
+    # DDL: append the leftovers in their declared order after the plan.
+    for pool in pools.values():
+        ordered.extend(pool)
+    return tuple(ordered)
 
 
 def build_drop_table_statement(
@@ -406,6 +557,64 @@ def build_drop_table_statement(
         restrict=restrict,
         purge=purge,
     )
+
+
+def build_drop_table_statements(
+    source: ModelDDLDeclaration,
+    dialect: Any,
+    *,
+    inbound_foreign_keys: Tuple[str, ...] = (),
+    owned_sequences: Tuple[str, ...] = (),
+    external_sequences: Tuple[str, ...] = (),
+    if_exists: bool = False,
+    cascade: bool = False,
+    restrict: bool = False,
+    purge: bool = False,
+) -> Tuple[Any, ...]:
+    """Build the ordered DROP TABLE chain for *source*.
+
+    It is the reverse of the create order: dependent constraints go first,
+    then the table, then sequences that outlive it. ``owned_sequences`` are
+    reported to the dialect (the engine usually drops them with the table);
+    ``external_sequences`` become explicit steps after it. With no dependent
+    facts the chain is the single DROP TABLE statement, exactly as before.
+    """
+    from ..backend.suggestion.protocols import DropTableSuggestionSupport
+
+    statement = build_drop_table_statement(
+        source,
+        dialect,
+        if_exists=if_exists,
+        cascade=cascade,
+        restrict=restrict,
+        purge=purge,
+    )
+    if not isinstance(dialect, DropTableSuggestionSupport):
+        return (statement,)
+    from ..backend.suggestion.definitions import DropTableRequest, TableKind
+
+    partitioned = _table_partition(source) is not None
+    answer = dialect.suggest_drop_table(
+        DropTableRequest(
+            table=statement.table,
+            table_kind=TableKind.PARTITIONED if partitioned else TableKind.REGULAR,
+            partitioned=partitioned,
+            inbound_foreign_keys=inbound_foreign_keys,
+            owned_sequences=owned_sequences,
+            external_sequences=external_sequences,
+            if_exists=if_exists,
+            cascade=cascade,
+            restrict=restrict,
+            purge=purge,
+        )
+    )
+    if answer.steps:
+        chain = tuple(
+            step.statement for step in answer.steps if step.statement is not None
+        )
+        if chain:
+            return chain
+    return answer.statements or (statement,)
 
 
 def build_create_index_statements(
@@ -575,6 +784,123 @@ def _generated_key_options(
                 cycle=attribute.cycle,
             )
     return GeneratedKeyOptions()
+
+
+def _column_label(column: Any) -> str:
+    """A readable column name for a shape built from an index declaration."""
+    if isinstance(column, str):
+        return column
+    for attribute in ("column_name", "name"):
+        value = getattr(column, attribute, None)
+        if isinstance(value, str) and value:
+            return value
+    return str(column)
+
+
+def _primary_key_shape(source: ModelDDLDeclaration, fields: Sequence[str]) -> Any:
+    """The primary-key facts a table suggestion may condition on."""
+    from ..backend.suggestion.definitions import PrimaryKeyShape
+
+    columns = tuple(source.primary_key_columns())
+    if not columns:
+        return None
+    members = [field for field in fields if source.column_name(field) in columns]
+    integer = bool(members) and all(
+        source.field_python_type(field) is int for field in members
+    )
+    database_generated = False
+    for field in members:
+        if _has_declared_identity(source, field):
+            database_generated = True
+            break
+        if (
+            len(members) == 1
+            and not source.is_composite_pk()
+            and source.field_is_optional(field)
+            and source.field_python_type(field) is int
+            and not _has_value_generation_annotation(source, field)
+        ):
+            database_generated = True
+            break
+    return PrimaryKeyShape(
+        columns=columns,
+        integer=integer,
+        database_generated=database_generated,
+    )
+
+
+def _constraint_shapes(source: ModelDDLDeclaration) -> Tuple[Any, ...]:
+    """One shape per table-level constraint, with foreign keys named by kind."""
+    from ..backend.suggestion.definitions import ConstraintKind, ConstraintShape
+
+    kinds = (
+        (TablePrimaryKeyConstraint, ConstraintKind.PRIMARY_KEY),
+        (TableUniqueConstraint, ConstraintKind.UNIQUE),
+        (TableCheckConstraint, ConstraintKind.CHECK),
+        (TableForeignKeyConstraint, ConstraintKind.FOREIGN_KEY),
+    )
+    shapes = []
+    for constraint in source.table_constraints():
+        branch = constraint.branch
+        kind = next(
+            (value for branch_class, value in kinds if isinstance(branch, branch_class)),
+            None,
+        )
+        if kind is None:
+            continue
+        references = None
+        if kind is ConstraintKind.FOREIGN_KEY:
+            target, target_columns = branch.references
+            references = getattr(target, "name", str(target))
+            if target_columns:
+                references = f"{references}({', '.join(target_columns)})"
+        shapes.append(
+            ConstraintShape(
+                kind=kind,
+                name=constraint.name,
+                columns=tuple(branch.columns or ()),
+                references=references,
+            )
+        )
+    return tuple(shapes)
+
+
+def _generated_key_request(
+    source: ModelDDLDeclaration, dialect: Any, fields: Sequence[str]
+) -> Any:
+    """The generated-key preference for the table's identity column, if any."""
+    from ..backend.suggestion.protocols import GeneratedKeySuggestionSupport
+
+    if not isinstance(dialect, GeneratedKeySuggestionSupport):
+        return None
+    for field in fields:
+        data_type = _resolve_type(source, field, dialect)
+        if data_type is None or not _has_identity(source, field, data_type):
+            continue
+        return GeneratedKeyRequest(
+            default_type=data_type,
+            options=_generated_key_options(source, field),
+            declared=_has_declared_identity(source, field),
+            namespace=source.schema_name(),
+            owner=f"{source.table_name()}.{source.column_name(field)}",
+        )
+    return None
+
+
+def _build_foreign_key_statements(
+    source: ModelDDLDeclaration, dialect: Any
+) -> Tuple[AlterTableStatement, ...]:
+    """``ALTER TABLE ... ADD CONSTRAINT`` for each table-level foreign key."""
+    table = Table(dialect, source.table_name())
+    return tuple(
+        AlterTableStatement(
+            dialect,
+            table,
+            AddTableConstraintAction(dialect, constraint),
+        )
+        for constraint in source.table_constraints()
+        if isinstance(constraint.branch, TableForeignKeyConstraint)
+    )
 
 
 # -- indexes ---------------------------------------------------------------

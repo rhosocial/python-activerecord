@@ -44,7 +44,7 @@ from typing import Any, Optional, Tuple, TYPE_CHECKING
 
 from ..base.derivation import (
     build_create_table_statements,
-    build_drop_table_statement,
+    build_drop_table_statements,
 )
 from .schema_change import ChangePlan, plan_changes
 
@@ -172,11 +172,11 @@ class TableMigration:
         """Plan the DROP TABLE end point from one model class.
 
         The flags mirror ``DropTableStatement``; whether the dialect renders
-        them stays its own capability answer. Dropping partition objects
-        together with the table is a later phase's additional statement, not a
-        change to this ordinary drop answer.
+        them stays its own capability answer. The chain is ordered by the
+        backend's DROP suggestion (dependents, table, sequences), but with no
+        dependent facts it is the single DROP TABLE statement.
         """
-        statement = build_drop_table_statement(
+        statements = build_drop_table_statements(
             model,
             dialect,
             if_exists=if_exists,
@@ -187,5 +187,5 @@ class TableMigration:
         return cls(
             operation=TableMigrationOperation.DROP,
             table_name=model.table_name(),
-            statements=(statement,),
+            statements=tuple(statements),
         )

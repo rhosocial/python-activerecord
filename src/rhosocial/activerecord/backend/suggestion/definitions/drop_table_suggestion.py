@@ -1,19 +1,24 @@
 # src/rhosocial/activerecord/backend/suggestion/definitions/drop_table_suggestion.py
 """DropTableSuggestion -- how this backend spells DROP TABLE.
 
-This is the delete-side counterpart of :class:`CreateTableSuggestion`. ``inline``
-says whether the declaration is carried by the DROP TABLE statement itself;
-``transactional_ddl`` states the backend's DDL transaction behaviour;
-``statements`` carries the concrete chain only for a valued answer.
+This is the delete-side counterpart of :class:`CreateTableSuggestion`.
+``inline`` says whether the declaration is carried by the DROP TABLE
+statement itself; when an ordered plan is supplied it means the plan is
+exactly one ``TABLE`` step. ``steps`` is the reverse of the create order:
+dependent constraints first, then the table, then sequences that outlive it.
+``transactional_ddl`` is advisory -- a ``False`` answer adds
+:class:`TableAdvisory` warnings, never a refusal. ``statements`` remains the
+flat chain for callers that only need the executable list.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Tuple
+from typing import TYPE_CHECKING, Any, Tuple
 
 from .property import SuggestionPropertyReport
 from .state import SuggestionAnswerStatus, SuggestionValueState
+from .table_plan import FailurePolicy, TableAdvisory, TableStep, TableStepRole
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -21,7 +26,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @dataclass(frozen=True)
 class DropTableSuggestion:
-    """The statement chain and inline/transactional facts for DROP TABLE."""
+    """The ordered plan and inline/transactional facts for DROP TABLE."""
 
     status: SuggestionAnswerStatus
     state: SuggestionValueState
@@ -29,6 +34,18 @@ class DropTableSuggestion:
     inline: bool = False
     transactional_ddl: bool = False
     property_reports: Tuple[SuggestionPropertyReport, ...] = ()
+    #: Ordered plan; an empty tuple means "no plan beyond the flat statements".
+    steps: Tuple[TableStep, ...] = ()
+    failure_policy: FailurePolicy = FailurePolicy.STOP_AND_REPORT
+    #: Non-blocking warnings (a non-transactional chain still runs).
+    advisories: Tuple[TableAdvisory, ...] = ()
+    #: Routes to take instead of this answer, when one is refused or limited.
+    alternatives: Tuple[Any, ...] = ()
+    reason: str = ""
+    #: Sequences the engine drops together with the table.
+    owned_sequences: Tuple[str, ...] = ()
+    #: Sequences that must be dropped by an explicit step after the table.
+    external_sequences: Tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", SuggestionAnswerStatus(self.status))
@@ -42,6 +59,26 @@ class DropTableSuggestion:
             statements = tuple(statements)
         object.__setattr__(self, "statements", statements)
 
+        steps = self.steps
+        if steps is None:
+            steps = ()
+        elif not isinstance(steps, (list, tuple)):
+            steps = (steps,)
+        else:
+            steps = tuple(steps)
+        object.__setattr__(self, "steps", steps)
+        object.__setattr__(self, "failure_policy", FailurePolicy(self.failure_policy))
+        object.__setattr__(
+            self, "advisories", tuple(TableAdvisory(item) for item in self.advisories or ())
+        )
+        object.__setattr__(self, "alternatives", tuple(self.alternatives or ()))
+        object.__setattr__(
+            self, "owned_sequences", tuple(self.owned_sequences or ())
+        )
+        object.__setattr__(
+            self, "external_sequences", tuple(self.external_sequences or ())
+        )
+
         if self.status is SuggestionAnswerStatus.REFUSED:
             if self.state is not SuggestionValueState.ABSENT:
                 raise ValueError("a refused suggestion must be absent")
@@ -49,11 +86,21 @@ class DropTableSuggestion:
             raise ValueError("a valued suggestion must carry at least one statement")
         if self.state is not SuggestionValueState.VALUED and statements:
             raise ValueError(f"a {self.state.value} suggestion must not carry statements")
+        if steps and self.inline:
+            if len(steps) != 1 or steps[0].role is not TableStepRole.TABLE:
+                raise ValueError(
+                    "inline=True means the plan is exactly one TABLE step"
+                )
 
     @property
     def is_actionable(self) -> bool:
         """True only when there is a concrete statement chain to apply."""
         return self.state is SuggestionValueState.VALUED
+
+    @property
+    def step_roles(self) -> Tuple[TableStepRole, ...]:
+        """The plan's roles, in execution order."""
+        return tuple(step.role for step in self.steps)
 
     def statements_or_none(self) -> Tuple["BaseExpression", ...] | None:
         """Return the statement chain, or ``None`` for every non-valued state."""
