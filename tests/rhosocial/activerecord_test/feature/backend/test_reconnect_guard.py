@@ -1,0 +1,32 @@
+# tests/rhosocial/activerecord_test/feature/backend/test_reconnect_guard.py
+"""The reconnect guard refuses to replace a connection inside a transaction."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from rhosocial.activerecord.backend.base import ensure_reconnect_allowed
+from rhosocial.activerecord.backend.errors import ConnectionLostError
+
+
+def test_reconnect_is_allowed_without_a_transaction():
+    ensure_reconnect_allowed(SimpleNamespace(in_transaction=False))
+
+
+def test_a_backend_without_the_property_is_treated_as_idle():
+    ensure_reconnect_allowed(SimpleNamespace())
+
+
+def test_reconnect_is_refused_inside_a_transaction():
+    backend = SimpleNamespace(in_transaction=True)
+    with pytest.raises(ConnectionLostError, match="active transaction"):
+        ensure_reconnect_allowed(backend, action="ping")
+
+
+def test_the_refusal_names_the_action_and_the_recovery():
+    backend = SimpleNamespace(in_transaction=True)
+    with pytest.raises(ConnectionLostError) as caught:
+        ensure_reconnect_allowed(backend, action="exchange partition")
+    message = str(caught.value)
+    assert "exchange partition" in message
+    assert "roll back or abort" in message

@@ -2,6 +2,31 @@
 from contextlib import contextmanager, asynccontextmanager
 from typing import Any, Generator
 
+from ..errors import ConnectionLostError
+
+
+def ensure_reconnect_allowed(backend: Any, action: str = "reconnect") -> None:
+    """Refuse to replace a connection that an active transaction owns.
+
+    Every backend that probes a connection before executing must call this
+    before ``disconnect()`` + ``connect()``. Without it a dead session is
+    silently replaced mid-transaction: the server rolls the old work back, the
+    new session runs in autocommit, and the caller's later commit or abort no
+    longer describes what happened.
+
+    Args:
+        backend: the backend whose connection would be replaced.
+        action: the operation being attempted, named in the error.
+
+    Raises:
+        ConnectionLostError: when the backend is inside an active transaction.
+    """
+    if getattr(backend, "in_transaction", False):
+        raise ConnectionLostError(
+            f"cannot {action}: the connection was lost inside an active "
+            "transaction; roll back or abort the transaction before reconnecting"
+        )
+
 
 class ConnectionMixin:
     """

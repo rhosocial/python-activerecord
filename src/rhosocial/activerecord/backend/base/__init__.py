@@ -2,7 +2,11 @@
 from abc import ABC, abstractmethod
 
 from .base import StorageBackendBase
-from .connection import AsyncConnectionMixin, ConnectionMixin
+from .connection import (
+    AsyncConnectionMixin,
+    ConnectionMixin,
+    ensure_reconnect_allowed,
+)
 from .execution import AsyncExecutionMixin, ExecutionMixin
 from .hooks import AsyncExecutionHooksMixin, ExecutionHooksMixin
 from .logging import LoggingMixin
@@ -106,6 +110,7 @@ __all__ = [
     "AsyncExecutionHooksMixin",
     "ConnectionMixin",
     "AsyncConnectionMixin",
+    "ensure_reconnect_allowed",
     "TransactionManagementMixin",
     "AsyncTransactionManagementMixin",
 ]
