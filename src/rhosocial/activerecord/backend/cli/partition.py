@@ -1,0 +1,463 @@
+# src/rhosocial/activerecord/cli/partition.py
+"""Shared implementation of the backend CLIs' ``partition`` command.
+
+Every backend CLI offers the same four verbs and flags, but the answers come
+from that backend's own dialect: a capability probe says whether the engine has
+a direct statement, and the suggestion protocol says what can be done for the
+intent. This module owns the vocabulary, request construction, rendering and
+exit codes; a backend supplies a :class:`PartitionCliAdapter` with its
+connection arguments, backend factory, table resolver and expression factories.
+
+Nothing here assembles SQL: a valued answer carries expression nodes, and
+``apply`` executes them through the backend's own ``execute``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from typing import Any, Optional, Protocol, TextIO
+
+from ..suggestion import (
+    PartitionOperation,
+    PartitionProperty,
+    PartitionRequest,
+    PartitionStrategy,
+    SuggestionValueState,
+)
+from ..suggestion import protocols as suggestion_protocols
+from ..suggestion.definitions import PartitionMoveTarget, PartitionSubpartition
+from ...base.derivation import partition_suggestion_outcome
+
+#: Exit codes shared by every backend CLI.
+EXIT_ACTION = 0
+EXIT_REFUSED = 1
+EXIT_NO_ACTION = 2
+EXIT_ABSENT = 3
+EXIT_USAGE = 4
+EXIT_EXECUTION = 5
+
+#: operation -> the capability probe that answers whether the engine has the
+#: direct statement. ``build``, ``retention`` and ``table_drop`` have no probe of
+#: their own: build is the CREATE-time clause, retention is derived from RANGE
+#: plus drop, and table_drop is the ordinary table lifecycle.
+OPERATION_PROBES = {
+    "add": "supports_add_partition",
+    "drop": "supports_drop_partition",
+    "truncate": "supports_truncate_partition",
+    "detach": "supports_detach_partition",
+    "attach": "supports_attach_partition",
+    "exchange": "supports_exchange_partition",
+    "split": "supports_split_partition",
+    "merge": "supports_merge_partition",
+    "coalesce": "supports_coalesce_partition",
+    "remove_partitioning": "supports_remove_partitioning",
+    "move": "supports_move_partition",
+    "analyze": "supports_analyze_partition",
+    "check": "supports_check_partition",
+    "optimize": "supports_optimize_partition",
+    "rebuild": "supports_rebuild_partition",
+    "repair": "supports_repair_partition",
+    "sub_add": "supports_add_subpartition",
+    "sub_drop": "supports_drop_subpartition",
+    "sub_split": "supports_split_subpartition",
+    "sub_merge": "supports_merge_subpartition",
+    "sub_move": "supports_move_subpartition",
+    "sub_exchange": "supports_exchange_subpartition",
+    "sub_coalesce": "supports_coalesce_subpartition",
+}
+
+
+class PartitionCliAdapter(Protocol):
+    """What one backend CLI supplies to the shared partition command."""
+
+    def add_connection_args(self, parser: argparse.ArgumentParser) -> None:
+        """Add the backend's connection flags to *parser*."""
+
+    def open_backend(self, args: argparse.Namespace) -> Any:
+        """Return a connected backend for *args* (the caller disconnects it)."""
+
+    def resolve_table(self, backend: Any, args: argparse.Namespace) -> Any:
+        """Return the expression ``Table`` the command acts on."""
+
+    def make_definition(self, dialect: Any, text: str) -> Any:
+        """Turn ``NAME=VALUE`` into this backend's partition definition node."""
+
+    def make_subpartition(
+        self, dialect: Any, text: str
+    ) -> Optional[PartitionSubpartition]:
+        """Turn ``STRATEGY:KEYS:COUNT`` into a ``PartitionSubpartition``."""
+
+
+def _protocol(operation: PartitionOperation) -> Any:
+    suffix = "".join(part.capitalize() for part in operation.value.split("_"))
+    return getattr(suggestion_protocols, f"Partition{suffix}SuggestionSupport")
+
+
+def _probe(dialect: Any, operation: PartitionOperation) -> Optional[bool]:
+    name = OPERATION_PROBES.get(operation.value)
+    if name is None:
+        return None
+    probe = getattr(dialect, name, None)
+    return bool(probe()) if probe is not None else False
+
+
+def _table_label(table: Any) -> str:
+    parts = [
+        getattr(table, "catalog_name", None),
+        getattr(table, "schema_name", None),
+        getattr(table, "name", None),
+    ]
+    return ".".join(str(part) for part in parts if part)
+
+
+def _read_state(backend: Any, table: Any) -> Any:
+    """The live partition state, or ``None`` when the backend cannot read it."""
+    try:
+        backend.introspector.clear_cache()
+        return backend.introspector.get_partition_state(
+            getattr(table, "name", table), schema=getattr(table, "schema_name", None)
+        )
+    except Exception:  # noqa: BLE001 -- a missing table or no metadata support
+        return None
+
+
+def _strategy(args: argparse.Namespace, state: Any) -> Optional[PartitionStrategy]:
+    if args.strategy:
+        return PartitionStrategy(args.strategy)
+    scheme = getattr(state, "scheme", None)
+    if scheme is not None:
+        word = str(getattr(scheme, "value", scheme)).upper()
+        try:
+            return PartitionStrategy(word)
+        except ValueError:
+            return None
+    return None
+
+
+def _request(
+    args: argparse.Namespace, adapter: PartitionCliAdapter, dialect: Any, state: Any
+) -> Any:
+    strategy = _strategy(args, state)
+    if strategy is None:
+        return None
+    return PartitionRequest(
+        operation=PartitionOperation(args.op),
+        strategy=strategy,
+        requested=(
+            tuple(PartitionProperty(item) for item in args.requested)
+            if getattr(args, "requested", None)
+            else ()
+        ),
+        table=getattr(args, "_table", None),
+        names=tuple(args.name),
+        source=args.source,
+        target=tuple(adapter.make_definition(dialect, item) for item in args.target),
+        definitions=tuple(
+            adapter.make_definition(dialect, item) for item in args.definition
+        ),
+        count=args.count,
+        interval=args.interval,
+        subpartition=(
+            adapter.make_subpartition(dialect, args.subpartition)
+            if args.subpartition
+            else None
+        ),
+        cluster_keys=tuple(args.cluster_key),
+        cutoff=args.cutoff,
+        destination=args.destination,
+        destination_kind=(
+            PartitionMoveTarget(args.destination_kind) if args.destination_kind else None
+        ),
+        validation=args.validation,
+        including_indexes=args.including_indexes,
+        concurrently=args.concurrently,
+        finalize=args.finalize,
+    )
+
+
+def _add_table_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--table", required=True, help="Table name, optionally qualified")
+    parser.add_argument("--schema", default=None, help="Schema override")
+    parser.add_argument("--catalog", default=None, help="Catalog override")
+
+
+def _add_request_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--op", required=True, choices=[op.value for op in PartitionOperation]
+    )
+    parser.add_argument(
+        "--strategy", choices=[item.value for item in PartitionStrategy]
+    )
+    parser.add_argument("--name", action="append", default=[], help="Partition name/id")
+    parser.add_argument("--source", default=None)
+    parser.add_argument("--target", action="append", default=[], help="NAME=VALUE")
+    parser.add_argument("--definition", action="append", default=[], help="NAME=VALUE")
+    parser.add_argument("--count", type=int, default=None)
+    parser.add_argument("--cutoff", default=None)
+    parser.add_argument("--destination", default=None)
+    parser.add_argument(
+        "--destination-kind", choices=[item.value for item in PartitionMoveTarget]
+    )
+    parser.add_argument("--validation", dest="validation", action="store_true", default=None)
+    parser.add_argument("--no-validation", dest="validation", action="store_false")
+    parser.add_argument("--including-indexes", action="store_true", default=None)
+    parser.add_argument("--concurrently", action="store_true")
+    parser.add_argument("--finalize", action="store_true")
+    parser.add_argument("--interval", default=None)
+    parser.add_argument("--cluster-key", action="append", default=[])
+    parser.add_argument("--subpartition", default=None, help="STRATEGY:KEYS:COUNT")
+    parser.add_argument("--requested", action="append", default=[], help="Reported property")
+    parser.add_argument("--format", choices=("table", "json"), default="table")
+
+
+def register(
+    subparsers: Any,
+    adapter: PartitionCliAdapter,
+    *,
+    extra: Optional[Any] = None,
+) -> None:
+    """Register the ``partition`` group on a backend CLI's *subparsers*.
+
+    ``extra`` is a callable ``(group_verbs, adapter) -> None`` through which a
+    backend adds its own verbs under the same group; that is how a vendor-only
+    capability stays visible instead of being forced into the shared vocabulary.
+    """
+    group = subparsers.add_parser(
+        "partition",
+        help="Partition maintenance",
+        formatter_class=argparse.RawTextHelpFormatter,
+    )
+    verbs = group.add_subparsers(dest="partition_command", required=True)
+
+    status = verbs.add_parser("status", help="Show the partition capability matrix")
+    status.add_argument("--table", default=None, help="Optional table to describe")
+    status.add_argument("--format", choices=("table", "json"), default="table")
+    adapter.add_connection_args(status)
+
+    listing = verbs.add_parser("list", help="List a table's live partitions")
+    _add_table_args(listing)
+    listing.add_argument("--stats", action="store_true", help="Include row/size estimates")
+    listing.add_argument("--format", choices=("table", "json"), default="table")
+    adapter.add_connection_args(listing)
+
+    for verb, help_text in (
+        ("plan", "Show the suggestion for one operation (no DDL)"),
+        ("apply", "Run the suggestion's chain after confirmation"),
+    ):
+        parser = verbs.add_parser(verb, help=help_text)
+        _add_table_args(parser)
+        _add_request_args(parser)
+        if verb == "apply":
+            parser.add_argument("--yes", action="store_true", help="Confirm execution")
+        adapter.add_connection_args(parser)
+
+    if extra is not None:
+        extra(verbs, adapter)
+
+
+def _render_status(dialect: Any, fmt: str, out: TextIO) -> int:
+    rows = []
+    for operation in PartitionOperation:
+        implemented = isinstance(dialect, _protocol(operation))
+        rows.append(
+            {
+                "operation": operation.value,
+                "probe": OPERATION_PROBES.get(operation.value),
+                "probe_value": _probe(dialect, operation),
+                "implemented": implemented,
+            }
+        )
+    if fmt == "json":
+        print(json.dumps({"dialect": dialect.name, "operations": rows}, indent=2), file=out)
+        return EXIT_ACTION
+    print(f"dialect: {dialect.name}", file=out)
+    print(f"{'operation':22} {'probe':38} {'value':6} protocol", file=out)
+    for row in rows:
+        value = "-" if row["probe_value"] is None else str(row["probe_value"])
+        probe = row["probe"] or "-"
+        protocol = "implemented" if row["implemented"] else "absent"
+        print(f"{row['operation']:22} {probe:38} {value:6} {protocol}", file=out)
+    return EXIT_ACTION
+
+
+def _render_list(table: Any, state: Any, fmt: str, out: TextIO) -> int:
+    if state is None:
+        print(f"cannot read partition metadata for {_table_label(table)}", file=out)
+        return EXIT_NO_ACTION
+    payload = {
+        "table": _table_label(table),
+        "scheme": getattr(getattr(state, "scheme", None), "value", None),
+        "key_columns": list(getattr(state, "key_columns", ())),
+        "partitions": [
+            {
+                "name": bound.name,
+                "lower": bound.lower,
+                "upper": bound.upper,
+                "values": list(bound.values),
+                "row_count": bound.row_count,
+                "size_bytes": bound.size_bytes,
+            }
+            for bound in state.bounds
+        ],
+    }
+    if fmt == "json":
+        print(json.dumps(payload, indent=2), file=out)
+        return EXIT_ACTION
+    print(f"table: {payload['table']}", file=out)
+    print(f"scheme: {payload['scheme']}  keys: {', '.join(payload['key_columns'])}", file=out)
+    if not payload["partitions"]:
+        print("partitions: <none>", file=out)
+    for item in payload["partitions"]:
+        bounds = item["upper"] or (item["values"] and ", ".join(item["values"])) or ""
+        stats = (
+            f"  rows={item['row_count']} size={item['size_bytes']}"
+            if item["row_count"] is not None or item["size_bytes"] is not None
+            else ""
+        )
+        print(f"  {item['name']:24} < {bounds}{stats}", file=out)
+    return EXIT_ACTION
+
+
+def _render_answer(
+    operation: PartitionOperation,
+    table: Any,
+    resolution: Any,
+    fmt: str,
+    out: TextIO,
+) -> Optional[str]:
+    answer = resolution.answer
+    if not resolution.implemented:
+        if fmt == "json":
+            print(
+                json.dumps(
+                    {
+                        "operation": operation.value,
+                        "table": _table_label(table),
+                        "implemented": False,
+                    },
+                    indent=2,
+                ),
+                file=out,
+            )
+        else:
+            print(f"{operation.value}: structurally absent", file=out)
+            print("  this backend does not implement the operation's protocol", file=out)
+        return None
+    sql = []
+    for expression in answer.operations:
+        text, params = expression.to_sql()
+        sql.append({"sql": text, "params": list(params)})
+    payload = {
+        "operation": operation.value,
+        "table": _table_label(table),
+        "implemented": True,
+        "status": answer.status.value,
+        "state": answer.state.value,
+        "sql": sql,
+        "alternatives": [item.value for item in answer.alternatives],
+        "property_reports": [
+            {"name": report.name.value, "honoured": report.honoured, "reason": report.reason}
+            for report in answer.property_reports
+        ],
+    }
+    if fmt == "json":
+        print(json.dumps(payload, indent=2), file=out)
+    else:
+        print(f"{operation.value}: {answer.status.value} / {answer.state.value}", file=out)
+        for statement in sql:
+            print(f"  SQL: {statement['sql']}", file=out)
+            if statement["params"]:
+                print(f"  params: {tuple(statement['params'])}", file=out)
+        if payload["alternatives"]:
+            print("  alternatives: " + ", ".join(payload["alternatives"]), file=out)
+        for report in payload["property_reports"]:
+            mark = "honoured" if report["honoured"] else "refused"
+            reason = f" -- {report['reason']}" if report["reason"] else ""
+            print(f"  property {report['name']}: {mark}{reason}", file=out)
+    return answer.state.value
+
+
+def _exit_code(state: str) -> int:
+    if state == SuggestionValueState.VALUED.value:
+        return EXIT_ACTION
+    if state == SuggestionValueState.ABSENT.value:
+        return EXIT_NO_ACTION
+    return EXIT_REFUSED
+
+
+def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: TextIO = sys.stdout) -> int:
+    """Handle one ``partition`` invocation and return its exit code."""
+    backend = adapter.open_backend(args)
+    try:
+        dialect = backend.dialect
+        try:
+            backend.introspect_and_adapt()
+            dialect = backend.dialect
+        except Exception:  # noqa: BLE001 -- an unadapted dialect still answers
+            pass
+
+        if args.partition_command == "status":
+            code = _render_status(dialect, args.format, out)
+            if args.table:
+                table = adapter.resolve_table(backend, args)
+                code = _render_list(table, _read_state(backend, table), args.format, out)
+            return code
+
+        table = adapter.resolve_table(backend, args)
+        args._table = table
+        state = _read_state(backend, table)
+
+        if args.partition_command == "list":
+            if not dialect.supports_partition_metadata_introspection():
+                print(f"{dialect.name} cannot read partition metadata", file=out)
+                return EXIT_NO_ACTION
+            return _render_list(table, state, args.format, out)
+
+        request = _request(args, adapter, dialect, state)
+        if request is None:
+            print(
+                "no partition strategy: pass --strategy or target a partitioned table",
+                file=out,
+            )
+            return EXIT_USAGE
+        resolution = partition_suggestion_outcome(dialect, request)
+        state_word = _render_answer(request.operation, table, resolution, args.format, out)
+        if state_word is None:
+            return EXIT_ABSENT
+        if args.partition_command != "apply":
+            return _exit_code(state_word)
+        if state_word != SuggestionValueState.VALUED.value:
+            return _exit_code(state_word)
+        if not args.yes:
+            print("not applied: pass --yes to execute the chain", file=out)
+            return EXIT_USAGE
+        before = [bound.name for bound in (state.bounds if state is not None else ())]
+        try:
+            for expression in resolution.answer.operations:
+                backend.execute(*expression.to_sql())
+        except Exception as error:  # noqa: BLE001 -- reported with the executed prefix
+            print(f"execution failed: {error}", file=out)
+            return EXIT_EXECUTION
+        after_state = _read_state(backend, table)
+        after = [bound.name for bound in (after_state.bounds if after_state is not None else ())]
+        if args.format != "json":
+            print(f"applied: partitions before={before} after={after}", file=out)
+        return EXIT_ACTION
+    finally:
+        backend.disconnect()
+
+
+__all__ = [
+    "EXIT_ABSENT",
+    "EXIT_ACTION",
+    "EXIT_EXECUTION",
+    "EXIT_NO_ACTION",
+    "EXIT_REFUSED",
+    "EXIT_USAGE",
+    "OPERATION_PROBES",
+    "PartitionCliAdapter",
+    "register",
+    "run",
+]
