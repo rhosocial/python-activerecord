@@ -31,6 +31,8 @@ from ..suggestion import (
 )
 from ..suggestion import protocols as suggestion_protocols
 from ..suggestion.definitions import PartitionMoveTarget, PartitionSubpartition
+from ..expression.objects import Table
+from ..expression.column_types import Column
 from ...base.derivation import partition_suggestion_outcome
 
 #: Exit codes shared by every backend CLI.
@@ -183,19 +185,41 @@ def _request(
 ) -> Any:
     strategy = _strategy(args, state)
     if strategy is None:
-        return None
+        if args.op == "table_drop":
+            # Dropping the whole table reads no strategy, but the request
+            # still requires a value; RANGE is the neutral one.
+            strategy = PartitionStrategy.RANGE
+        else:
+            return None
+    table = getattr(args, "_table", None)
+    make_plan = getattr(adapter, "make_plan", None)
+    if args.plan_field and make_plan is not None:
+        # Some backends carry a layout (function, scheme, boundaries) that a
+        # Table reference cannot express; the adapter owns that grammar.
+        table = make_plan(dialect, args.plan_field)
+    target = tuple(adapter.make_definition(dialect, item) for item in args.target)
+    if getattr(args, "target_table", None):
+        # exchange/attach/detach name a standalone table, not a boundary.
+        target = (
+            Table(
+                dialect,
+                args.target_table,
+                schema_name=args.schema,
+                catalog_name=args.catalog,
+            ),
+        )
     return PartitionRequest(
         operation=PartitionOperation(args.op),
         strategy=strategy,
         requested=tuple(PartitionProperty(item) for item in args.requested),
-        table=getattr(args, "_table", None),
+        table=table,
         names=tuple(args.name),
         source=args.source,
-        target=tuple(adapter.make_definition(dialect, item) for item in args.target),
+        target=target,
         definitions=tuple(
             adapter.make_definition(dialect, item) for item in args.definition
         ),
-        keys=tuple(args.key),
+        keys=tuple(Column(dialect, key) for key in args.key),
         count=args.count,
         interval=args.interval,
         subpartition=(
@@ -234,6 +258,11 @@ def _add_request_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--name", action="append", default=[], help="Partition name/id")
     parser.add_argument("--source", default=None)
     parser.add_argument("--target", action="append", default=[], help="Backend-defined text")
+    parser.add_argument(
+        "--target-table",
+        default=None,
+        help="Standalone table for exchange/attach/detach",
+    )
     parser.add_argument("--definition", action="append", default=[], help="Backend-defined text")
     parser.add_argument("--key", action="append", default=[], help="Partition key column")
     parser.add_argument("--count", type=int, default=None)
@@ -251,6 +280,16 @@ def _add_request_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--cluster-key", action="append", default=[])
     parser.add_argument("--subpartition", default=None, help="STRATEGY:KEYS:COUNT")
     parser.add_argument("--requested", action="append", default=[], help="Reported property")
+    parser.add_argument(
+        "--plan-field",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help=(
+            "Opaque plan field for backends whose layout is not a Table "
+            "(the adapter decides the grammar)"
+        ),
+    )
     parser.add_argument(
         "-o",
         "--output",
@@ -435,12 +474,12 @@ def _print_answer(payload: dict, out: TextIO) -> None:
         print(f"  property {report['name']}: {mark}{reason}", file=out)
 
 
-def _exit_code(state: str) -> int:
+def _exit_code(status: str, state: str) -> int:
     if state == SuggestionValueState.VALUED.value:
         return EXIT_ACTION
-    if state == SuggestionValueState.ABSENT.value:
-        return EXIT_NO_ACTION
-    return EXIT_REFUSED
+    if status == "refused":
+        return EXIT_REFUSED
+    return EXIT_NO_ACTION
 
 
 def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[TextIO] = None) -> int:
@@ -520,7 +559,7 @@ def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[Te
 
         payload = _answer_payload(request.operation, table, resolution.answer, dialect)
         state_word = payload["state"]
-        code = _exit_code(state_word)
+        code = _exit_code(payload["status"], state_word)
 
         if args.partition_command == "apply" and state_word == SuggestionValueState.VALUED.value:
             if not args.yes:
