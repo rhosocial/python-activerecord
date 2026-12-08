@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from rhosocial.activerecord.backend.base import ensure_reconnect_allowed
+from rhosocial.activerecord.backend.base import ensure_reconnect_allowed, retry_allowed
 from rhosocial.activerecord.backend.base.hooks import ExecutionHooksMixin
 from rhosocial.activerecord.backend.errors import ConnectionLostError, TransactionError
 from rhosocial.activerecord.backend.transaction import TransactionManager, TransactionState
@@ -70,3 +70,15 @@ def test_is_failed_reads_both_the_flag_and_the_state():
     assert not manager.is_failed
     manager._failed = True
     assert manager.is_failed
+
+def test_retry_is_off_by_default():
+    assert retry_allowed(SimpleNamespace()) is False
+    assert retry_allowed(SimpleNamespace(config=SimpleNamespace())) is False
+    assert retry_allowed(SimpleNamespace(config=SimpleNamespace(options={}))) is False
+
+
+def test_retry_requires_an_explicit_opt_in():
+    opted_in = SimpleNamespace(config=SimpleNamespace(options={"retry_on_transient": True}))
+    opted_out = SimpleNamespace(config=SimpleNamespace(options={"retry_on_transient": False}))
+    assert retry_allowed(opted_in) is True
+    assert retry_allowed(opted_out) is False

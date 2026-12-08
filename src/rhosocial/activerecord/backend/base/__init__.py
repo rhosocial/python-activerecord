@@ -12,6 +12,7 @@ from .hooks import AsyncExecutionHooksMixin, ExecutionHooksMixin
 from .logging import LoggingMixin
 from .operations import AsyncSQLOperationsMixin, SQLOperationsMixin
 from .result_processing import ResultProcessingMixin
+from .retry import retry_allowed
 from .returning import ReturningClauseMixin
 from .sql_building import SQLBuildingMixin
 from .transaction_management import (
@@ -111,6 +112,7 @@ __all__ = [
     "ConnectionMixin",
     "AsyncConnectionMixin",
     "ensure_reconnect_allowed",
+    "retry_allowed",
     "TransactionManagementMixin",
     "AsyncTransactionManagementMixin",
 ]
