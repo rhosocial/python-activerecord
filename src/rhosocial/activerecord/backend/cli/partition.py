@@ -279,6 +279,10 @@ def register(
         "partition",
         help="Partition maintenance",
         formatter_class=argparse.RawTextHelpFormatter,
+        epilog="""A backend may have no direct statement for an operation yet still
+answer with an equivalent mechanism (for example a RANGE split expressed as
+REORGANIZE). plan/apply mark that case explicitly; --op names the intent, not
+the SQL verb.""",
     )
     verbs = group.add_subparsers(dest="partition_command", required=True)
 
@@ -381,17 +385,27 @@ def _print_list(payload: dict, out: TextIO) -> None:
         print(f"  {item['name']:24} < {bounds}{stats}", file=out)
 
 
-def _answer_payload(operation: PartitionOperation, table: Any, answer: Any) -> dict:
+def _answer_payload(
+    operation: PartitionOperation, table: Any, answer: Any, dialect: Any
+) -> dict:
     sql = []
     for expression in answer.operations:
         text, params = expression.to_sql()
         sql.append({"sql": text, "params": list(params)})
+    probe_value = _probe(dialect, operation)
+    equivalent = probe_value is False and answer.state is SuggestionValueState.VALUED
     return {
         "operation": operation.value,
         "table": _table_label(table),
         "implemented": True,
         "status": answer.status.value,
         "state": answer.state.value,
+        # ``direct_support`` is None when the operation has no probe of its
+        # own (build, retention, table_drop); otherwise it repeats the engine
+        # fact. An answer can be valued through an equivalent mechanism even
+        # when the direct statement does not exist, and that is stated.
+        "direct_support": probe_value,
+        "equivalent_support": equivalent,
         "sql": sql,
         "alternatives": [item.value for item in answer.alternatives],
         "property_reports": [
@@ -403,6 +417,12 @@ def _answer_payload(operation: PartitionOperation, table: Any, answer: Any) -> d
 
 def _print_answer(payload: dict, out: TextIO) -> None:
     print(f"{payload['operation']}: {payload['status']} / {payload['state']}", file=out)
+    if payload.get("equivalent_support"):
+        print(
+            "  note: this backend has no direct statement for the operation; "
+            "the chain uses an equivalent mechanism",
+            file=out,
+        )
     for statement in payload["sql"]:
         print(f"  SQL: {statement['sql']}", file=out)
         if statement["params"]:
@@ -498,7 +518,7 @@ def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[Te
                 )
             return EXIT_ABSENT
 
-        payload = _answer_payload(request.operation, table, resolution.answer)
+        payload = _answer_payload(request.operation, table, resolution.answer, dialect)
         state_word = payload["state"]
         code = _exit_code(state_word)
 

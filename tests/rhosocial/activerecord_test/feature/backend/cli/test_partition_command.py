@@ -160,3 +160,36 @@ def test_apply_without_confirmation_does_not_execute(parser, adapter, monkeypatc
     assert code == partition_cli.EXIT_USAGE
     assert "pass --yes" in output
     assert executed == []
+
+def test_an_equivalent_answer_is_annotated(parser, adapter, monkeypatch):
+    """A valued chain without the direct engine verb says so."""
+    monkeypatch.setattr(partition_cli, "_probe", lambda dialect, operation: False)
+    code, output = _run(
+        parser, adapter, ["partition", "plan", "--table", "events", "--op", "table_drop", "--strategy", "RANGE"]
+    )
+    assert code == partition_cli.EXIT_ACTION
+    assert "equivalent mechanism" in output
+
+
+def test_json_marks_direct_and_equivalent_support(parser, adapter, monkeypatch):
+    monkeypatch.setattr(partition_cli, "_probe", lambda dialect, operation: False)
+    code, output = _run(
+        parser,
+        adapter,
+        [
+            "partition",
+            "plan",
+            "--table",
+            "events",
+            "--op",
+            "table_drop",
+            "--strategy",
+            "RANGE",
+            "--format",
+            "json",
+        ],
+    )
+    assert code == partition_cli.EXIT_ACTION
+    payload = json.loads(output)
+    assert payload["direct_support"] is False
+    assert payload["equivalent_support"] is True
