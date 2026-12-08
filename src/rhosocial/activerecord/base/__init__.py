@@ -42,6 +42,7 @@ from .ddl import (
 )
 from .metaclass import MetaclassMixin, ActiveRecordMetaclass
 from .migration_mixin import MigrationMixin, AsyncMigrationMixin
+from .partition import PartitionService, PartitionServiceOutcome
 
 __all__ = [
     "BaseActiveRecord",
@@ -89,4 +90,6 @@ __all__ = [
     "ActiveRecordMetaclass",
     "MigrationMixin",
     "AsyncMigrationMixin",
+    "PartitionService",
+    "PartitionServiceOutcome",
 ]

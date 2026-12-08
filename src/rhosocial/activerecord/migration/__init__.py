@@ -32,6 +32,7 @@ from .schema_change import (
     diff_declarations, plan_changes, ChangePlan, FieldChange,
     resolve_point, resolve_suggestions, ResolvedSuggestion, SuggestionResolution,
 )
+from .table import TableMigration, TableMigrationOperation
 
 __all__ = [
     "MigrationContext",
@@ -57,4 +58,6 @@ __all__ = [
     "SuggestionResolution",
     "SchemaChangeOutcome",
     "PartitionChangeOutcome",
+    "TableMigration",
+    "TableMigrationOperation",
 ]
