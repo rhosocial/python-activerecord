@@ -447,6 +447,7 @@ def _answer_payload(
         "equivalent_support": equivalent,
         "sql": sql,
         "alternatives": [item.value for item in answer.alternatives],
+        "reason": getattr(answer, "reason", ""),
         "property_reports": [
             {"name": report.name.value, "honoured": report.honoured, "reason": report.reason}
             for report in answer.property_reports
@@ -468,6 +469,8 @@ def _print_answer(payload: dict, out: TextIO) -> None:
             print(f"  params: {tuple(statement['params'])}", file=out)
     if payload["alternatives"]:
         print("  alternatives: " + ", ".join(payload["alternatives"]), file=out)
+    if payload.get("reason"):
+        print(f"  reason: {payload['reason']}", file=out)
     for report in payload["property_reports"]:
         mark = "honoured" if report["honoured"] else "refused"
         reason = f" -- {report['reason']}" if report["reason"] else ""

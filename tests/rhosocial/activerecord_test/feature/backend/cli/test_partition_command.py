@@ -20,6 +20,12 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
 )
 from rhosocial.activerecord.backend.impl.dummy.backend import DummyBackend
+from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionOperation,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
 from rhosocial.activerecord.backend.cli import partition as partition_cli
 
 
@@ -193,3 +199,52 @@ def test_json_marks_direct_and_equivalent_support(parser, adapter, monkeypatch):
     payload = json.loads(output)
     assert payload["direct_support"] is False
     assert payload["equivalent_support"] is True
+
+
+class _RefusedAnswer:
+    """The smallest refused answer: no chain, one alternative, one reason."""
+
+    status = SuggestionAnswerStatus.REFUSED
+    state = SuggestionValueState.ABSENT
+    operations = ()
+    alternatives = (PartitionOperation.MERGE,)
+    reason = "the engine cannot split this range"
+    property_reports = ()
+
+
+def test_a_refusal_renders_its_alternatives_and_reason():
+    dialect = DummyDialect()
+    table = Table(dialect, "events")
+    payload = partition_cli._answer_payload(
+        PartitionOperation.SPLIT, table, _RefusedAnswer(), dialect
+    )
+    assert payload["alternatives"] == ["merge"]
+    assert payload["reason"] == "the engine cannot split this range"
+
+    out = io.StringIO()
+    partition_cli._print_answer(payload, out)
+    text = out.getvalue()
+    assert "alternatives: merge" in text
+    assert "reason: the engine cannot split this range" in text
+
+
+def test_an_answer_without_a_reason_renders_none():
+    dialect = DummyDialect()
+    payload = partition_cli._answer_payload(
+        PartitionOperation.DROP,
+        Table(dialect, "events"),
+        _ValuedAnswer(),
+        dialect,
+    )
+    assert payload["reason"] == ""
+    out = io.StringIO()
+    partition_cli._print_answer(payload, out)
+    assert "reason:" not in out.getvalue()
+
+
+class _ValuedAnswer:
+    status = SuggestionAnswerStatus.SATISFIED
+    state = SuggestionValueState.VALUED
+    operations = ()
+    alternatives = ()
+    property_reports = ()

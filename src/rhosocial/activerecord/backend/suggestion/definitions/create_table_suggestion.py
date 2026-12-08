@@ -102,6 +102,11 @@ class CreateTableSuggestion:
         """The plan's roles, in execution order."""
         return tuple(step.role for step in self.steps)
 
+    @property
+    def step_statements(self) -> Tuple["BaseExpression", ...]:
+        """The plan's materialised statements, in execution order."""
+        return tuple(step.statement for step in self.steps if step.statement is not None)
+
     def statements_or_none(self) -> Tuple["BaseExpression", ...] | None:
         """Return the statement chain, or ``None`` for every non-valued state."""
         return self.statements if self.is_actionable else None

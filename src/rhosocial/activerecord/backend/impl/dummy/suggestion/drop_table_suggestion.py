@@ -12,10 +12,12 @@ from ....suggestion import (
     SuggestionValueState,
     TableStepRole,
     chain_advisories,
+    dependent_constraint_statements,
     drop_table_steps,
     failure_policy,
     has_plan_facts,
     partition_property_reports,
+    sequence_dispositions,
     supplied_properties,
 )
 
@@ -63,16 +65,21 @@ class DummyDropTableSuggestionMixin:
         transactional = self.supports_transactional_ddl()
         owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
         external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
+        dispositions = (
+            sequence_dispositions(self, owned_sequences, external_sequences)
+            if supported
+            else ()
+        )
         steps = ()
         if supported and has_plan_facts(request):
+            dependent = tuple(getattr(request, "inbound_foreign_keys", ()) or ())
             sequences = tuple(
                 (name, DropSequenceStatement(self, Sequence(self, name)))
                 for name in external_sequences
             )
             steps = drop_table_steps(
-                dependent_constraints=tuple(
-                    getattr(request, "inbound_foreign_keys", ()) or ()
-                ),
+                dependent_constraints=dependent,
+                dependent_statements=dependent_constraint_statements(self, dependent),
                 table_statement=statement,
                 sequences=sequences,
             )
@@ -99,4 +106,5 @@ class DummyDropTableSuggestionMixin:
             advisories=chain_advisories(transactional, step_count),
             owned_sequences=owned_sequences,
             external_sequences=external_sequences,
+            sequence_dispositions=dispositions,
         )

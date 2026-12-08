@@ -7,6 +7,11 @@ the ordering rules can be exercised without a database.
 """
 
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    IndexDefinition,
+    TableConstraint,
+    TableForeignKeyConstraint,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
@@ -25,6 +30,7 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeySuggestion,
     GeneratedMechanism,
     IndexShape,
+    SequenceDisposition,
     TableAdvisory,
     TableStep,
     TableStepRole,
@@ -242,3 +248,196 @@ class TestAdvisory:
         assert failure_policy(True, 3) is FailurePolicy.ATOMIC
         assert failure_policy(False, 1) is FailurePolicy.SINGLE_STATEMENT
         assert failure_policy(False, 2) is FailurePolicy.STOP_AND_REPORT
+
+
+class TestMaterialisedCreateSteps:
+    def test_index_step_carries_the_declaration_statement(self):
+        dialect = DummyDialect()
+        declaration = IndexDefinition(
+            dialect, name="ix_orders_no", columns=["number"], unique=True
+        )
+        answer = dialect.suggest_create_table(
+            CreateTableRequest(
+                table=_table(dialect),
+                indexes=(
+                    IndexShape(
+                        name="ix_orders_no",
+                        columns=("number",),
+                        unique=True,
+                        declaration=declaration,
+                    ),
+                ),
+            )
+        )
+        assert answer.step_roles == (TableStepRole.TABLE, TableStepRole.INDEX)
+        assert len(answer.step_statements) == 1
+        assert answer.steps[-1].statement.to_sql() == (
+            'CREATE UNIQUE INDEX "ix_orders_no" ON "orders" ("number")',
+            (),
+        )
+
+    def test_comment_steps_carry_their_statements(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_create_table(
+            CreateTableRequest(
+                table=_table(dialect),
+                comments=CommentShape(
+                    table=True,
+                    columns=("number",),
+                    table_text="orders table",
+                    column_texts=("number comment",),
+                ),
+            )
+        )
+        assert answer.step_roles == (
+            TableStepRole.TABLE,
+            TableStepRole.COMMENT,
+            TableStepRole.COMMENT,
+        )
+        assert answer.steps[1].statement.to_sql() == (
+            'COMMENT ON TABLE "orders" IS \'orders table\'',
+            (),
+        )
+        assert answer.steps[2].statement.to_sql() == (
+            'COMMENT ON COLUMN "orders"."number" IS \'number comment\'',
+            (),
+        )
+
+    def test_constraint_step_carries_the_alter_statement(self):
+        dialect = DummyDialect()
+        declaration = TableConstraint(
+            dialect,
+            branch=TableForeignKeyConstraint(
+                dialect,
+                columns=["user_id"],
+                references=(Table(dialect, "users"), ["id"]),
+            ),
+            name="fk_orders_user",
+        )
+        answer = dialect.suggest_create_table(
+            CreateTableRequest(
+                table=_table(dialect),
+                constraints=(
+                    ConstraintShape(
+                        kind=ConstraintKind.FOREIGN_KEY,
+                        name="fk_orders_user",
+                        declaration=declaration,
+                    ),
+                ),
+            )
+        )
+        assert answer.step_roles[-1] is TableStepRole.CONSTRAINT
+        sql, params = answer.steps[-1].statement.to_sql()
+        assert "ADD CONSTRAINT" in sql
+        assert '"fk_orders_user"' in sql
+        assert "FOREIGN KEY" in sql
+        assert params == ()
+
+    def test_shape_only_request_keeps_placeholder_steps(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_create_table(
+            CreateTableRequest(
+                table=_table(dialect),
+                indexes=(IndexShape(name="ix_orders_no", columns=("number",)),),
+            )
+        )
+        assert answer.step_roles == (TableStepRole.TABLE, TableStepRole.INDEX)
+        assert all(step.statement is None for step in answer.steps)
+
+    def test_missing_comment_text_is_not_a_clear_comment(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_create_table(
+            CreateTableRequest(
+                table=_table(dialect),
+                comments=CommentShape(table=True, columns=("number",)),
+            )
+        )
+        assert answer.step_roles == (
+            TableStepRole.TABLE,
+            TableStepRole.COMMENT,
+            TableStepRole.COMMENT,
+        )
+        assert all(step.statement is None for step in answer.steps[1:])
+
+
+class TestDropDependents:
+    def test_dependent_constraint_statement_precedes_the_table(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_drop_table(
+            DropTableRequest(
+                table=_table(dialect),
+                inbound_foreign_keys=("order_items.order_id",),
+            )
+        )
+        assert answer.step_roles == (
+            TableStepRole.DEPENDENT_CONSTRAINT,
+            TableStepRole.TABLE,
+        )
+        dependent = answer.steps[0]
+        assert dependent.target == "order_items.order_id"
+        assert dependent.statement.to_sql() == (
+            'ALTER TABLE "order_items" DROP CONSTRAINT "order_id"',
+            (),
+        )
+        assert [type(item).__name__ for item in answer.statements] == [
+            "AlterTableStatement",
+            "DropTableStatement",
+        ]
+
+    def test_engine_without_drop_constraint_keeps_the_named_step_only(self):
+        dialect = SQLiteDialect()
+        answer = dialect.suggest_drop_table(
+            DropTableRequest(
+                table=_table(dialect),
+                inbound_foreign_keys=("order_items.order_id",),
+            )
+        )
+        assert answer.steps[0].role is TableStepRole.DEPENDENT_CONSTRAINT
+        assert answer.steps[0].target == "order_items.order_id"
+        assert answer.steps[0].statement is None
+        assert [type(item).__name__ for item in answer.statements] == [
+            "DropTableStatement"
+        ]
+
+
+class TestSequenceDisposition:
+    def test_owned_sequence_is_kept_when_the_engine_does_not_drop_it(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_drop_table(
+            DropTableRequest(table=_table(dialect), owned_sequences=("orders_id_seq",))
+        )
+        assert answer.sequence_dispositions == (
+            ("orders_id_seq", SequenceDisposition.KEPT),
+        )
+
+    def test_owned_sequence_is_dropped_with_the_table_when_the_engine_does(self):
+        class _OwnedDropDialect(DummyDialect):
+            def drops_owned_sequence_with_table(self) -> bool:
+                return True
+
+        dialect = _OwnedDropDialect()
+        answer = dialect.suggest_drop_table(
+            DropTableRequest(table=_table(dialect), owned_sequences=("orders_id_seq",))
+        )
+        assert answer.sequence_dispositions == (
+            ("orders_id_seq", SequenceDisposition.DROPPED_WITH_TABLE),
+        )
+
+    def test_external_sequence_is_left_to_its_owner(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_drop_table(
+            DropTableRequest(
+                table=_table(dialect), external_sequences=("orders_audit_seq",)
+            )
+        )
+        assert answer.sequence_dispositions == (
+            ("orders_audit_seq", SequenceDisposition.EXTERNAL_OWNER),
+        )
+        assert answer.step_roles == (TableStepRole.TABLE, TableStepRole.SEQUENCE)
+
+    def test_dispositions_do_not_change_a_plain_drop(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_drop_table(DropTableRequest(table=_table(dialect)))
+        assert answer.sequence_dispositions == ()
+        assert answer.steps == ()
+        assert len(answer.statements) == 1

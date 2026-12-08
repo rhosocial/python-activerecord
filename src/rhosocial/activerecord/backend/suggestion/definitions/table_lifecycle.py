@@ -91,11 +91,18 @@ class ColumnShape:
 
 @dataclass(frozen=True)
 class IndexShape:
-    """One index as a fact: its name, columns and uniqueness."""
+    """One index as a fact: its name, columns and uniqueness.
+
+    ``declaration`` carries the full index declaration when the caller has
+    one.  The summary fields stay readable without touching an expression
+    tree; the declaration lets a suggestion materialise the exact CREATE
+    INDEX statement instead of an approximation from the summary.
+    """
 
     name: str
     columns: Tuple[str, ...] = ()
     unique: bool = False
+    declaration: Optional[Any] = None
 
 
 @dataclass(frozen=True)
@@ -105,20 +112,31 @@ class ConstraintShape:
     ``references`` names the foreign key's target (``table.column``); it is
     empty for every other kind.  ``name`` is ``None`` for an unnamed
     constraint, which some dialects cannot drop by declaration.
+    ``declaration`` carries the full constraint expression when the caller
+    has one, so a plan can materialise it without re-deriving it.
     """
 
     kind: ConstraintKind
     name: Optional[str] = None
     columns: Tuple[str, ...] = ()
     references: Optional[str] = None
+    declaration: Optional[Any] = None
 
 
 @dataclass(frozen=True)
 class CommentShape:
-    """Which comments a table declaration carries, without their text."""
+    """Which comments a table declaration carries, and their text.
+
+    The presence flags stay the cheap summary; ``table_text`` and the
+    parallel ``column_texts`` carry the text when the caller knows it.  A
+    ``None`` text is "not known here", never "clear the comment": a plan
+    must not invent a ``COMMENT ... IS NULL`` from a missing string.
+    """
 
     table: bool = False
     columns: Tuple[str, ...] = ()
+    table_text: Optional[str] = None
+    column_texts: Tuple[Optional[str], ...] = ()
 
 
 def _normalise_requested(request: Any) -> None:
@@ -208,8 +226,14 @@ class DropTableRequest(_TableLifecycleRequest):
 
     table_kind: TableKind = TableKind.REGULAR
     partitioned: bool = False
+    #: Dependent foreign keys, each ``<referencing table>.<constraint address>``:
+    #: the table that holds the constraint, then the address its
+    #: ``DROP CONSTRAINT`` takes (a constraint name, or the column an engine
+    #: names the constraint after).
     inbound_foreign_keys: Tuple[str, ...] = ()
+    #: Sequences the caller says are owned by this table.
     owned_sequences: Tuple[str, ...] = ()
+    #: Sequences owned outside this table; they need their own drop.
     external_sequences: Tuple[str, ...] = ()
     if_exists: bool = False
     cascade: bool = False

@@ -12,6 +12,9 @@ from ....suggestion import (
     SuggestionValueState,
     TableStepRole,
     chain_advisories,
+    comment_statements,
+    constraint_step_statements,
+    create_index_statements,
     create_table_steps,
     failure_policy,
     generated_key_object,
@@ -61,24 +64,32 @@ class DummyCreateTableSuggestionMixin:
             ):
                 generated_key = self.suggest_generated_key(generated_key_request)
             comments = getattr(request, "comments", None)
+            indexes = tuple(getattr(request, "indexes", ()) or ())
+            constraints = tuple(getattr(request, "constraints", ()) or ())
+            foreign_keys = tuple(
+                constraint
+                for constraint in constraints
+                if constraint.kind is ConstraintKind.FOREIGN_KEY
+            )
             steps = create_table_steps(
                 inline_index=layout.inline_index,
                 inline_comment=layout.inline_comment,
-                index_count=len(getattr(request, "indexes", ()) or ()),
+                index_count=len(indexes),
                 comment_count=(
                     (1 if getattr(comments, "table", False) else 0)
                     + len(getattr(comments, "columns", ()))
                 ),
                 foreign_key_count=(
-                    sum(
-                        1
-                        for constraint in getattr(request, "constraints", ()) or ()
-                        if constraint.kind is ConstraintKind.FOREIGN_KEY
-                    )
-                    if self.defers_foreign_keys
-                    else 0
+                    len(foreign_keys) if self.defers_foreign_keys else 0
                 ),
                 generated_key_object=generated_key_object(self, generated_key),
+                index_statements=create_index_statements(self, table, indexes),
+                comment_statements=comment_statements(self, table, comments),
+                foreign_key_statements=(
+                    constraint_step_statements(self, table, foreign_keys)
+                    if self.defers_foreign_keys
+                    else ()
+                ),
             )
         step_count = len(steps) if steps else 1
         single_table_step = len(steps) == 1 and steps[0].role is TableStepRole.TABLE

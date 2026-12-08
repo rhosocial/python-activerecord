@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -103,6 +103,22 @@ class DropTableFallback(str, Enum):
     PURGE = "purge"
 
 
+class SequenceDisposition(str, Enum):
+    """What happens to one sequence when its table is dropped.
+
+    The engine decides, never the model alone: a sequence owned by the
+    table's column is dropped with it only where the engine implements that
+    ownership; on most engines it survives.  A sequence with an owner outside
+    this table is only dropped when that owner drops it explicitly.
+    """
+
+    __str__ = str.__str__
+
+    DROPPED_WITH_TABLE = "dropped_with_table"
+    KEPT = "kept"
+    EXTERNAL_OWNER = "external_owner"
+
+
 @dataclass(frozen=True)
 class TableStep:
     """One entry of an ordered table lifecycle plan.
@@ -123,6 +139,22 @@ class TableStep:
         object.__setattr__(self, "role", TableStepRole(self.role))
 
 
+def _role_steps(
+    role: TableStepRole,
+    statements: Sequence[Optional["BaseExpression"]] = (),
+    count: int = 0,
+) -> list:
+    """Steps for one role: materialised statements first, then placeholders.
+
+    ``count`` is how many steps the request declared.  A statement beyond that
+    count still becomes a step: a materialised chain must never be truncated
+    by a stale count.
+    """
+    steps = [TableStep(role, statement) for statement in statements]
+    steps.extend(TableStep(role) for _ in range(count - len(steps)))
+    return steps
+
+
 def create_table_steps(
     *,
     inline_index: bool,
@@ -133,12 +165,20 @@ def create_table_steps(
     foreign_key_count: int = 0,
     partition_child_count: int = 0,
     generated_key_object: Optional["BaseExpression"] = None,
+    index_statements: Sequence["BaseExpression"] = (),
+    comment_statements: Sequence["BaseExpression"] = (),
+    constraint_statements: Sequence["BaseExpression"] = (),
+    foreign_key_statements: Sequence["BaseExpression"] = (),
 ) -> Tuple[TableStep, ...]:
     """The declared CREATE order: key object, table, children, index/comment/constraints.
 
     Indexes and comments appear only where the layout says they are not
     inline; foreign keys come last, after every other constraint, because they
     are the only ones that can require the referenced table to exist first.
+
+    The optional statement sequences materialise the matching steps.  A role
+    with no statement sequence keeps the placeholder steps it had before, so a
+    request that carries only shapes answers exactly as it used to.
     """
     steps = []
     if generated_key_object is not None:
@@ -148,17 +188,20 @@ def create_table_steps(
         TableStep(TableStepRole.PARTITION_CHILD) for _ in range(partition_child_count)
     )
     if not inline_index:
-        steps.extend(TableStep(TableStepRole.INDEX) for _ in range(index_count))
+        steps.extend(_role_steps(TableStepRole.INDEX, index_statements, index_count))
     if not inline_comment:
-        steps.extend(TableStep(TableStepRole.COMMENT) for _ in range(comment_count))
-    steps.extend(TableStep(TableStepRole.CONSTRAINT) for _ in range(constraint_count))
-    steps.extend(TableStep(TableStepRole.CONSTRAINT) for _ in range(foreign_key_count))
+        steps.extend(_role_steps(TableStepRole.COMMENT, comment_statements, comment_count))
+    steps.extend(_role_steps(TableStepRole.CONSTRAINT, constraint_statements, constraint_count))
+    steps.extend(
+        _role_steps(TableStepRole.CONSTRAINT, foreign_key_statements, foreign_key_count)
+    )
     return tuple(steps)
 
 
 def drop_table_steps(
     *,
     dependent_constraints: Tuple[str, ...] = (),
+    dependent_statements: Sequence[Optional["BaseExpression"]] = (),
     table_statement: Optional["BaseExpression"] = None,
     sequences: Tuple[Tuple[str, "BaseExpression"], ...] = (),
 ) -> Tuple[TableStep, ...]:
@@ -167,17 +210,200 @@ def drop_table_steps(
     It is the reverse of the create order: a constraint in another table must
     go before the table it references, and a sequence that outlives the table
     can only be dropped after it.
+
+    ``dependent_statements`` is parallel to ``dependent_constraints``; an
+    entry of ``None`` (or a missing entry) keeps that step as the named target
+    only -- an engine that cannot drop the constraint gets no invented SQL.
     """
-    steps = [
-        TableStep(TableStepRole.DEPENDENT_CONSTRAINT, target=target)
-        for target in dependent_constraints
-    ]
+    steps = []
+    for position, target in enumerate(dependent_constraints):
+        statement = (
+            dependent_statements[position]
+            if position < len(dependent_statements)
+            else None
+        )
+        steps.append(TableStep(TableStepRole.DEPENDENT_CONSTRAINT, statement, target=target))
     steps.append(TableStep(TableStepRole.TABLE, table_statement))
     steps.extend(
         TableStep(TableStepRole.SEQUENCE, statement, target=name)
         for name, statement in sequences
     )
     return tuple(steps)
+
+
+def dependent_constraint_statement(dialect: Any, identifier: str) -> Optional["BaseExpression"]:
+    """The ``DROP CONSTRAINT`` statement for one inbound foreign key.
+
+    An identifier is ``<referencing table>.<constraint address>``: the table is
+    the ALTER TABLE target and the address is what the engine's ``DROP
+    CONSTRAINT`` takes.  An engine that cannot drop constraints at all gets no
+    statement -- the step still names the dependent object -- because inventing
+    a different DDL would not remove the constraint.
+    """
+    table_name, separator, address = identifier.rpartition(".")
+    if not separator or not table_name or not address:
+        return None
+    supports = getattr(dialect, "supports_drop_constraint", None)
+    if supports is None or not supports():
+        return None
+    from ...expression.objects import Table
+    from ...expression.statements import AlterTableStatement, DropTableConstraintAction
+
+    return AlterTableStatement(
+        dialect,
+        Table(dialect, table_name),
+        DropTableConstraintAction(dialect, constraint_name=address),
+    )
+
+
+def dependent_constraint_statements(
+    dialect: Any, identifiers: Sequence[str]
+) -> Tuple[Optional["BaseExpression"], ...]:
+    """One statement (or ``None``) per inbound foreign-key identifier."""
+    return tuple(dependent_constraint_statement(dialect, item) for item in identifiers)
+
+
+def sequence_dispositions(
+    dialect: Any,
+    owned_sequences: Sequence[str] = (),
+    external_sequences: Sequence[str] = (),
+) -> Tuple[Tuple[str, SequenceDisposition], ...]:
+    """What happens to each sequence when the table is dropped.
+
+    The answer is the engine's, not the model's: an owned sequence is dropped
+    with the table only where the engine implements that ownership
+    (``drops_owned_sequence_with_table``); otherwise it survives.  A sequence
+    the caller marks external has an owner outside this table, so it is only
+    dropped when it is dropped explicitly.
+    """
+    drops_owned = bool(
+        getattr(dialect, "drops_owned_sequence_with_table", lambda: False)()
+    )
+    owned = (
+        SequenceDisposition.DROPPED_WITH_TABLE
+        if drops_owned
+        else SequenceDisposition.KEPT
+    )
+    return tuple(
+        [(name, owned) for name in owned_sequences]
+        + [(name, SequenceDisposition.EXTERNAL_OWNER) for name in external_sequences]
+    )
+
+
+def create_index_statements(
+    dialect: Any, table: Any, indexes: Sequence[Any]
+) -> Tuple["BaseExpression", ...]:
+    """CREATE INDEX for every index shape that carries its declaration.
+
+    The declaration is the exact index the model declared; the summary fields
+    alone would lose its type, partial condition, included columns and
+    tablespace.  A shape without a declaration stays a plan placeholder.
+    """
+    from ...expression.bases import BaseExpression as Expression
+    from ...expression.objects import Index
+    from ...expression.statements import CreateIndexStatement
+
+    statements = []
+    for shape in indexes:
+        declaration = getattr(shape, "declaration", None)
+        if declaration is None:
+            continue
+        columns = [
+            column if isinstance(column, str) else _bind(column, dialect)
+            for column in declaration.columns
+        ]
+        where = declaration.partial_condition
+        if callable(where) and not isinstance(where, Expression):
+            where = where(dialect)
+        if isinstance(where, Expression):
+            where.dialect = dialect
+        statements.append(
+            CreateIndexStatement(
+                dialect,
+                index=Index(dialect, declaration.name),
+                table=table,
+                columns=columns,
+                unique=declaration.unique,
+                if_not_exists=declaration.if_not_exists,
+                index_type=declaration.type,
+                where=where,
+                include=declaration.include_columns,
+                tablespace=declaration.tablespace,
+                concurrent=bool(declaration.concurrent),
+            )
+        )
+    return tuple(statements)
+
+
+def comment_statements(
+    dialect: Any, table: Any, comments: Any
+) -> Tuple["BaseExpression", ...]:
+    """The standalone COMMENT ON statements a comment shape describes.
+
+    Only a known text becomes a statement.  ``comment=None`` would mean "clear
+    the comment" to the expression, so a shape that merely knows a comment
+    exists must not be rendered as one.
+    """
+    from ...expression.statements import CommentObjectType, CommentOnStatement
+
+    statements = []
+    if comments is None:
+        return ()
+    table_text = getattr(comments, "table_text", None)
+    if getattr(comments, "table", False) and table_text is not None:
+        statements.append(
+            CommentOnStatement(dialect, CommentObjectType.TABLE, table, table_text)
+        )
+    for column, text in zip(
+        getattr(comments, "columns", ()), getattr(comments, "column_texts", ())
+    ):
+        if text is not None:
+            statements.append(
+                CommentOnStatement(
+                    dialect, CommentObjectType.COLUMN, table, text, column=column
+                )
+            )
+    return tuple(statements)
+
+
+def add_constraint_statements(
+    dialect: Any, table: Any, constraints: Sequence[Any]
+) -> Tuple["BaseExpression", ...]:
+    """``ALTER TABLE ... ADD CONSTRAINT`` for each table-constraint declaration."""
+    from ...expression.statements import AddTableConstraintAction, AlterTableStatement
+
+    return tuple(
+        AlterTableStatement(
+            dialect, table, AddTableConstraintAction(dialect, constraint)
+        )
+        for constraint in constraints
+    )
+
+
+def constraint_step_statements(
+    dialect: Any, table: Any, shapes: Sequence[Any]
+) -> Tuple[Optional["BaseExpression"], ...]:
+    """One materialised step per constraint shape, ``None`` when undeclared.
+
+    The sequence stays parallel to *shapes*: a hole keeps its position so the
+    n-th step still describes the n-th declared constraint.
+    """
+    statements: list = []
+    for shape in shapes:
+        declaration = getattr(shape, "declaration", None)
+        if declaration is None:
+            statements.append(None)
+        else:
+            statements.append(add_constraint_statements(dialect, table, (declaration,))[0])
+    return tuple(statements)
+
+
+def _bind(node: Any, dialect: Any) -> Any:
+    from ...expression.bases import BaseExpression as Expression
+
+    if isinstance(node, Expression):
+        node.dialect = dialect
+    return node
 
 
 def generated_key_object(dialect, answer) -> Optional["BaseExpression"]:
@@ -234,9 +460,17 @@ __all__ = [
     "TableAdvisory",
     "CreateTableFallback",
     "DropTableFallback",
+    "SequenceDisposition",
     "TableStep",
     "create_table_steps",
     "drop_table_steps",
+    "dependent_constraint_statement",
+    "dependent_constraint_statements",
+    "sequence_dispositions",
+    "create_index_statements",
+    "comment_statements",
+    "add_constraint_statements",
+    "constraint_step_statements",
     "generated_key_object",
     "failure_policy",
     "chain_advisories",

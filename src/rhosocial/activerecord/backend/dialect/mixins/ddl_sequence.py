@@ -111,6 +111,16 @@ class SequenceMixin:
         """
         return False
 
+    def drops_owned_sequence_with_table(self) -> bool:
+        """Whether DROP TABLE also drops sequences owned by its columns.
+
+        Defaults to False: most engines keep a sequence alive after the table
+        it served, so a caller that wants it gone drops it explicitly.
+        PostgreSQL's ``OWNED BY`` is the notable exception and overrides this
+        in that backend.  A caller must never infer the answer from the model.
+        """
+        return False
+
     def validate_create_sequence_supported(self, expr: SequenceStatement) -> bool:
         """One check: the dialect has a sequence object. Returns True or raises.
 

@@ -27,16 +27,16 @@ from ..backend.suggestion.definitions import (
     GeneratedKeyAction,
     GeneratedKeyOptions,
     GeneratedKeyRequest,
+    add_constraint_statements,
+    comment_statements,
+    create_index_statements,
 )
 from ..backend.expression.bases import BaseExpression
 from ..backend.expression.objects import Index, Table
 from ..backend.expression.statements import (
-    AddTableConstraintAction,
-    AlterTableStatement,
     ColumnCommentClause,
     ColumnConstraint,
     ColumnDefinition,
-    CommentObjectType,
     CommentOnStatement,
     CreateTableOptions,
     CreateTableStatement,
@@ -367,9 +367,7 @@ def build_create_table_request(
     """
     from ..backend.suggestion.definitions import (
         ColumnShape,
-        CommentShape,
         CreateTableRequest,
-        IndexShape,
         PartitionProperty,
         PartitionRequest,
         TableKind,
@@ -385,7 +383,6 @@ def build_create_table_request(
         )
         for field in fields
     )
-    options = _table_options(source)
     partition = _table_partition(source)
     partition_request = None
     if partition is not None:
@@ -399,23 +396,9 @@ def build_create_table_request(
         table_kind=TableKind.PARTITIONED if partition is not None else TableKind.REGULAR,
         columns=columns,
         primary_key=_primary_key_shape(source, fields),
-        indexes=tuple(
-            IndexShape(
-                name=index.name or "",
-                columns=tuple(_column_label(column) for column in index.columns or ()),
-                unique=bool(index.unique),
-            )
-            for index in _indexes(source)
-        ),
+        indexes=_index_shapes(source),
         constraints=_constraint_shapes(source),
-        comments=CommentShape(
-            table=options is not None and options.comment is not None,
-            columns=tuple(
-                source.column_name(field)
-                for field in fields
-                if source.column_comment(field) is not None
-            ),
-        ),
+        comments=_comment_shape(source),
         partition=partition_request,
         generated_key=_generated_key_request(source, dialect, fields),
     )
@@ -525,6 +508,15 @@ def build_create_table_statements(
     ordered: List[Any] = []
     for step in plan:
         pool = pools.get(step.role)
+        # A step that already carries its statement is authoritative: use it
+        # and retire the derivation-built fallback in the same position so the
+        # DDL is never applied twice. A step without one falls back to the
+        # pool, which keeps the plan order for partially materialised roles.
+        if step.statement is not None and step.role is not TableStepRole.TABLE:
+            ordered.append(step.statement)
+            if pool:
+                pool.pop(0)
+            continue
         if pool:
             ordered.append(pool.pop(0))
     # A plan that named fewer steps than there are statements must not lose
@@ -621,9 +613,8 @@ def build_create_index_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
 ) -> Tuple[CreateIndexStatement, ...]:
-    return tuple(
-        _create_index_statement(source, index, dialect)
-        for index in _indexes(source)
+    return create_index_statements(
+        dialect, Table(dialect, source.table_name()), _index_shapes(source)
     )
 
 
@@ -648,30 +639,28 @@ def build_comment_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
 ) -> Tuple[CommentOnStatement, ...]:
-    statements: List[CommentOnStatement] = []
+    return comment_statements(
+        dialect, Table(dialect, source.table_name()), _comment_shape(source)
+    )
+
+
+def _comment_shape(source: ModelDDLDeclaration) -> Any:
+    """The comment facts -- presence and text -- for one table declaration."""
+    from ..backend.suggestion.definitions import CommentShape
+
     options = _table_options(source)
-    if options is not None and options.comment is not None:
-        statements.append(
-            CommentOnStatement(
-                dialect,
-                CommentObjectType.TABLE,
-                Table(dialect, source.table_name()),
-                options.comment.comment,
-            )
-        )
-    for field in source.ddl_field_names():
-        comment = source.column_comment(field)
-        if comment is not None:
-            statements.append(
-                CommentOnStatement(
-                    dialect,
-                    CommentObjectType.COLUMN,
-                    Table(dialect, source.table_name()),
-                    comment,
-                    column=source.column_name(field),
-                )
-            )
-    return tuple(statements)
+    table_comment = options.comment if options is not None else None
+    fields = [
+        field
+        for field in source.ddl_field_names()
+        if source.column_comment(field) is not None
+    ]
+    return CommentShape(
+        table=table_comment is not None,
+        columns=tuple(source.column_name(field) for field in fields),
+        table_text=table_comment.comment if table_comment is not None else None,
+        column_texts=tuple(source.column_comment(field) for field in fields),
+    )
 
 
 # -- columns ---------------------------------------------------------------
@@ -860,6 +849,7 @@ def _constraint_shapes(source: ModelDDLDeclaration) -> Tuple[Any, ...]:
                 name=constraint.name,
                 columns=tuple(branch.columns or ()),
                 references=references,
+                declaration=constraint,
             )
         )
     return tuple(shapes)
@@ -889,17 +879,16 @@ def _generated_key_request(
 
 def _build_foreign_key_statements(
     source: ModelDDLDeclaration, dialect: Any
-) -> Tuple[AlterTableStatement, ...]:
+) -> Tuple[Any, ...]:
     """``ALTER TABLE ... ADD CONSTRAINT`` for each table-level foreign key."""
-    table = Table(dialect, source.table_name())
-    return tuple(
-        AlterTableStatement(
-            dialect,
-            table,
-            AddTableConstraintAction(dialect, constraint),
-        )
-        for constraint in source.table_constraints()
-        if isinstance(constraint.branch, TableForeignKeyConstraint)
+    return add_constraint_statements(
+        dialect,
+        Table(dialect, source.table_name()),
+        tuple(
+            constraint
+            for constraint in source.table_constraints()
+            if isinstance(constraint.branch, TableForeignKeyConstraint)
+        ),
     )
 
 
@@ -935,24 +924,23 @@ def _inline_index(
     )
 
 
-def _create_index_statement(
-    source: ModelDDLDeclaration, index: IndexDefinition, dialect: Any
-) -> CreateIndexStatement:
-    return CreateIndexStatement(
-        dialect,
-        index=Index(dialect, index.name),
-        table=Table(dialect, source.table_name()),
-        columns=[
-            column if isinstance(column, str) else _bind(column, dialect)
-            for column in index.columns
-        ],
-        unique=index.unique,
-        if_not_exists=index.if_not_exists,
-        index_type=index.type,
-        where=_where(index, dialect),
-        include=index.include_columns,
-        tablespace=index.tablespace,
-        concurrent=bool(index.concurrent),
+def _index_shapes(source: ModelDDLDeclaration) -> Tuple[Any, ...]:
+    """One shape per declared index, carrying the declaration itself.
+
+    The summary fields stay readable without touching an expression tree;
+    ``declaration`` lets a suggestion materialise the exact CREATE INDEX
+    instead of an approximation from the summary.
+    """
+    from ..backend.suggestion.definitions import IndexShape
+
+    return tuple(
+        IndexShape(
+            name=index.name or "",
+            columns=tuple(_column_label(column) for column in index.columns or ()),
+            unique=bool(index.unique),
+            declaration=index,
+        )
+        for index in _indexes(source)
     )
 
 

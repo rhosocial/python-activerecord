@@ -22,6 +22,7 @@ from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
     CreateTableLayoutSuggestion,
+    DropTableRequest,
     FailurePolicy,
     GeneratedKeyAction,
     GeneratedKeyOrigin,
@@ -209,3 +210,41 @@ def test_non_transactional_chain_still_builds_every_statement():
     answer = dialect.suggest_create_table(build_create_table_request(PlanOrder, dialect))
     assert TableAdvisory.NON_TRANSACTIONAL_CHAIN in answer.advisories
     assert answer.failure_policy is FailurePolicy.STOP_AND_REPORT
+
+
+def test_materialised_plan_steps_match_the_derived_chain():
+    dialect = SQLiteDialect()
+    answer = dialect.suggest_create_table(
+        build_create_table_request(IndexedUser, dialect)
+    )
+    materialised = [step.statement for step in answer.steps if step.statement is not None]
+    derived = build_create_table_statements(IndexedUser, dialect)
+    assert [statement.to_sql() for statement in materialised] == [
+        statement.to_sql() for statement in derived[1:]
+    ]
+
+
+def test_drop_chain_drops_dependent_constraint_before_the_table():
+    chain = build_drop_table_statements(
+        PlanOrder,
+        DummyDialect(),
+        inbound_foreign_keys=("plan_orders.fk_plan_orders_user",),
+    )
+    assert _names(chain) == ["AlterTableStatement", "DropTableStatement"]
+    sql, params = chain[0].to_sql()
+    assert sql == 'ALTER TABLE "plan_orders" DROP CONSTRAINT "fk_plan_orders_user"'
+    assert params == ()
+
+
+def test_owned_sequence_is_reported_not_dropped():
+    dialect = DummyDialect()
+    chain = build_drop_table_statements(
+        PlanUser, dialect, owned_sequences=("plan_users_id_seq",)
+    )
+    assert _names(chain) == ["DropTableStatement"]
+    answer = dialect.suggest_drop_table(
+        DropTableRequest(
+            table=Table(dialect, "plan_users"), owned_sequences=("plan_users_id_seq",)
+        )
+    )
+    assert answer.sequence_dispositions[0][1].value == "kept"

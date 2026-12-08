@@ -18,7 +18,13 @@ from typing import TYPE_CHECKING, Any, Tuple
 
 from .property import SuggestionPropertyReport
 from .state import SuggestionAnswerStatus, SuggestionValueState
-from .table_plan import FailurePolicy, TableAdvisory, TableStep, TableStepRole
+from .table_plan import (
+    FailurePolicy,
+    SequenceDisposition,
+    TableAdvisory,
+    TableStep,
+    TableStepRole,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -46,6 +52,9 @@ class DropTableSuggestion:
     owned_sequences: Tuple[str, ...] = ()
     #: Sequences that must be dropped by an explicit step after the table.
     external_sequences: Tuple[str, ...] = ()
+    #: What happens to each named sequence: dropped with the table, kept, or
+    #: owned outside this table.  The engine's answer, not the model's.
+    sequence_dispositions: Tuple[Tuple[str, SequenceDisposition], ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", SuggestionAnswerStatus(self.status))
@@ -78,6 +87,14 @@ class DropTableSuggestion:
         object.__setattr__(
             self, "external_sequences", tuple(self.external_sequences or ())
         )
+        object.__setattr__(
+            self,
+            "sequence_dispositions",
+            tuple(
+                (name, SequenceDisposition(state))
+                for name, state in self.sequence_dispositions or ()
+            ),
+        )
 
         if self.status is SuggestionAnswerStatus.REFUSED:
             if self.state is not SuggestionValueState.ABSENT:
@@ -101,6 +118,11 @@ class DropTableSuggestion:
     def step_roles(self) -> Tuple[TableStepRole, ...]:
         """The plan's roles, in execution order."""
         return tuple(step.role for step in self.steps)
+
+    @property
+    def step_statements(self) -> Tuple["BaseExpression", ...]:
+        """The plan's materialised statements, in execution order."""
+        return tuple(step.statement for step in self.steps if step.statement is not None)
 
     def statements_or_none(self) -> Tuple["BaseExpression", ...] | None:
         """Return the statement chain, or ``None`` for every non-valued state."""
