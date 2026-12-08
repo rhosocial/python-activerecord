@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/cli/partition.py
+# src/rhosocial/activerecord/backend/cli/partition.py
 """Shared implementation of the backend CLIs' ``partition`` command.
 
 Every backend CLI offers the same four verbs and flags, but the answers come
@@ -9,7 +9,10 @@ exit codes; a backend supplies a :class:`PartitionCliAdapter` with its
 connection arguments, backend factory, table resolver and expression factories.
 
 Nothing here assembles SQL: a valued answer carries expression nodes, and
-``apply`` executes them through the backend's own ``execute``.
+``apply`` executes them through the backend's own ``execute``. Backends extend
+the group with their own verbs through ``register(..., extra=...)``, so a
+vendor-only capability stays visible instead of being forced into the shared
+vocabulary.
 """
 
 from __future__ import annotations
@@ -70,7 +73,15 @@ OPERATION_PROBES = {
 
 
 class PartitionCliAdapter(Protocol):
-    """What one backend CLI supplies to the shared partition command."""
+    """What one backend CLI supplies to the shared partition command.
+
+    ``make_definition`` is deliberately context-free: ``NAME=VALUE`` is a
+    backend-defined grammar, and a backend whose boundary shape depends on the
+    strategy encodes that in the text itself (for example ``LT:``/``IN:``
+    prefixes). ``state_schema`` is optional: a backend whose only namespace is
+    the database can map a ``Table``'s catalog slot to the introspector's schema
+    argument.
+    """
 
     def add_connection_args(self, parser: argparse.ArgumentParser) -> None:
         """Add the backend's connection flags to *parser*."""
@@ -82,12 +93,28 @@ class PartitionCliAdapter(Protocol):
         """Return the expression ``Table`` the command acts on."""
 
     def make_definition(self, dialect: Any, text: str) -> Any:
-        """Turn ``NAME=VALUE`` into this backend's partition definition node."""
+        """Turn a backend-defined definition text into a partition definition."""
 
     def make_subpartition(
         self, dialect: Any, text: str
     ) -> Optional[PartitionSubpartition]:
         """Turn ``STRATEGY:KEYS:COUNT`` into a ``PartitionSubpartition``."""
+
+
+def run_or_exit(
+    args: argparse.Namespace,
+    adapter: PartitionCliAdapter,
+    out: Optional[TextIO] = None,
+) -> None:
+    """Run one command and translate its exit code into ``SystemExit``.
+
+    Backend ``__main__`` modules ignore a handler's return value, so an adapter
+    that wants a non-zero code to reach the shell calls this instead of
+    ``run``.
+    """
+    code = run(args, adapter, out=out)
+    if code:
+        raise SystemExit(code)
 
 
 def _protocol(operation: PartitionOperation) -> Any:
@@ -112,12 +139,27 @@ def _table_label(table: Any) -> str:
     return ".".join(str(part) for part in parts if part)
 
 
-def _read_state(backend: Any, table: Any) -> Any:
+def _state_schema(adapter: PartitionCliAdapter, table: Any) -> Optional[str]:
+    hook = getattr(adapter, "state_schema", None)
+    if hook is not None:
+        return hook(table)
+    return getattr(table, "schema_name", None)
+
+
+def _read_state(
+    adapter: PartitionCliAdapter,
+    backend: Any,
+    table: Any,
+    include_stats: bool = False,
+) -> Any:
     """The live partition state, or ``None`` when the backend cannot read it."""
     try:
         backend.introspector.clear_cache()
+        kwargs = {"schema": _state_schema(adapter, table)}
+        if include_stats:
+            kwargs["include_stats"] = True
         return backend.introspector.get_partition_state(
-            getattr(table, "name", table), schema=getattr(table, "schema_name", None)
+            getattr(table, "name", table), **kwargs
         )
     except Exception:  # noqa: BLE001 -- a missing table or no metadata support
         return None
@@ -145,11 +187,7 @@ def _request(
     return PartitionRequest(
         operation=PartitionOperation(args.op),
         strategy=strategy,
-        requested=(
-            tuple(PartitionProperty(item) for item in args.requested)
-            if getattr(args, "requested", None)
-            else ()
-        ),
+        requested=tuple(PartitionProperty(item) for item in args.requested),
         table=getattr(args, "_table", None),
         names=tuple(args.name),
         source=args.source,
@@ -157,6 +195,7 @@ def _request(
         definitions=tuple(
             adapter.make_definition(dialect, item) for item in args.definition
         ),
+        keys=tuple(args.key),
         count=args.count,
         interval=args.interval,
         subpartition=(
@@ -177,8 +216,10 @@ def _request(
     )
 
 
-def _add_table_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--table", required=True, help="Table name, optionally qualified")
+def _add_table_args(parser: argparse.ArgumentParser, *, required: bool = True) -> None:
+    parser.add_argument(
+        "--table", required=required, help="Table name, optionally qualified"
+    )
     parser.add_argument("--schema", default=None, help="Schema override")
     parser.add_argument("--catalog", default=None, help="Catalog override")
 
@@ -192,8 +233,9 @@ def _add_request_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--name", action="append", default=[], help="Partition name/id")
     parser.add_argument("--source", default=None)
-    parser.add_argument("--target", action="append", default=[], help="NAME=VALUE")
-    parser.add_argument("--definition", action="append", default=[], help="NAME=VALUE")
+    parser.add_argument("--target", action="append", default=[], help="Backend-defined text")
+    parser.add_argument("--definition", action="append", default=[], help="Backend-defined text")
+    parser.add_argument("--key", action="append", default=[], help="Partition key column")
     parser.add_argument("--count", type=int, default=None)
     parser.add_argument("--cutoff", default=None)
     parser.add_argument("--destination", default=None)
@@ -209,7 +251,15 @@ def _add_request_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--cluster-key", action="append", default=[])
     parser.add_argument("--subpartition", default=None, help="STRATEGY:KEYS:COUNT")
     parser.add_argument("--requested", action="append", default=[], help="Reported property")
-    parser.add_argument("--format", choices=("table", "json"), default="table")
+    parser.add_argument(
+        "-o",
+        "--output",
+        "--format",
+        dest="format",
+        choices=("table", "json"),
+        default="table",
+        help="Output format",
+    )
 
 
 def register(
@@ -217,12 +267,13 @@ def register(
     adapter: PartitionCliAdapter,
     *,
     extra: Optional[Any] = None,
-) -> None:
-    """Register the ``partition`` group on a backend CLI's *subparsers*.
+) -> argparse.ArgumentParser:
+    """Register the ``partition`` group and return its parser.
 
-    ``extra`` is a callable ``(group_verbs, adapter) -> None`` through which a
-    backend adds its own verbs under the same group; that is how a vendor-only
-    capability stays visible instead of being forced into the shared vocabulary.
+    ``extra`` is a callable ``(verbs, adapter) -> None`` through which a backend
+    adds its own verbs under the same group; that is how a vendor-only
+    capability stays visible instead of being forced into the shared
+    vocabulary.
     """
     group = subparsers.add_parser(
         "partition",
@@ -232,14 +283,14 @@ def register(
     verbs = group.add_subparsers(dest="partition_command", required=True)
 
     status = verbs.add_parser("status", help="Show the partition capability matrix")
-    status.add_argument("--table", default=None, help="Optional table to describe")
-    status.add_argument("--format", choices=("table", "json"), default="table")
+    _add_table_args(status, required=False)
+    _add_output_arg(status)
     adapter.add_connection_args(status)
 
     listing = verbs.add_parser("list", help="List a table's live partitions")
     _add_table_args(listing)
     listing.add_argument("--stats", action="store_true", help="Include row/size estimates")
-    listing.add_argument("--format", choices=("table", "json"), default="table")
+    _add_output_arg(listing)
     adapter.add_connection_args(listing)
 
     for verb, help_text in (
@@ -255,38 +306,49 @@ def register(
 
     if extra is not None:
         extra(verbs, adapter)
+    return group
 
 
-def _render_status(dialect: Any, fmt: str, out: TextIO) -> int:
+def _add_output_arg(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "-o",
+        "--output",
+        "--format",
+        dest="format",
+        choices=("table", "json"),
+        default="table",
+        help="Output format",
+    )
+
+
+def _status_payload(dialect: Any) -> dict:
     rows = []
     for operation in PartitionOperation:
-        implemented = isinstance(dialect, _protocol(operation))
         rows.append(
             {
                 "operation": operation.value,
                 "probe": OPERATION_PROBES.get(operation.value),
                 "probe_value": _probe(dialect, operation),
-                "implemented": implemented,
+                "implemented": isinstance(dialect, _protocol(operation)),
             }
         )
-    if fmt == "json":
-        print(json.dumps({"dialect": dialect.name, "operations": rows}, indent=2), file=out)
-        return EXIT_ACTION
-    print(f"dialect: {dialect.name}", file=out)
+    return {"dialect": dialect.name, "operations": rows}
+
+
+def _print_status(payload: dict, out: TextIO) -> None:
+    print(f"dialect: {payload['dialect']}", file=out)
     print(f"{'operation':22} {'probe':38} {'value':6} protocol", file=out)
-    for row in rows:
+    for row in payload["operations"]:
         value = "-" if row["probe_value"] is None else str(row["probe_value"])
         probe = row["probe"] or "-"
         protocol = "implemented" if row["implemented"] else "absent"
         print(f"{row['operation']:22} {probe:38} {value:6} {protocol}", file=out)
-    return EXIT_ACTION
 
 
-def _render_list(table: Any, state: Any, fmt: str, out: TextIO) -> int:
+def _list_payload(table: Any, state: Any) -> Optional[dict]:
     if state is None:
-        print(f"cannot read partition metadata for {_table_label(table)}", file=out)
-        return EXIT_NO_ACTION
-    payload = {
+        return None
+    return {
         "table": _table_label(table),
         "scheme": getattr(getattr(state, "scheme", None), "value", None),
         "key_columns": list(getattr(state, "key_columns", ())),
@@ -302,9 +364,9 @@ def _render_list(table: Any, state: Any, fmt: str, out: TextIO) -> int:
             for bound in state.bounds
         ],
     }
-    if fmt == "json":
-        print(json.dumps(payload, indent=2), file=out)
-        return EXIT_ACTION
+
+
+def _print_list(payload: dict, out: TextIO) -> None:
     print(f"table: {payload['table']}", file=out)
     print(f"scheme: {payload['scheme']}  keys: {', '.join(payload['key_columns'])}", file=out)
     if not payload["partitions"]:
@@ -317,39 +379,14 @@ def _render_list(table: Any, state: Any, fmt: str, out: TextIO) -> int:
             else ""
         )
         print(f"  {item['name']:24} < {bounds}{stats}", file=out)
-    return EXIT_ACTION
 
 
-def _render_answer(
-    operation: PartitionOperation,
-    table: Any,
-    resolution: Any,
-    fmt: str,
-    out: TextIO,
-) -> Optional[str]:
-    answer = resolution.answer
-    if not resolution.implemented:
-        if fmt == "json":
-            print(
-                json.dumps(
-                    {
-                        "operation": operation.value,
-                        "table": _table_label(table),
-                        "implemented": False,
-                    },
-                    indent=2,
-                ),
-                file=out,
-            )
-        else:
-            print(f"{operation.value}: structurally absent", file=out)
-            print("  this backend does not implement the operation's protocol", file=out)
-        return None
+def _answer_payload(operation: PartitionOperation, table: Any, answer: Any) -> dict:
     sql = []
     for expression in answer.operations:
         text, params = expression.to_sql()
         sql.append({"sql": text, "params": list(params)})
-    payload = {
+    return {
         "operation": operation.value,
         "table": _table_label(table),
         "implemented": True,
@@ -362,21 +399,20 @@ def _render_answer(
             for report in answer.property_reports
         ],
     }
-    if fmt == "json":
-        print(json.dumps(payload, indent=2), file=out)
-    else:
-        print(f"{operation.value}: {answer.status.value} / {answer.state.value}", file=out)
-        for statement in sql:
-            print(f"  SQL: {statement['sql']}", file=out)
-            if statement["params"]:
-                print(f"  params: {tuple(statement['params'])}", file=out)
-        if payload["alternatives"]:
-            print("  alternatives: " + ", ".join(payload["alternatives"]), file=out)
-        for report in payload["property_reports"]:
-            mark = "honoured" if report["honoured"] else "refused"
-            reason = f" -- {report['reason']}" if report["reason"] else ""
-            print(f"  property {report['name']}: {mark}{reason}", file=out)
-    return answer.state.value
+
+
+def _print_answer(payload: dict, out: TextIO) -> None:
+    print(f"{payload['operation']}: {payload['status']} / {payload['state']}", file=out)
+    for statement in payload["sql"]:
+        print(f"  SQL: {statement['sql']}", file=out)
+        if statement["params"]:
+            print(f"  params: {tuple(statement['params'])}", file=out)
+    if payload["alternatives"]:
+        print("  alternatives: " + ", ".join(payload["alternatives"]), file=out)
+    for report in payload["property_reports"]:
+        mark = "honoured" if report["honoured"] else "refused"
+        reason = f" -- {report['reason']}" if report["reason"] else ""
+        print(f"  property {report['name']}: {mark}{reason}", file=out)
 
 
 def _exit_code(state: str) -> int:
@@ -387,8 +423,10 @@ def _exit_code(state: str) -> int:
     return EXIT_REFUSED
 
 
-def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: TextIO = sys.stdout) -> int:
+def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[TextIO] = None) -> int:
     """Handle one ``partition`` invocation and return its exit code."""
+    if out is None:
+        out = sys.stdout
     backend = adapter.open_backend(args)
     try:
         dialect = backend.dialect
@@ -399,21 +437,37 @@ def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: TextIO = sy
             pass
 
         if args.partition_command == "status":
-            code = _render_status(dialect, args.format, out)
+            payload = _status_payload(dialect)
             if args.table:
                 table = adapter.resolve_table(backend, args)
-                code = _render_list(table, _read_state(backend, table), args.format, out)
-            return code
+                listing = _list_payload(table, _read_state(adapter, backend, table))
+                if args.format == "json":
+                    payload["table"] = listing
+                    print(json.dumps(payload, indent=2), file=out)
+                    return EXIT_ACTION
+                _print_status(payload, out)
+                return _print_or_absent(listing, out)
+            if args.format == "json":
+                print(json.dumps(payload, indent=2), file=out)
+            else:
+                _print_status(payload, out)
+            return EXIT_ACTION
 
         table = adapter.resolve_table(backend, args)
         args._table = table
-        state = _read_state(backend, table)
+        state = _read_state(
+            adapter, backend, table, include_stats=getattr(args, "stats", False)
+        )
 
         if args.partition_command == "list":
             if not dialect.supports_partition_metadata_introspection():
                 print(f"{dialect.name} cannot read partition metadata", file=out)
                 return EXIT_NO_ACTION
-            return _render_list(table, state, args.format, out)
+            listing = _list_payload(table, state)
+            if args.format == "json":
+                print(json.dumps(listing, indent=2), file=out)
+                return EXIT_ACTION if listing is not None else EXIT_NO_ACTION
+            return _print_or_absent(listing, out)
 
         request = _request(args, adapter, dialect, state)
         if request is None:
@@ -423,30 +477,83 @@ def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: TextIO = sy
             )
             return EXIT_USAGE
         resolution = partition_suggestion_outcome(dialect, request)
-        state_word = _render_answer(request.operation, table, resolution, args.format, out)
-        if state_word is None:
+        if not resolution.implemented:
+            if args.format == "json":
+                print(
+                    json.dumps(
+                        {
+                            "operation": request.operation.value,
+                            "table": _table_label(table),
+                            "implemented": False,
+                        },
+                        indent=2,
+                    ),
+                    file=out,
+                )
+            else:
+                print(f"{request.operation.value}: structurally absent", file=out)
+                print(
+                    "  this backend does not implement the operation's protocol",
+                    file=out,
+                )
             return EXIT_ABSENT
-        if args.partition_command != "apply":
-            return _exit_code(state_word)
-        if state_word != SuggestionValueState.VALUED.value:
-            return _exit_code(state_word)
-        if not args.yes:
-            print("not applied: pass --yes to execute the chain", file=out)
-            return EXIT_USAGE
-        before = [bound.name for bound in (state.bounds if state is not None else ())]
-        try:
-            for expression in resolution.answer.operations:
-                backend.execute(*expression.to_sql())
-        except Exception as error:  # noqa: BLE001 -- reported with the executed prefix
-            print(f"execution failed: {error}", file=out)
-            return EXIT_EXECUTION
-        after_state = _read_state(backend, table)
-        after = [bound.name for bound in (after_state.bounds if after_state is not None else ())]
-        if args.format != "json":
-            print(f"applied: partitions before={before} after={after}", file=out)
-        return EXIT_ACTION
+
+        payload = _answer_payload(request.operation, table, resolution.answer)
+        state_word = payload["state"]
+        code = _exit_code(state_word)
+
+        if args.partition_command == "apply" and state_word == SuggestionValueState.VALUED.value:
+            if not args.yes:
+                payload["applied"] = False
+                payload["note"] = "pass --yes to execute the chain"
+                code = EXIT_USAGE
+            else:
+                before = [bound.name for bound in (state.bounds if state is not None else ())]
+                try:
+                    for expression in resolution.answer.operations:
+                        backend.execute(*expression.to_sql())
+                except Exception as error:  # noqa: BLE001 -- reported, not hidden
+                    payload["applied"] = False
+                    payload["error"] = str(error)
+                    if args.format == "json":
+                        print(json.dumps(payload, indent=2), file=out)
+                    else:
+                        _print_answer(payload, out)
+                        print(f"execution failed: {error}", file=out)
+                    return EXIT_EXECUTION
+                after_state = _read_state(adapter, backend, table)
+                after = [
+                    bound.name for bound in (after_state.bounds if after_state is not None else ())
+                ]
+                payload["applied"] = True
+                payload["partitions_before"] = before
+                payload["partitions_after"] = after
+
+        if args.format == "json":
+            print(json.dumps(payload, indent=2), file=out)
+        else:
+            _print_answer(payload, out)
+            if "applied" in payload:
+                if payload["applied"]:
+                    print(
+                        "applied: partitions "
+                        f"before={payload['partitions_before']} "
+                        f"after={payload['partitions_after']}",
+                        file=out,
+                    )
+                elif payload.get("note"):
+                    print(f"not applied: {payload['note']}", file=out)
+        return code
     finally:
         backend.disconnect()
+
+
+def _print_or_absent(listing: Optional[dict], out: TextIO) -> int:
+    if listing is None:
+        print("cannot read partition metadata for this table", file=out)
+        return EXIT_NO_ACTION
+    _print_list(listing, out)
+    return EXIT_ACTION
 
 
 __all__ = [
@@ -460,4 +567,5 @@ __all__ = [
     "PartitionCliAdapter",
     "register",
     "run",
+    "run_or_exit",
 ]

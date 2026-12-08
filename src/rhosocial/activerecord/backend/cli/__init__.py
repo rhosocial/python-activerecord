@@ -19,6 +19,7 @@ from .partition import (
     PartitionCliAdapter,
     register,
     run,
+    run_or_exit,
 )
 
 __all__ = [
@@ -32,4 +33,5 @@ __all__ = [
     "PartitionCliAdapter",
     "register",
     "run",
+    "run_or_exit",
 ]
