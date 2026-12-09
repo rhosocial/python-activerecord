@@ -766,7 +766,9 @@ def run(
                 + ", ".join(SECTION_CHOICES),
                 file=out,
             )
-            return EXIT_USAGE
+            # Same contract argparse gave before choices were removed: an
+            # unknown section is a usage error with exit code 2.
+            raise SystemExit(EXIT_USAGE)
         sections = requested_sections(args)
 
         if not sections:
