@@ -8,12 +8,12 @@ by the protocol being absent, not by a value.
 """
 from typing import Protocol, runtime_checkable
 
-from ..definitions import PartitionMoveSuggestion
+from ..definitions import PartitionMoveSuggestion, PartitionRequest
 
 
 @runtime_checkable
 class PartitionMoveSuggestionSupport(Protocol):
-    """The dialect's suggested action chain for this partition operation."""
+    """Answers how to move a partition to another destination."""
 
     def suggest_partition_move(self, request: "PartitionRequest") -> PartitionMoveSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""

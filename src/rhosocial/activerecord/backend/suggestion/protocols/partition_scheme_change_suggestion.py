@@ -18,7 +18,7 @@ from ..definitions import PartitionSchemeChangeSuggestion
 
 @runtime_checkable
 class PartitionSchemeChangeSuggestionSupport(Protocol):
-    """A dialect's suggested action chain for a partition-scheme change."""
+    """Answers how to convert a table from one partitioning scheme to another."""
 
     def suggest_partition_scheme_change(
         self, point: PartitionSchemeChangeSuggestion

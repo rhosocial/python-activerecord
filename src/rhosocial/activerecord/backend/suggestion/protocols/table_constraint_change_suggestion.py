@@ -15,7 +15,7 @@ from ..definitions import TableConstraintChangeSuggestion
 
 @runtime_checkable
 class TableConstraintChangeSuggestionSupport(Protocol):
-    """A dialect's suggested action chain for a table-constraint change."""
+    """Answers how to apply a table-level constraint change."""
 
     def suggest_table_constraint_change(
         self, point: TableConstraintChangeSuggestion

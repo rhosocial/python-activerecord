@@ -13,7 +13,7 @@ from ..definitions import DropTableRequest, DropTableSuggestion
 
 @runtime_checkable
 class DropTableSuggestionSupport(Protocol):
-    """The dialect's suggested statement chain for a DROP TABLE declaration."""
+    """Answers how to spell DROP TABLE for a declaration."""
 
     def suggest_drop_table(self, request: "DropTableRequest") -> DropTableSuggestion:
         """Answer with a statement chain and the inline/transactional facts."""

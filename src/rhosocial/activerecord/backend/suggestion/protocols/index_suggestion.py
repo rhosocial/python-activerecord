@@ -13,7 +13,7 @@ from ..definitions import IndexTypeSuggestion
 
 @runtime_checkable
 class IndexTypeSuggestionSupport(Protocol):
-    """Index production suggestions (types only)."""
+    """Answers which index types this backend offers."""
 
     def suggest_index_types(self) -> "IndexTypeSuggestion":
         """Index type names this backend offers, e.g. ``["BTREE"]``."""

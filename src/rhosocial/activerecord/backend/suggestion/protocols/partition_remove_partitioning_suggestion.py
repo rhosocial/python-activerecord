@@ -8,13 +8,15 @@ by the protocol being absent, not by a value.
 """
 from typing import Protocol, runtime_checkable
 
-from ..definitions import PartitionRemovePartitioningSuggestion
+from ..definitions import PartitionRemovePartitioningSuggestion, PartitionRequest
 
 
 @runtime_checkable
 class PartitionRemovePartitioningSuggestionSupport(Protocol):
-    """The dialect's suggested action chain for this partition operation."""
+    """Answers how to remove partitioning while keeping the data."""
 
-    def suggest_partition_remove_partitioning(self, request: "PartitionRequest") -> PartitionRemovePartitioningSuggestion:
+    def suggest_partition_remove_partitioning(
+        self, request: "PartitionRequest"
+    ) -> PartitionRemovePartitioningSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""
         ...  # pragma: no cover

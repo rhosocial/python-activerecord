@@ -14,7 +14,7 @@ from ..definitions import CreateTableRequest, CreateTableSuggestion
 
 @runtime_checkable
 class CreateTableSuggestionSupport(Protocol):
-    """The dialect's suggested statement chain for a CREATE TABLE declaration."""
+    """Answers how to spell CREATE TABLE for a declaration."""
 
     def suggest_create_table(self, request: "CreateTableRequest") -> CreateTableSuggestion:
         """Answer with a statement chain and the inline/transactional facts."""

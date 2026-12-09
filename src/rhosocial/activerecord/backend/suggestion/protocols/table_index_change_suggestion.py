@@ -15,7 +15,7 @@ from ..definitions import TableIndexChangeSuggestion
 
 @runtime_checkable
 class TableIndexChangeSuggestionSupport(Protocol):
-    """A dialect's suggested action chain for a table-index change."""
+    """Answers how to apply a table-level index change."""
 
     def suggest_table_index_change(
         self, point: TableIndexChangeSuggestion

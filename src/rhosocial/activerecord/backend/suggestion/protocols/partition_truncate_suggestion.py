@@ -8,12 +8,12 @@ by the protocol being absent, not by a value.
 """
 from typing import Protocol, runtime_checkable
 
-from ..definitions import PartitionTruncateSuggestion
+from ..definitions import PartitionTruncateSuggestion, PartitionRequest
 
 
 @runtime_checkable
 class PartitionTruncateSuggestionSupport(Protocol):
-    """The dialect's suggested action chain for this partition operation."""
+    """Answers how to empty one partition while keeping its definition."""
 
     def suggest_partition_truncate(self, request: "PartitionRequest") -> PartitionTruncateSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""

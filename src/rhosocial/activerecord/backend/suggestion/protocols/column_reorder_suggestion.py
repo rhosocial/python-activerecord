@@ -16,7 +16,7 @@ from ..definitions import ColumnReorderSuggestion
 
 @runtime_checkable
 class ColumnReorderSuggestionSupport(Protocol):
-    """A dialect's suggested action chain for a column-reorder decision point."""
+    """Answers how to reorder columns on an order-sensitive engine."""
 
     def suggest_column_reorder(
         self, point: ColumnReorderSuggestion
