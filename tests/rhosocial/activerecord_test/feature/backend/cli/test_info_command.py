@@ -203,10 +203,18 @@ def test_all_expands_to_every_section(parser, adapter, argv):
     assert list(payload) == list(info_cli.SECTIONS)
 
 
-@pytest.mark.parametrize("argv", (["bogus"], ["--bogus"]))
-def test_an_unknown_section_or_flag_is_a_usage_error(parser, argv):
+def test_an_unknown_section_is_a_usage_code(parser, adapter):
+    """Validated in run(), not by argparse choices (empty nargs on 3.9)."""
+    args = parser.parse_args(["info", "bogus"])
+    out = io.StringIO()
+    code = info_cli.run(args, adapter, out=out)
+    assert code == info_cli.EXIT_USAGE
+    assert "unknown section" in out.getvalue()
+
+
+def test_an_unknown_flag_is_a_usage_error(parser):
     with pytest.raises(SystemExit) as excinfo:
-        parser.parse_args(["info", *argv])
+        parser.parse_args(["info", "--bogus"])
     assert excinfo.value.code == 2
 
 

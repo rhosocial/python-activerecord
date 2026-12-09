@@ -63,6 +63,8 @@ SECTION_CHOICES: Tuple[str, ...] = SECTIONS + (ALL_SECTIONS,)
 #: Exit code for a normal answer. ``argparse`` exits 2 on an unknown section or
 #: flag, and this command has no other failure code of its own.
 EXIT_ACTION = 0
+#: A caller error: an unknown section or an unusable flag combination.
+EXIT_USAGE = 2
 
 # ---------------------------------------------------------------------------
 # adapter
@@ -130,7 +132,6 @@ def register(
     parser.add_argument(
         "sections",
         nargs="*",
-        choices=SECTION_CHOICES,
         metavar="SECTION",
         help="Sections to print: " + ", ".join(SECTION_CHOICES),
     )
@@ -749,6 +750,23 @@ def run(
             pass
         dialect = backend.dialect
         live = _live_version(backend)
+        unknown = [
+            section
+            for section in getattr(args, "sections", ())
+            if section not in SECTION_CHOICES
+        ]
+        if unknown:
+            # Validated here rather than with argparse's ``choices``: on
+            # Python 3.9 an empty ``nargs='*'`` positional is itself checked
+            # against ``choices`` and rejected as ``invalid choice: []``.
+            print(
+                "unknown section(s): "
+                + ", ".join(unknown)
+                + "; choose from "
+                + ", ".join(SECTION_CHOICES),
+                file=out,
+            )
+            return EXIT_USAGE
         sections = requested_sections(args)
 
         if not sections:
