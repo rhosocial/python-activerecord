@@ -13,11 +13,14 @@ was doing both jobs at once -- carrying an alias and temporal options for a
 DDL -- which is why an index could be built out of a "table expression".
 """
 
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from ..bases.mixins import AliasableMixin
 from ..objects.base import SchemaObject
 from .base import TableSource
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..query_parts.partition_selection import PartitionSelection
 
 __all__ = ["NamedRelationRef"]
 
@@ -30,7 +33,7 @@ class NamedRelationRef(AliasableMixin, TableSource):
     than a convenience.
     """
 
-    __slots__ = ("relation", "temporal_options")
+    __slots__ = ("relation", "temporal_options", "partition")
 
     @property
     def format_method(self) -> str:
@@ -44,6 +47,7 @@ class NamedRelationRef(AliasableMixin, TableSource):
         temporal_options: Optional[Dict[str, Any]] = None,
         alias: Optional[str] = None,
         alias_need_quote: bool = True,
+        partition: Optional["PartitionSelection"] = None,
     ) -> None:
         """Point this reference at a relation.
 
@@ -56,6 +60,16 @@ class NamedRelationRef(AliasableMixin, TableSource):
                 (``Snowflake``'s ``AT`` / ``BEFORE``), or ``None``.
             alias: Name this source is known by inside the query.
             alias_need_quote: Whether the alias is quoted when rendered.
+            partition: Explicit partition selection
+                (``FROM t PARTITION (p)``), or ``None``. Mutually exclusive
+                with ``temporal_options``: no engine spells both on one
+                table reference.
+
+        Raises:
+            ValueError: Both ``temporal_options`` and ``partition`` were
+                given.
+            TypeError: ``partition`` is not a
+                :class:`~...query_parts.partition_selection.PartitionSelection`.
 
         Note:
             That ``relation`` really is a relation is checked by the dialect
@@ -63,8 +77,22 @@ class NamedRelationRef(AliasableMixin, TableSource):
             would otherwise have rendered in its place.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
+        if partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(partition, PartitionSelection):
+                raise TypeError(
+                    "partition must be a PartitionSelection, "
+                    f"got {type(partition).__name__}"
+                )
+            if temporal_options:
+                raise ValueError(
+                    "a table reference cannot carry both a temporal clause "
+                    "and a partition selection"
+                )
         self.relation = relation
         self.temporal_options = temporal_options or {}
+        self.partition = partition
 
     @property
     def name(self) -> str:

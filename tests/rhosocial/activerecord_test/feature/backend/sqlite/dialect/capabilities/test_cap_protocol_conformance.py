@@ -153,6 +153,13 @@ SQLITE_PROTOCOLS = [
 
 
     dialect_protocols.ReturningSupport,
+    dialect_protocols.PartitionSelectionSupport,
+    dialect_protocols.PartitionSelectionOptionsSupport,
+    dialect_protocols.PartitionSelectionSelectSupport,
+    dialect_protocols.PartitionSelectionInsertSupport,
+    dialect_protocols.PartitionSelectionUpdateSupport,
+    dialect_protocols.PartitionSelectionDeleteSupport,
+    dialect_protocols.PartitionSelectionMergeSupport,
     dialect_protocols.ReturningOptionsSupport,
     dialect_protocols.ReturningInsertSupport,
     dialect_protocols.ReturningUpdateSupport,
@@ -492,7 +499,7 @@ class TestSQLiteDialectProtocolConformance:
 #: Compatibility aggregates that deliberately declare no members of their own.
 #: They inherit their vocabulary from the domain protocols, so the
 #: "every protocol has a member" guard has nothing to measure on them.
-AGGREGATE_PROTOCOLS = {"ReturningSupport"}
+AGGREGATE_PROTOCOLS = {"ReturningSupport", "PartitionSelectionSupport"}
 
 
 class TestProtocolNonOverlap:

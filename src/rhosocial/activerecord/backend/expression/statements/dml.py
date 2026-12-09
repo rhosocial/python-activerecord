@@ -15,6 +15,7 @@ from ..sources.subquery import Subquery
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
+    from ..query_parts.partition_selection import PartitionSelection
     from ..query_parts.query_parts import JoinClause
     from ..sources.query_sources import (
         LateralExpression,
@@ -122,6 +123,7 @@ class MergeStatement(BaseExpression):
         when_matched: Optional[List[MergeAction]] = None,  # WHEN MATCHED THEN ...
         when_not_matched: Optional[List[MergeAction]] = None,  # WHEN NOT MATCHED THEN ...
         when_not_matched_by_source: Optional[List[MergeAction]] = None,
+        partition: Optional["PartitionSelection"] = None,
     ):  # WHEN NOT MATCHED BY SOURCE THEN ... (not supported by all DBs)
         super().__init__(dialect)
         self.target_table = target_table
@@ -130,6 +132,7 @@ class MergeStatement(BaseExpression):
         self.when_matched = when_matched or []
         self.when_not_matched = when_not_matched or []
         self.when_not_matched_by_source = when_not_matched_by_source or []
+        self.partition = partition
 
     @property
     def format_method(self) -> str:
@@ -238,6 +241,7 @@ class DeleteStatement(BaseExpression):
             Union["SQLPredicate", "WhereClause"]
         ] = None,  # WHERE condition or clause object
         returning: Optional["ReturningClause"] = None,  # RETURNING clause object
+        partition: Optional["PartitionSelection"] = None,  # partition selection object
     ):
         super().__init__(dialect)
 
@@ -265,6 +269,7 @@ class DeleteStatement(BaseExpression):
             self.where = None
 
         self.returning = returning  # RETURNING clause object
+        self.partition = partition  # partition selection object or None
 
     def validate(self, strict: bool = True) -> None:
         """Validate DeleteStatement parameters according to SQL standard.
@@ -313,6 +318,15 @@ class DeleteStatement(BaseExpression):
         # Validate returning parameter
         if self.returning is not None and not isinstance(self.returning, ReturningClause):
             raise TypeError(f"returning must be ReturningClause, got {type(self.returning)}")
+
+        # Validate partition parameter
+        if self.partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(self.partition, PartitionSelection):
+                raise TypeError(
+                    f"partition must be PartitionSelection, got {type(self.partition)}"
+                )
 
     @property
     def format_method(self) -> str:
@@ -371,6 +385,7 @@ class UpdateStatement(BaseExpression):
             Union["SQLPredicate", "WhereClause"]
         ] = None,  # WHERE condition or clause object
         returning: Optional["ReturningClause"] = None,  # RETURNING clause object
+        partition: Optional["PartitionSelection"] = None,  # partition selection object
     ):
         super().__init__(dialect)
 
@@ -395,6 +410,7 @@ class UpdateStatement(BaseExpression):
             self.where = None
 
         self.returning = returning  # RETURNING clause object
+        self.partition = partition  # partition selection object or None
 
     def validate(self, strict: bool = True) -> None:
         """Validate UpdateStatement parameters according to SQL standard.
@@ -444,6 +460,15 @@ class UpdateStatement(BaseExpression):
         # Validate returning parameter
         if self.returning is not None and not isinstance(self.returning, ReturningClause):
             raise TypeError(f"returning must be ReturningClause, got {type(self.returning)}")
+
+        # Validate partition parameter
+        if self.partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(self.partition, PartitionSelection):
+                raise TypeError(
+                    f"partition must be PartitionSelection, got {type(self.partition)}"
+                )
 
     @property
     def format_method(self) -> str:
@@ -612,6 +637,7 @@ class InsertStatement(BaseExpression):
         ] = None,  # Using ReturningClause instead of list of expressions
         or_replace: bool = False,
         or_ignore: bool = False,
+        partition: Optional["PartitionSelection"] = None,
     ):
         super().__init__(dialect)
 
@@ -622,6 +648,7 @@ class InsertStatement(BaseExpression):
         self.returning = returning  # ReturningClause object or None
         self.or_replace = or_replace
         self.or_ignore = or_ignore
+        self.partition = partition
 
         if self.or_replace and self.or_ignore:
             raise ValueError("Cannot specify both 'or_replace' and 'or_ignore'.")
@@ -699,6 +726,15 @@ class InsertStatement(BaseExpression):
         # Validate returning parameter
         if self.returning is not None and not isinstance(self.returning, ReturningClause):
             raise TypeError(f"returning must be ReturningClause, got {type(self.returning)}")
+
+        # Validate partition parameter
+        if self.partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(self.partition, PartitionSelection):
+                raise TypeError(
+                    f"partition must be PartitionSelection, got {type(self.partition)}"
+                )
 
     @property
     def format_method(self) -> str:

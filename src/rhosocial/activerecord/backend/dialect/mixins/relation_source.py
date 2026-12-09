@@ -28,6 +28,7 @@ from typing import Any, List, Tuple, Union, TYPE_CHECKING
 from ...expression.bases.bases import BaseExpression
 from ...expression.objects import RelationObject
 from ...expression.sources.query_sources import JSONTableColumn
+from .partition_selection import PartitionSelectionMixin
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.sources import (
@@ -45,7 +46,7 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = ["RelationSourceMixin"]
 
 
-class RelationSourceMixin():
+class RelationSourceMixin(PartitionSelectionMixin):
     """Renders a ``FROM`` clause reference to any kind of row source."""
 
     __capability_gate__ = False
@@ -108,6 +109,13 @@ class RelationSourceMixin():
                 f"got {type(expr.relation).__name__}"
             )
         name_sql, params = expr.relation.to_sql()
+
+        if expr.partition is not None:
+            partition_sql, partition_params = self.format_select_partition_selection(
+                expr.partition
+            )
+            name_sql = f"{name_sql} {partition_sql}"
+            params += partition_params
 
         if expr.temporal_options:
             from ...expression.functions.datetime import TemporalOptionsExpression

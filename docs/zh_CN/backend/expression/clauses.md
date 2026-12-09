@@ -200,6 +200,91 @@ sql, params = lock_clause.to_sql()
 # params: ()
 ```
 
+## PartitionSelection (分区选择)
+
+在 DQL/DML 语句的表引用上指定一个分区（或子分区）。节点只记录请求；
+方言能否拼写它是能力开关的答案，不支持的形式会抛出
+`UnsupportedFeatureError`，而不是把子句悄悄丢掉。
+
+```python
+import inspect
+from rhosocial.activerecord.backend.expression.query_parts import PartitionSelection
+
+print(inspect.signature(PartitionSelection.__init__))
+```
+
+### 用法
+
+```python
+from rhosocial.activerecord.backend.expression import (
+    DeleteStatement,
+    InsertStatement,
+    NumericColumn,
+    Parameter,
+    QueryStatement,
+    UpdateStatement,
+    ValuesSource,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.query_parts import PartitionSelection
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+
+table = Table(dialect, "orders")
+
+# SELECT ... FROM "orders" PARTITION ("p0", "p1")
+source = NamedRelationRef(
+    dialect, table, partition=PartitionSelection(dialect, names=("p0", "p1"))
+)
+sql, params = QueryStatement(
+    dialect, select=[NumericColumn(dialect, "id")], from_=source
+).to_sql()
+
+# INSERT INTO "orders" PARTITION ("p0") ...
+insert = InsertStatement(
+    dialect,
+    into=table,
+    source=ValuesSource(dialect, values_list=[[Parameter(dialect, 1)]]),
+    partition=PartitionSelection(dialect, names=("p0",)),
+)
+
+# UPDATE "orders" PARTITION ("p0") SET ... / DELETE FROM "orders" PARTITION ("p0") ...
+update = UpdateStatement(
+    dialect,
+    table=table,
+    assignments={"payload": Parameter(dialect, "x")},
+    partition=PartitionSelection(dialect, names=("p0",)),
+)
+delete = DeleteStatement(
+    dialect, tables=table, partition=PartitionSelection(dialect, names=("p0",))
+)
+
+# Oracle 的按键形式：PARTITION FOR (?) 选中包含该键值的分区
+for_key = PartitionSelection(dialect, for_key=(Parameter(dialect, "2026-01-15"),))
+
+# 子分区形式：SUBPARTITION ("sp0")
+sub = PartitionSelection(dialect, names=("sp0",), subpartition=True)
+```
+
+目标形式二选一：`names` 或 `for_key`，不能同时给。每个语句域都是独立的功能组，
+各自有门控开关（`supports_partition_selection_select` / `_insert` / `_update` /
+`_delete` / `_merge`）；共享容器回答形状开关
+（`supports_partition_for_selection`、`supports_subpartition_selection`）。
+方言不能拼写该子句时抛出 `UnsupportedFeatureError`，不会把它丢掉。
+
+### 引擎说明
+
+- Oracle 在执行前解析 `PARTITION FOR (...)`，所以键值必须渲染成字面常量
+  （绑定参数会被拒绝）；组合分区表要按声明顺序给出全部分区键列。
+- ClickHouse 只在 `UPDATE` / `DELETE` 上拼写 `IN PARTITION ID '...'`，
+  `UPDATE` 时位于 `SET` 列表之后。SELECT 与 INSERT 没有分区子句；
+  读取用 `WHERE _partition_id = ...` 收窄。
+
+### 矛盾条件
+
+语句中指定的分区只是缩小该语句能看到的数据范围，并不校验 `WHERE`。
+因此矛盾的条件会静默地返回 0 行 / 影响 0 行；而 `INSERT` 的行若不属于
+指定分区，引擎会直接报错。
+
 ## JoinClause (JOIN 子句)
 
 表示 `JOIN` 子句。支持链式调用。

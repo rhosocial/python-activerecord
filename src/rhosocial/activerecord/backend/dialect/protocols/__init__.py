@@ -101,6 +101,15 @@ from .query.lateral_join import LateralJoinSupport
 from .query.locking import LockingSupport
 from .query.merge import MergeSupport
 from .query.ordered_set_aggregation import OrderedSetAggregationSupport
+from .query.partition_selection import (
+    PartitionSelectionDeleteSupport,
+    PartitionSelectionInsertSupport,
+    PartitionSelectionMergeSupport,
+    PartitionSelectionOptionsSupport,
+    PartitionSelectionSelectSupport,
+    PartitionSelectionSupport,
+    PartitionSelectionUpdateSupport,
+)
 from .query.qualify import QualifyClauseSupport
 from .query.returning import (
     ReturningDeleteSupport,
@@ -215,6 +224,13 @@ __all__ = [
     "MaterializedViewObjectSupport",
     "MaterializedViewSupport",
     "MergeSupport",
+    "PartitionSelectionDeleteSupport",
+    "PartitionSelectionInsertSupport",
+    "PartitionSelectionMergeSupport",
+    "PartitionSelectionOptionsSupport",
+    "PartitionSelectionSelectSupport",
+    "PartitionSelectionSupport",
+    "PartitionSelectionUpdateSupport",
     "NamespaceSupport",
     "OrderedSetAggregationSupport",
     "PartitionSupport",

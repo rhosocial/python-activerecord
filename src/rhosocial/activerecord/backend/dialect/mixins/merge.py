@@ -8,13 +8,14 @@ from typing import Any, List, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import MergeAction
 from ...expression.objects import Table
+from .partition_selection import PartitionSelectionMixin
 
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import MergeStatement
 
 
-class MergeMixin:
+class MergeMixin(PartitionSelectionMixin):
     """Mixin for MERGE statement support.
 
     Dialects advertise support through :meth:`supports_merge_statement`;
@@ -62,6 +63,12 @@ class MergeMixin:
         all_params: List[Any] = []
         target_sql, target_params = expr.target_table.to_sql()
         all_params.extend(target_params)
+        if expr.partition is not None:
+            partition_sql, partition_params = self.format_merge_partition_selection(
+                expr.partition
+            )
+            target_sql = f"{target_sql} {partition_sql}"
+            all_params.extend(partition_params)
         source_sql, source_params = expr.source.to_sql()
         all_params.extend(source_params)
         on_sql, on_params = expr.on_condition.to_sql()

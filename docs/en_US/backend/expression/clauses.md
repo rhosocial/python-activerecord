@@ -201,6 +201,96 @@ sql, params = lock_clause.to_sql()
 # params: ()
 ```
 
+## PartitionSelection
+
+Names a partition (or subpartition) on a table reference in a DQL/DML
+statement. The node records the request; whether the dialect can spell it is a
+capability answer, and an unsupported form raises `UnsupportedFeatureError`
+instead of dropping the clause.
+
+```python
+import inspect
+from rhosocial.activerecord.backend.expression.query_parts import PartitionSelection
+
+print(inspect.signature(PartitionSelection.__init__))
+```
+
+### Usage
+
+```python
+from rhosocial.activerecord.backend.expression import (
+    DeleteStatement,
+    InsertStatement,
+    NumericColumn,
+    Parameter,
+    QueryStatement,
+    UpdateStatement,
+    ValuesSource,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.query_parts import PartitionSelection
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+
+table = Table(dialect, "orders")
+
+# SELECT ... FROM "orders" PARTITION ("p0", "p1")
+source = NamedRelationRef(
+    dialect, table, partition=PartitionSelection(dialect, names=("p0", "p1"))
+)
+sql, params = QueryStatement(
+    dialect, select=[NumericColumn(dialect, "id")], from_=source
+).to_sql()
+
+# INSERT INTO "orders" PARTITION ("p0") ...
+insert = InsertStatement(
+    dialect,
+    into=table,
+    source=ValuesSource(dialect, values_list=[[Parameter(dialect, 1)]]),
+    partition=PartitionSelection(dialect, names=("p0",)),
+)
+
+# UPDATE "orders" PARTITION ("p0") SET ... / DELETE FROM "orders" PARTITION ("p0") ...
+update = UpdateStatement(
+    dialect,
+    table=table,
+    assignments={"payload": Parameter(dialect, "x")},
+    partition=PartitionSelection(dialect, names=("p0",)),
+)
+delete = DeleteStatement(
+    dialect, tables=table, partition=PartitionSelection(dialect, names=("p0",))
+)
+
+# Oracle's key form: PARTITION FOR (?) selects the partition holding the key
+for_key = PartitionSelection(dialect, for_key=(Parameter(dialect, "2026-01-15"),))
+
+# Subpartition form: SUBPARTITION ("sp0")
+sub = PartitionSelection(dialect, names=("sp0",), subpartition=True)
+```
+
+The target form is exclusive: either `names` or `for_key`, never both. Each
+statement domain is its own capability group with a gate switch
+(`supports_partition_selection_select` / `_insert` / `_update` / `_delete` /
+`_merge`); the shared container answers the shape switches
+(`supports_partition_for_selection`, `supports_subpartition_selection`). A
+dialect that cannot spell the clause refuses with `UnsupportedFeatureError`
+instead of dropping it.
+
+### Engine notes
+
+- Oracle resolves `PARTITION FOR (...)` before execution, so the key values
+  must render as literal constants (bind parameters are refused), and a
+  composite table needs every partitioning key column in declaration order.
+- ClickHouse spells the clause `IN PARTITION ID '...'` on `UPDATE` and
+  `DELETE` only, after the `SET` list for `UPDATE`. SELECT and INSERT have no
+  partition clause; a read is narrowed with `WHERE _partition_id = ...`.
+
+### Contradictions
+
+A partition named in a statement only narrows the rows the statement sees; it
+is not a check on the `WHERE` condition. A contradictory condition therefore
+returns no rows / affects no rows silently, while an `INSERT` whose row does
+not belong to the named partition is rejected by the engine.
+
 ## JoinClause
 
 Represents a `JOIN` clause. Supports chaining.

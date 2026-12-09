@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Tuple, List, Any
 from ..exceptions import UnsupportedFeatureError
 from ...expression.bases.bases import BaseExpression
 from ...expression.objects import Table
+from .partition_selection import PartitionSelectionMixin
 from .returning_mixin import ReturningMixin
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -17,7 +18,7 @@ if TYPE_CHECKING:  # pragma: no cover
         ValuesSource,
     )
 
-class DMLMixin(ReturningMixin):
+class DMLMixin(ReturningMixin, PartitionSelectionMixin):
         __capability_kind__ = "container"
 
         def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
@@ -47,6 +48,12 @@ class DMLMixin(ReturningMixin):
             all_params: List[Any] = []
             table_sql, table_params = expr.into.to_sql()
             all_params.extend(table_params)
+            if expr.partition is not None:
+                partition_sql, partition_params = self.format_insert_partition_selection(
+                    expr.partition
+                )
+                table_sql = f"{table_sql} {partition_sql}"
+                all_params.extend(partition_params)
             columns_sql = ""
             if expr.columns:
                 columns_sql = "(" + ", ".join([self.format_identifier(c) for c in expr.columns]) + ")"
@@ -178,8 +185,19 @@ class DMLMixin(ReturningMixin):
             Raises:
                 TypeError: ``UpdateStatement.table`` is not a Table. Another object
                 kind would have had its own name rendered as the UPDATE target.
-                UnsupportedFeatureError: If a RETURNING clause is requested but the
-                    dialect does not support it.
+                UnsupportedFeatureError: If a partition selection or a RETURNING
+                    clause is requested but the dialect does not support it.
+            """
+            return self._format_update_statement(expr, partition_after_set=False)
+
+        def _format_update_statement(
+            self, expr: "UpdateStatement", *, partition_after_set: bool
+        ) -> Tuple[str, tuple]:
+            """Render UPDATE, placing the partition clause where *partition_after_set* says.
+
+            A helper, not a capability member: the dialects that spell the
+            partition clause after the SET list (ClickHouse) override the public
+            formatter and call this with ``True``.
             """
             if not isinstance(expr.table, Table):
                 raise TypeError(
@@ -191,13 +209,27 @@ class DMLMixin(ReturningMixin):
             all_params: List[Any] = []
             table_sql, table_params = expr.table.to_sql()
             all_params.extend(table_params)
+            partition_sql = ""
+            partition_params: tuple = ()
+            if expr.partition is not None:
+                partition_sql, partition_params = self.format_update_partition_selection(
+                    expr.partition
+                )
+                if not partition_after_set:
+                    table_sql = f"{table_sql} {partition_sql}"
+                    all_params.extend(partition_params)
+                    partition_params = ()
             assignment_parts = []
             for col, e in expr.assignments.items():
                 col_sql = self.format_identifier(col)
                 expr_sql, expr_params = e.to_sql()
                 assignment_parts.append(f"{col_sql} = {expr_sql}")
                 all_params.extend(expr_params)
+            if partition_after_set:
+                all_params.extend(partition_params)
             current_sql = f"UPDATE {table_sql} SET {', '.join(assignment_parts)}"
+            if partition_after_set and partition_sql:
+                current_sql = f"{current_sql} {partition_sql}"
             if expr.from_:
                 from_sql_parts = []
                 from_params: List[Any] = []
@@ -273,13 +305,25 @@ class DMLMixin(ReturningMixin):
             from ...expression.statements import QueryStatement
             if self.strict_validation:
                 expr.validate(strict=True)
+            if expr.partition is not None and len(expr.tables) != 1:
+                raise ValueError(
+                    "a partition selection addresses one table, but this DELETE "
+                    f"names {len(expr.tables)}"
+                )
             all_params: List[Any] = []
             table_sql_parts = []
             for table_expr in expr.tables:
                 table_sql, table_params = table_expr.to_sql()
                 table_sql_parts.append(table_sql)
                 all_params.extend(table_params)
-            current_sql = f"DELETE FROM {', '.join(table_sql_parts)}"
+            tables_sql = ", ".join(table_sql_parts)
+            if expr.partition is not None:
+                partition_sql, partition_params = self.format_delete_partition_selection(
+                    expr.partition
+                )
+                tables_sql = f"{tables_sql} {partition_sql}"
+                all_params.extend(partition_params)
+            current_sql = f"DELETE FROM {tables_sql}"
             if expr.using:
                 using_sql_parts = []
                 using_params: List[Any] = []

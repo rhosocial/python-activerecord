@@ -32,6 +32,15 @@ from .pivot import PivotMixin
 from .set_operation import SetOperationMixin
 from .partition import PartitionMixin
 from .partition_maintenance import PartitionMaintenanceMixin
+from .partition_selection import (
+    PartitionSelectionDeleteMixin,
+    PartitionSelectionInsertMixin,
+    PartitionSelectionMergeMixin,
+    PartitionSelectionMixin,
+    PartitionSelectionOptionsMixin,
+    PartitionSelectionSelectMixin,
+    PartitionSelectionUpdateMixin,
+)
 from .subpartition_maintenance import SubpartitionMaintenanceMixin
 from .ddl_table import TableMixin
 from .create_table import CreateTableMixin
@@ -132,6 +141,13 @@ __all__ = [
     "SetOperationMixin",
     "PartitionMixin",
     "PartitionMaintenanceMixin",
+    "PartitionSelectionDeleteMixin",
+    "PartitionSelectionInsertMixin",
+    "PartitionSelectionMergeMixin",
+    "PartitionSelectionMixin",
+    "PartitionSelectionOptionsMixin",
+    "PartitionSelectionSelectMixin",
+    "PartitionSelectionUpdateMixin",
     "SubpartitionMaintenanceMixin",
     "TableMixin",
     "CreateTableMixin",
