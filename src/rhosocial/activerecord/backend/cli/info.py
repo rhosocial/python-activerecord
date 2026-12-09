@@ -506,24 +506,36 @@ def _protocols_payload(
 # ---------------------------------------------------------------------------
 # suggestions
 # ---------------------------------------------------------------------------
-def _suggestions_payload(dialect: Any) -> Dict[str, List[Dict[str, str]]]:
-    """Implemented suggestion protocols, grouped by documented family.
+def _suggestions_payload(dialect: Any) -> Dict[str, Any]:
+    """Every suggestion protocol, grouped by documented family.
 
-    Only protocols the dialect actually implements are listed; a family with
-    nothing implemented is omitted, and a protocol with no family is reported
-    under ``Other`` rather than hidden.
+    Each entry records whether *dialect* implements the protocol and the
+    protocol's own one-line explanation. Unsupported protocols are listed
+    too: a family with no supported member is kept and marked, and a protocol
+    with no documented family is reported under ``Other`` rather than hidden.
+    Within a family, supported entries come first, then unsupported ones, each
+    alphabetical. ``counts`` mirrors the grouping with supported/total per
+    family.
     """
-    implemented = [
-        protocol for protocol in suggestion_protocols() if isinstance(dialect, protocol)
-    ]
-    grouped = group_suggestion_protocols(implemented)
-    return {
-        category: [
-            {"protocol": protocol.__name__, "explanation": _explanation(protocol)}
+    grouped = group_suggestion_protocols(suggestion_protocols())
+    families: Dict[str, List[Dict[str, Any]]] = {}
+    counts: Dict[str, Dict[str, int]] = {}
+    for category, protocols in grouped.items():
+        entries = [
+            {
+                "protocol": protocol.__name__,
+                "supported": isinstance(dialect, protocol),
+                "explanation": _explanation(protocol),
+            }
             for protocol in protocols
         ]
-        for category, protocols in grouped.items()
-    }
+        entries.sort(key=lambda entry: (not entry["supported"], entry["protocol"]))
+        families[category] = entries
+        counts[category] = {
+            "supported": sum(1 for entry in entries if entry["supported"]),
+            "total": len(entries),
+        }
+    return {"families": families, "counts": counts}
 
 
 # ---------------------------------------------------------------------------
@@ -725,15 +737,27 @@ def _print_protocols(section: Dict[str, Any], verbose: int, out: TextIO) -> None
         print("not supported by this backend: family {0}".format(family), file=out)
 
 
-def _print_suggestions(section: Dict[str, List[Dict[str, str]]], out: TextIO) -> None:
-    if not section:
-        print("not supported by this backend: no suggestion protocols are implemented", file=out)
+def _print_suggestions(section: Dict[str, Any], out: TextIO) -> None:
+    families = section.get("families") or {}
+    counts = section.get("counts") or {}
+    if not families:
+        print("not supported by this backend: no suggestion protocols are exported", file=out)
         return
-    for category, entries in section.items():
-        print("{0}:".format(category), file=out)
+    for category, entries in families.items():
+        tally = counts.get(category) or {}
+        supported = tally.get("supported", sum(1 for entry in entries if entry["supported"]))
+        total = tally.get("total", len(entries))
+        note = "" if supported else " -- none supported"
+        print(
+            "{0} ({1}/{2} supported{3}):".format(category, supported, total, note),
+            file=out,
+        )
         for entry in entries:
+            marker = "supported" if entry["supported"] else "unsupported"
             print(
-                "  {0} -- {1}".format(entry["protocol"], entry["explanation"]),
+                "  {0:<44} {1:<14} {2}".format(
+                    entry["protocol"], "[{0}]".format(marker), entry["explanation"]
+                ),
                 file=out,
             )
 

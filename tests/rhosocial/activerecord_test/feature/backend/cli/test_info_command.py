@@ -10,7 +10,8 @@ The assertions are about the contract the command promises: the default card
 stays short, a named section prints only itself, the JSON envelope carries
 exactly the requested sections, an unknown section is a usage error, the
 partition section is the ``partition status`` payload, and every exported
-suggestion protocol is explained and belongs to exactly one documented family.
+suggestion protocol is explained, listed once, marked supported or not exactly
+as ``isinstance`` says, and belongs to exactly one documented family.
 """
 
 from __future__ import annotations
@@ -291,10 +292,35 @@ def test_the_partition_section_equals_the_partition_cli_payload(parser, adapter)
 # ---------------------------------------------------------------------------
 # suggestions
 # ---------------------------------------------------------------------------
+def _suggestion_entries(payload):
+    return [entry for entries in payload["families"].values() for entry in entries]
+
+
+def test_suggestions_list_every_exported_protocol_exactly_once(parser, adapter):
+    payload = _json(parser, adapter, ["suggestions"])["suggestions"]
+    listed = [entry["protocol"] for entry in _suggestion_entries(payload)]
+    assert sorted(listed) == sorted(protocol.__name__ for protocol in suggestion_protocols())
+    assert len(listed) == len(set(listed))
+
+
+def test_suggestion_support_markers_match_isinstance(parser, adapter):
+    backend = adapter.open_backend(argparse.Namespace())
+    try:
+        expected = {
+            protocol.__name__: isinstance(backend.dialect, protocol)
+            for protocol in suggestion_protocols()
+        }
+    finally:
+        backend.disconnect()
+    payload = _json(parser, adapter, ["suggestions"])["suggestions"]
+    for entry in _suggestion_entries(payload):
+        assert entry["supported"] is expected[entry["protocol"]]
+
+
 def test_suggestions_are_grouped_and_explained(parser, adapter):
     payload = _json(parser, adapter, ["suggestions"])["suggestions"]
-    assert payload, "both built-in dialects implement suggestion protocols"
-    for category, entries in payload.items():
+    assert payload["families"], "every exported protocol belongs to a family"
+    for category, entries in payload["families"].items():
         assert category in info_cli.SUGGESTION_CATEGORY_ORDER
         assert entries
         for entry in entries:
@@ -303,23 +329,60 @@ def test_suggestions_are_grouped_and_explained(parser, adapter):
 
     code, text = _run(parser, adapter, ["suggestions"])
     assert code == info_cli.EXIT_ACTION
-    for category in payload:
-        assert category + ":" in text
+    for category, entries in payload["families"].items():
+        count = payload["counts"][category]
+        assert "{0} ({1}/{2} supported".format(
+            category, count["supported"], count["total"]
+        ) in text
+        for entry in entries:
+            marker = "[supported]" if entry["supported"] else "[unsupported]"
+            assert entry["protocol"] in text
+            assert marker in text
 
 
-def test_suggestions_list_only_implemented_protocols(parser, adapter):
-    backend = adapter.open_backend(argparse.Namespace())
-    try:
-        implemented = {
-            protocol.__name__
-            for protocol in suggestion_protocols()
-            if isinstance(backend.dialect, protocol)
-        }
-    finally:
-        backend.disconnect()
+def test_suggestion_json_shape_has_counts_per_family(parser, adapter):
     payload = _json(parser, adapter, ["suggestions"])["suggestions"]
-    listed = {entry["protocol"] for entries in payload.values() for entry in entries}
-    assert listed == implemented
+    assert set(payload) == {"families", "counts"}
+    grouped = info_cli.group_suggestion_protocols(suggestion_protocols())
+    assert list(payload["families"]) == [
+        category for category in info_cli.SUGGESTION_CATEGORY_ORDER if category in grouped
+    ]
+    assert set(payload["counts"]) == set(payload["families"])
+    for category, entries in payload["families"].items():
+        for entry in entries:
+            assert set(entry) == {"protocol", "supported", "explanation"}
+            assert isinstance(entry["supported"], bool)
+        assert payload["counts"][category] == {
+            "supported": sum(1 for entry in entries if entry["supported"]),
+            "total": len(entries),
+        }
+
+
+def test_within_a_family_supported_entries_come_first_then_alphabetical(parser, adapter):
+    payload = _json(parser, adapter, ["suggestions"])["suggestions"]
+    for entries in payload["families"].values():
+        keys = [(not entry["supported"], entry["protocol"]) for entry in entries]
+        assert keys == sorted(keys)
+
+
+def test_unsupported_protocols_are_listed_too(parser, adapter):
+    payload = _json(parser, adapter, ["suggestions"])["suggestions"]
+    assert any(not entry["supported"] for entry in _suggestion_entries(payload))
+
+
+def test_a_family_with_no_supported_member_is_still_printed():
+    class NoSuggestions:
+        name = "none"
+
+    payload = info_cli._suggestions_payload(NoSuggestions())
+    assert set(payload["families"]) == set(info_cli.SUGGESTION_CATEGORY_ORDER)
+    assert all(count["supported"] == 0 for count in payload["counts"].values())
+    out = io.StringIO()
+    info_cli._print_suggestions(payload, out)
+    text = out.getvalue()
+    for category in payload["families"]:
+        assert category + " (0/" in text
+    assert "none supported" in text
 
 
 def test_every_suggestion_protocol_has_a_one_line_explanation():
