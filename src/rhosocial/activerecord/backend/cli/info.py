@@ -60,6 +60,27 @@ ALL_SECTIONS = "all"
 
 SECTION_CHOICES: Tuple[str, ...] = SECTIONS + (ALL_SECTIONS,)
 
+
+class _SectionAction(argparse.Action):
+    """Validate SECTION values one by one.
+
+    argparse's own ``choices`` check also rejects the empty list that
+    ``nargs='*'`` produces on Python 3.9; validating inside the action leaves
+    the empty case alone while an unknown word still raises the usual
+    ``SystemExit(2)`` at parse time.
+    """
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        unknown = [value for value in values if value not in SECTION_CHOICES]
+        if unknown:
+            raise argparse.ArgumentError(
+                self,
+                "invalid choice: {0!r} (choose from {1})".format(
+                    unknown[0], ", ".join(repr(choice) for choice in SECTION_CHOICES)
+                ),
+            )
+        setattr(namespace, self.dest, list(values))
+
 #: Exit code for a normal answer. ``argparse`` exits 2 on an unknown section or
 #: flag, and this command has no other failure code of its own.
 EXIT_ACTION = 0
@@ -132,6 +153,7 @@ def register(
     parser.add_argument(
         "sections",
         nargs="*",
+        action=_SectionAction,
         metavar="SECTION",
         help="Sections to print: " + ", ".join(SECTION_CHOICES),
     )

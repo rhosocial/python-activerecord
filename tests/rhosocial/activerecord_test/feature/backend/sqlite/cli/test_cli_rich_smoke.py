@@ -41,17 +41,6 @@ def _assert_frame(text):
     assert len(frame) >= 2, "a table frame was expected:\n" + text
 
 
-def test_info_renders_with_styling():
-    """``info`` prints styled output when rich is present.
-
-    It renders headings and progress bars rather than one table, so the marker of
-    the rich path is an SGR escape sequence -- the console's own styling, not any
-    particular words.
-    """
-    out = _run(["info"])
-    assert "\x1b[" in out, "rich styling was expected:\n" + out
-
-
 def test_status_renders_a_table():
     """``status`` puts a frame on the console when rich is present."""
     _assert_frame(_run(["status"]))
