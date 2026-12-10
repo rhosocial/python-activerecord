@@ -231,15 +231,25 @@ def test_sqlite_answers_every_partition_probe_with_false(parser, capsys):
 # ---------------------------------------------------------------------------
 def test_suggestions_are_grouped_by_the_documented_families(parser, capsys):
     payload = _json(parser, capsys, ["suggestions"])["suggestions"]
-    assert payload, "SQLite implements suggestion protocols"
-    for category, entries in payload.items():
+    families = payload["families"]
+    assert families, "SQLite implements suggestion protocols"
+    for category, entries in families.items():
         assert category in info_cli.SUGGESTION_CATEGORY_ORDER
         assert entries
         for entry in entries:
             assert entry["explanation"]
             assert "\n" not in entry["explanation"]
 
+    counts = payload["counts"]
+    assert counts
+    for category, family_counts in counts.items():
+        assert category in families
+        assert family_counts["total"] == len(families[category])
+        assert 0 <= family_counts["supported"] <= family_counts["total"]
+
     code, text = _run(parser, capsys, ["suggestions"])
     assert code == info_cli.EXIT_ACTION
-    for category in payload:
-        assert category + ":" in text
+    for category in families:
+        supported = counts[category]["supported"]
+        total = counts[category]["total"]
+        assert f"{category} ({supported}/{total} supported):" in text
