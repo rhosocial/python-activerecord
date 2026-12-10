@@ -85,6 +85,7 @@ class TestFormatDmlReturningErrors:
         mock_expr.source.to_sql.return_value = ("", ())
         mock_expr.on_conflict = None
         mock_expr.returning = MagicMock()
+        mock_expr.partition = None
 
         with pytest.raises(UnsupportedFeatureError, match="RETURNING clause in INSERT"):
             dialect.format_insert_statement(mock_expr)
@@ -101,6 +102,7 @@ class TestFormatDmlReturningErrors:
         mock_expr.from_ = None
         mock_expr.where = None
         mock_expr.returning = MagicMock()
+        mock_expr.partition = None
 
         with pytest.raises(UnsupportedFeatureError, match="RETURNING clause in UPDATE"):
             dialect.format_update_statement(mock_expr)
@@ -118,6 +120,7 @@ class TestFormatDmlReturningErrors:
         mock_expr.using = None
         mock_expr.where = None
         mock_expr.returning = MagicMock()
+        mock_expr.partition = None
 
         with pytest.raises(UnsupportedFeatureError, match="RETURNING clause in DELETE"):
             dialect.format_delete_statement(mock_expr)
