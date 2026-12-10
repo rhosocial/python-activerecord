@@ -23,6 +23,9 @@ from rhosocial.activerecord.backend.suggestion import (
     ConstraintChangeShape,
     ConstraintKind,
     CreateTableRequest,
+    DataMovePlan,
+    DataMoveRole,
+    DataMoveStep,
     FailurePolicy,
     IndexChangeShape,
     SequenceChangeShape,
@@ -203,6 +206,70 @@ def test_create_request_carries_table_options_and_reports_them():
     assert "storage" in supplied
     assert "tablespace" in supplied
     assert "inherits" in supplied
+
+
+def test_column_change_carries_the_data_flags():
+    changed = ColumnChangeShape("age", TableObjectOperation.ALTER, data_change=True)
+    assert changed.data_change
+    added = ColumnChangeShape("code", TableObjectOperation.CREATE, needs_backfill=True)
+    assert added.needs_backfill
+
+
+def test_data_plan_is_actionable_only_with_a_step():
+    assert not DataMovePlan().is_actionable
+    step = DataMoveStep(DataMoveRole.COPY, target="demo_new")
+    plan = DataMovePlan(steps=(step,), idempotent=True, restartable=True, batch_limit=1000)
+    assert plan.is_actionable
+    with pytest.raises(ValueError):
+        DataMoveStep(DataMoveRole.COPY, batch_size=0)
+    with pytest.raises(ValueError):
+        DataMovePlan(steps=(step,), batch_limit=0)
+
+
+def test_alter_answer_without_the_required_data_is_incomplete():
+    answer = AlterTableSuggestion(
+        status="satisfied",
+        state="absorbed",
+        steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
+        requires_data=True,
+    )
+    assert answer.is_actionable
+    assert answer.missing_data
+    assert not answer.is_complete
+
+    complete = AlterTableSuggestion(
+        status="satisfied",
+        state="absorbed",
+        steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
+        requires_data=True,
+        data=DataMovePlan(steps=(DataMoveStep(DataMoveRole.BACKFILL),)),
+    )
+    assert complete.is_complete
+
+
+def test_alter_answer_rejects_an_empty_data_plan():
+    with pytest.raises(ValueError):
+        AlterTableSuggestion(
+            status="satisfied",
+            state="absorbed",
+            steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
+            data=DataMovePlan(),
+        )
+
+
+def test_rebuild_without_a_copy_plan_is_not_complete():
+    rebuild = TableRebuildPlan(
+        steps=(AlterStep(AlterStepRole.REBUILD, target="demo_new"),),
+        data_copy=True,
+    )
+    assert rebuild.is_actionable
+    assert not rebuild.is_complete
+
+    with_copy = TableRebuildPlan(
+        steps=(AlterStep(AlterStepRole.REBUILD, target="demo_new"),),
+        data=DataMovePlan(steps=(DataMoveStep(DataMoveRole.COPY),)),
+    )
+    assert with_copy.is_complete
 
 
 def test_table_lifecycle_family_names_create_drop_and_alter():

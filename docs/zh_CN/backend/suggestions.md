@@ -231,6 +231,12 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 `failure_policy` 与 `advisories` 与 CREATE/DROP 共用：不能回滚的链只能是
 `STOP_AND_REPORT`，绝不声称 `ATOMIC`。
 
+需要数据转移的 schema 变更（NOT NULL 回填、收窄类型、rebuild 复制）带
+`requires_data`；后端能给出路线时再带 `DataMovePlan`。`requires_data` 而 `data`
+为空即为不完整：消费方不得把行数据未处理的 DDL 直接执行。数据转移刻意使用独立
+词汇（`DataMoveRole`：copy、backfill、transform、validate、cleanup、archive），
+有自己的分批、幂等与重启语义；目前**没有** `suggest_data_move` 协议。
+
 ## 分区 DDL 词汇
 
 八个分区生命周期动词（`build`、`add`、`drop`、`split`、`merge`、`retention`、

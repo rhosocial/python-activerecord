@@ -268,6 +268,14 @@ cannot apply the change in place answers with a `TableRebuildPlan` under the
 `failure_policy` and `advisories` are shared with the CREATE/DROP pair: a chain
 that cannot roll back is `STOP_AND_REPORT`, never `ATOMIC`.
 
+A schema change that needs data movement (a NOT NULL backfill, a narrowing type
+change, a rebuild copy) carries `requires_data` and, when the backend can render
+it, a `DataMovePlan`. `requires_data` without `data` is incomplete: the consumer
+must not run the DDL as if the rows were already handled. Data movement is
+deliberately a separate vocabulary (`DataMoveRole`: copy, backfill, transform,
+validate, cleanup, archive) with its own batching, idempotency and restart
+semantics; no `suggest_data_move` protocol exists yet.
+
 ## Partition DDL vocabulary
 
 The eight partition-lifecycle verbs (`build`, `add`, `drop`, `split`, `merge`,

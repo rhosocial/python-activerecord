@@ -124,6 +124,13 @@ class ColumnChangeShape:
     new_name: Optional[str] = None
     #: ``FIRST`` / ``AFTER <column>`` for a positional reorder, when known.
     position: Optional[str] = None
+    #: True when the change adds a NOT NULL column without a usable default;
+    #: the DDL cannot run safely until a data plan fills the existing rows.
+    needs_backfill: bool = False
+    #: True when the new declaration may not be cast from the old value
+    #: losslessly (narrowed precision, timezone, encoding).  Whether it really
+    #: loses data is the backend's answer, not this flag's.
+    data_change: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "operation", TableObjectOperation(self.operation))
@@ -242,20 +249,60 @@ class TableOptionsChangeShape:
         object.__setattr__(self, "changed", tuple(self.changed or ()))
 
 
-@dataclass(frozen=True)
-class TableRebuildPlan:
-    """The engine's route for a change it cannot apply in place.
+class DataMoveRole(str, Enum):
+    """What one data-movement step does.
 
-    A rebuild is a chain, not one statement: create the target shape (often
-    under a temporary name), copy the data, drop the old table and rename the
-    temporary one.  The steps are the backend's, and the consumer applies them
-    in order; ``reason`` explains why an in-place change was refused.
+    Data movement is deliberately a separate vocabulary from the DDL steps:
+    it has its own batching, restart and validation concerns, and a chain that
+    copies rows cannot share the DDL plan's atomicity claim.
     """
 
-    steps: Tuple[AlterStep, ...] = ()
-    source: Optional[Any] = None
-    target: Optional[Any] = None
-    data_copy: bool = True
+    __str__ = str.__str__
+
+    COPY = "copy"
+    BACKFILL = "backfill"
+    TRANSFORM = "transform"
+    VALIDATE = "validate"
+    CLEANUP = "cleanup"
+    ARCHIVE = "archive"
+
+
+@dataclass(frozen=True)
+class DataMoveStep:
+    """One entry of a data-movement plan.
+
+    ``statement=None`` means the role is planned but the consumer materialises
+    the DML (the ActiveRecord side already holds the source/target tables and
+    the column mapping).  ``batch_size`` is the row budget for this step when
+    the backend publishes one; it is not a promise that the step fits it.
+    """
+
+    role: DataMoveRole
+    statement: Optional["BaseExpression"] = None
+    target: Optional[str] = None
+    batch_size: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "role", DataMoveRole(self.role))
+        if self.batch_size is not None and self.batch_size < 1:
+            raise ValueError("a data step batch size must be positive")
+
+
+@dataclass(frozen=True)
+class DataMovePlan:
+    """The ordered data-movement plan behind a schema change.
+
+    This is the placeholder the ALTER contract reserves for data movement.
+    No backend protocol answers it yet: a backend either supplies the concrete
+    copy/backfill statements it can render, or leaves ``data`` on the ALTER
+    answer empty and points at ``AUTHORISED_PLAN`` / ``MIGRATION``.  An empty
+    plan is not actionable; a plan that carries steps is.
+    """
+
+    steps: Tuple[DataMoveStep, ...] = ()
+    idempotent: bool = False
+    restartable: bool = False
+    batch_limit: Optional[int] = None
     reason: str = ""
 
     def __post_init__(self) -> None:
@@ -267,11 +314,59 @@ class TableRebuildPlan:
         else:
             steps = tuple(steps)
         object.__setattr__(self, "steps", steps)
+        if self.batch_limit is not None and self.batch_limit < 1:
+            raise ValueError("a data plan batch limit must be positive")
+
+    @property
+    def is_actionable(self) -> bool:
+        """True when the data plan carries at least one step."""
+        return bool(self.steps)
+
+
+@dataclass(frozen=True)
+class TableRebuildPlan:
+    """The engine's route for a change it cannot apply in place.
+
+    A rebuild is a chain, not one statement: create the target shape (often
+    under a temporary name), copy the data, drop the old table and rename the
+    temporary one.  The steps are the backend's, and the consumer applies them
+    in order; ``reason`` explains why an in-place change was refused.
+
+    ``data`` is the copy/validate/cleanup half.  When ``data_copy`` is true and
+    ``data`` is empty the rebuild is planned but not executable: the consumer
+    must supply the data route or refuse, never silently drop the rows.
+    """
+
+    steps: Tuple[AlterStep, ...] = ()
+    source: Optional[Any] = None
+    target: Optional[Any] = None
+    data_copy: bool = True
+    data: Optional[DataMovePlan] = None
+    reason: str = ""
+
+    def __post_init__(self) -> None:
+        steps = self.steps
+        if steps is None:
+            steps = ()
+        elif not isinstance(steps, (list, tuple)):
+            steps = (steps,)
+        else:
+            steps = tuple(steps)
+        object.__setattr__(self, "steps", steps)
+        if self.data is not None and not self.data.is_actionable:
+            raise ValueError("a rebuild data plan must carry at least one step")
 
     @property
     def is_actionable(self) -> bool:
         """True when the rebuild chain carries at least one step."""
         return bool(self.steps)
+
+    @property
+    def is_complete(self) -> bool:
+        """True when the rebuild can run without leaving the rows behind."""
+        if not self.is_actionable:
+            return False
+        return not self.data_copy or self.data is not None
 
 
 @dataclass(frozen=True)
@@ -378,6 +473,13 @@ class AlterTableSuggestion:
     ``statements`` chain is then directly executable.  ``ABSENT`` is a refusal
     or "nothing to do"; a refusal must name at least one fallback route in
     ``alternatives`` and explain it in ``reason``.
+
+    ``requires_data`` says the schema change cannot run safely without a data
+    route (a NOT NULL backfill, a narrowing type change, a rebuild copy).
+    ``data`` carries that route when the backend can render it.  A DDL plan
+    marked ``requires_data`` without ``data`` is still actionable, but
+    ``is_complete`` is false: the consumer must not run it as if the rows were
+    already handled.
     """
 
     status: SuggestionAnswerStatus
@@ -391,6 +493,8 @@ class AlterTableSuggestion:
     reason: str = ""
     property_reports: Tuple[SuggestionPropertyReport, ...] = ()
     rebuild: Optional[TableRebuildPlan] = None
+    requires_data: bool = False
+    data: Optional[DataMovePlan] = None
     sequence_dispositions: Tuple[Tuple[str, SequenceDisposition], ...] = ()
 
     def __post_init__(self) -> None:
@@ -441,6 +545,8 @@ class AlterTableSuggestion:
                 raise ValueError("a refused alter suggestion must explain the refusal")
         if self.state is SuggestionValueState.ABSENT and self.steps:
             raise ValueError("an absent alter suggestion must not carry steps")
+        if self.data is not None and not self.data.is_actionable:
+            raise ValueError("an alter data plan must carry at least one step")
 
     @property
     def is_actionable(self) -> bool:
@@ -450,6 +556,16 @@ class AlterTableSuggestion:
         if self.state is SuggestionValueState.ABSORBED:
             return bool(self.steps)
         return False
+
+    @property
+    def missing_data(self) -> bool:
+        """True when the schema change needs data and none was supplied."""
+        return self.requires_data and self.data is None
+
+    @property
+    def is_complete(self) -> bool:
+        """True when the DDL plan and its required data route are both present."""
+        return self.is_actionable and not self.missing_data
 
     @property
     def step_roles(self) -> Tuple[AlterStepRole, ...]:
@@ -481,6 +597,9 @@ __all__ = [
     "CommentChangeShape",
     "SequenceChangeShape",
     "TableOptionsChangeShape",
+    "DataMoveRole",
+    "DataMoveStep",
+    "DataMovePlan",
     "TableRebuildPlan",
     "AlterTableRequest",
     "AlterTableSuggestion",
