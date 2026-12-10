@@ -40,6 +40,7 @@ from .partition_sub_exchange_suggestion import PartitionSubExchangeSuggestionSup
 from .partition_sub_coalesce_suggestion import PartitionSubCoalesceSuggestionSupport
 from .create_table_suggestion import CreateTableSuggestionSupport
 from .drop_table_suggestion import DropTableSuggestionSupport
+from .alter_table_suggestion import AlterTableSuggestionSupport
 from .partition_scheme_change_suggestion import PartitionSchemeChangeSuggestionSupport
 from .column_type_suggestion import ColumnTypeSuggestionSupport
 from .data_adapter_suggestion import DataAdapterSuggestionSupport
@@ -107,6 +108,7 @@ __all__ = [
     "PartitionSubCoalesceSuggestionSupport",
     "CreateTableSuggestionSupport",
     "DropTableSuggestionSupport",
+    "AlterTableSuggestionSupport",
     "PartitionSchemeChangeSuggestionSupport",
     "ColumnTypeSuggestionSupport",
     "DataAdapterSuggestionSupport",

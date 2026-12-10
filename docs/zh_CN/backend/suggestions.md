@@ -29,6 +29,7 @@
 | 函数 | `FunctionSuggestionSupport.suggest_functions`；`StringConcatenationSuggestionSupport.suggest_concatenation_function` —— **2 个方法** | `FunctionSuggestion`、`ConcatenationFunctionSuggestion` |
 | 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
+| 表生命周期 | `suggest_create_table`、`suggest_drop_table`、`suggest_alter_table` —— **3 个方法，各收一个请求** | `CreateTableRequest` / `DropTableRequest` / `AlterTableRequest` 与各自的答案 |
 | 分区 DDL | `suggest_partition_build`、`suggest_partition_add`、`suggest_partition_drop`、`suggest_partition_split`、`suggest_partition_merge`、`suggest_partition_retention`、`suggest_partition_table_alter`、`suggest_partition_table_drop` —— **8 个动词，各收一个 `PartitionRequest`** | `PartitionRequest` 与各动词的答案 |
 | 迁移变更点 | `suggest_column_reorder`、`suggest_table_index_change`、`suggest_table_constraint_change`、`suggest_partition_scheme_change` —— **4 个方法** | `ColumnReorderSuggestion`、`TableIndexChangeSuggestion`、`TableConstraintChangeSuggestion`、`PartitionSchemeChangeSuggestion` |
 | 效率建议 | `suggest_batch_limits`、`suggest_explain_format`、`suggest_index_types`、`suggest_isolation_levels` —— **4 个方法** | `BatchLimitsSuggestion`、`ExplainFormatSuggestion`、`IndexTypeSuggestion`、`IsolationLevelsSuggestion` |
@@ -197,6 +198,38 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 
 拼接答案是另一个单值建议：`ConcatenationFunctionSuggestion(function=...)`。
 `function=None` 表示方言用 `||` 运算符拼接；返回函数名时，该名字也必须出现在上面的目录中。
+
+## 表生命周期词汇
+
+表是一张对象图，不只是一组列。生命周期请求在三个时刻描述同一张图：
+
+| 对象 | CREATE 请求 | DROP 请求 | ALTER 请求 |
+|---|---|---|---|
+| 表 | `table`、`table_kind` | `table` 与修饰符 | `rename`、`table_options` |
+| 列 | `columns`（`ColumnShape`） | — | `columns`（`ColumnChangeShape`） |
+| 主键 | `primary_key`（`PrimaryKeyShape`） | — | `primary_key`（`ConstraintChangeShape`） |
+| 索引 | `indexes`（`IndexShape`，带 `declaration`） | — | `indexes`（`IndexChangeShape`） |
+| 约束 | `constraints`（`ConstraintShape`：kind、name、columns、references、declaration） | `inbound_foreign_keys`（依赖对象） | `constraints`（`ConstraintChangeShape`） |
+| 注释 | `comments`（`CommentShape`，带文本） | — | `comments`（`CommentChangeShape`） |
+| 序列 | `generated_key`（`GeneratedKeyRequest`） | `owned_sequences` / `external_sequences` | `sequences`（`SequenceChangeShape`） |
+| 分区 | `partition`（`PartitionRequest`） | `partitioned` 标志 | `partition`（`PartitionRequest`） |
+| 表选项 | `table_options`、`storage`、`tablespace`、`inherits`、`if_not_exists` | — | `table_options`（`TableOptionsChangeShape`） |
+
+答案始终是有序计划，不是扁平猜测。CREATE 与 ALTER 正常返回 `ABSORBED` + `steps`，
+由消费方用自己手里的声明物化语句；DROP 返回 `VALUED` + `statements`，后端直接给出
+可执行链。拒绝是 `ABSENT`，必须至少给出一个 `ChangePointFallback` 成员和 `reason`。
+
+`TableStepRole` 命名 CREATE/DROP 的位置（`GENERATED_KEY_OBJECT`、`TABLE`、
+`PARTITION_CHILD`、`INDEX`、`COMMENT`、`CONSTRAINT`、`DEPENDENT_CONSTRAINT`、
+`SEQUENCE`）。`AlterStepRole` 命名 ALTER 的位置（`DROP_DEPENDENT_CONSTRAINT`、
+`DROP_CONSTRAINT`、`DROP_INDEX`、`DROP_COLUMN`、`MODIFY_COLUMN`、`ADD_COLUMN`、
+`RENAME_COLUMN`、`REORDER_COLUMN`、`ADD_INDEX`、`ADD_CONSTRAINT`、`COMMENT`、
+`SEQUENCE_CREATE`、`SEQUENCE_DROP`、`PARTITION_CHANGE`、`RENAME_TABLE`、
+`TABLE_OPTIONS`、`REBUILD`）。无法就地完成的变更由后端给出 `TableRebuildPlan`，
+走 `REBUILD` 路线，而不是编造一条就地语句。
+
+`failure_policy` 与 `advisories` 与 CREATE/DROP 共用：不能回滚的链只能是
+`STOP_AND_REPORT`，绝不声称 `ATOMIC`。
 
 ## 分区 DDL 词汇
 

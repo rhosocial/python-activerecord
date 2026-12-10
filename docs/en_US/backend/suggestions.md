@@ -34,6 +34,7 @@ and the suggestion layer never renders SQL or queries the database.
 | Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` — **1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` — **8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
+| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_table` — **3 methods, one request each** | `CreateTableRequest` / `DropTableRequest` / `AlterTableRequest` and their answers |
 | Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` — **4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
 | Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` — **4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
 | Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` — **3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
@@ -230,6 +231,42 @@ The concatenation answer is a separate, single-value suggestion:
 `ConcatenationFunctionSuggestion(function=...)`. `function=None` means the
 dialect concatenates with the `||` operator; a named function must also be in
 the catalogue above.
+
+## Table lifecycle vocabulary
+
+A table is a graph, not only a set of columns. The lifecycle requests describe
+the same graph at three moments:
+
+| Object kind | CREATE request | DROP request | ALTER request |
+|---|---|---|---|
+| table | `table`, `table_kind` | `table`, modifiers | `rename`, `table_options` |
+| column | `columns` (`ColumnShape`) | — | `columns` (`ColumnChangeShape`) |
+| primary key | `primary_key` (`PrimaryKeyShape`) | — | `primary_key` (`ConstraintChangeShape`) |
+| index | `indexes` (`IndexShape`, with `declaration`) | — | `indexes` (`IndexChangeShape`) |
+| constraint | `constraints` (`ConstraintShape`: kind, name, columns, references, declaration) | `inbound_foreign_keys` for dependents | `constraints` (`ConstraintChangeShape`) |
+| comment | `comments` (`CommentShape`, with text) | — | `comments` (`CommentChangeShape`) |
+| sequence | `generated_key` (`GeneratedKeyRequest`) | `owned_sequences` / `external_sequences` | `sequences` (`SequenceChangeShape`) |
+| partition | `partition` (`PartitionRequest`) | `partitioned` flag | `partition` (`PartitionRequest`) |
+| table options | `table_options`, `storage`, `tablespace`, `inherits`, `if_not_exists` | — | `table_options` (`TableOptionsChangeShape`) |
+
+The answer is an ordered plan, never a flat guess. CREATE and ALTER normally
+answer `ABSORBED` with `steps`; the consumer materialises the statement from the
+declaration it already holds. DROP answers `VALUED` with a ready `statements`
+chain. A refusal is `ABSENT` and names at least one `ChangePointFallback`
+member plus a `reason`.
+
+`TableStepRole` names the CREATE/DROP positions (`GENERATED_KEY_OBJECT`,
+`TABLE`, `PARTITION_CHILD`, `INDEX`, `COMMENT`, `CONSTRAINT`,
+`DEPENDENT_CONSTRAINT`, `SEQUENCE`). `AlterStepRole` names the ALTER positions
+(`DROP_DEPENDENT_CONSTRAINT`, `DROP_CONSTRAINT`, `DROP_INDEX`, `DROP_COLUMN`,
+`MODIFY_COLUMN`, `ADD_COLUMN`, `RENAME_COLUMN`, `REORDER_COLUMN`, `ADD_INDEX`,
+`ADD_CONSTRAINT`, `COMMENT`, `SEQUENCE_CREATE`, `SEQUENCE_DROP`,
+`PARTITION_CHANGE`, `RENAME_TABLE`, `TABLE_OPTIONS`, `REBUILD`). A backend that
+cannot apply the change in place answers with a `TableRebuildPlan` under the
+`REBUILD` route instead of inventing an in-place statement.
+
+`failure_policy` and `advisories` are shared with the CREATE/DROP pair: a chain
+that cannot roll back is `STOP_AND_REPORT`, never `ATOMIC`.
 
 ## Partition DDL vocabulary
 

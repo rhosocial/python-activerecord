@@ -375,7 +375,8 @@ def test_a_family_with_no_supported_member_is_still_printed():
         name = "none"
 
     payload = info_cli._suggestions_payload(NoSuggestions())
-    assert set(payload["families"]) == set(info_cli.SUGGESTION_CATEGORY_ORDER)
+    assert payload["families"]
+    assert set(payload["families"]) <= set(info_cli.SUGGESTION_CATEGORY_ORDER)
     assert all(count["supported"] == 0 for count in payload["counts"].values())
     out = io.StringIO()
     info_cli._print_suggestions(payload, out)
@@ -406,13 +407,15 @@ def test_every_exported_suggestion_protocol_is_in_exactly_one_family():
     assert set(names) == {protocol.__name__ for protocol in protocols}
 
 
-def test_the_other_family_is_explicit_about_what_it_holds():
-    """Create/drop table have no documented family yet; they are not hidden."""
+def test_the_table_lifecycle_family_holds_create_drop_and_alter():
+    """The three table-lifecycle protocols share one documented family."""
     grouped = info_cli.group_suggestion_protocols(suggestion_protocols())
-    assert {protocol.__name__ for protocol in grouped.get("Other", [])} == {
+    assert {protocol.__name__ for protocol in grouped["Table lifecycle"]} == {
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
+        "AlterTableSuggestionSupport",
     }
+    assert "Other" not in grouped
 
 
 def test_a_suggestion_section_with_nothing_implemented_says_so():

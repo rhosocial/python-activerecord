@@ -48,6 +48,41 @@ class ConstraintKind(str, Enum):
     FOREIGN_KEY = "foreign_key"
 
 
+class TableObjectKind(str, Enum):
+    """The object kinds a table declaration is made of.
+
+    A table is a graph, not only a set of columns: a primary key, secondary
+    indexes, table constraints, comments, the sequence behind a generated key
+    and the partition declaration are separate objects with their own
+    lifecycles.  Both the CREATE/DROP requests and the ALTER request describe
+    the same graph, so a consumer can map one vocabulary onto the other.
+    """
+
+    __str__ = str.__str__
+
+    TABLE = "table"
+    COLUMN = "column"
+    PRIMARY_KEY = "primary_key"
+    INDEX = "index"
+    CONSTRAINT = "constraint"
+    COMMENT = "comment"
+    SEQUENCE = "sequence"
+    PARTITION = "partition"
+    TABLE_OPTIONS = "table_options"
+
+
+class TableObjectOperation(str, Enum):
+    """What happens to one table object between two declarations."""
+
+    __str__ = str.__str__
+
+    CREATE = "create"
+    DROP = "drop"
+    ALTER = "alter"
+    RENAME = "rename"
+    REORDER = "reorder"
+
+
 class CreateTableProperty(str, Enum):
     """The named properties a CREATE TABLE request may ask to have reported."""
 
@@ -63,6 +98,11 @@ class CreateTableProperty(str, Enum):
     GENERATED_KEY = "generated_key"
     LAYOUT = "layout"
     TRANSACTIONAL = "transactional"
+    IF_NOT_EXISTS = "if_not_exists"
+    TABLE_OPTIONS = "table_options"
+    STORAGE = "storage"
+    TABLESPACE = "tablespace"
+    INHERITS = "inherits"
 
 
 class DropTableProperty(str, Enum):
@@ -196,6 +236,14 @@ class CreateTableRequest(_TableLifecycleRequest):
     comments: CommentShape = field(default_factory=CommentShape)
     partition: Optional[Any] = None
     generated_key: Optional[GeneratedKeyRequest] = None
+    #: The caller's own CREATE TABLE flags and table-level options.  The
+    #: suggestion layer never renders them; a backend reads them only to
+    #: decide where the option belongs in the plan.
+    if_not_exists: bool = False
+    table_options: Optional[Any] = None
+    storage: Optional[Any] = None
+    tablespace: Optional[str] = None
+    inherits: Tuple[str, ...] = ()
 
     PROPERTIES: ClassVar[Tuple[CreateTableProperty, ...]] = (
         CreateTableProperty.TABLE,
@@ -208,6 +256,11 @@ class CreateTableRequest(_TableLifecycleRequest):
         CreateTableProperty.GENERATED_KEY,
         CreateTableProperty.LAYOUT,
         CreateTableProperty.TRANSACTIONAL,
+        CreateTableProperty.IF_NOT_EXISTS,
+        CreateTableProperty.TABLE_OPTIONS,
+        CreateTableProperty.STORAGE,
+        CreateTableProperty.TABLESPACE,
+        CreateTableProperty.INHERITS,
     )
 
     def __post_init__(self) -> None:
@@ -216,6 +269,11 @@ class CreateTableRequest(_TableLifecycleRequest):
         object.__setattr__(self, "columns", tuple(self.columns or ()))
         object.__setattr__(self, "indexes", tuple(self.indexes or ()))
         object.__setattr__(self, "constraints", tuple(self.constraints or ()))
+        object.__setattr__(
+            self,
+            "inherits",
+            tuple(self.inherits or ()),
+        )
         if self.comments is None:
             object.__setattr__(self, "comments", CommentShape())
 
@@ -298,6 +356,16 @@ def supplied_properties(request: Any) -> Tuple[str, ...]:
             names.append("layout")
         if "transactional" in declared:
             names.append("transactional")
+    if getattr(request, "if_not_exists", False):
+        names.append("if_not_exists")
+    if getattr(request, "table_options", None) is not None:
+        names.append("table_options")
+    if getattr(request, "storage", None) is not None:
+        names.append("storage")
+    if getattr(request, "tablespace", None) is not None:
+        names.append("tablespace")
+    if getattr(request, "inherits", ()):
+        names.append("inherits")
     if getattr(request, "partitioned", False):
         names.append("partition")
     if getattr(request, "inbound_foreign_keys", ()):
@@ -338,6 +406,8 @@ def has_plan_facts(request: Any) -> bool:
 __all__ = [
     "TableKind",
     "ConstraintKind",
+    "TableObjectKind",
+    "TableObjectOperation",
     "CreateTableProperty",
     "DropTableProperty",
     "ColumnShape",

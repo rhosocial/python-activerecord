@@ -212,6 +212,7 @@ SUGGESTION_CATEGORY_ORDER: Tuple[str, ...] = (
     "Functions",
     "Generated key",
     "DML write-back",
+    "Table lifecycle",
     "Partition DDL",
     "Migration change points",
     "Efficiency advice",
@@ -234,6 +235,11 @@ _SUGGESTION_CATEGORY_MEMBERS: Dict[str, Tuple[str, ...]] = {
     ),
     "Generated key": ("GeneratedKeySuggestionSupport",),
     "DML write-back": ("DMLReturningSuggestionSupport",),
+    "Table lifecycle": (
+        "CreateTableSuggestionSupport",
+        "DropTableSuggestionSupport",
+        "AlterTableSuggestionSupport",
+    ),
     "Migration change points": (
         "ColumnReorderSuggestionSupport",
         "TableIndexChangeSuggestionSupport",
@@ -251,10 +257,7 @@ _SUGGESTION_CATEGORY_MEMBERS: Dict[str, Tuple[str, ...]] = {
         "StorageEngineSuggestionSupport",
         "TextEncodingSuggestionSupport",
     ),
-    "Other": (
-        "CreateTableSuggestionSupport",
-        "DropTableSuggestionSupport",
-    ),
+    "Other": (),
 }
 
 
