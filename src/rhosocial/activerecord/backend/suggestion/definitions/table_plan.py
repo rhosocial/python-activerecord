@@ -184,17 +184,13 @@ def create_table_steps(
     if generated_key_object is not None:
         steps.append(TableStep(TableStepRole.GENERATED_KEY_OBJECT, generated_key_object))
     steps.append(TableStep(TableStepRole.TABLE))
-    steps.extend(
-        TableStep(TableStepRole.PARTITION_CHILD) for _ in range(partition_child_count)
-    )
+    steps.extend(TableStep(TableStepRole.PARTITION_CHILD) for _ in range(partition_child_count))
     if not inline_index:
         steps.extend(_role_steps(TableStepRole.INDEX, index_statements, index_count))
     if not inline_comment:
         steps.extend(_role_steps(TableStepRole.COMMENT, comment_statements, comment_count))
     steps.extend(_role_steps(TableStepRole.CONSTRAINT, constraint_statements, constraint_count))
-    steps.extend(
-        _role_steps(TableStepRole.CONSTRAINT, foreign_key_statements, foreign_key_count)
-    )
+    steps.extend(_role_steps(TableStepRole.CONSTRAINT, foreign_key_statements, foreign_key_count))
     return tuple(steps)
 
 
@@ -217,16 +213,11 @@ def drop_table_steps(
     """
     steps = []
     for position, target in enumerate(dependent_constraints):
-        statement = (
-            dependent_statements[position]
-            if position < len(dependent_statements)
-            else None
-        )
+        statement = dependent_statements[position] if position < len(dependent_statements) else None
         steps.append(TableStep(TableStepRole.DEPENDENT_CONSTRAINT, statement, target=target))
     steps.append(TableStep(TableStepRole.TABLE, table_statement))
     steps.extend(
-        TableStep(TableStepRole.SEQUENCE, statement, target=name)
-        for name, statement in sequences
+        TableStep(TableStepRole.SEQUENCE, statement, target=name) for name, statement in sequences
     )
     return tuple(steps)
 
@@ -276,14 +267,8 @@ def sequence_dispositions(
     the caller marks external has an owner outside this table, so it is only
     dropped when it is dropped explicitly.
     """
-    drops_owned = bool(
-        getattr(dialect, "drops_owned_sequence_with_table", lambda: False)()
-    )
-    owned = (
-        SequenceDisposition.DROPPED_WITH_TABLE
-        if drops_owned
-        else SequenceDisposition.KEPT
-    )
+    drops_owned = bool(getattr(dialect, "drops_owned_sequence_with_table", lambda: False)())
+    owned = SequenceDisposition.DROPPED_WITH_TABLE if drops_owned else SequenceDisposition.KEPT
     return tuple(
         [(name, owned) for name in owned_sequences]
         + [(name, SequenceDisposition.EXTERNAL_OWNER) for name in external_sequences]
@@ -335,9 +320,7 @@ def create_index_statements(
     return tuple(statements)
 
 
-def comment_statements(
-    dialect: Any, table: Any, comments: Any
-) -> Tuple["BaseExpression", ...]:
+def comment_statements(dialect: Any, table: Any, comments: Any) -> Tuple["BaseExpression", ...]:
     """The standalone COMMENT ON statements a comment shape describes.
 
     Only a known text becomes a statement.  ``comment=None`` would mean "clear
@@ -351,17 +334,13 @@ def comment_statements(
         return ()
     table_text = getattr(comments, "table_text", None)
     if getattr(comments, "table", False) and table_text is not None:
-        statements.append(
-            CommentOnStatement(dialect, CommentObjectType.TABLE, table, table_text)
-        )
+        statements.append(CommentOnStatement(dialect, CommentObjectType.TABLE, table, table_text))
     for column, text in zip(
         getattr(comments, "columns", ()), getattr(comments, "column_texts", ())
     ):
         if text is not None:
             statements.append(
-                CommentOnStatement(
-                    dialect, CommentObjectType.COLUMN, table, text, column=column
-                )
+                CommentOnStatement(dialect, CommentObjectType.COLUMN, table, text, column=column)
             )
     return tuple(statements)
 
@@ -373,9 +352,7 @@ def add_constraint_statements(
     from ...expression.statements import AddTableConstraintAction, AlterTableStatement
 
     return tuple(
-        AlterTableStatement(
-            dialect, table, AddTableConstraintAction(dialect, constraint)
-        )
+        AlterTableStatement(dialect, table, AddTableConstraintAction(dialect, constraint))
         for constraint in constraints
     )
 
@@ -423,6 +400,21 @@ def generated_key_object(dialect, answer) -> Optional["BaseExpression"]:
     )
 
 
+def dialect_transactional_ddl(dialect: Any) -> bool:
+    """Whether *dialect* answers the transactional-DDL probe with True.
+
+    Structural absence is not a false claim: a dialect that does not implement
+    ``TransactionalDDLSupport`` is reported as non-transactional, exactly as a
+    probe that answers ``False`` is.  The check is a protocol ``isinstance``,
+    never an attribute probe.
+    """
+    from ...dialect.protocols import TransactionalDDLSupport
+
+    if isinstance(dialect, TransactionalDDLSupport):
+        return dialect.supports_transactional_ddl()
+    return False
+
+
 def failure_policy(transactional_ddl: bool, step_count: int) -> FailurePolicy:
     """The strongest promise a chain of *step_count* steps can make.
 
@@ -436,9 +428,7 @@ def failure_policy(transactional_ddl: bool, step_count: int) -> FailurePolicy:
     return FailurePolicy.STOP_AND_REPORT
 
 
-def chain_advisories(
-    transactional_ddl: bool, step_count: int
-) -> Tuple[TableAdvisory, ...]:
+def chain_advisories(transactional_ddl: bool, step_count: int) -> Tuple[TableAdvisory, ...]:
     """Warn -- never refuse -- when a multi-step chain cannot roll back.
 
     The three advisories are the facts a caller needs before running it: no
@@ -472,6 +462,7 @@ __all__ = [
     "add_constraint_statements",
     "constraint_step_statements",
     "generated_key_object",
+    "dialect_transactional_ddl",
     "failure_policy",
     "chain_advisories",
 ]

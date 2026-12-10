@@ -23,6 +23,7 @@ from ....suggestion import (
     SuggestionValueState,
     TableObjectOperation,
     chain_advisories,
+    dialect_transactional_ddl,
     failure_policy,
     suggestion_property_reports,
 )
@@ -59,21 +60,13 @@ class DummyAlterTableSuggestionMixin:
             if column.operation is TableObjectOperation.DROP:
                 drops.append(AlterStep(AlterStepRole.DROP_COLUMN, target=column.name))
             elif column.operation is TableObjectOperation.RENAME:
-                changes.append(
-                    AlterStep(AlterStepRole.RENAME_COLUMN, target=column.new_name)
-                )
+                changes.append(AlterStep(AlterStepRole.RENAME_COLUMN, target=column.new_name))
             elif column.operation is TableObjectOperation.CREATE:
-                additions.append(
-                    AlterStep(AlterStepRole.ADD_COLUMN, target=column.name)
-                )
+                additions.append(AlterStep(AlterStepRole.ADD_COLUMN, target=column.name))
             elif column.operation is TableObjectOperation.REORDER:
-                changes.append(
-                    AlterStep(AlterStepRole.REORDER_COLUMN, target=column.name)
-                )
+                changes.append(AlterStep(AlterStepRole.REORDER_COLUMN, target=column.name))
             else:
-                changes.append(
-                    AlterStep(AlterStepRole.MODIFY_COLUMN, target=column.name)
-                )
+                changes.append(AlterStep(AlterStepRole.MODIFY_COLUMN, target=column.name))
 
         for index in request.indexes:
             if index.operation is TableObjectOperation.DROP:
@@ -84,9 +77,7 @@ class DummyAlterTableSuggestionMixin:
                 # Same-name redeclaration: the portable route is drop + create.
                 drops.append(AlterStep(AlterStepRole.DROP_INDEX, target=index.name))
                 additions.append(
-                    AlterStep(
-                        AlterStepRole.ADD_INDEX, target=index.new_name or index.name
-                    )
+                    AlterStep(AlterStepRole.ADD_INDEX, target=index.new_name or index.name)
                 )
 
         for constraint in request.constraints:
@@ -116,29 +107,17 @@ class DummyAlterTableSuggestionMixin:
         for sequence in request.sequences:
             target = sequence.new_name or sequence.name
             if sequence.operation is TableObjectOperation.CREATE:
-                sequence_create.append(
-                    AlterStep(AlterStepRole.SEQUENCE_CREATE, target=target)
-                )
+                sequence_create.append(AlterStep(AlterStepRole.SEQUENCE_CREATE, target=target))
             elif sequence.operation is TableObjectOperation.DROP:
-                sequence_drop.append(
-                    AlterStep(AlterStepRole.SEQUENCE_DROP, target=target)
-                )
+                sequence_drop.append(AlterStep(AlterStepRole.SEQUENCE_DROP, target=target))
             else:
-                sequence_drop.append(
-                    AlterStep(AlterStepRole.SEQUENCE_DROP, target=target)
-                )
-                sequence_create.append(
-                    AlterStep(AlterStepRole.SEQUENCE_CREATE, target=target)
-                )
+                sequence_drop.append(AlterStep(AlterStepRole.SEQUENCE_DROP, target=target))
+                sequence_create.append(AlterStep(AlterStepRole.SEQUENCE_CREATE, target=target))
 
         if request.table_options is not None:
-            options.append(
-                AlterStep(AlterStepRole.TABLE_OPTIONS, target="table_options")
-            )
+            options.append(AlterStep(AlterStepRole.TABLE_OPTIONS, target="table_options"))
         if request.partition is not None:
-            partition.append(
-                AlterStep(AlterStepRole.PARTITION_CHANGE, target="partition")
-            )
+            partition.append(AlterStep(AlterStepRole.PARTITION_CHANGE, target="partition"))
         if request.rename:
             rename.append(AlterStep(AlterStepRole.RENAME_TABLE, target=request.rename))
 
@@ -154,13 +133,10 @@ class DummyAlterTableSuggestionMixin:
             + rename
         )
         requires_data = (
-            any(
-                column.needs_backfill or column.data_change
-                for column in request.columns
-            )
+            any(column.needs_backfill or column.data_change for column in request.columns)
             or request.partition is not None
         )
-        transactional = self.supports_transactional_ddl()
+        transactional = dialect_transactional_ddl(self)
         honoured = tuple(item.value for item in request.requested)
         return AlterTableSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,

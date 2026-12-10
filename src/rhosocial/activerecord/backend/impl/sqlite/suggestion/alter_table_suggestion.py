@@ -30,6 +30,7 @@ from ....suggestion import (
     TableRebuildPlan,
     chain_advisories,
     create_index_statements,
+    dialect_transactional_ddl,
     failure_policy,
     suggestion_property_reports,
 )
@@ -75,9 +76,7 @@ class SQLiteAlterTableSuggestionMixin:
         if request.primary_key is not None:
             rebuild_reasons.append("the primary key changed")
         for constraint in request.constraints:
-            rebuild_reasons.append(
-                f"constraint {constraint.name or constraint.kind} changed"
-            )
+            rebuild_reasons.append(f"constraint {constraint.name or constraint.kind} changed")
         if request.comments:
             migration_reasons.append("SQLite stores no comments")
         if request.table_options is not None:
@@ -103,9 +102,7 @@ class SQLiteAlterTableSuggestionMixin:
                 drop_columns.append(
                     AlterStep(
                         AlterStepRole.DROP_COLUMN,
-                        AlterTableStatement(
-                            self, table, DropColumnAction(self, column.name)
-                        ),
+                        AlterTableStatement(self, table, DropColumnAction(self, column.name)),
                         target=column.name,
                     )
                 )
@@ -232,14 +229,9 @@ class SQLiteAlterTableSuggestionMixin:
             )
 
         steps = tuple(
-            drop_indexes
-            + drop_columns
-            + rename_columns
-            + add_columns
-            + add_indexes
-            + rename_table
+            drop_indexes + drop_columns + rename_columns + add_columns + add_indexes + rename_table
         )
-        transactional = self.supports_transactional_ddl()
+        transactional = dialect_transactional_ddl(self)
         honoured = tuple(item.value for item in request.requested)
         return AlterTableSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
