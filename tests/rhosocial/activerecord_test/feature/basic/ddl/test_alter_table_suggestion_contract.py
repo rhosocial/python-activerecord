@@ -10,6 +10,7 @@ import pytest
 from rhosocial.activerecord.backend.cli.info import suggestion_category
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
     AlterStep,
     AlterStepRole,
@@ -29,6 +30,8 @@ from rhosocial.activerecord.backend.suggestion import (
     FailurePolicy,
     IndexChangeShape,
     SequenceChangeShape,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
     TableAdvisory,
     TableObjectKind,
     TableObjectOperation,
@@ -270,6 +273,115 @@ def test_rebuild_without_a_copy_plan_is_not_complete():
         data=DataMovePlan(steps=(DataMoveStep(DataMoveRole.COPY),)),
     )
     assert with_copy.is_complete
+
+
+def test_dummy_alter_reference_plan_orders_the_object_graph():
+    request = AlterTableRequest(
+        table=_table(),
+        columns=(
+            ColumnChangeShape("legacy", TableObjectOperation.DROP),
+            ColumnChangeShape("age", TableObjectOperation.ALTER),
+            ColumnChangeShape("code", TableObjectOperation.CREATE, needs_backfill=True),
+        ),
+        indexes=(
+            IndexChangeShape("idx_code", TableObjectOperation.CREATE),
+            IndexChangeShape("idx_name", TableObjectOperation.DROP),
+        ),
+        constraints=(
+            ConstraintChangeShape(
+                ConstraintKind.UNIQUE,
+                TableObjectOperation.CREATE,
+                name="uq_code",
+                columns=("code",),
+            ),
+        ),
+        comments=(
+            CommentChangeShape(
+                CommentTarget.TABLE,
+                TableObjectOperation.ALTER,
+                new_text="demo",
+            ),
+        ),
+        table_options=TableOptionsChangeShape(changed=("engine",)),
+        rename="demo_v2",
+        requested=("columns", "indexes", "comments"),
+    )
+    answer = DummyDialect().suggest_alter_table(request)
+    assert isinstance(DummyDialect(), AlterTableSuggestionSupport)
+    assert answer.state is SuggestionValueState.ABSORBED
+    assert answer.ordered
+    roles = answer.step_roles
+    assert roles.index(AlterStepRole.DROP_COLUMN) < roles.index(AlterStepRole.ADD_COLUMN)
+    assert roles.index(AlterStepRole.ADD_COLUMN) < roles.index(AlterStepRole.ADD_INDEX)
+    assert roles[-1] is AlterStepRole.RENAME_TABLE
+    assert answer.requires_data
+    assert not answer.is_complete
+    assert answer.reports_cover(request.requested)
+
+
+def test_sqlite_alter_plan_orders_the_in_place_actions():
+    request = AlterTableRequest(
+        table=_table(),
+        columns=(
+            ColumnChangeShape("old_name", TableObjectOperation.RENAME, new_name="name"),
+            ColumnChangeShape("code", TableObjectOperation.CREATE),
+        ),
+        indexes=(IndexChangeShape("idx_code", TableObjectOperation.CREATE),),
+        rename="demo_v2",
+    )
+    answer = SQLiteDialect().suggest_alter_table(request)
+    assert answer.state is SuggestionValueState.ABSORBED
+    assert answer.ordered
+    assert answer.step_roles == (
+        AlterStepRole.RENAME_COLUMN,
+        AlterStepRole.ADD_COLUMN,
+        AlterStepRole.ADD_INDEX,
+        AlterStepRole.RENAME_TABLE,
+    )
+    assert answer.failure_policy is FailurePolicy.ATOMIC
+    assert not answer.requires_data
+
+
+def test_sqlite_alter_plan_refuses_a_type_change_with_the_rebuild_route():
+    request = AlterTableRequest(
+        table=_table(),
+        columns=(
+            ColumnChangeShape(
+                "amount",
+                TableObjectOperation.ALTER,
+                old_declaration="INTEGER",
+                new_declaration="REAL",
+                data_change=True,
+            ),
+        ),
+    )
+    answer = SQLiteDialect().suggest_alter_table(request)
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert ChangePointFallback.REBUILD in answer.alternatives
+    assert answer.rebuild is not None
+    assert answer.rebuild.data is not None and answer.rebuild.data.is_actionable
+    assert answer.requires_data
+    assert not answer.is_complete
+
+
+def test_sqlite_alter_plan_refuses_comments_with_the_migration_route():
+    request = AlterTableRequest(
+        table=_table(),
+        comments=(
+            CommentChangeShape(
+                CommentTarget.TABLE,
+                TableObjectOperation.ALTER,
+                new_text="demo",
+            ),
+        ),
+    )
+    answer = SQLiteDialect().suggest_alter_table(request)
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert ChangePointFallback.MIGRATION in answer.alternatives
+    assert answer.rebuild is None
+    assert not answer.requires_data
 
 
 def test_table_lifecycle_family_names_create_drop_and_alter():

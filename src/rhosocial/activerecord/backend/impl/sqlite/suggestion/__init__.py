@@ -17,6 +17,7 @@ from .batch_limits_suggestion import SQLiteBatchLimitsSuggestionMixin
 from .partition_scheme_change_suggestion import SQLitePartitionSchemeChangeSuggestionMixin
 from .create_table_suggestion import SQLiteCreateTableSuggestionMixin
 from .drop_table_suggestion import SQLiteDropTableSuggestionMixin
+from .alter_table_suggestion import SQLiteAlterTableSuggestionMixin
 from .partition_table_drop_suggestion import SQLitePartitionTableDropSuggestionMixin
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "SQLiteBatchLimitsSuggestionMixin",
     "SQLiteCreateTableSuggestionMixin",
     "SQLiteDropTableSuggestionMixin",
+    "SQLiteAlterTableSuggestionMixin",
     "SQLitePartitionTableDropSuggestionMixin",
     "SQLitePartitionSchemeChangeSuggestionMixin",
 ]
