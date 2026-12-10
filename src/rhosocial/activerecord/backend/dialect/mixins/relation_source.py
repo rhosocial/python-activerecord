@@ -28,7 +28,6 @@ from typing import Any, List, Tuple, Union, TYPE_CHECKING
 from ...expression.bases.bases import BaseExpression
 from ...expression.objects import RelationObject
 from ...expression.sources.query_sources import JSONTableColumn
-from .partition_selection import PartitionSelectionMixin
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.sources import (
@@ -46,7 +45,7 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = ["RelationSourceMixin"]
 
 
-class RelationSourceMixin(PartitionSelectionMixin):
+class RelationSourceMixin():
     """Renders a ``FROM`` clause reference to any kind of row source."""
 
     __capability_gate__ = False

@@ -199,3 +199,5 @@ class PartitionSelectionSupport(
     Declares no members of its own: composing it is how a dialect opts into the
     whole partition-selection vocabulary.
     """
+
+    __capability_kind__ = "container"

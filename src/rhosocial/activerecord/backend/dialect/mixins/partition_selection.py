@@ -33,7 +33,6 @@ class PartitionSelectionOptionsMixin:
 
     __capability_kind__ = "container"
     __capability_group__ = "partition_selection"
-    __capability_gate__ = False
 
     def supports_partition_for_selection(self) -> bool:
         """Whether ``PARTITION FOR (keys)`` is available. Defaults to False."""
@@ -118,7 +117,7 @@ class PartitionSelectionOptionsMixin:
         return f"{word} ({names})", ()
 
 
-class PartitionSelectionSelectMixin(PartitionSelectionOptionsMixin):
+class PartitionSelectionSelectMixin:
     """The ``partition_selection_select`` domain: SELECT may name a partition."""
 
     __capability_group__ = "partition_selection_select"
@@ -148,7 +147,7 @@ class PartitionSelectionSelectMixin(PartitionSelectionOptionsMixin):
         return self.format_partition_selection(expr)
 
 
-class PartitionSelectionInsertMixin(PartitionSelectionOptionsMixin):
+class PartitionSelectionInsertMixin:
     """The ``partition_selection_insert`` domain: INSERT may name a partition."""
 
     __capability_group__ = "partition_selection_insert"
@@ -178,7 +177,7 @@ class PartitionSelectionInsertMixin(PartitionSelectionOptionsMixin):
         return self.format_partition_selection(expr)
 
 
-class PartitionSelectionUpdateMixin(PartitionSelectionOptionsMixin):
+class PartitionSelectionUpdateMixin:
     """The ``partition_selection_update`` domain: UPDATE may name a partition."""
 
     __capability_group__ = "partition_selection_update"
@@ -208,7 +207,7 @@ class PartitionSelectionUpdateMixin(PartitionSelectionOptionsMixin):
         return self.format_partition_selection(expr)
 
 
-class PartitionSelectionDeleteMixin(PartitionSelectionOptionsMixin):
+class PartitionSelectionDeleteMixin:
     """The ``partition_selection_delete`` domain: DELETE may name a partition."""
 
     __capability_group__ = "partition_selection_delete"
@@ -238,7 +237,7 @@ class PartitionSelectionDeleteMixin(PartitionSelectionOptionsMixin):
         return self.format_partition_selection(expr)
 
 
-class PartitionSelectionMergeMixin(PartitionSelectionOptionsMixin):
+class PartitionSelectionMergeMixin:
     """The ``partition_selection_merge`` domain: MERGE may name a partition."""
 
     __capability_group__ = "partition_selection_merge"
@@ -269,15 +268,19 @@ class PartitionSelectionMergeMixin(PartitionSelectionOptionsMixin):
 
 
 class PartitionSelectionMixin(
+    PartitionSelectionOptionsMixin,
     PartitionSelectionSelectMixin,
     PartitionSelectionInsertMixin,
     PartitionSelectionUpdateMixin,
     PartitionSelectionDeleteMixin,
     PartitionSelectionMergeMixin,
 ):
-    """Compatibility aggregate: composes every statement domain and its options.
+    """Aggregate container: composes the options and every statement domain.
 
     Declares no members of its own, so a dialect that composes this mixin opts
     into the whole partition-selection vocabulary and answers each domain
-    through its own gate.
+    through its own gate. Being a container is what lets it compose the finer
+    domains without merging their capability groups into one class.
     """
+
+    __capability_kind__ = "container"

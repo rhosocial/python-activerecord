@@ -8,14 +8,13 @@ from typing import Any, List, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import MergeAction
 from ...expression.objects import Table
-from .partition_selection import PartitionSelectionMixin
 
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import MergeStatement
 
 
-class MergeMixin(PartitionSelectionMixin):
+class MergeMixin:
     """Mixin for MERGE statement support.
 
     Dialects advertise support through :meth:`supports_merge_statement`;
