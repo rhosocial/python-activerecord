@@ -234,8 +234,9 @@ def dependent_constraint_statement(dialect: Any, identifier: str) -> Optional["B
     table_name, separator, address = identifier.rpartition(".")
     if not separator or not table_name or not address:
         return None
-    supports = getattr(dialect, "supports_drop_constraint", None)
-    if supports is None or not supports():
+    from ...dialect.protocols import ConstraintSupport
+
+    if not isinstance(dialect, ConstraintSupport) or not dialect.supports_drop_constraint():
         return None
     from ...expression.objects import Table
     from ...expression.statements import AlterTableStatement, DropTableConstraintAction
@@ -267,7 +268,11 @@ def sequence_dispositions(
     the caller marks external has an owner outside this table, so it is only
     dropped when it is dropped explicitly.
     """
-    drops_owned = bool(getattr(dialect, "drops_owned_sequence_with_table", lambda: False)())
+    from ...dialect.protocols import DropSequenceSupport
+
+    drops_owned = bool(
+        isinstance(dialect, DropSequenceSupport) and dialect.drops_owned_sequence_with_table()
+    )
     owned = SequenceDisposition.DROPPED_WITH_TABLE if drops_owned else SequenceDisposition.KEPT
     return tuple(
         [(name, owned) for name in owned_sequences]
@@ -290,7 +295,7 @@ def create_index_statements(
 
     statements = []
     for shape in indexes:
-        declaration = getattr(shape, "declaration", None)
+        declaration = shape.declaration
         if declaration is None:
             continue
         columns = [
@@ -332,12 +337,10 @@ def comment_statements(dialect: Any, table: Any, comments: Any) -> Tuple["BaseEx
     statements = []
     if comments is None:
         return ()
-    table_text = getattr(comments, "table_text", None)
-    if getattr(comments, "table", False) and table_text is not None:
+    table_text = comments.table_text
+    if comments.table and table_text is not None:
         statements.append(CommentOnStatement(dialect, CommentObjectType.TABLE, table, table_text))
-    for column, text in zip(
-        getattr(comments, "columns", ()), getattr(comments, "column_texts", ())
-    ):
+    for column, text in zip(comments.columns, comments.column_texts):
         if text is not None:
             statements.append(
                 CommentOnStatement(dialect, CommentObjectType.COLUMN, table, text, column=column)
@@ -367,7 +370,7 @@ def constraint_step_statements(
     """
     statements: list = []
     for shape in shapes:
-        declaration = getattr(shape, "declaration", None)
+        declaration = shape.declaration
         if declaration is None:
             statements.append(None)
         else:
@@ -389,7 +392,7 @@ def generated_key_object(dialect, answer) -> Optional["BaseExpression"]:
     A sequence plan without a name cannot be materialised -- the caller names
     it -- so no step is invented for it.
     """
-    sequence = getattr(answer, "sequence", None)
+    sequence = None if answer is None else answer.sequence
     if sequence is None or not sequence.create or not sequence.name:
         return None
     from ...expression.objects import Sequence
