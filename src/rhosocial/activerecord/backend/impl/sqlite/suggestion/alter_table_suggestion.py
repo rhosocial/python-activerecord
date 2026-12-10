@@ -57,6 +57,7 @@ class SQLiteAlterTableSuggestionMixin:
             AlterTableStatement,
             DropColumnAction,
             DropIndexStatement,
+            IndexDefinition,
             RenameColumnAction,
             RenameTableAction,
         )
@@ -74,7 +75,9 @@ class SQLiteAlterTableSuggestionMixin:
         if request.primary_key is not None:
             rebuild_reasons.append("the primary key changed")
         for constraint in request.constraints:
-            rebuild_reasons.append(f"constraint {constraint.name or constraint.kind} changed")
+            rebuild_reasons.append(
+                f"constraint {constraint.name or constraint.kind} changed"
+            )
         if request.comments:
             migration_reasons.append("SQLite stores no comments")
         if request.table_options is not None:
@@ -100,7 +103,9 @@ class SQLiteAlterTableSuggestionMixin:
                 drop_columns.append(
                     AlterStep(
                         AlterStepRole.DROP_COLUMN,
-                        AlterTableStatement(self, table, DropColumnAction(self, column.name)),
+                        AlterTableStatement(
+                            self, table, DropColumnAction(self, column.name)
+                        ),
                         target=column.name,
                     )
                 )
@@ -167,11 +172,8 @@ class SQLiteAlterTableSuggestionMixin:
                     )
                 )
             statement = None
-            if declaration is not None:
-                shape = IndexShape(
-                    name=getattr(declaration, "name", index.name),
-                    declaration=declaration,
-                )
+            if isinstance(declaration, IndexDefinition):
+                shape = IndexShape(name=declaration.name, declaration=declaration)
                 built = create_index_statements(self, table, (shape,))
                 statement = built[0] if built else None
             add_indexes.append(
@@ -230,10 +232,15 @@ class SQLiteAlterTableSuggestionMixin:
             )
 
         steps = tuple(
-            drop_indexes + drop_columns + rename_columns + add_columns + add_indexes + rename_table
+            drop_indexes
+            + drop_columns
+            + rename_columns
+            + add_columns
+            + add_indexes
+            + rename_table
         )
-        transactional = getattr(self, "supports_transactional_ddl", lambda: False)()
-        honoured = tuple(str(item) for item in request.requested)
+        transactional = self.supports_transactional_ddl()
+        honoured = tuple(item.value for item in request.requested)
         return AlterTableSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
             state=SuggestionValueState.ABSORBED,

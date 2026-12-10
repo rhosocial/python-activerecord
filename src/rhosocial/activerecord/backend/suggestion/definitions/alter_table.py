@@ -14,6 +14,10 @@ The vocabulary deliberately mirrors the CREATE/DROP pair: the same shapes
 step failed.  No renderer and no SQL live here: a backend answers with
 *existing* expression instances, or with a refusal that names the route it
 recommends.
+
+Every field is typed: a request or answer carrying a raw string where an enum
+belongs is rejected at construction, not silently normalised.  That keeps a
+consumer from depending on a coercion the contract never promised.
 """
 
 from __future__ import annotations
@@ -35,6 +39,20 @@ from .table_plan import (
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
+
+
+def _require_enum(value: Any, enum_type: type, field: str) -> None:
+    """Reject a raw string or a foreign enum where *enum_type* is required."""
+    if not isinstance(value, enum_type):
+        raise TypeError(
+            f"{field} must be a {enum_type.__name__}, got {type(value).__name__}"
+        )
+
+
+def _require_tuple(value: Any, field: str) -> None:
+    """Reject a list where the contract requires an immutable tuple."""
+    if not isinstance(value, tuple):
+        raise TypeError(f"{field} must be a tuple, got {type(value).__name__}")
 
 
 class AlterTableProperty(str, Enum):
@@ -62,6 +80,35 @@ class CommentTarget(str, Enum):
 
     TABLE = "table"
     COLUMN = "column"
+
+
+class ColumnPositionKind(str, Enum):
+    """Where a redefined column is placed."""
+
+    __str__ = str.__str__
+
+    FIRST = "first"
+    AFTER = "after"
+
+
+@dataclass(frozen=True)
+class ColumnPosition:
+    """A typed column position, never a string to be parsed.
+
+    ``FIRST`` carries no neighbour; ``AFTER`` must name one.  Keeping the
+    two facts as a value object means a formatter never sniffs the spelling of
+    a free-form ``position`` string.
+    """
+
+    kind: ColumnPositionKind
+    after: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        _require_enum(self.kind, ColumnPositionKind, "kind")
+        if self.kind is ColumnPositionKind.AFTER and not self.after:
+            raise ValueError("an AFTER column position needs the neighbour column")
+        if self.kind is ColumnPositionKind.FIRST and self.after is not None:
+            raise ValueError("FIRST cannot carry an AFTER neighbour")
 
 
 class AlterStepRole(str, Enum):
@@ -110,7 +157,7 @@ class AlterStep:
     target: Optional[str] = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "role", AlterStepRole(self.role))
+        _require_enum(self.role, AlterStepRole, "role")
 
 
 @dataclass(frozen=True)
@@ -122,8 +169,8 @@ class ColumnChangeShape:
     old_declaration: Optional[Any] = None
     new_declaration: Optional[Any] = None
     new_name: Optional[str] = None
-    #: ``FIRST`` / ``AFTER <column>`` for a positional reorder, when known.
-    position: Optional[str] = None
+    #: Typed placement for a positional reorder, when known.
+    position: Optional[ColumnPosition] = None
     #: True when the change adds a NOT NULL column without a usable default;
     #: the DDL cannot run safely until a data plan fills the existing rows.
     needs_backfill: bool = False
@@ -133,11 +180,17 @@ class ColumnChangeShape:
     data_change: bool = False
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "operation", TableObjectOperation(self.operation))
+        _require_enum(self.operation, TableObjectOperation, "operation")
         if not self.name:
             raise ValueError("a column change needs a column name")
         if self.operation is TableObjectOperation.RENAME and not self.new_name:
             raise ValueError("a column rename needs the target name")
+        if self.position is not None and not isinstance(self.position, ColumnPosition):
+            raise TypeError("position must be a ColumnPosition value")
+        if not isinstance(self.needs_backfill, bool):
+            raise TypeError("needs_backfill must be a bool")
+        if not isinstance(self.data_change, bool):
+            raise TypeError("data_change must be a bool")
 
 
 @dataclass(frozen=True)
@@ -151,7 +204,7 @@ class IndexChangeShape:
     new_name: Optional[str] = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "operation", TableObjectOperation(self.operation))
+        _require_enum(self.operation, TableObjectOperation, "operation")
         if not self.name:
             raise ValueError("an index change needs an index name")
         if self.operation is TableObjectOperation.RENAME and not self.new_name:
@@ -177,9 +230,9 @@ class ConstraintChangeShape:
     new_name: Optional[str] = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "kind", ConstraintKind(self.kind))
-        object.__setattr__(self, "operation", TableObjectOperation(self.operation))
-        object.__setattr__(self, "columns", tuple(self.columns or ()))
+        _require_enum(self.kind, ConstraintKind, "kind")
+        _require_enum(self.operation, TableObjectOperation, "operation")
+        _require_tuple(self.columns, "columns")
         if self.operation is TableObjectOperation.RENAME and not self.new_name:
             raise ValueError("a constraint rename needs the target name")
 
@@ -201,12 +254,14 @@ class CommentChangeShape:
     clear: bool = False
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "target", CommentTarget(self.target))
-        object.__setattr__(self, "operation", TableObjectOperation(self.operation))
+        _require_enum(self.target, CommentTarget, "target")
+        _require_enum(self.operation, TableObjectOperation, "operation")
         if self.target is CommentTarget.COLUMN and not self.column:
             raise ValueError("a column comment change needs a column name")
         if self.clear and self.new_text is not None:
             raise ValueError("a cleared comment cannot also carry new text")
+        if not isinstance(self.clear, bool):
+            raise TypeError("clear must be a bool")
 
 
 @dataclass(frozen=True)
@@ -225,7 +280,7 @@ class SequenceChangeShape:
     new_name: Optional[str] = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "operation", TableObjectOperation(self.operation))
+        _require_enum(self.operation, TableObjectOperation, "operation")
         if self.operation is TableObjectOperation.DROP and not self.name:
             raise ValueError("a sequence drop needs a sequence name")
         if self.operation is TableObjectOperation.RENAME and not self.new_name:
@@ -246,7 +301,7 @@ class TableOptionsChangeShape:
     changed: Tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "changed", tuple(self.changed or ()))
+        _require_tuple(self.changed, "changed")
 
 
 class DataMoveRole(str, Enum):
@@ -283,9 +338,11 @@ class DataMoveStep:
     batch_size: Optional[int] = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "role", DataMoveRole(self.role))
-        if self.batch_size is not None and self.batch_size < 1:
-            raise ValueError("a data step batch size must be positive")
+        _require_enum(self.role, DataMoveRole, "role")
+        if self.batch_size is not None and (
+            not isinstance(self.batch_size, int) or self.batch_size < 1
+        ):
+            raise ValueError("a data step batch size must be a positive int")
 
 
 @dataclass(frozen=True)
@@ -306,16 +363,18 @@ class DataMovePlan:
     reason: str = ""
 
     def __post_init__(self) -> None:
-        steps = self.steps
-        if steps is None:
-            steps = ()
-        elif not isinstance(steps, (list, tuple)):
-            steps = (steps,)
-        else:
-            steps = tuple(steps)
-        object.__setattr__(self, "steps", steps)
-        if self.batch_limit is not None and self.batch_limit < 1:
-            raise ValueError("a data plan batch limit must be positive")
+        _require_tuple(self.steps, "steps")
+        for step in self.steps:
+            if not isinstance(step, DataMoveStep):
+                raise TypeError("data steps must be DataMoveStep values")
+        if self.batch_limit is not None and (
+            not isinstance(self.batch_limit, int) or self.batch_limit < 1
+        ):
+            raise ValueError("a data plan batch limit must be a positive int")
+        if not isinstance(self.idempotent, bool) or not isinstance(
+            self.restartable, bool
+        ):
+            raise TypeError("idempotent and restartable must be bools")
 
     @property
     def is_actionable(self) -> bool:
@@ -345,14 +404,14 @@ class TableRebuildPlan:
     reason: str = ""
 
     def __post_init__(self) -> None:
-        steps = self.steps
-        if steps is None:
-            steps = ()
-        elif not isinstance(steps, (list, tuple)):
-            steps = (steps,)
-        else:
-            steps = tuple(steps)
-        object.__setattr__(self, "steps", steps)
+        _require_tuple(self.steps, "steps")
+        for step in self.steps:
+            if not isinstance(step, AlterStep):
+                raise TypeError("rebuild steps must be AlterStep values")
+        if not isinstance(self.data_copy, bool):
+            raise TypeError("data_copy must be a bool")
+        if self.data is not None and not isinstance(self.data, DataMovePlan):
+            raise TypeError("data must be a DataMovePlan or None")
         if self.data is not None and not self.data.is_actionable:
             raise ValueError("a rebuild data plan must carry at least one step")
 
@@ -410,42 +469,41 @@ class AlterTableRequest:
             raise TypeError(
                 "table must be an expression Table reference, not a string or bare name"
             )
-        for name in (
-            "columns",
-            "indexes",
-            "constraints",
-            "comments",
-            "sequences",
+        _require_tuple(self.columns, "columns")
+        _require_tuple(self.indexes, "indexes")
+        _require_tuple(self.constraints, "constraints")
+        _require_tuple(self.comments, "comments")
+        _require_tuple(self.sequences, "sequences")
+        _require_tuple(self.requested, "requested")
+        for shape in self.columns:
+            if not isinstance(shape, ColumnChangeShape):
+                raise TypeError("columns must contain ColumnChangeShape values")
+        for shape in self.indexes:
+            if not isinstance(shape, IndexChangeShape):
+                raise TypeError("indexes must contain IndexChangeShape values")
+        for shape in self.constraints:
+            if not isinstance(shape, ConstraintChangeShape):
+                raise TypeError("constraints must contain ConstraintChangeShape values")
+        for shape in self.comments:
+            if not isinstance(shape, CommentChangeShape):
+                raise TypeError("comments must contain CommentChangeShape values")
+        for shape in self.sequences:
+            if not isinstance(shape, SequenceChangeShape):
+                raise TypeError("sequences must contain SequenceChangeShape values")
+        if self.primary_key is not None and not isinstance(
+            self.primary_key, ConstraintChangeShape
         ):
-            value = getattr(self, name)
-            object.__setattr__(self, name, tuple(value or ()))
-        if self.primary_key is not None and not isinstance(self.primary_key, ConstraintChangeShape):
             raise TypeError("primary_key must be a ConstraintChangeShape")
+        if self.table_options is not None and not isinstance(
+            self.table_options, TableOptionsChangeShape
+        ):
+            raise TypeError("table_options must be a TableOptionsChangeShape")
+        for item in self.requested:
+            _require_enum(item, AlterTableProperty, "requested item")
         if self.rename is not None and not self.rename.strip():
             raise ValueError("a table rename needs a non-empty target name")
-        object.__setattr__(
-            self,
-            "requested",
-            tuple(self._normalise_requested(self.requested)),
-        )
         if not self.has_changes:
             raise ValueError("an ALTER TABLE request must carry at least one change")
-
-    @staticmethod
-    def _normalise_requested(requested: Tuple[Any, ...]) -> Tuple[AlterTableProperty, ...]:
-        allowed = {str(item): item for item in AlterTableRequest.PROPERTIES}
-        normalised = []
-        for item in requested or ():
-            if isinstance(item, AlterTableProperty):
-                normalised.append(item)
-                continue
-            try:
-                normalised.append(allowed[str(item)])
-            except KeyError:
-                raise ValueError(
-                    f"AlterTableRequest does not declare the requested property {item!r}"
-                ) from None
-        return tuple(normalised)
 
     @property
     def has_changes(self) -> bool:
@@ -498,43 +556,42 @@ class AlterTableSuggestion:
     sequence_dispositions: Tuple[Tuple[str, SequenceDisposition], ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "status", SuggestionAnswerStatus(self.status))
-        object.__setattr__(self, "state", SuggestionValueState(self.state))
-        object.__setattr__(self, "failure_policy", FailurePolicy(self.failure_policy))
-        object.__setattr__(
-            self,
-            "steps",
-            tuple(self.steps or ()),
-        )
-        statements = self.statements
-        if statements is None:
-            statements = ()
-        elif not isinstance(statements, (list, tuple)):
-            statements = (statements,)
-        else:
-            statements = tuple(statements)
-        object.__setattr__(self, "statements", statements)
-        object.__setattr__(
-            self,
-            "advisories",
-            tuple(TableAdvisory(item) for item in self.advisories or ()),
-        )
-        object.__setattr__(
-            self,
-            "alternatives",
-            tuple(ChangePointFallback(item) for item in self.alternatives or ()),
-        )
-        object.__setattr__(
-            self,
-            "sequence_dispositions",
-            tuple(
-                (name, SequenceDisposition(state))
-                for name, state in self.sequence_dispositions or ()
-            ),
-        )
-        if self.state is SuggestionValueState.VALUED and not statements:
+        _require_enum(self.status, SuggestionAnswerStatus, "status")
+        _require_enum(self.state, SuggestionValueState, "state")
+        _require_tuple(self.steps, "steps")
+        _require_tuple(self.statements, "statements")
+        _require_tuple(self.advisories, "advisories")
+        _require_tuple(self.alternatives, "alternatives")
+        _require_tuple(self.property_reports, "property_reports")
+        _require_tuple(self.sequence_dispositions, "sequence_dispositions")
+        for step in self.steps:
+            if not isinstance(step, AlterStep):
+                raise TypeError("steps must contain AlterStep values")
+        for item in self.advisories:
+            _require_enum(item, TableAdvisory, "advisory")
+        for item in self.alternatives:
+            _require_enum(item, ChangePointFallback, "alternative")
+        for report in self.property_reports:
+            if not isinstance(report, SuggestionPropertyReport):
+                raise TypeError(
+                    "property_reports must contain SuggestionPropertyReport values"
+                )
+        for name, disposition in self.sequence_dispositions:
+            if not isinstance(name, str):
+                raise TypeError("sequence dispositions must name the sequence")
+            _require_enum(disposition, SequenceDisposition, "sequence disposition")
+        if not isinstance(self.ordered, bool) or not isinstance(
+            self.requires_data, bool
+        ):
+            raise TypeError("ordered and requires_data must be bools")
+        _require_enum(self.failure_policy, FailurePolicy, "failure_policy")
+        if self.rebuild is not None and not isinstance(self.rebuild, TableRebuildPlan):
+            raise TypeError("rebuild must be a TableRebuildPlan or None")
+        if self.data is not None and not isinstance(self.data, DataMovePlan):
+            raise TypeError("data must be a DataMovePlan or None")
+        if self.state is SuggestionValueState.VALUED and not self.statements:
             raise ValueError("a valued alter suggestion must carry statements")
-        if self.state is SuggestionValueState.ABSORBED and statements:
+        if self.state is SuggestionValueState.ABSORBED and self.statements:
             raise ValueError("an absorbed alter suggestion must not carry statements")
         if self.status is SuggestionAnswerStatus.REFUSED:
             if self.state is not SuggestionValueState.ABSENT:
@@ -589,6 +646,8 @@ class AlterTableSuggestion:
 __all__ = [
     "AlterTableProperty",
     "CommentTarget",
+    "ColumnPositionKind",
+    "ColumnPosition",
     "AlterStepRole",
     "AlterStep",
     "ColumnChangeShape",

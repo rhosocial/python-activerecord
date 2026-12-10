@@ -50,7 +50,11 @@ def _table():
 def test_request_accepts_the_table_object_graph_and_normalises_properties():
     request = AlterTableRequest(
         table=_table(),
-        columns=(ColumnChangeShape("name", TableObjectOperation.ALTER, new_declaration="varchar"),),
+        columns=(
+            ColumnChangeShape(
+                "name", TableObjectOperation.ALTER, new_declaration="varchar"
+            ),
+        ),
         indexes=(IndexChangeShape("idx_name", TableObjectOperation.CREATE),),
         constraints=(
             ConstraintChangeShape(
@@ -70,7 +74,7 @@ def test_request_accepts_the_table_object_graph_and_normalises_properties():
         ),
         sequences=(SequenceChangeShape(TableObjectOperation.CREATE, name="demo_seq"),),
         table_options=TableOptionsChangeShape(changed=("engine",)),
-        requested=("columns", "indexes"),
+        requested=(AlterTableProperty.COLUMNS, AlterTableProperty.INDEXES),
     )
     assert request.has_changes
     assert request.requested == (AlterTableProperty.COLUMNS, AlterTableProperty.INDEXES)
@@ -78,10 +82,13 @@ def test_request_accepts_the_table_object_graph_and_normalises_properties():
 
 def test_request_rejects_a_bare_name_and_an_empty_change_set():
     with pytest.raises(TypeError):
-        AlterTableRequest(table="demo", columns=(ColumnChangeShape("name", "alter"),))
+        AlterTableRequest(
+            table="demo",
+            columns=(ColumnChangeShape("name", TableObjectOperation.ALTER),),
+        )
     with pytest.raises(ValueError):
         AlterTableRequest(table=_table())
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         AlterTableRequest(table=_table(), requested=("not_a_property",))
 
 
@@ -110,8 +117,8 @@ def test_sequence_drop_requires_a_name():
 
 def test_absorbed_answer_carries_steps_and_not_statements():
     answer = AlterTableSuggestion(
-        status="satisfied",
-        state="absorbed",
+        status=SuggestionAnswerStatus.SATISFIED,
+        state=SuggestionValueState.ABSORBED,
         steps=(
             AlterStep(AlterStepRole.DROP_INDEX, target="idx_name"),
             AlterStep(AlterStepRole.DROP_COLUMN, target="name"),
@@ -130,24 +137,32 @@ def test_absorbed_answer_carries_steps_and_not_statements():
 
 def test_absorbed_answer_must_not_carry_a_statement_chain():
     with pytest.raises(ValueError):
-        AlterTableSuggestion(status="satisfied", state="absorbed", statements=(object(),))
+        AlterTableSuggestion(
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.ABSORBED,
+            statements=(object(),),
+        )
 
 
 def test_valued_answer_must_carry_statements():
     with pytest.raises(ValueError):
-        AlterTableSuggestion(status="satisfied", state="valued", steps=(AlterStep("add_column"),))
+        AlterTableSuggestion(
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.VALUED,
+            steps=(AlterStep(AlterStepRole.ADD_COLUMN),),
+        )
 
 
 def test_refusal_is_absent_and_names_an_alternative_and_a_reason():
     with pytest.raises(ValueError):
         AlterTableSuggestion(
-            status="refused",
-            state="absent",
+            status=SuggestionAnswerStatus.REFUSED,
+            state=SuggestionValueState.ABSENT,
             alternatives=(ChangePointFallback.REBUILD,),
         )
     answer = AlterTableSuggestion(
-        status="refused",
-        state="absent",
+        status=SuggestionAnswerStatus.REFUSED,
+        state=SuggestionValueState.ABSENT,
         alternatives=(ChangePointFallback.REBUILD,),
         reason="SQLite cannot change a column type in place",
     )
@@ -221,7 +236,9 @@ def test_column_change_carries_the_data_flags():
 def test_data_plan_is_actionable_only_with_a_step():
     assert not DataMovePlan().is_actionable
     step = DataMoveStep(DataMoveRole.COPY, target="demo_new")
-    plan = DataMovePlan(steps=(step,), idempotent=True, restartable=True, batch_limit=1000)
+    plan = DataMovePlan(
+        steps=(step,), idempotent=True, restartable=True, batch_limit=1000
+    )
     assert plan.is_actionable
     with pytest.raises(ValueError):
         DataMoveStep(DataMoveRole.COPY, batch_size=0)
@@ -231,8 +248,8 @@ def test_data_plan_is_actionable_only_with_a_step():
 
 def test_alter_answer_without_the_required_data_is_incomplete():
     answer = AlterTableSuggestion(
-        status="satisfied",
-        state="absorbed",
+        status=SuggestionAnswerStatus.SATISFIED,
+        state=SuggestionValueState.ABSORBED,
         steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
         requires_data=True,
     )
@@ -241,8 +258,8 @@ def test_alter_answer_without_the_required_data_is_incomplete():
     assert not answer.is_complete
 
     complete = AlterTableSuggestion(
-        status="satisfied",
-        state="absorbed",
+        status=SuggestionAnswerStatus.SATISFIED,
+        state=SuggestionValueState.ABSORBED,
         steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
         requires_data=True,
         data=DataMovePlan(steps=(DataMoveStep(DataMoveRole.BACKFILL),)),
@@ -253,8 +270,8 @@ def test_alter_answer_without_the_required_data_is_incomplete():
 def test_alter_answer_rejects_an_empty_data_plan():
     with pytest.raises(ValueError):
         AlterTableSuggestion(
-            status="satisfied",
-            state="absorbed",
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.ABSORBED,
             steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
             data=DataMovePlan(),
         )
@@ -304,14 +321,20 @@ def test_dummy_alter_reference_plan_orders_the_object_graph():
         ),
         table_options=TableOptionsChangeShape(changed=("engine",)),
         rename="demo_v2",
-        requested=("columns", "indexes", "comments"),
+        requested=(
+            AlterTableProperty.COLUMNS,
+            AlterTableProperty.INDEXES,
+            AlterTableProperty.COMMENTS,
+        ),
     )
     answer = DummyDialect().suggest_alter_table(request)
     assert isinstance(DummyDialect(), AlterTableSuggestionSupport)
     assert answer.state is SuggestionValueState.ABSORBED
     assert answer.ordered
     roles = answer.step_roles
-    assert roles.index(AlterStepRole.DROP_COLUMN) < roles.index(AlterStepRole.ADD_COLUMN)
+    assert roles.index(AlterStepRole.DROP_COLUMN) < roles.index(
+        AlterStepRole.ADD_COLUMN
+    )
     assert roles.index(AlterStepRole.ADD_COLUMN) < roles.index(AlterStepRole.ADD_INDEX)
     assert roles[-1] is AlterStepRole.RENAME_TABLE
     assert answer.requires_data
