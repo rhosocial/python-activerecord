@@ -193,6 +193,42 @@ def test_force_lets_analyze_run_on_dml(parser, adapter, backend):
     assert "ANALYZE" in backend.executed[0][0]
 
 
+def test_cte_dml_requires_force(parser, adapter, backend, capsys):
+    code, output = _run(
+        parser,
+        adapter,
+        ["explain", "--analyze", "WITH x AS (SELECT 1) UPDATE events SET id = 2"],
+    )
+    assert code == explain_cli.EXIT_USAGE
+    assert "pass --force" in capsys.readouterr().err
+    assert backend.executed == []
+
+
+def test_cte_dml_runs_with_force(parser, adapter, backend):
+    code, output = _run(
+        parser,
+        adapter,
+        [
+            "explain",
+            "--analyze",
+            "--force",
+            "WITH x AS (SELECT 1) UPDATE events SET id = 2",
+        ],
+    )
+    assert code == explain_cli.EXIT_ACTION
+    assert "ANALYZE" in backend.executed[0][0]
+
+
+def test_cte_select_with_a_dml_word_in_a_literal_is_not_dml(parser, adapter, backend):
+    code, output = _run(
+        parser,
+        adapter,
+        ["explain", "--analyze", "WITH x AS (SELECT 'delete') SELECT * FROM x"],
+    )
+    assert code == explain_cli.EXIT_ACTION
+    assert backend.executed != []
+
+
 def test_unsupported_option_is_refused_by_the_dialect(parser, adapter, backend):
     code, output = _run(parser, adapter, ["explain", "--buffers", "SELECT 1"])
     assert code == explain_cli.EXIT_REFUSED
@@ -228,6 +264,19 @@ def test_an_adapter_may_supply_its_own_execution():
     assert code == explain_cli.EXIT_ACTION
     assert json.loads(out.getvalue()) == [{"HOOK": "yes"}]
     assert backend.executed == []
+
+
+def test_param_literals_are_typed():
+    assert explain_cli._parse_params(
+        ["n=5", "f=1.5", "b=true", "z=null", "items=[1,2]", "name=hello"]
+    ) == {
+        "n": 5,
+        "f": 1.5,
+        "b": True,
+        "z": None,
+        "items": [1, 2],
+        "name": "hello",
+    }
 
 
 def test_named_query_conflicts_with_sql(parser, adapter, backend):

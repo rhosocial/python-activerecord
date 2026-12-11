@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import re
 import sys
 from typing import Any, Dict, Optional, Protocol, TextIO
@@ -55,8 +56,75 @@ _OUTPUT_CHOICES = ("table", "json", "csv", "tsv")
 _LEADING_SQL_NOISE = re.compile(r"^(?:\s*(?:--[^\n]*\n|/\*.*?\*/))*\s*", re.DOTALL)
 _EXPLAIN_PREFIX = re.compile(r"EXPLAIN\b", re.IGNORECASE)
 _DML_PREFIX = re.compile(r"(?:INSERT|UPDATE|DELETE|MERGE)\b", re.IGNORECASE)
+_DML_ANYWHERE = re.compile(r"\b(?:INSERT|UPDATE|DELETE|MERGE)\b", re.IGNORECASE)
+_WITH_PREFIX = re.compile(r"WITH\b", re.IGNORECASE)
 
 _DOLLAR_TAG = re.compile(r"\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$")
+
+
+def _mask_sql_noise(sql: str) -> str:
+    """Blank quoted literals and comments, preserving offsets for a keyword scan.
+
+    Only a WITH-prefixed statement is scanned this way: a data-modifying CTE
+    must not slip past the ANALYZE/--force guard just because it starts with
+    ``WITH``. Quoted text is blanked so a literal mentioning UPDATE/DELETE
+    does not trigger the guard.
+    """
+    chars = list(sql)
+    index = 0
+    length = len(sql)
+
+    def blank(start: int, end: int) -> None:
+        for position in range(start, min(end, length)):
+            chars[position] = " "
+
+    while index < length:
+        char = sql[index]
+        if char in "'\"`":
+            start = index
+            index += 1
+            while index < length:
+                if sql[index] == char:
+                    if index + 1 < length and sql[index + 1] == char:
+                        index += 2
+                        continue
+                    index += 1
+                    break
+                index += 1
+            blank(start, index)
+            continue
+        if char == "-" and sql.startswith("--", index):
+            start = index
+            newline = sql.find("\n", index)
+            index = length if newline == -1 else newline
+            blank(start, index)
+            continue
+        if char == "/" and sql.startswith("/*", index):
+            start = index
+            depth = 1
+            index += 2
+            while index < length and depth:
+                if sql.startswith("/*", index):
+                    depth += 1
+                    index += 2
+                elif sql.startswith("*/", index):
+                    depth -= 1
+                    index += 2
+                else:
+                    index += 1
+            blank(start, index)
+            continue
+        if char == "$":
+            tag = _DOLLAR_TAG.match(sql, index)
+            if tag:
+                start = index
+                closer = tag.group(0)
+                end = sql.find(closer, tag.end())
+                index = length if end == -1 else end + len(closer)
+                blank(start, index)
+                continue
+        index += 1
+    return "".join(chars)
 
 
 def _has_top_level_semicolon(sql: str) -> bool:
@@ -157,7 +225,14 @@ def _is_explain_sql(sql: str) -> bool:
 
 
 def _is_dml_sql(sql: str) -> bool:
-    return bool(_DML_PREFIX.match(_strip_sql_noise(sql)))
+    stripped = _strip_sql_noise(sql)
+    if _DML_PREFIX.match(stripped):
+        return True
+    # A data-modifying CTE still executes DML; scan only the WITH form, with
+    # quoted literals and comments blanked so text inside them does not count.
+    if _WITH_PREFIX.match(stripped):
+        return bool(_DML_ANYWHERE.search(_mask_sql_noise(stripped)))
+    return False
 
 
 def _provider(output_format: str, ascii_borders: bool):
@@ -210,13 +285,17 @@ def _read_sql(args: argparse.Namespace) -> str:
     return source
 
 
-def _parse_params(values: list) -> Dict[str, str]:
-    result: Dict[str, str] = {}
+def _parse_params(values: list) -> Dict[str, Any]:
+    result: Dict[str, Any] = {}
     for value in values:
         if "=" not in value:
             raise ExplainUsageError("invalid --param %r; use KEY=VALUE" % value)
         key, raw = value.split("=", 1)
-        result[key] = raw
+        try:
+            result[key] = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            # Bare words (file names, SQL names, dates) stay strings.
+            result[key] = raw
     return result
 
 
