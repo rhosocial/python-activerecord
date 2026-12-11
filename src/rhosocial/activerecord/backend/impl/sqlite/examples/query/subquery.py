@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -15,7 +15,11 @@ from rhosocial.activerecord.backend.expression import (
     Column,
     WhereClause,
 )
-from rhosocial.activerecord.backend.expression.statements import ColumnDefinition, ColumnConstraint, TableConstraint
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnDefinition,
+    ColumnConstraint,
+    TableConstraint,
+)
 from rhosocial.activerecord.backend.expression import (  # noqa: E402
     CreateTableStatement,
     InsertStatement,
@@ -25,6 +29,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Subquery in WHERE clause and FROM clause.
 """
@@ -42,15 +47,20 @@ departments_table = CreateTableStatement(
     dialect=dialect,
     table_name="departments",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -67,15 +77,20 @@ employees_table = CreateTableStatement(
     dialect=dialect,
     table_name="employees",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -86,7 +101,10 @@ employees_table = CreateTableStatement(
         ColumnDefinition(dialect, "salary", FloatType()),
     ],
     table_constraints=[
-        TableConstraint(dialect, branch=TableForeignKeyConstraint(dialect, ["department_id"], "departments", ["id"])),
+        TableConstraint(
+            dialect,
+            branch=TableForeignKeyConstraint(dialect, ["department_id"], "departments", ["id"]),
+        ),
     ],
     if_not_exists=True,
 )
@@ -97,7 +115,7 @@ departments = [("Engineering",), ("Sales",)]
 for dept in departments:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'departments'),
+        into=Table(dialect, "departments"),
         columns=["name"],
         source=ValuesSource(dialect, [[Parameter(dialect, v) for v in dept]]),
     )
@@ -112,7 +130,7 @@ employees = [
 for emp in employees:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'employees'),
+        into=Table(dialect, "employees"),
         columns=["name", "department_id", "salary"],
         source=ValuesSource(dialect, [[Parameter(dialect, v) for v in emp]]),
     )

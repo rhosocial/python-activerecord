@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -8,6 +8,7 @@ from rhosocial.activerecord.backend.expression.statements import ColumnDefinitio
 from rhosocial.activerecord.backend.expression import CreateTableStatement
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Create an index on an existing table.
 """
@@ -25,15 +26,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "email",
             TextType(),
             constraints=[

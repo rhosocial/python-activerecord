@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -29,6 +29,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 CTE (Common Table Expressions): basic and recursive.
 """
@@ -46,15 +47,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="employees",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -81,9 +87,12 @@ employees_data = [
 for manager_id, name, dept in employees_data:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'employees'),
+        into=Table(dialect, "employees"),
         columns=["manager_id", "name", "department"],
-        source=ValuesSource(dialect, [[Parameter(dialect, manager_id), Parameter(dialect, name), Parameter(dialect, dept)]]),
+        source=ValuesSource(
+            dialect,
+            [[Parameter(dialect, manager_id), Parameter(dialect, name), Parameter(dialect, dept)]],
+        ),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)
@@ -155,7 +164,9 @@ join_expr = JoinClause(
     left_table=NamedRelationRef(dialect, Table(dialect, "org_chart"), alias="oc"),
     right_table=NamedRelationRef(dialect, Table(dialect, "employees"), alias="e"),
     join_type="INNER JOIN",
-    condition=ComparisonPredicate(dialect, "=", Column(dialect, "id", "oc"), Column(dialect, "manager_id", "e")),
+    condition=ComparisonPredicate(
+        dialect, "=", Column(dialect, "id", "oc"), Column(dialect, "manager_id", "e")
+    ),
 )
 
 recursive_query = QueryStatement(
@@ -219,7 +230,9 @@ for row in result.data or []:
     print(f"  {row}")
 
 # Execute recursive CTE
-result = backend.execute(recursive_cte_query.to_sql()[0], recursive_cte_query.to_sql()[1], options=options)
+result = backend.execute(
+    recursive_cte_query.to_sql()[0], recursive_cte_query.to_sql()[1], options=options
+)
 print("\nRecursive CTE - org chart:")
 for row in result.data or []:
     print(f"  {row}")

@@ -30,7 +30,6 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     GeneratedKeyRequest,
 )
 from rhosocial.activerecord.base import FieldProxy, UseColumnType, UseSqlType
-from rhosocial.activerecord.base.derivation import build_create_table_statement
 from rhosocial.activerecord.field import IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
 
@@ -123,7 +122,7 @@ def show_generated_key(backend) -> None:
     alternatives = [mechanism.value for mechanism in explicit.alternatives]
     print(f"  explicit SEQUENCE : {explicit.action.value}, alternatives={alternatives}")
 
-    ddl = build_create_table_statement(SuggestionWidget, dialect)
+    ddl = SuggestionWidget.migrator(dialect=dialect).create_statement()
     sql, params = ddl.to_sql()
     print()
     print(f"  CREATE TABLE      : {sql}")
@@ -160,9 +159,7 @@ def show_concatenation(backend) -> None:
     )
     sql, params = expression.to_sql()
     print(f"  rendered SQL       : {sql}")
-    rows = backend.fetch_all(
-        f"SELECT {sql} AS combined FROM suggestion_widgets", params
-    )
+    rows = backend.fetch_all(f"SELECT {sql} AS combined FROM suggestion_widgets", params)
     print(f"  executed result    : {rows[0]['combined']!r}")
 
 
@@ -180,7 +177,7 @@ def show_override(backend) -> None:
     print(f"  field 'value' declared storage : {type(declared_type.data_type).__name__}")
     print(f"  field 'value' declared columns : {declared_column.column_classes[0].__name__}")
 
-    sql, _ = build_create_table_statement(SuggestionOverride, dialect).to_sql()
+    sql, _ = SuggestionOverride.migrator(dialect=dialect).create_statement().to_sql()
     print(f"  CREATE TABLE                   : {sql}")
     print("  The user's TEXT declaration is rendered; the suggestion is only a default.")
 

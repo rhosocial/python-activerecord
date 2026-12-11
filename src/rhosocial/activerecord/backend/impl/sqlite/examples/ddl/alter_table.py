@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -22,6 +22,7 @@ from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionCo
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
 from rhosocial.activerecord.backend.expression.statements import ColumnDefinition, ColumnConstraint
+
 """
 Alter table: add column, rename column, drop column.
 
@@ -42,15 +43,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -65,7 +71,7 @@ backend.execute(sql, params)
 
 insert_expr = InsertStatement(
     dialect=dialect,
-    into=Table(dialect, 'users'),
+    into=Table(dialect, "users"),
     columns=["name"],
     source=ValuesSource(dialect, [[Parameter(dialect, "Alice")]]),
 )
@@ -79,7 +85,8 @@ backend.execute(sql, params)
 # Add a new column (separate statement for SQLite)
 add_col_action = AddColumnAction(
     dialect=dialect,
-    column=ColumnDefinition(dialect, 
+    column=ColumnDefinition(
+        dialect,
         name="email",
         data_type=TextType(),
     ),

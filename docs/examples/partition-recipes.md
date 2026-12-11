@@ -99,9 +99,9 @@ expiration option instead of a partition statement.
 ## Reading the answer
 
 ```python
-from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
+from rhosocial.activerecord.migration.manager import TableMigrationManager
 
-outcome = partition_suggestion_outcome(dialect, "build", request)
+outcome = TableMigrationManager.partition_suggestion_outcome(dialect, request)
 if outcome.is_actionable:
     apply(outcome.operations)
 else:

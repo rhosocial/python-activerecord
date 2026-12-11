@@ -57,6 +57,7 @@ asymmetry is deliberate: a false *inequality* produces one extra MODIFY, while a
 false *equality* would silently skip a real change. Free comment text is
 compared verbatim for the same reason.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -65,6 +66,7 @@ from types import MappingProxyType
 from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from ..backend.schema.differ import ColumnChangeKind, SchemaDiff, TableDiff
+from ..base.derivation import _TableDeriver
 from ..backend.suggestion.definitions import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
@@ -208,12 +210,10 @@ def diff_declarations(
     """
     # key by column name for matching
     old_by_name = {
-        fc.name: fc
-        for fc in (_field_change(old_source, n) for n in old_source.ddl_field_names())
+        fc.name: fc for fc in (_field_change(old_source, n) for n in old_source.ddl_field_names())
     }
     new_by_name = {
-        fc.name: fc
-        for fc in (_field_change(new_source, n) for n in new_source.ddl_field_names())
+        fc.name: fc for fc in (_field_change(new_source, n) for n in new_source.ddl_field_names())
     }
 
     diff = SchemaDiff(dialect_class="activerecord.declaration")
@@ -247,8 +247,11 @@ def diff_declarations(
             new_name = rename_pairs[name]
             td.column_diffs.append(
                 __column_diff(
-                    name, old_by_name[name], new_by_name[new_name],
-                    ColumnChangeKind.RENAME, new_name=new_name,
+                    name,
+                    old_by_name[name],
+                    new_by_name[new_name],
+                    ColumnChangeKind.RENAME,
+                    new_name=new_name,
                 )
             )
         else:
@@ -263,29 +266,22 @@ def diff_declarations(
     for name in set(old_by_name) & set(new_by_name):
         of, nf = old_by_name[name], new_by_name[name]
         if of.signature() != nf.signature():
-            td.column_diffs.append(
-                __column_diff(name, of, nf, ColumnChangeKind.MODIFY)
-            )
+            td.column_diffs.append(__column_diff(name, of, nf, ColumnChangeKind.MODIFY))
 
     old_order = [old_source.column_name(n) for n in old_source.ddl_field_names()]
     new_order = [new_source.column_name(n) for n in new_source.ddl_field_names()]
     common_new = [n for n in new_order if n in old_by_name]
     common_old = [n for n in old_order if n in new_by_name]
-    td.reordered_columns = [
-        n for n in common_new if common_new.index(n) != common_old.index(n)
-    ]
+    td.reordered_columns = [n for n in common_new if common_new.index(n) != common_old.index(n)]
     td.comment_changed = any(
-        of.comment != new_by_name[k].comment
-        for k, of in old_by_name.items() if k in new_by_name
+        of.comment != new_by_name[k].comment for k, of in old_by_name.items() if k in new_by_name
     )
     # Table-level constraint/index/partition differences signal a multi-step
     # decision point; their concrete strategy comes from a backend suggestion.
     td.constraints_changed = _freeze(old_source.table_constraints()) != _freeze(
         new_source.table_constraints()
     )
-    td.indexes_changed = _freeze(old_source.table_indexes()) != _freeze(
-        new_source.table_indexes()
-    )
+    td.indexes_changed = _freeze(old_source.table_indexes()) != _freeze(new_source.table_indexes())
     td.partition_changed = _freeze(old_source.table_partition()) != _freeze(
         new_source.table_partition()
     )
@@ -334,16 +330,18 @@ def plan_changes(
     expression–dialect system). Multi-step changes are recorded as suggestion
     points to resolve via a backend suggestion contract, never hard-coded here.
     """
-    from ..base.derivation import build_column_definitions
     from ..backend.expression.statements import (
-        AddColumnAction, DropColumnAction, RenameColumnAction, AlterTableStatement,
+        AddColumnAction,
+        DropColumnAction,
+        RenameColumnAction,
+        AlterTableStatement,
     )
     from ..backend.expression.objects import Table
 
     diff = diff_declarations(old_source, new_source)
     plan = ChangePlan(diff=diff)
 
-    new_columns = {c.name: c for c in build_column_definitions(new_source, dialect)}
+    new_columns = {c.name: c for c in _TableDeriver(new_source, dialect).column_definitions()}
     td = diff.table_diffs.get(new_source.table_name())
     if td is None:
         return plan
@@ -366,7 +364,8 @@ def plan_changes(
             # and fails fast if it cannot render it (capability stays in B).
             # Choosing a backend-specific class here would leak B knowledge into A.
             from ..backend.expression.statements import (
-                AlterColumnAction, ColumnAlterOperation,
+                AlterColumnAction,
+                ColumnAlterOperation,
             )
 
             col = new_columns.get(cd.column_name)
@@ -376,7 +375,8 @@ def plan_changes(
                         dialect,
                         table,
                         AlterColumnAction(
-                            dialect, cd.column_name,
+                            dialect,
+                            cd.column_name,
                             operation=ColumnAlterOperation.SET_DATA_TYPE,
                             new_value=col.data_type,
                         ),
@@ -391,26 +391,24 @@ def plan_changes(
                     dialect,
                     table,
                     RenameColumnAction(
-                        dialect, old_name=cd.column_name, new_name=cd.new_name,
+                        dialect,
+                        old_name=cd.column_name,
+                        new_name=cd.new_name,
                     ),
                 )
             )
 
     if td.reordered_columns:
-        old_order = tuple(
-            old_source.column_name(n) for n in old_source.ddl_field_names()
-        )
-        new_order = tuple(
-            new_source.column_name(n) for n in new_source.ddl_field_names()
-        )
+        old_order = tuple(old_source.column_name(n) for n in old_source.ddl_field_names())
+        new_order = tuple(new_source.column_name(n) for n in new_source.ddl_field_names())
         # The name-only projections above cannot tell a backend how to rebuild
-        # a column for MODIFY COLUMN ... FIRST|AFTER. build_column_definitions
+        # a column for MODIFY COLUMN ... FIRST|AFTER. _TableDeriver.column_definitions
         # resolves the same declarations already used for ADD/MODIFY statements,
         # keyed by database column name, so the full typed spec travels with
         # the point without any backend vocabulary entering A.
         old_fields = {
             column.name: column
-            for column in build_column_definitions(old_source, dialect)
+            for column in _TableDeriver(old_source, dialect).column_definitions()
         }
         plan.suggestion_points.append(
             ColumnReorderSuggestion(

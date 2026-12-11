@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -12,7 +12,11 @@ from rhosocial.activerecord.backend.expression import (
     Column,
     JoinClause,
 )
-from rhosocial.activerecord.backend.expression.statements import ColumnDefinition, ColumnConstraint, TableConstraint
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnDefinition,
+    ColumnConstraint,
+    TableConstraint,
+)
 from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import (  # noqa: E402
     CreateTableStatement,
@@ -23,6 +27,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 JOIN query with multiple tables.
 """
@@ -40,15 +45,20 @@ users_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -65,19 +75,25 @@ orders_table = CreateTableStatement(
     dialect=dialect,
     table_name="orders",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
         ColumnDefinition(dialect, "user_id", IntegerType()),
         ColumnDefinition(dialect, "amount", FloatType()),
     ],
     table_constraints=[
-        TableConstraint(dialect, branch=TableForeignKeyConstraint(dialect, ["user_id"], "users", ["id"])),
+        TableConstraint(
+            dialect, branch=TableForeignKeyConstraint(dialect, ["user_id"], "users", ["id"])
+        ),
     ],
     if_not_exists=True,
 )
@@ -88,7 +104,7 @@ users = [("Alice",), ("Bob",)]
 for user in users:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'users'),
+        into=Table(dialect, "users"),
         columns=["name"],
         source=ValuesSource(dialect, [[Parameter(dialect, v) for v in user]]),
     )
@@ -103,7 +119,7 @@ orders = [
 for row in orders:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'orders'),
+        into=Table(dialect, "orders"),
         columns=["user_id", "amount"],
         source=ValuesSource(dialect, [[Parameter(dialect, v) for v in row]]),
     )

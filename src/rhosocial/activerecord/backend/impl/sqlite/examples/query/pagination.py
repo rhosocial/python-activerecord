@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -24,6 +24,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Pagination using LIMIT/OFFSET - SQLite.
 
@@ -44,16 +45,20 @@ dialect = backend.dialect
 
 create_table = CreateTableStatement(
     dialect=dialect,
-    table=Table(dialect, 'articles'),
+    table=Table(dialect, "articles"),
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
         ColumnDefinition(dialect, "title", TextType()),
         ColumnDefinition(dialect, "author", TextType()),
     ],
@@ -77,7 +82,7 @@ articles = [
 for title, author in articles:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'articles'),
+        into=Table(dialect, "articles"),
         columns=["title", "author"],
         source=ValuesSource(dialect, [[Parameter(dialect, title), Parameter(dialect, author)]]),
     )
@@ -156,7 +161,7 @@ for page in range(1, total_pages + 1):
 # ============================================================
 # SECTION: Teardown (necessary for execution, reference only)
 # ============================================================
-drop_expr = DropTableStatement(dialect=dialect, table=Table(dialect, 'articles'), if_exists=True)
+drop_expr = DropTableStatement(dialect=dialect, table=Table(dialect, "articles"), if_exists=True)
 sql, params = drop_expr.to_sql()
 backend.execute(sql, params)
 backend.disconnect()

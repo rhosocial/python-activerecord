@@ -94,9 +94,9 @@ ClickHouse 没有 cutoff 语义，未给显式分区 id 时答 `None`；BigQuery
 ## 如何读答案
 
 ```python
-from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
+from rhosocial.activerecord.migration.manager import TableMigrationManager
 
-outcome = partition_suggestion_outcome(dialect, "build", request)
+outcome = TableMigrationManager.partition_suggestion_outcome(dialect, request)
 if outcome.is_actionable:
     apply(outcome.operations)
 else:

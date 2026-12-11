@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -26,6 +26,7 @@ from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import FloatType, IntegerType, TextType
+
 """
 Window functions: ROW_NUMBER, LAG, LEAD.
 """
@@ -43,15 +44,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="sales",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "salesperson",
             TextType(),
             constraints=[
@@ -77,7 +83,7 @@ sales_data = [
 for row in sales_data:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'sales'),
+        into=Table(dialect, "sales"),
         columns=["salesperson", "region", "amount", "sale_date"],
         source=ValuesSource(dialect, [[Parameter(dialect, v) for v in row]]),
     )
@@ -110,7 +116,10 @@ query = QueryStatement(
     from_=NamedRelationRef(dialect, Table(dialect, "sales")),
     order_by=OrderByClause(
         dialect,
-        expressions=[(Column(dialect, "salesperson"), "ASC"), (Column(dialect, "sale_date"), "ASC")],
+        expressions=[
+            (Column(dialect, "salesperson"), "ASC"),
+            (Column(dialect, "sale_date"), "ASC"),
+        ],
     ),
 )
 

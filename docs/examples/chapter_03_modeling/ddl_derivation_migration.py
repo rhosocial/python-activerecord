@@ -8,11 +8,11 @@ The four layers, in order:
       -> DDLSource               (reads declarations)
       -> base/derivation.py      (builds generic statement expressions)
       -> .to_sql()               (dialect-bound SQL preview / dry run)
-      -> MigrationMixin          (executes statements against a backend)
+      -> Model.migrator()    (the migration manager executes against a backend)
 
 This example previews every statement first (the key point), using a
 connectionless SQLiteDialect. It then configures a real in-memory SQLite
-backend and executes the same statements through MigrationMixin.
+backend and executes the same statements through the model's migration manager.
 """
 
 from typing import Annotated
@@ -22,11 +22,6 @@ from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.base import UseComment, UseIndex, UseSqlType
-from rhosocial.activerecord.base.derivation import (
-    build_create_index_statements,
-    build_create_table_statement,
-    build_drop_table_statement,
-)
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -61,9 +56,9 @@ def main():
     # Layers 1-3: declare, read, derive -- with no connection at all.
     dialect = SQLiteDialect(version=(3, 53, 0))
 
-    create = build_create_table_statement(Note, dialect)
-    indexes = build_create_index_statements(Note, dialect)
-    drop = build_drop_table_statement(Note, dialect, if_exists=True)
+    create = Note.migrator(dialect=dialect).create_statement()
+    indexes = Note.migrator(dialect=dialect).create_index_statements()
+    drop = Note.migrator(dialect=dialect).drop_statement(if_exists=True)
 
     print("=== Dry run: declaration -> derivation -> SQL preview ===")
     preview("CREATE TABLE", create)
@@ -73,25 +68,31 @@ def main():
     print("Nothing above was executed; no database has been opened.")
     print()
 
-    # Layer 4: bind a real backend and execute through MigrationMixin.
+    # Layer 4: bind a real backend and execute through the migration manager.
     config = SQLiteConnectionConfig(database=":memory:")
     Note.configure(config, SQLiteBackend)
     backend = Note.backend()
 
     print("=== Execution: in-memory SQLite backend ===")
-    preview("CREATE TABLE (via MigrationMixin)", Note.create_table_statement(backend=backend))
-    Note.create_table()
-    Note.create_indexes()
+    preview(
+        "CREATE TABLE (via the migration manager)",
+        Note.migrator(backend=backend).create_statement(),
+    )
+    # create_table() runs the backend's whole chain: the table and its
+    # standalone index. It returns a TableDDLResult with the plan and the
+    # backend's failure policy.
+    Note.migrator().create_table()
 
     tables = [table.name for table in backend.introspector.list_tables()]
     print(f"  tables after create : {tables}")
     found = [idx.name for idx in backend.introspector.list_indexes("notes")]
     print(f"  indexes on notes    : {found}")
 
-    preview("DROP TABLE (via MigrationMixin)", Note.drop_table_statement(if_exists=True, backend=backend))
-    Note.drop_table(if_exists=True)
-    # Introspection results are cached; refresh after the DDL change.
-    backend.introspector.clear_cache()
+    preview(
+        "DROP TABLE (via the migration manager)",
+        Note.migrator(backend=backend).drop_statement(if_exists=True),
+    )
+    Note.migrator().drop_table(if_exists=True)
     tables = [table.name for table in backend.introspector.list_tables()]
     print(f"  tables after drop   : {tables}")
     print()

@@ -15,7 +15,8 @@ foreign-key formatter read them), and a request for a trait a branch cannot
 carry is refused where the node is built instead of being accepted and
 dropped.
 """
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 import pytest
 from rhosocial.activerecord.backend.expression.statements import (
@@ -42,7 +43,6 @@ from rhosocial.activerecord.backend.expression.predicates.predicates import Comp
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-
 
 
 def _check(dialect):
@@ -81,11 +81,17 @@ class TestColumnConstraintBaseline:
         from rhosocial.activerecord.backend.expression.statements import ColumnDefinition
         from rhosocial.activerecord.backend.expression.types import IntegerType
 
-        for dialect, expected in ((dummy_dialect, '"id" INTEGER PRIMARY KEY'),
-                                  (SQLiteDialect(), '"id" INTEGER PRIMARY KEY AUTOINCREMENT')):
-            data_type, attributes = integer_auto_increment_parts(dialect, IntegerType(dialect))
+        for dialect, expected in (
+            (dummy_dialect, '"id" INTEGER PRIMARY KEY'),
+            (SQLiteDialect(), '"id" INTEGER PRIMARY KEY AUTOINCREMENT'),
+        ):
+            data_type, attributes = TableMigrationManager.integer_auto_increment_parts(
+                dialect, IntegerType(dialect)
+            )
             column = ColumnDefinition(
-                dialect, "id", data_type,
+                dialect,
+                "id",
+                data_type,
                 constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],
                 attributes=attributes,
             )
@@ -120,9 +126,7 @@ class TestColumnConstraintBaseline:
         dialect = _probed(supports_deferrable_constraint=True)()
         clause = ColumnConstraint(
             dialect,
-            branch=ColumnForeignKeyConstraint(
-                dialect, (Table(dialect, "users"), ["id"])
-            ),
+            branch=ColumnForeignKeyConstraint(dialect, (Table(dialect, "users"), ["id"])),
             deferrable=True,
             initially_deferred=True,
         )
@@ -132,9 +136,7 @@ class TestColumnConstraintBaseline:
         dialect = _probed(supports_deferrable_constraint=False)()
         clause = ColumnConstraint(
             dialect,
-            branch=ColumnForeignKeyConstraint(
-                dialect, (Table(dialect, "users"), ["id"])
-            ),
+            branch=ColumnForeignKeyConstraint(dialect, (Table(dialect, "users"), ["id"])),
             deferrable=True,
         )
         with pytest.raises(UnsupportedFeatureError, match="DEFERRABLE"):
@@ -159,7 +161,9 @@ class TestColumnConstraintBaseline:
         with pytest.raises(ValueError, match="cannot ride a ColumnDefaultConstraint"):
             ColumnConstraint(
                 dummy_dialect,
-                branch=ColumnDefaultConstraint(dummy_dialect, Parameter(dummy_dialect, 1, inline=True)),
+                branch=ColumnDefaultConstraint(
+                    dummy_dialect, Parameter(dummy_dialect, 1, inline=True)
+                ),
                 enforced=True,
             )
         with pytest.raises(ValueError, match="cannot ride a ColumnNotNullConstraint"):
@@ -190,16 +194,12 @@ class TestColumnConstraintBaseline:
 
     def test_named_prefix_needs_the_capability(self, dummy_dialect):
         dialect = _probed(supports_constraint_naming=False)()
-        clause = ColumnConstraint(
-            dialect, branch=ColumnNotNullConstraint(dialect), name="nn"
-        )
+        clause = ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect), name="nn")
         with pytest.raises(UnsupportedFeatureError, match="CONSTRAINT"):
             clause.to_sql()
 
     def test_the_tag_field_is_gone(self, dummy_dialect):
-        clause = ColumnConstraint(
-            dummy_dialect, branch=ColumnNotNullConstraint(dummy_dialect)
-        )
+        clause = ColumnConstraint(dummy_dialect, branch=ColumnNotNullConstraint(dummy_dialect))
         with pytest.raises(AttributeError, match="ColumnNotNullConstraint"):
             clause.constraint_type
 

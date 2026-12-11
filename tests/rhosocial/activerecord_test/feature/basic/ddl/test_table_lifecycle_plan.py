@@ -56,9 +56,7 @@ class _SequenceKeyDialect(DummyDialect):
             origin=GeneratedKeyOrigin.NATIVE,
             action=GeneratedKeyAction.GENERATE,
             storage_type=request.default_type,
-            sequence=GeneratedKeySequencePlan(
-                create=True, name="demo_id_seq", owned_by="demo.id"
-            ),
+            sequence=GeneratedKeySequencePlan(create=True, name="demo_id_seq", owned_by="demo.id"),
         )
 
 
@@ -100,7 +98,7 @@ class TestRequestShape:
 
 
 class TestCreatePlan:
-    def test_split_layout_orders_indexes_and_comments_after_the_table(self):
+    def test_split_layout_orders_indexes_after_the_table(self):
         dialect = SQLiteDialect()
         answer = dialect.suggest_create_table(
             CreateTableRequest(
@@ -110,14 +108,27 @@ class TestCreatePlan:
             )
         )
         assert answer.steps
+        # SQLite has no COMMENT ON: the role is absent from its plan instead of
+        # becoming a statement the dialect cannot render.
+        assert answer.step_roles == (TableStepRole.TABLE, TableStepRole.INDEX)
+        assert answer.inline is False
+        assert answer.layout.strategy == "split"
+
+    def test_backend_with_comment_mechanism_orders_them_after_the_indexes(self):
+        dialect = DummyDialect()
+        answer = dialect.suggest_create_table(
+            CreateTableRequest(
+                table=_table(dialect),
+                indexes=(IndexShape(name="ix_orders_no", columns=("number",)),),
+                comments=CommentShape(table=True, columns=("number",)),
+            )
+        )
         assert answer.step_roles == (
             TableStepRole.TABLE,
             TableStepRole.INDEX,
             TableStepRole.COMMENT,
             TableStepRole.COMMENT,
         )
-        assert answer.inline is False
-        assert answer.layout.strategy == "split"
 
     def test_inline_layout_is_one_table_step(self):
         dialect = _SingleLayoutDialect()
@@ -133,9 +144,7 @@ class TestCreatePlan:
     def test_sequence_step_comes_first(self):
         dialect = _SequenceKeyDialect()
         answer = dialect.suggest_create_table(
-            CreateTableRequest(
-                table=_table(dialect), generated_key=_generated_key_request()
-            )
+            CreateTableRequest(table=_table(dialect), generated_key=_generated_key_request())
         )
         assert answer.step_roles[0] is TableStepRole.GENERATED_KEY_OBJECT
         assert answer.step_roles[1] is TableStepRole.TABLE
@@ -253,9 +262,7 @@ class TestAdvisory:
 class TestMaterialisedCreateSteps:
     def test_index_step_carries_the_declaration_statement(self):
         dialect = DummyDialect()
-        declaration = IndexDefinition(
-            dialect, name="ix_orders_no", columns=["number"], unique=True
-        )
+        declaration = IndexDefinition(dialect, name="ix_orders_no", columns=["number"], unique=True)
         answer = dialect.suggest_create_table(
             CreateTableRequest(
                 table=_table(dialect),
@@ -295,7 +302,7 @@ class TestMaterialisedCreateSteps:
             TableStepRole.COMMENT,
         )
         assert answer.steps[1].statement.to_sql() == (
-            'COMMENT ON TABLE "orders" IS \'orders table\'',
+            "COMMENT ON TABLE \"orders\" IS 'orders table'",
             (),
         )
         assert answer.steps[2].statement.to_sql() == (
@@ -395,9 +402,7 @@ class TestDropDependents:
         assert answer.steps[0].role is TableStepRole.DEPENDENT_CONSTRAINT
         assert answer.steps[0].target == "order_items.order_id"
         assert answer.steps[0].statement is None
-        assert [type(item).__name__ for item in answer.statements] == [
-            "DropTableStatement"
-        ]
+        assert [type(item).__name__ for item in answer.statements] == ["DropTableStatement"]
 
 
 class TestSequenceDisposition:
@@ -406,9 +411,7 @@ class TestSequenceDisposition:
         answer = dialect.suggest_drop_table(
             DropTableRequest(table=_table(dialect), owned_sequences=("orders_id_seq",))
         )
-        assert answer.sequence_dispositions == (
-            ("orders_id_seq", SequenceDisposition.KEPT),
-        )
+        assert answer.sequence_dispositions == (("orders_id_seq", SequenceDisposition.KEPT),)
 
     def test_owned_sequence_is_dropped_with_the_table_when_the_engine_does(self):
         class _OwnedDropDialect(DummyDialect):
@@ -426,9 +429,7 @@ class TestSequenceDisposition:
     def test_external_sequence_is_left_to_its_owner(self):
         dialect = DummyDialect()
         answer = dialect.suggest_drop_table(
-            DropTableRequest(
-                table=_table(dialect), external_sequences=("orders_audit_seq",)
-            )
+            DropTableRequest(table=_table(dialect), external_sequences=("orders_audit_seq",))
         )
         assert answer.sequence_dispositions == (
             ("orders_audit_seq", SequenceDisposition.EXTERNAL_OWNER),

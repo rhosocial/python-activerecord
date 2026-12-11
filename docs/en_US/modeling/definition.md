@@ -20,7 +20,7 @@ A model is defined in four layers. Each layer has one job, and the layers never 
         ↓
 3. derivation (build_*_statement)     — turns declarations into generic statement expressions
         ↓
-4. migration (MigrationMixin / @migration / Runner) — executes or previews those statements
+4. migration (migrator() manager / @migration / Runner) — executes or previews those statements
 ```
 
 **The governing rule:** a declaration answers only *"what does the model declare?"* It never builds
@@ -152,7 +152,7 @@ inject columns into DDL. A custom column name declared via `UseColumn` is honore
 - `base/derivation.py` `build_*` functions **derive** generic statement expressions; the deriver
   never imports a backend and never decides policy (e.g. inline vs standalone indexes is an
   explicit `include_indexes` argument, and column order is owned and fully specified by the caller).
-- `MigrationMixin` **executes** statements via a backend; function-style migrations
+- `TableMigrationManager` **executes** statements via a backend; function-style migrations
   (`@migration` + `MigrationContext.apply`) **orchestrate** them, with dependency/version/record
   handling and `--dry-run` preview.
 
@@ -198,7 +198,7 @@ This section is intentionally explicit — it records what the current definitio
   the SQLite backend used in these examples does not render such statements through this path,
   while other backends provide them — other backends are documented separately.
 - **`schema_name()` is not supplied by `DDLSourceMixin`** (it comes from the model interface),
-  and `build_create_table_statement()` builds an unqualified `Table(dialect, table_name())`.
+  and `Model.migrator(dialect=dialect).create_statement()` builds an unqualified `Table(dialect, table_name())`.
 - **`table_partition()` and `partition_key_columns()` are two independent channels**; the generic
   deriver never synthesizes a `PartitionClause` from the partition key, and consistency is unchecked.
 

@@ -20,10 +20,7 @@ from rhosocial.activerecord.backend.suggestion import (
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
-from rhosocial.activerecord.base.derivation import (
-    partition_suggestion_operations,
-    partition_suggestion_outcome,
-)
+from rhosocial.activerecord.migration.manager import TableMigrationManager
 
 
 class _ActionsDialect(DummyDialect):
@@ -50,32 +47,34 @@ class _RefusingDialect(DummyDialect):
 
 def test_a_valued_answer_is_actionable():
     request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
-    resolution = partition_suggestion_outcome(_ActionsDialect(), request)
+    resolution = TableMigrationManager.partition_suggestion_outcome(_ActionsDialect(), request)
     assert resolution.implemented is True
     assert resolution.answer.is_actionable is True
     assert len(resolution.answer.operations) == 1
-    operations = partition_suggestion_operations(_ActionsDialect(), request)
+    operations = TableMigrationManager.partition_suggestion_operations(_ActionsDialect(), request)
     assert len(operations) == 1 and type(operations[0]).__name__ == "Column"
 
 
 def test_a_refusal_is_absent_with_alternatives():
     request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
-    resolution = partition_suggestion_outcome(_RefusingDialect(), request)
+    resolution = TableMigrationManager.partition_suggestion_outcome(_RefusingDialect(), request)
     answer = resolution.answer
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
     assert answer.is_actionable is False
     assert answer.alternatives == (PartitionOperation.EXCHANGE,)
-    assert partition_suggestion_operations(_RefusingDialect(), request) is None
+    assert (
+        TableMigrationManager.partition_suggestion_operations(_RefusingDialect(), request) is None
+    )
 
 
 def test_an_unimplemented_protocol_is_a_structural_skip():
     """SQLite implements no partition protocol, so the point does not exist."""
     request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
-    resolution = partition_suggestion_outcome(SQLiteDialect(), request)
+    resolution = TableMigrationManager.partition_suggestion_outcome(SQLiteDialect(), request)
     assert resolution.implemented is False
     assert resolution.answer is None
-    assert partition_suggestion_operations(SQLiteDialect(), request) is None
+    assert TableMigrationManager.partition_suggestion_operations(SQLiteDialect(), request) is None
 
 
 def test_a_valued_answer_without_operations_is_rejected():
@@ -125,7 +124,7 @@ def test_every_operation_dispatches_to_its_own_protocol():
             strategy=PartitionStrategy.RANGE,
             requested=(),
         )
-        resolution = partition_suggestion_outcome(dialect, request)
+        resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
         assert resolution.implemented is offered, operation
         if offered:
             assert resolution.answer is not None, operation

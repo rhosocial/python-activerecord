@@ -18,12 +18,6 @@ from rhosocial.activerecord.base import (
     UseIndex,
     UseSqlType,
 )
-from rhosocial.activerecord.base.derivation import (
-    build_comment_statements,
-    build_create_index_statements,
-    build_create_table_statement,
-    build_drop_table_statement,
-)
 from rhosocial.activerecord.backend.expression import ColumnUniqueConstraint
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
@@ -36,6 +30,7 @@ from rhosocial.activerecord.model import ActiveRecord
 
 class DerivedUser(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "derived_users"
@@ -62,7 +57,7 @@ DIALECT = SQLiteDialect()
 
 
 def test_create_table_uses_declared_columns_and_identity():
-    statement = build_create_table_statement(DerivedUser, DIALECT)
+    statement = DerivedUser.migrator(dialect=DIALECT).create_statement()
     sql, _ = statement.to_sql()
     assert "AUTOINCREMENT" in sql
     assert "UNIQUE" in sql
@@ -70,8 +65,8 @@ def test_create_table_uses_declared_columns_and_identity():
 
 
 def test_column_order_is_owned_by_the_caller():
-    statement = build_create_table_statement(
-        DerivedUser, DIALECT, column_order=["id", "name", "email"]
+    statement = DerivedUser.migrator(dialect=DIALECT).create_statement(
+        column_order=["id", "name", "email"]
     )
     sql, _ = statement.to_sql()
     assert sql.index('"id"') < sql.index('"name"') < sql.index('"email"')
@@ -79,34 +74,29 @@ def test_column_order_is_owned_by_the_caller():
 
 def test_column_order_must_cover_every_column():
     with pytest.raises(ValueError, match="missing column"):
-        build_create_table_statement(
-            DerivedUser, DIALECT, column_order=["id", "name"]
-        )
+        DerivedUser.migrator(dialect=DIALECT).create_statement(column_order=["id", "name"])
 
 
 def test_indexes_and_comments_are_separate_by_default():
-    indexes = build_create_index_statements(DerivedUser, DIALECT)
+    manager = DerivedUser.migrator(dialect=DIALECT)
+    indexes = manager.create_index_statements()
     assert len(indexes) == 1
     assert "CREATE INDEX" in indexes[0].to_sql()[0]
 
-    comments = build_comment_statements(DerivedUser, DIALECT)
+    comments = manager.comment_statements()
     assert len(comments) == 1
     assert comments[0].comment == "display name"
 
 
 def test_drop_statement_honours_if_exists():
-    sql, _ = build_drop_table_statement(
-        DerivedUser, DIALECT, if_exists=True
-    ).to_sql()
+    sql, _ = DerivedUser.migrator(dialect=DIALECT).drop_statement(if_exists=True).to_sql()
     assert "IF EXISTS" in sql
 
 
 def test_drop_statement_carries_dependency_flags():
     from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
-    stmt = build_drop_table_statement(
-        DerivedUser, DummyDialect(), if_exists=True, cascade=True
-    )
+    stmt = DerivedUser.migrator(dialect=DummyDialect()).drop_statement(if_exists=True, cascade=True)
     assert stmt.if_exists is True
     assert stmt.cascade is True
     assert stmt.restrict is False
@@ -119,36 +109,38 @@ def test_drop_statement_rejects_cascade_and_restrict_together():
     from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
     with pytest.raises(ValueError):
-        build_drop_table_statement(
-            DerivedUser, DummyDialect(), cascade=True, restrict=True
-        )
+        DerivedUser.migrator(dialect=DummyDialect()).drop_statement(cascade=True, restrict=True)
 
 
-def test_migration_mixin_executes_actions_on_the_configured_backend():
+def test_table_lifecycle_runs_the_full_chain_on_the_configured_backend():
     config = SQLiteConnectionConfig(database=":memory:")
     DerivedUser.configure(config, SQLiteBackend)
     backend = DerivedUser.backend()
     try:
-        DerivedUser.create_table()
-        DerivedUser.create_indexes()
-        rows = backend.execute(
-            "SELECT type, name FROM sqlite_master",
-            options=ExecutionOptions(
-                stmt_type=StatementType.SELECT, process_result_set=True
-            ),
-        ).data or []
+        result = DerivedUser.migrator().create_table()
+        # The chain, not one statement: CREATE TABLE plus its standalone index.
+        assert result.operation.value == "create"
+        assert result.count >= 2
+        rows = (
+            backend.execute(
+                "SELECT type, name FROM sqlite_master",
+                options=ExecutionOptions(stmt_type=StatementType.SELECT, process_result_set=True),
+            ).data
+            or []
+        )
         names = {row["name"] for row in rows}
         assert "derived_users" in names
         assert "ix_derived_users_email" in names
 
-        DerivedUser.drop_indexes(if_exists=True)
-        DerivedUser.drop_table(if_exists=True)
-        rows = backend.execute(
-            "SELECT type, name FROM sqlite_master",
-            options=ExecutionOptions(
-                stmt_type=StatementType.SELECT, process_result_set=True
-            ),
-        ).data or []
+        dropped = DerivedUser.migrator().drop_table(if_exists=True)
+        assert dropped.operation.value == "drop"
+        rows = (
+            backend.execute(
+                "SELECT type, name FROM sqlite_master",
+                options=ExecutionOptions(stmt_type=StatementType.SELECT, process_result_set=True),
+            ).data
+            or []
+        )
         names = {row["name"] for row in rows}
         assert "derived_users" not in names
         assert "ix_derived_users_email" not in names

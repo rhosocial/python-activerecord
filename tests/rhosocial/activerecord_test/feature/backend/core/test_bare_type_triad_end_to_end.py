@@ -14,6 +14,7 @@ the three tables was actually consulted. These tests use a genuinely bare model
 and assert each leg resolves to what its table says; a mutation check proves
 the assertions really read the tables rather than a hard-coded expectation.
 """
+
 import sys
 
 from typing import ClassVar, Optional
@@ -25,8 +26,7 @@ else:  # pragma: no cover
 
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 
-from rhosocial.activerecord.base.derivation import build_create_table_statement
-from rhosocial.activerecord.base.fields import UseColumnType, UseSqlType
+from rhosocial.activerecord.base.fields import UseColumnType
 from rhosocial.activerecord.backend.type_adapter import JSONAdapter
 from rhosocial.activerecord.backend.expression.column_types.column_types import (
     BooleanColumn,
@@ -35,10 +35,9 @@ from rhosocial.activerecord.backend.expression.column_types.column_types import 
     NumericColumn,
     StringColumn,
 )
-from rhosocial.activerecord.backend.expression.types import BooleanType, TextType
+from rhosocial.activerecord.backend.expression.types import BooleanType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
-from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion.protocols import (
     ColumnTypeSuggestionSupport,
     DataAdapterSuggestionSupport,
@@ -76,7 +75,7 @@ def test_bare_field_all_three_legs_come_from_suggestions():
     # (a) DDL storage -- the suggested DataType is used for a bare field.
     ddl_table = dialect.suggest_data_types().table
     assert isinstance(ddl_table[bool], BooleanType)
-    sql = build_create_table_statement(BareTriad, dialect).to_sql()[0]
+    sql = BareTriad.migrator(dialect=dialect).create_statement().to_sql()[0]
     assert '"flag"' in sql and '"name"' in sql and '"payload"' in sql
 
     # (b) Column class -- bare fields resolve to exactly what the table says.
@@ -93,9 +92,10 @@ def test_bare_field_all_three_legs_come_from_suggestions():
     resolved = BareTriad.get_field_type_adapters()
     assert resolved["payload"] is not None
     assert resolved["payload"][1] is str
-    assert isinstance(resolved["payload"][0], JSONAdapter) or "JSON" in type(
-        resolved["payload"][0]
-    ).__name__
+    assert (
+        isinstance(resolved["payload"][0], JSONAdapter)
+        or "JSON" in type(resolved["payload"][0]).__name__
+    )
 
 
 def test_declaration_short_circuits_a_suggestion_leg():

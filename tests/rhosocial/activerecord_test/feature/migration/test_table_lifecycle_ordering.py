@@ -32,12 +32,6 @@ from rhosocial.activerecord.backend.suggestion import (
     TableAdvisory,
 )
 from rhosocial.activerecord.base import UseComment, UseIndex
-from rhosocial.activerecord.base.derivation import (
-    build_create_table_request,
-    build_create_table_statements,
-    build_drop_table_statement,
-    build_drop_table_statements,
-)
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -123,7 +117,7 @@ def _names(statements):
 
 
 def test_split_layout_orders_index_and_comment_after_the_table():
-    statements = build_create_table_statements(PlanUser, SQLiteDialect())
+    statements = PlanUser.migrator(dialect=DummyDialect()).create_table_statements()
     assert _names(statements) == [
         "CreateTableStatement",
         "CreateIndexStatement",
@@ -131,10 +125,17 @@ def test_split_layout_orders_index_and_comment_after_the_table():
     ]
 
 
+def test_backend_without_comment_mechanism_plans_no_comment_step():
+    # SQLite has no COMMENT ON, so its plan omits the role entirely instead of
+    # handing the consumer a statement the dialect cannot spell.
+    statements = PlanUser.migrator(dialect=SQLiteDialect()).create_table_statements()
+    assert _names(statements) == ["CreateTableStatement", "CreateIndexStatement"]
+
+
 def test_plan_path_matches_the_forced_split_path_byte_for_byte():
     dialect = SQLiteDialect()
-    planned = build_create_table_statements(IndexedUser, dialect)
-    forced = build_create_table_statements(IndexedUser, dialect, prefer_inline=False)
+    planned = IndexedUser.migrator(dialect=dialect).create_table_statements()
+    forced = IndexedUser.migrator(dialect=dialect).create_table_statements(prefer_inline=False)
     assert [statement.to_sql() for statement in planned] == [
         statement.to_sql() for statement in forced
     ]
@@ -151,8 +152,8 @@ def test_plain_model_keeps_one_create_statement():
         id: Optional[int] = None
 
     dialect = SQLiteDialect()
-    planned = build_create_table_statements(Plain, dialect)
-    forced = build_create_table_statements(Plain, dialect, prefer_inline=False)
+    planned = Plain.migrator(dialect=dialect).create_table_statements()
+    forced = Plain.migrator(dialect=dialect).create_table_statements(prefer_inline=False)
     assert _names(planned) == ["CreateTableStatement"]
     assert [statement.to_sql() for statement in planned] == [
         statement.to_sql() for statement in forced
@@ -160,14 +161,14 @@ def test_plain_model_keeps_one_create_statement():
 
 
 def test_inline_layout_carries_the_index_inside_the_table():
-    statements = build_create_table_statements(PlanUser, _SingleLayoutDialect())
+    statements = PlanUser.migrator(dialect=_SingleLayoutDialect()).create_table_statements()
     assert len(statements) == 1
     assert _names(statements) == ["CreateTableStatement"]
     assert statements[0].indexes
 
 
 def test_sequence_object_precedes_the_table():
-    statements = build_create_table_statements(PlanUser, _SequenceKeyDialect())
+    statements = PlanUser.migrator(dialect=_SequenceKeyDialect()).create_table_statements()
     names = _names(statements)
     assert names[0] == "CreateSequenceStatement"
     assert names[1] == "CreateTableStatement"
@@ -175,7 +176,7 @@ def test_sequence_object_precedes_the_table():
 
 
 def test_foreign_key_is_added_after_the_table_on_dummy():
-    statements = build_create_table_statements(PlanOrder, DummyDialect())
+    statements = PlanOrder.migrator(dialect=DummyDialect()).create_table_statements()
     names = _names(statements)
     assert names[0] == "CreateTableStatement"
     assert names[-1] == "AlterTableStatement"
@@ -189,46 +190,42 @@ def test_foreign_key_is_added_after_the_table_on_dummy():
 
 
 def test_drop_chain_puts_the_table_before_external_sequences():
-    chain = build_drop_table_statements(
-        PlanUser, SQLiteDialect(), external_sequences=("plan_users_id_seq",)
+    chain = PlanUser.migrator(dialect=SQLiteDialect()).drop_table_statements(
+        external_sequences=("plan_users_id_seq",)
     )
     assert _names(chain) == ["DropTableStatement", "DropSequenceStatement"]
 
 
 def test_drop_without_facts_is_the_single_statement():
     dialect = SQLiteDialect()
-    expected = build_drop_table_statement(PlanUser, dialect)
-    chain = build_drop_table_statements(PlanUser, dialect)
+    expected = PlanUser.migrator(dialect=dialect).drop_statement()
+    chain = PlanUser.migrator(dialect=dialect).drop_table_statements()
     assert len(chain) == 1
     assert chain[0].to_sql() == expected.to_sql()
 
 
 def test_non_transactional_chain_still_builds_every_statement():
     dialect = _NonTransactionalDialect()
-    statements = build_create_table_statements(PlanOrder, dialect)
+    statements = PlanOrder.migrator(dialect=dialect).create_table_statements()
     assert _names(statements) == ["CreateTableStatement", "AlterTableStatement"]
-    answer = dialect.suggest_create_table(build_create_table_request(PlanOrder, dialect))
+    answer = dialect.suggest_create_table(PlanOrder.migrator(dialect=dialect).create_request())
     assert TableAdvisory.NON_TRANSACTIONAL_CHAIN in answer.advisories
     assert answer.failure_policy is FailurePolicy.STOP_AND_REPORT
 
 
 def test_materialised_plan_steps_match_the_derived_chain():
     dialect = SQLiteDialect()
-    answer = dialect.suggest_create_table(
-        build_create_table_request(IndexedUser, dialect)
-    )
+    answer = dialect.suggest_create_table(IndexedUser.migrator(dialect=dialect).create_request())
     materialised = [step.statement for step in answer.steps if step.statement is not None]
-    derived = build_create_table_statements(IndexedUser, dialect)
+    derived = IndexedUser.migrator(dialect=dialect).create_table_statements()
     assert [statement.to_sql() for statement in materialised] == [
         statement.to_sql() for statement in derived[1:]
     ]
 
 
 def test_drop_chain_drops_dependent_constraint_before_the_table():
-    chain = build_drop_table_statements(
-        PlanOrder,
-        DummyDialect(),
-        inbound_foreign_keys=("plan_orders.fk_plan_orders_user",),
+    chain = PlanOrder.migrator(dialect=DummyDialect()).drop_table_statements(
+        inbound_foreign_keys=("plan_orders.fk_plan_orders_user",)
     )
     assert _names(chain) == ["AlterTableStatement", "DropTableStatement"]
     sql, params = chain[0].to_sql()
@@ -238,13 +235,11 @@ def test_drop_chain_drops_dependent_constraint_before_the_table():
 
 def test_owned_sequence_is_reported_not_dropped():
     dialect = DummyDialect()
-    chain = build_drop_table_statements(
-        PlanUser, dialect, owned_sequences=("plan_users_id_seq",)
+    chain = PlanUser.migrator(dialect=dialect).drop_table_statements(
+        owned_sequences=("plan_users_id_seq",)
     )
     assert _names(chain) == ["DropTableStatement"]
     answer = dialect.suggest_drop_table(
-        DropTableRequest(
-            table=Table(dialect, "plan_users"), owned_sequences=("plan_users_id_seq",)
-        )
+        DropTableRequest(table=Table(dialect, "plan_users"), owned_sequences=("plan_users_id_seq",))
     )
     assert answer.sequence_dispositions[0][1].value == "kept"

@@ -5,12 +5,13 @@ Runs on a temporary SQLite database (no server). Demonstrates the new AR-layer
 migration API (`rhosocial.activerecord.migration`):
 
   - write `up(ctx)` / `down(ctx)` logic;
-  - `ctx.apply(...)` executes statements through the model's MigrationMixin;
+  - `ctx.apply(...)` executes statements through the model's migration manager (Model.migrator());
   - dry-run renders SQL without touching the database;
   - MigrationRunner manages order, version records and the DOWN direction.
 
 This is the AR-layer migration system, NOT the backend `migrate` command.
 """
+
 import os
 import tempfile
 from typing import Annotated, Optional
@@ -20,7 +21,11 @@ from rhosocial.activerecord.base import UseSqlType
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
-from rhosocial.activerecord.migration import Migration, MigrationRunner, InMemoryMigrationRecordStore
+from rhosocial.activerecord.migration import (
+    Migration,
+    MigrationRunner,
+    InMemoryMigrationRecordStore,
+)
 
 
 class User(ActiveRecord):
@@ -39,10 +44,10 @@ def main():
     try:
         # A migration is just a versioned up/down pair.
         def up(ctx):
-            ctx.apply(User.create_table_statement(backend=ctx.backend))
+            ctx.apply(User.migrator(backend=ctx.backend).create_statement())
 
         def down(ctx):
-            ctx.apply(User.drop_table_statement(if_exists=True, backend=ctx.backend))
+            ctx.apply(User.migrator(backend=ctx.backend).drop_statement(if_exists=True))
 
         migration = Migration("v001_create_users", up, down, description="create users")
         runner = MigrationRunner(backend)

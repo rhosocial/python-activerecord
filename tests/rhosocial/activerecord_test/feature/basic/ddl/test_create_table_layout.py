@@ -10,11 +10,6 @@ except ImportError:  # pragma: no cover - only on 3.8
 
     from typing_extensions import Annotated
 
-from rhosocial.activerecord.base.derivation import (
-    build_column_definitions,
-    build_create_table_statement,
-    build_create_table_statements,
-)
 from rhosocial.activerecord.backend.dialect.capabilities import build_suggestion_report
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
@@ -79,21 +74,21 @@ def test_dialect_reports_layout():
     assert layout.state == "actions"
 
 
-def test_build_column_definitions_is_tuple():
-    cols = build_column_definitions(LayoutUser, DIALECT)
+def test_column_definitions_is_tuple():
+    cols = LayoutUser.migrator(dialect=DIALECT).column_definitions()
     assert isinstance(cols, tuple)
     assert len(cols) == 2
 
 
-def test_build_create_table_statement_unchanged():
-    stmt = build_create_table_statement(LayoutUser, DIALECT)
+def test_create_table_statement_unchanged():
+    stmt = LayoutUser.migrator(dialect=DIALECT).create_statement()
     sql, _ = stmt.to_sql()
     assert "CREATE TABLE" in sql
 
 
 def test_split_layout_emits_standalone_statements():
     # SQLite cannot inline index/comment -> three statements (create + index + comment).
-    stmts = build_create_table_statements(LayoutUser, DIALECT)
+    stmts = LayoutUser.migrator(dialect=DIALECT).create_table_statements()
     names = [type(s).__name__ for s in stmts]
     assert names[0] == "CreateTableStatement"
     assert "CreateIndexStatement" in names
@@ -102,7 +97,7 @@ def test_split_layout_emits_standalone_statements():
 def test_inline_override_is_single_statement():
     # Forcing inline on SQLite builds one statement (it may fail at render time,
     # but the builder must honour the override).
-    stmts = build_create_table_statements(LayoutUser, DIALECT, prefer_inline=True)
+    stmts = LayoutUser.migrator(dialect=DIALECT).create_table_statements(prefer_inline=True)
     assert len(stmts) == 1
     assert type(stmts[0]).__name__ == "CreateTableStatement"
 

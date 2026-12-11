@@ -24,14 +24,13 @@ from rhosocial.activerecord.backend.suggestion import (
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionTableDropSuggestionSupport,
 )
-from rhosocial.activerecord.base.derivation import partition_suggestion_operations
+from rhosocial.activerecord.migration.manager import TableMigrationManager
 
 
 def test_each_protocol_has_exactly_one_method():
     for operation in PartitionOperation:
-        protocol_name = (
-            "Partition%sSuggestionSupport"
-            % "".join(part.capitalize() for part in operation.value.split("_"))
+        protocol_name = "Partition%sSuggestionSupport" % "".join(
+            part.capitalize() for part in operation.value.split("_")
         )
         import rhosocial.activerecord.backend.suggestion.protocols as protocols
 
@@ -76,5 +75,5 @@ def test_builtin_backends_offer_the_drop_lifecycle_point():
 
 def test_helper_returns_none_for_a_structural_skip():
     request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
-    assert partition_suggestion_operations(DummyDialect(), request) is None
-    assert partition_suggestion_operations(SQLiteDialect(), request) is None
+    assert TableMigrationManager.partition_suggestion_operations(DummyDialect(), request) is None
+    assert TableMigrationManager.partition_suggestion_operations(SQLiteDialect(), request) is None

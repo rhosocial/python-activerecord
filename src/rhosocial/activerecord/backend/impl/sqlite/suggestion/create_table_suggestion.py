@@ -70,15 +70,26 @@ class SQLiteCreateTableSuggestionMixin:
                 for constraint in constraints
                 if constraint.kind is ConstraintKind.FOREIGN_KEY
             )
+            # SQLite has no standalone ``COMMENT ON``.  Planning a comment
+            # step would hand the consumer DDL the engine cannot spell, so the
+            # role is absent from this backend's plan rather than a failing
+            # step later.
+            comments_supported = self.supports_comment_on()
             steps = create_table_steps(
                 inline_index=layout.inline_index,
                 inline_comment=layout.inline_comment,
                 index_count=len(indexes),
-                comment_count=((1 if comments.table else 0) + len(comments.columns)),
+                comment_count=(
+                    ((1 if comments.table else 0) + len(comments.columns))
+                    if comments_supported
+                    else 0
+                ),
                 foreign_key_count=(len(foreign_keys) if self.defers_foreign_keys else 0),
                 generated_key_object=generated_key_object(self, generated_key),
                 index_statements=create_index_statements(self, table, indexes),
-                comment_statements=comment_statements(self, table, comments),
+                comment_statements=(
+                    comment_statements(self, table, comments) if comments_supported else ()
+                ),
                 foreign_key_statements=(
                     constraint_step_statements(self, table, foreign_keys)
                     if self.defers_foreign_keys

@@ -18,6 +18,7 @@ and safe shape measured for this layer: copying the whole table per call cost
 about 100 us, more than constructing fresh instances, and nothing needs more
 than one entry.
 """
+
 try:  # Python 3.8 has no typing.Annotated
     from typing import Annotated, Optional
 except ImportError:  # pragma: no cover - only on 3.8
@@ -30,7 +31,6 @@ import pytest
 from rhosocial.activerecord.backend.dialect.mixins import DataTypeMixin
 from rhosocial.activerecord.backend.dialect.protocols import DataTypeSupport
 from rhosocial.activerecord.base import UseSqlType
-from rhosocial.activerecord.base.derivation import build_create_table_statement
 from rhosocial.activerecord.backend.expression.types import (
     BooleanType,
     IntegerType,
@@ -52,7 +52,7 @@ from rhosocial.activerecord.model import ActiveRecord
 
 def _create(model, dialect=None):
     dialect = dialect or SQLiteDialect()
-    return build_create_table_statement(model, dialect).to_sql()[0]
+    return model.migrator(dialect=dialect).create_statement().to_sql()[0]
 
 
 class BareRow(ActiveRecord):
@@ -85,6 +85,7 @@ class DeclaredRow(ActiveRecord):
 
 class Uninferable(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "uninferable"
@@ -121,6 +122,7 @@ class CompositeKey(CompositePKMixin, ActiveRecord):
 
 class NonIntegerKey(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "non_integer_key"
@@ -137,12 +139,12 @@ class NonIntegerKey(ActiveRecord):
 def test_the_mixin_withholds_the_suggested_table():
     """Capability mixin carries no suggestion members; those live in the
     suggestion protocol implemented by backend suggestion mixins."""
+
     class Bare(DataTypeMixin):
         pass
 
     bare = Bare()
-    for name in ("suggest_data_types", "suggest_specific_data_types",
-                 "suggest_substitute_types"):
+    for name in ("suggest_data_types", "suggest_specific_data_types", "suggest_substitute_types"):
         assert not hasattr(bare, name), name
 
 
@@ -167,7 +169,11 @@ def test_nothing_is_left_unanswered(dialect_factory):
     away from the caller. The commitment is that every framework-modelled type
     has a declaration; a precise spelling is the field's business."""
     dialect = dialect_factory()
-    unanswered = [entry.__name__ for entry, value in dialect.suggest_data_types().table.items() if value is None]
+    unanswered = [
+        entry.__name__
+        for entry, value in dialect.suggest_data_types().table.items()
+        if value is None
+    ]
     assert unanswered == []
 
 

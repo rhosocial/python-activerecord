@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -23,6 +23,7 @@ from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+
 """
 UPSERT (INSERT OR REPLACE / INSERT OR IGNORE) - SQLite.
 
@@ -42,17 +43,22 @@ dialect = backend.dialect
 
 create_table = CreateTableStatement(
     dialect=dialect,
-    table=Table(dialect, 'users'),
+    table=Table(dialect, "users"),
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "username",
             TextType(),
             constraints=[
@@ -60,7 +66,8 @@ create_table = CreateTableStatement(
                 ColumnConstraint(dialect, branch=ColumnUniqueConstraint(dialect)),
             ],
         ),
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "email",
             TextType(),
             constraints=[
@@ -78,12 +85,20 @@ backend.execute(sql, params)
 # Insert initial data
 insert_initial = InsertStatement(
     dialect=dialect,
-    into=Table(dialect, 'users'),
+    into=Table(dialect, "users"),
     columns=["username", "email", "login_count"],
     source=ValuesSource(
         [
-            [Parameter(dialect, "alice"), Parameter(dialect, "alice@example.com"), Parameter(dialect, 5)],
-            [Parameter(dialect, "bob"), Parameter(dialect, "bob@example.com"), Parameter(dialect, 3)],
+            [
+                Parameter(dialect, "alice"),
+                Parameter(dialect, "alice@example.com"),
+                Parameter(dialect, 5),
+            ],
+            [
+                Parameter(dialect, "bob"),
+                Parameter(dialect, "bob@example.com"),
+                Parameter(dialect, 3),
+            ],
         ],
     ),
 )
@@ -118,7 +133,11 @@ insert_or_replace = SQLiteInsertStatement(
     source=ValuesSource(
         [
             # 'alice' already exists with id=1; OR REPLACE will delete old row and insert new one
-            [Parameter(dialect, "alice"), Parameter(dialect, "alice_new@example.com"), Parameter(dialect, 0)],
+            [
+                Parameter(dialect, "alice"),
+                Parameter(dialect, "alice_new@example.com"),
+                Parameter(dialect, 0),
+            ],
         ],
     ),
     or_replace=True,
@@ -137,9 +156,17 @@ insert_or_ignore = SQLiteInsertStatement(
     source=ValuesSource(
         [
             # 'bob' already exists; OR IGNORE will skip this row
-            [Parameter(dialect, "bob"), Parameter(dialect, "bob_new@example.com"), Parameter(dialect, 10)],
+            [
+                Parameter(dialect, "bob"),
+                Parameter(dialect, "bob_new@example.com"),
+                Parameter(dialect, 10),
+            ],
             # 'charlie' does not exist; this row will be inserted normally
-            [Parameter(dialect, "charlie"), Parameter(dialect, "charlie@example.com"), Parameter(dialect, 1)],
+            [
+                Parameter(dialect, "charlie"),
+                Parameter(dialect, "charlie@example.com"),
+                Parameter(dialect, 1),
+            ],
         ],
     ),
     or_ignore=True,
@@ -179,7 +206,7 @@ for row in result.data or []:
 # ============================================================
 # SECTION: Teardown (necessary for execution, reference only)
 # ============================================================
-drop_expr = DropTableStatement(dialect=dialect, table=Table(dialect, 'users'), if_exists=True)
+drop_expr = DropTableStatement(dialect=dialect, table=Table(dialect, "users"), if_exists=True)
 sql, params = drop_expr.to_sql()
 backend.execute(sql, params)
 backend.disconnect()

@@ -35,6 +35,7 @@ from rhosocial.activerecord.model import ActiveRecord
 
 class MigUser(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "mig_function_users"
@@ -53,13 +54,14 @@ class MigUser(ActiveRecord):
     @migration("v001_create_users")
     def create_users(cls, ctx):
         if ctx.direction == MigrationDirection.UP:
-            ctx.apply(cls.create_table_statement(backend=ctx.backend))
+            ctx.apply(cls.migrator(backend=ctx.backend).create_statement())
         else:
-            ctx.apply(cls.drop_table_statement(backend=ctx.backend, if_exists=True))
+            ctx.apply(cls.migrator(backend=ctx.backend).drop_statement(if_exists=True))
 
 
 class MigPost(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "mig_function_posts"
@@ -75,14 +77,14 @@ class MigPost(ActiveRecord):
     @migration("v002_create_posts", dependencies=("v001_create_users",))
     def create_posts(cls, ctx):
         if ctx.direction == MigrationDirection.UP:
-            ctx.apply(cls.create_table_statement(backend=ctx.backend))
+            ctx.apply(cls.migrator(backend=ctx.backend).create_statement())
         else:
-            ctx.apply(cls.drop_table_statement(backend=ctx.backend, if_exists=True))
+            ctx.apply(cls.migrator(backend=ctx.backend).drop_statement(if_exists=True))
 
     @staticmethod
     @migration("v003_add_post_index")
     def add_post_index(ctx):
-        ctx.apply(MigPost.create_index_statements(backend=ctx.backend))
+        ctx.apply(MigPost.migrator(backend=ctx.backend).create_index_statements())
 
     @classmethod
     @migration("v004_bad_dependency", dependencies=("v001_create_users",))
@@ -119,12 +121,13 @@ class LegacyMigration(NamedMigration):
 @migration("v005_module_function")
 def module_function(ctx):
     ctx.apply(
-        MigUser.create_table_statement(backend=ctx.backend),
+        MigUser.migrator(backend=ctx.backend).create_statement(),
     )
 
 
 class MigDirectUser(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "mig_function_direct"
@@ -140,9 +143,9 @@ class MigDirectUser(ActiveRecord):
     @migration("v006_direct_create")
     def create(cls, ctx):
         if ctx.direction == MigrationDirection.UP:
-            cls.create_table(backend=ctx.backend)
+            cls.migrator(backend=ctx.backend).create_table()
         else:
-            cls.drop_table(backend=ctx.backend, if_exists=True)
+            cls.migrator(backend=ctx.backend).drop_table(if_exists=True)
 
 
 def _configure(database):

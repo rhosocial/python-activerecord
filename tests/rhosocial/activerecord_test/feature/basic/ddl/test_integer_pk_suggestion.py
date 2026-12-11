@@ -10,6 +10,7 @@
 - The generated-key answer and its protocol/mixin are the backend-facing
   capability; they carry no primary key.
 """
+
 from rhosocial.activerecord.field import IntegerPKMixin
 
 from typing import Optional
@@ -23,7 +24,6 @@ from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.sqlite.suggestion import (
     SQLiteGeneratedKeySuggestionMixin,
 )
-from rhosocial.activerecord.base.derivation import build_create_table_statement
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.model import ActiveRecord
 
@@ -55,9 +55,7 @@ class _Composite(ActiveRecord):
 
 def test_bare_id_is_not_a_primary_key():
     assert _Bare.primary_key_columns() == ()
-    sql, _ = build_create_table_statement(
-        _Bare, SQLiteDialect(version=(3, 53, 0))
-    ).to_sql()
+    sql, _ = _Bare.migrator(dialect=SQLiteDialect(version=(3, 53, 0))).create_statement().to_sql()
     assert "PRIMARY KEY" not in sql
 
 
@@ -72,9 +70,9 @@ def test_composite_declaration_via_dunder():
 
 
 def test_bare_id_with_mixin_gets_autoincrement_on_sqlite():
-    sql, _ = build_create_table_statement(
-        _WithMixin, SQLiteDialect(version=(3, 53, 0))
-    ).to_sql()
+    sql, _ = (
+        _WithMixin.migrator(dialect=SQLiteDialect(version=(3, 53, 0))).create_statement().to_sql()
+    )
     assert '"id" INTEGER PRIMARY KEY AUTOINCREMENT' in sql
 
 
@@ -119,7 +117,7 @@ def test_inferred_identity_degrades_to_plain_column_without_a_mechanism():
     """
     from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
-    sql, _ = build_create_table_statement(_WithMixin, DummyDialect()).to_sql()
+    sql, _ = _WithMixin.migrator(dialect=DummyDialect()).create_statement().to_sql()
     assert "id" in sql
 
 
@@ -143,4 +141,4 @@ def test_explicit_identity_without_a_mechanism_raises():
         id: Annotated[Optional[int], UseColumnAttributes(IdentityAttribute())] = None
 
     with pytest.raises(ValueError, match="explicitly declared"):
-        build_create_table_statement(_DeclaredIdentity, DummyDialect())
+        _DeclaredIdentity.migrator(dialect=DummyDialect()).create_statement()

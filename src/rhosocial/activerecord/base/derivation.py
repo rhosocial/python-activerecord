@@ -1,6 +1,11 @@
 # src/rhosocial/activerecord/base/derivation.py
 """Turn a ModelDDLDeclaration declaration into statement objects.
 
+``_TableDeriver`` is the public surface: it binds a declaration to the
+dialect that answers it and produces column definitions, the facts-only
+``CreateTableRequest``, single statements, ordered plans and dialect-only
+decisions (partition suggestion consumption, generated-key parts).
+
 This lives on the ActiveRecord side of the boundary: it reads the declaration
 surface and builds the generic statement expressions.  It never imports a
 concrete backend, and it never decides *policy*: whether indexes or comments
@@ -17,6 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
         PartitionRequest,
         PartitionSuggestionResolution,
     )
+    from .ddl_execution import TableDDLPlan
 
 from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
@@ -56,22 +62,202 @@ from .annotation_lookup import describe_annotation, strip_annotation, table_entr
 from .ddl import ModelDDLDeclaration, ColumnOptions, IdentityAttribute
 from .fields import UseFieldGenerator, UseSqlType
 
-__all__ = [
-    "build_column_definitions",
-    "build_create_table_statement",
-    "build_create_table_request",
-    "build_create_table_statements",
-    "build_drop_table_statement",
-    "build_drop_table_statements",
-    "build_create_index_statements",
-    "build_drop_index_statements",
-    "build_comment_statements",
-]
+
+class _TableDeriver:
+    """Build one model declaration into statements, requests and plans.
+
+    The planner binds the declaration source to the dialect that will answer
+    it, so every method reads that same pair instead of taking two loose
+    arguments.  It never executes anything and never renders SQL: it produces
+    expression objects, the facts-only ``CreateTableRequest`` a backend
+    suggestion consumes, and the ordered ``TableDDLPlan`` the executor applies.
+
+    This class is the public derivation surface.  The module-level helpers it
+    calls are private implementation: a caller never assembles a statement by
+    naming a function.
+    """
+
+    def __init__(self, source: "ModelDDLDeclaration", dialect: Any) -> None:
+        self.source = source
+        self.dialect = dialect
+
+    # -- column material ----------------------------------------------------
+
+    def column_definitions(
+        self,
+        *,
+        column_order: Optional[Sequence[str]] = None,
+        include_comments: bool = False,
+    ) -> Tuple[Any, ...]:
+        """The typed column definitions the declaration renders as."""
+        return _column_definitions(
+            self.source,
+            self.dialect,
+            column_order=column_order,
+            include_comments=include_comments,
+        )
+
+    # -- facts-only request -------------------------------------------------
+
+    def create_request(
+        self,
+        *,
+        column_order: Optional[Sequence[str]] = None,
+        if_not_exists: bool = False,
+    ) -> Any:
+        """The facts-only CREATE request the backend suggestion answers."""
+        return _create_table_request(
+            self.source,
+            self.dialect,
+            column_order=column_order,
+            if_not_exists=if_not_exists,
+        )
+
+    # -- create -------------------------------------------------------------
+
+    def create_statement(
+        self,
+        *,
+        column_order: Optional[Sequence[str]] = None,
+        include_indexes: bool = False,
+        include_comments: bool = False,
+        include_foreign_keys: bool = True,
+        if_not_exists: bool = False,
+    ) -> Any:
+        """The single CREATE TABLE expression, without its chain."""
+        return _create_table_statement(
+            self.source,
+            self.dialect,
+            column_order=column_order,
+            include_indexes=include_indexes,
+            include_comments=include_comments,
+            include_foreign_keys=include_foreign_keys,
+            if_not_exists=if_not_exists,
+        )
+
+    def create_index_statements(self) -> Tuple[Any, ...]:
+        return _create_index_statements(self.source, self.dialect)
+
+    def comment_statements(self) -> Tuple[Any, ...]:
+        return _comment_on_statements(self.source, self.dialect)
+
+    def create_plan(
+        self,
+        *,
+        column_order: Optional[Sequence[str]] = None,
+        prefer_inline: Optional[bool] = None,
+        if_not_exists: bool = False,
+    ) -> "TableDDLPlan":
+        """The ordered CREATE chain, with the backend's failure policy."""
+        return _create_table_plan(
+            self.source,
+            self.dialect,
+            column_order=column_order,
+            prefer_inline=prefer_inline,
+            if_not_exists=if_not_exists,
+        )
+
+    def create_statements(
+        self,
+        *,
+        column_order: Optional[Sequence[str]] = None,
+        prefer_inline: Optional[bool] = None,
+        if_not_exists: bool = False,
+    ) -> Tuple[Any, ...]:
+        """The executable statements of the CREATE plan."""
+        return self.create_plan(
+            column_order=column_order,
+            prefer_inline=prefer_inline,
+            if_not_exists=if_not_exists,
+        ).statements
+
+    # -- drop --------------------------------------------------------------
+
+    def drop_statement(
+        self,
+        *,
+        if_exists: bool = False,
+        cascade: bool = False,
+        restrict: bool = False,
+        purge: bool = False,
+    ) -> Any:
+        """The single DROP TABLE expression, without dependent objects."""
+        return _drop_table_statement(
+            self.source,
+            self.dialect,
+            if_exists=if_exists,
+            cascade=cascade,
+            restrict=restrict,
+            purge=purge,
+        )
+
+    def drop_index_statements(self, *, if_exists: bool = False) -> Tuple[Any, ...]:
+        return _drop_index_statements(self.source, self.dialect, if_exists=if_exists)
+
+    def drop_plan(
+        self,
+        *,
+        inbound_foreign_keys: Sequence[str] = (),
+        owned_sequences: Sequence[str] = (),
+        external_sequences: Sequence[str] = (),
+        if_exists: bool = False,
+        cascade: bool = False,
+        restrict: bool = False,
+        purge: bool = False,
+    ) -> "TableDDLPlan":
+        """The ordered DROP chain, with the backend's failure policy."""
+        return _drop_table_plan(
+            self.source,
+            self.dialect,
+            inbound_foreign_keys=tuple(inbound_foreign_keys or ()),
+            owned_sequences=tuple(owned_sequences or ()),
+            external_sequences=tuple(external_sequences or ()),
+            if_exists=if_exists,
+            cascade=cascade,
+            restrict=restrict,
+            purge=purge,
+        )
+
+    def drop_statements(
+        self,
+        *,
+        inbound_foreign_keys: Sequence[str] = (),
+        owned_sequences: Sequence[str] = (),
+        external_sequences: Sequence[str] = (),
+        if_exists: bool = False,
+        cascade: bool = False,
+        restrict: bool = False,
+        purge: bool = False,
+    ) -> Tuple[Any, ...]:
+        """The executable statements of the DROP plan."""
+        return self.drop_plan(
+            inbound_foreign_keys=inbound_foreign_keys,
+            owned_sequences=owned_sequences,
+            external_sequences=external_sequences,
+            if_exists=if_exists,
+            cascade=cascade,
+            restrict=restrict,
+            purge=purge,
+        ).statements
+
+    # -- dialect-only decisions --------------------------------------------
+
+    @staticmethod
+    def partition_suggestion_outcome(dialect: Any, request: Any) -> Any:
+        """One partition operation's suggestion, structure kept distinct."""
+        return _partition_suggestion_outcome(dialect, request)
+
+    @staticmethod
+    def partition_suggestion_operations(dialect: Any, request: Any) -> Any:
+        return _partition_suggestion_operations(dialect, request)
+
+    @staticmethod
+    def integer_auto_increment_parts(dialect: Any, data_type: Any) -> tuple:
+        """``(storage type, auto-increment attributes)`` for a bare int field."""
+        return _integer_auto_increment_parts(dialect, data_type)
 
 
-def _translated_column_attributes(
-    source: ModelDDLDeclaration, field: str, dialect: Any
-) -> list:
+def _translated_column_attributes(source: ModelDDLDeclaration, field: str, dialect: Any) -> list:
     """Translate AR-layer column attributes into expression-layer clauses.
 
     Translation is the deriver's job. The dialect's ``translate_ar_attribute``
@@ -179,7 +365,7 @@ def _apply_column_options(
             ) from exc
 
 
-def build_column_definitions(
+def _column_definitions(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
@@ -194,16 +380,14 @@ def build_column_definitions(
     expression.  Its declared :class:`ColumnOptions`, if any, choose the
     column-definition class and are applied through ``apply_to`` after the
     generic arguments are in place.  This is the reusable half of
-    :func:`build_create_table_statement`.
+    :func:`_create_table_statement`.
     """
     fields = _ordered_fields(source, column_order)
     columns: List[ColumnDefinition] = []
     for field in fields:
         data_type = _resolve_type(source, field, dialect)
         if data_type is None:
-            raise ValueError(
-                f"{source.table_name()}.{field} declares no SQL type"
-            )
+            raise ValueError(f"{source.table_name()}.{field} declares no SQL type")
         comment_text = source.column_comment(field)
         comment = (
             ColumnCommentClause(dialect, comment_text)
@@ -211,9 +395,7 @@ def build_column_definitions(
             else None
         )
         generated = source.generated_column(field)
-        generated_expression = (
-            generated(dialect) if generated is not None else None
-        )
+        generated_expression = generated(dialect) if generated is not None else None
         # Distinguish an explicit IdentityAttribute from a framework-inferred
         # identity (Optional[int] single-column PK). An inferred key degrades to
         # a plain column when the backend has no mechanism — that is the default
@@ -235,8 +417,7 @@ def build_column_definitions(
                 refused = [option for option in answer.options if not option.honoured]
                 if refused and declared_identity:
                     names = ", ".join(
-                        f"{option.name}={option.value} ({option.reason})"
-                        for option in refused
+                        f"{option.name}={option.value} ({option.reason})" for option in refused
                     )
                     raise ValueError(
                         f"{source.table_name()}.{field} requests generated-key "
@@ -285,7 +466,7 @@ def build_column_definitions(
     return tuple(columns)
 
 
-def build_create_table_statement(
+def _create_table_statement(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
@@ -293,6 +474,7 @@ def build_create_table_statement(
     include_indexes: bool = False,
     include_comments: bool = False,
     include_foreign_keys: bool = True,
+    if_not_exists: bool = False,
 ) -> CreateTableStatement:
     """Build a CREATE TABLE statement from *source*.
 
@@ -311,7 +493,7 @@ def build_create_table_statement(
     caller can add them after the table exists (they are the last step of the
     planned chain); every other constraint stays in the declaration.
     """
-    columns = build_column_definitions(
+    columns = _column_definitions(
         source, dialect, column_order=column_order, include_comments=include_comments
     )
 
@@ -350,14 +532,16 @@ def build_create_table_statement(
         partition=partition,
         tablespace=source.table_tablespace(),
         inherits=source.table_inherits(),
+        if_not_exists=if_not_exists,
     )
 
 
-def build_create_table_request(
+def _create_table_request(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
     column_order: Optional[Sequence[str]] = None,
+    if_not_exists: bool = False,
 ) -> Any:
     """The facts-only CREATE TABLE request derived from *source*.
 
@@ -401,48 +585,67 @@ def build_create_table_request(
         comments=_comment_shape(source),
         partition=partition_request,
         generated_key=_generated_key_request(source, dialect, fields),
+        if_not_exists=if_not_exists,
+        table_options=_table_options(source),
+        storage=source.table_storage_options(),
+        tablespace=source.table_tablespace(),
+        inherits=tuple(source.table_inherits() or ()),
     )
 
 
-def build_create_table_statements(
+def _create_table_plan(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
     column_order: Optional[Sequence[str]] = None,
     prefer_inline: Optional[bool] = None,
-) -> Tuple[Any, ...]:
-    """Build the ordered statements that create a table on *dialect*.
+    if_not_exists: bool = False,
+) -> TableDDLPlan:
+    """Build the ordered plan that creates a table on *dialect*.
 
-    The layout (one statement with inline indexes/comments, or a CREATE TABLE
-    followed by standalone CREATE INDEX / COMMENT ON statements) comes from the
-    backend's ``CreateTableLayoutSuggestionSupport``. When the backend also
-    answers the table-lifecycle suggestion, its ordered plan is consumed
-    instead: a generated-key sequence comes first, foreign keys come last, and
-    indexes/comments follow the layout's inline flags. ``prefer_inline``
-    overrides the layout decision explicitly: ``True`` inlines, ``False``
-    splits, and the plan is not consulted.
+    A table is an object graph, not one statement: a generated-key sequence
+    comes first, the table follows, then partition children, standalone
+    indexes and comments, and foreign keys last.  The backend's suggestion
+    names that order; the layout answer decides inline vs separate when the
+    suggestion does not order the chain.  ``prefer_inline`` overrides the
+    backend decision explicitly: ``True`` inlines, ``False`` splits, and the
+    ordered plan is not consulted.
 
     When the dialect implements no layout protocol, the safe SQL-standard
-    default is split. A suggestion whose ``state`` is "unsupported" raises so
-    the caller gets a clear signal rather than a silently skipped table.
+    default is split. A layout suggestion whose ``state`` is "unsupported"
+    raises so the caller gets a clear signal rather than a silently skipped
+    table.
+
+    The plan keeps the backend's own transactional-DDL answer and derives the
+    failure policy from the statements actually materialised: a chain that
+    cannot roll back is ``STOP_AND_REPORT`` and carries the matching advisories.
     """
-    from ..backend.suggestion.definitions import TableStepRole
+    from ..backend.suggestion import (
+        TableStep,
+        TableStepRole,
+        chain_advisories,
+        dialect_transactional_ddl,
+        failure_policy,
+    )
     from ..backend.suggestion.protocols import (
         CreateTableLayoutSuggestionSupport,
         CreateTableSuggestionSupport,
     )
+    from .ddl_execution import TableDDLOperation, TableDDLPlan
 
-    plan = ()
+    suggestion = None
+    planned_steps = ()
     layout = None
     if prefer_inline is not None:
         inline = prefer_inline
     else:
-        suggestion = None
         if isinstance(dialect, CreateTableSuggestionSupport):
-            request = build_create_table_request(source, dialect, column_order=column_order)
+            request = _create_table_request(
+                source, dialect, column_order=column_order, if_not_exists=if_not_exists
+            )
             suggestion = dialect.suggest_create_table(request)
         if suggestion is not None and suggestion.steps:
-            plan = suggestion.steps
+            planned_steps = suggestion.steps
             layout = suggestion.layout
             inline = False
         elif isinstance(dialect, CreateTableLayoutSuggestionSupport):
@@ -456,77 +659,125 @@ def build_create_table_statements(
         else:
             inline = False  # SQL-standard safe default: split
 
-    if not plan:
-        create = build_create_table_statement(
-            source,
-            dialect,
-            column_order=column_order,
-            include_indexes=inline,
-            include_comments=inline,
-        )
-        if inline:
-            return (create,)
-        statements: List[Any] = [create]
-        statements.extend(build_create_index_statements(source, dialect))
-        statements.extend(build_comment_statements(source, dialect))
-        return tuple(statements)
-
-    inline_index = bool(layout.inline_index) if layout is not None else False
-    inline_comment = bool(layout.inline_comment) if layout is not None else False
-    defers_foreign_keys = any(
-        step.role is TableStepRole.CONSTRAINT for step in plan
-    )
-    create = build_create_table_statement(
+    if planned_steps:
+        inline_index = bool(layout.inline_index) if layout is not None else False
+        inline_comment = bool(layout.inline_comment) if layout is not None else False
+    else:
+        inline_index = inline
+        inline_comment = inline
+    defers_foreign_keys = any(step.role is TableStepRole.CONSTRAINT for step in planned_steps)
+    create = _create_table_statement(
         source,
         dialect,
         column_order=column_order,
         include_indexes=inline_index,
         include_comments=inline_comment,
         include_foreign_keys=not defers_foreign_keys,
+        if_not_exists=if_not_exists,
     )
-    pools = {
-        TableStepRole.GENERATED_KEY_OBJECT: [
-            step.statement
-            for step in plan
-            if step.role is TableStepRole.GENERATED_KEY_OBJECT
-            and step.statement is not None
-        ],
-        TableStepRole.TABLE: [create],
-        TableStepRole.PARTITION_CHILD: [],
-        TableStepRole.INDEX: (
-            [] if inline_index else list(build_create_index_statements(source, dialect))
-        ),
-        TableStepRole.COMMENT: (
-            [] if inline_comment else list(build_comment_statements(source, dialect))
-        ),
-        TableStepRole.CONSTRAINT: (
-            list(_build_foreign_key_statements(source, dialect))
-            if defers_foreign_keys
-            else []
-        ),
-    }
-    ordered: List[Any] = []
-    for step in plan:
-        pool = pools.get(step.role)
-        # A step that already carries its statement is authoritative: use it
-        # and retire the derivation-built fallback in the same position so the
-        # DDL is never applied twice. A step without one falls back to the
-        # pool, which keeps the plan order for partially materialised roles.
-        if step.statement is not None and step.role is not TableStepRole.TABLE:
-            ordered.append(step.statement)
+
+    if not planned_steps:
+        ordered: List[Tuple[TableStepRole, Any]] = [(TableStepRole.TABLE, create)]
+        if not inline_index:
+            ordered.extend(
+                (TableStepRole.INDEX, statement)
+                for statement in _create_index_statements(source, dialect)
+            )
+        if not inline_comment:
+            ordered.extend(
+                (TableStepRole.COMMENT, statement)
+                for statement in _comment_on_statements(source, dialect)
+            )
+    else:
+        planned_roles = {step.role for step in planned_steps}
+        pools = {
+            TableStepRole.GENERATED_KEY_OBJECT: [
+                step.statement
+                for step in planned_steps
+                if step.role is TableStepRole.GENERATED_KEY_OBJECT and step.statement is not None
+            ],
+            TableStepRole.TABLE: [create],
+            TableStepRole.PARTITION_CHILD: [],
+            # A role is materialised only where the backend planned it: a
+            # backend that has no mechanism for standalone comments plans no
+            # COMMENT step, and inventing one here would add DDL it cannot
+            # render. The same guard keeps index/constraint pools from
+            # reappearing after a plan that deliberately left them out.
+            TableStepRole.INDEX: (
+                []
+                if inline_index or TableStepRole.INDEX not in planned_roles
+                else list(_create_index_statements(source, dialect))
+            ),
+            TableStepRole.COMMENT: (
+                []
+                if inline_comment or TableStepRole.COMMENT not in planned_roles
+                else list(_comment_on_statements(source, dialect))
+            ),
+            TableStepRole.CONSTRAINT: (
+                list(_build_foreign_key_statements(source, dialect)) if defers_foreign_keys else []
+            ),
+        }
+        ordered = []
+        for step in planned_steps:
+            pool = pools.get(step.role)
+            # A step that already carries its statement is authoritative: use
+            # it and retire the derivation-built fallback in the same position
+            # so the DDL is never applied twice. A step without one falls back
+            # to the pool, which keeps the plan order for partially materialised
+            # roles.
+            if step.statement is not None and step.role is not TableStepRole.TABLE:
+                ordered.append((step.role, step.statement))
+                if pool:
+                    pool.pop(0)
+                continue
             if pool:
-                pool.pop(0)
-            continue
-        if pool:
-            ordered.append(pool.pop(0))
-    # A plan that named fewer steps than there are statements must not lose
-    # DDL: append the leftovers in their declared order after the plan.
-    for pool in pools.values():
-        ordered.extend(pool)
-    return tuple(ordered)
+                ordered.append((step.role, pool.pop(0)))
+        # A plan that named fewer steps than there are statements must not lose
+        # DDL: append the leftovers in their declared order after the plan.
+        for role, pool in pools.items():
+            ordered.extend((role, statement) for statement in pool)
+
+    statements = tuple(statement for _, statement in ordered)
+    steps = tuple(TableStep(role, statement) for role, statement in ordered)
+    transactional = (
+        suggestion.transactional_ddl
+        if suggestion is not None
+        else dialect_transactional_ddl(dialect)
+    )
+    return TableDDLPlan(
+        operation=TableDDLOperation.CREATE,
+        table_name=source.table_name(),
+        statements=statements,
+        steps=steps,
+        transactional_ddl=transactional,
+        failure_policy=failure_policy(transactional, len(statements)),
+        advisories=chain_advisories(transactional, len(statements)),
+        inline=len(steps) == 1 and steps[0].role is TableStepRole.TABLE,
+        alternatives=tuple(suggestion.alternatives) if suggestion is not None else (),
+        reason=suggestion.reason if suggestion is not None else "",
+        property_reports=(tuple(suggestion.property_reports) if suggestion is not None else ()),
+    )
 
 
-def build_drop_table_statement(
+def _create_table_statements(
+    source: ModelDDLDeclaration,
+    dialect: Any,
+    *,
+    column_order: Optional[Sequence[str]] = None,
+    prefer_inline: Optional[bool] = None,
+    if_not_exists: bool = False,
+) -> Tuple[Any, ...]:
+    """The executable statements of :func:`_create_table_plan`."""
+    return _create_table_plan(
+        source,
+        dialect,
+        column_order=column_order,
+        prefer_inline=prefer_inline,
+        if_not_exists=if_not_exists,
+    ).statements
+
+
+def _drop_table_statement(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
@@ -551,7 +802,97 @@ def build_drop_table_statement(
     )
 
 
-def build_drop_table_statements(
+def _drop_table_plan(
+    source: ModelDDLDeclaration,
+    dialect: Any,
+    *,
+    inbound_foreign_keys: Tuple[str, ...] = (),
+    owned_sequences: Tuple[str, ...] = (),
+    external_sequences: Tuple[str, ...] = (),
+    if_exists: bool = False,
+    cascade: bool = False,
+    restrict: bool = False,
+    purge: bool = False,
+) -> TableDDLPlan:
+    """Build the ordered plan that drops a table on *dialect*.
+
+    It is the reverse of the create order: dependent constraints go first,
+    then the table, then sequences that outlive it. ``owned_sequences`` are
+    reported to the dialect (the engine usually drops them with the table);
+    ``external_sequences`` become explicit steps after it. With no dependent
+    facts the chain is the single DROP TABLE statement.
+
+    A step the backend planned but could not materialise (a dependent
+    constraint it has no DROP syntax for) is not executable, so it is left out
+    of the chain exactly as before; the answer's refusal reason and
+    alternatives still travel on the plan.
+    """
+    from ..backend.suggestion import (
+        TableStep,
+        TableStepRole,
+        chain_advisories,
+        dialect_transactional_ddl,
+        failure_policy,
+    )
+    from ..backend.suggestion.protocols import DropTableSuggestionSupport
+    from .ddl_execution import TableDDLOperation, TableDDLPlan
+
+    statement = _drop_table_statement(
+        source,
+        dialect,
+        if_exists=if_exists,
+        cascade=cascade,
+        restrict=restrict,
+        purge=purge,
+    )
+    answer = None
+    ordered: Tuple[TableStep, ...] = ()
+    if isinstance(dialect, DropTableSuggestionSupport):
+        from ..backend.suggestion.definitions import DropTableRequest, TableKind
+
+        partitioned = _table_partition(source) is not None
+        answer = dialect.suggest_drop_table(
+            DropTableRequest(
+                table=statement.table,
+                table_kind=TableKind.PARTITIONED if partitioned else TableKind.REGULAR,
+                partitioned=partitioned,
+                inbound_foreign_keys=inbound_foreign_keys,
+                owned_sequences=owned_sequences,
+                external_sequences=external_sequences,
+                if_exists=if_exists,
+                cascade=cascade,
+                restrict=restrict,
+                purge=purge,
+            )
+        )
+        executable = tuple(step for step in answer.steps if step.statement is not None)
+        if executable:
+            ordered = executable
+        elif answer.statements:
+            ordered = tuple(TableStep(TableStepRole.TABLE, item) for item in answer.statements)
+    if not ordered:
+        ordered = (TableStep(TableStepRole.TABLE, statement),)
+
+    statements = tuple(step.statement for step in ordered)
+    transactional = (
+        answer.transactional_ddl if answer is not None else dialect_transactional_ddl(dialect)
+    )
+    return TableDDLPlan(
+        operation=TableDDLOperation.DROP,
+        table_name=source.table_name(),
+        statements=statements,
+        steps=ordered,
+        transactional_ddl=transactional,
+        failure_policy=failure_policy(transactional, len(statements)),
+        advisories=chain_advisories(transactional, len(statements)),
+        inline=len(ordered) == 1 and ordered[0].role is TableStepRole.TABLE,
+        alternatives=tuple(answer.alternatives) if answer is not None else (),
+        reason=answer.reason if answer is not None else "",
+        property_reports=(tuple(answer.property_reports) if answer is not None else ()),
+    )
+
+
+def _drop_table_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
@@ -563,53 +904,21 @@ def build_drop_table_statements(
     restrict: bool = False,
     purge: bool = False,
 ) -> Tuple[Any, ...]:
-    """Build the ordered DROP TABLE chain for *source*.
-
-    It is the reverse of the create order: dependent constraints go first,
-    then the table, then sequences that outlive it. ``owned_sequences`` are
-    reported to the dialect (the engine usually drops them with the table);
-    ``external_sequences`` become explicit steps after it. With no dependent
-    facts the chain is the single DROP TABLE statement, exactly as before.
-    """
-    from ..backend.suggestion.protocols import DropTableSuggestionSupport
-
-    statement = build_drop_table_statement(
+    """The executable statements of :func:`_drop_table_plan`."""
+    return _drop_table_plan(
         source,
         dialect,
+        inbound_foreign_keys=inbound_foreign_keys,
+        owned_sequences=owned_sequences,
+        external_sequences=external_sequences,
         if_exists=if_exists,
         cascade=cascade,
         restrict=restrict,
         purge=purge,
-    )
-    if not isinstance(dialect, DropTableSuggestionSupport):
-        return (statement,)
-    from ..backend.suggestion.definitions import DropTableRequest, TableKind
-
-    partitioned = _table_partition(source) is not None
-    answer = dialect.suggest_drop_table(
-        DropTableRequest(
-            table=statement.table,
-            table_kind=TableKind.PARTITIONED if partitioned else TableKind.REGULAR,
-            partitioned=partitioned,
-            inbound_foreign_keys=inbound_foreign_keys,
-            owned_sequences=owned_sequences,
-            external_sequences=external_sequences,
-            if_exists=if_exists,
-            cascade=cascade,
-            restrict=restrict,
-            purge=purge,
-        )
-    )
-    if answer.steps:
-        chain = tuple(
-            step.statement for step in answer.steps if step.statement is not None
-        )
-        if chain:
-            return chain
-    return answer.statements or (statement,)
+    ).statements
 
 
-def build_create_index_statements(
+def _create_index_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
 ) -> Tuple[CreateIndexStatement, ...]:
@@ -618,7 +927,7 @@ def build_create_index_statements(
     )
 
 
-def build_drop_index_statements(
+def _drop_index_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
     *,
@@ -635,13 +944,11 @@ def build_drop_index_statements(
     )
 
 
-def build_comment_statements(
+def _comment_on_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
 ) -> Tuple[CommentOnStatement, ...]:
-    return comment_statements(
-        dialect, Table(dialect, source.table_name()), _comment_shape(source)
-    )
+    return comment_statements(dialect, Table(dialect, source.table_name()), _comment_shape(source))
 
 
 def _comment_shape(source: ModelDDLDeclaration) -> Any:
@@ -651,9 +958,7 @@ def _comment_shape(source: ModelDDLDeclaration) -> Any:
     options = _table_options(source)
     table_comment = options.comment if options is not None else None
     fields = [
-        field
-        for field in source.ddl_field_names()
-        if source.column_comment(field) is not None
+        field for field in source.ddl_field_names() if source.column_comment(field) is not None
     ]
     return CommentShape(
         table=table_comment is not None,
@@ -666,7 +971,9 @@ def _comment_shape(source: ModelDDLDeclaration) -> Any:
 # -- columns ---------------------------------------------------------------
 
 
-def _ordered_fields(source: ModelDDLDeclaration, column_order: Optional[Sequence[str]]) -> List[str]:
+def _ordered_fields(
+    source: ModelDDLDeclaration, column_order: Optional[Sequence[str]]
+) -> List[str]:
     fields = list(source.ddl_field_names())
     if column_order is None:
         return fields
@@ -674,18 +981,12 @@ def _ordered_fields(source: ModelDDLDeclaration, column_order: Optional[Sequence
     requested = list(column_order)
     unknown = [column for column in requested if column not in by_column]
     if unknown:
-        raise ValueError(
-            f"{source.table_name()}: column_order names unknown column(s) {unknown!r}"
-        )
+        raise ValueError(f"{source.table_name()}: column_order names unknown column(s) {unknown!r}")
     missing = [column for column in by_column if column not in requested]
     if missing:
-        raise ValueError(
-            f"{source.table_name()}: column_order is missing column(s) {missing!r}"
-        )
+        raise ValueError(f"{source.table_name()}: column_order is missing column(s) {missing!r}")
     if len(requested) != len(by_column):
-        raise ValueError(
-            f"{source.table_name()}: column_order repeats a column"
-        )
+        raise ValueError(f"{source.table_name()}: column_order repeats a column")
     return [by_column[column] for column in requested]
 
 
@@ -741,21 +1042,17 @@ def _has_value_generation_annotation(source: ModelDDLDeclaration, field: str) ->
     annotations (``UseColumn``, ``UseSqlType``, ...) are not value generators.
     """
     return any(
-        isinstance(annotation, UseFieldGenerator)
-        for annotation in source.column_annotations(field)
+        isinstance(annotation, UseFieldGenerator) for annotation in source.column_annotations(field)
     )
 
 
 def _has_declared_identity(source: ModelDDLDeclaration, field: str) -> bool:
     return any(
-        isinstance(attribute, IdentityAttribute)
-        for attribute in source.column_attributes(field)
+        isinstance(attribute, IdentityAttribute) for attribute in source.column_attributes(field)
     )
 
 
-def _generated_key_options(
-    source: ModelDDLDeclaration, field: str
-) -> "GeneratedKeyOptions":
+def _generated_key_options(source: ModelDDLDeclaration, field: str) -> "GeneratedKeyOptions":
     """The identity options a declared ``IdentityAttribute`` asks for.
 
     An inferred key declares no attribute, so its request carries the defaults;
@@ -794,9 +1091,7 @@ def _primary_key_shape(source: ModelDDLDeclaration, fields: Sequence[str]) -> An
     if not columns:
         return None
     members = [field for field in fields if source.column_name(field) in columns]
-    integer = bool(members) and all(
-        source.field_python_type(field) is int for field in members
-    )
+    integer = bool(members) and all(source.field_python_type(field) is int for field in members)
     database_generated = False
     for field in members:
         if _has_declared_identity(source, field):
@@ -855,9 +1150,7 @@ def _constraint_shapes(source: ModelDDLDeclaration) -> Tuple[Any, ...]:
     return tuple(shapes)
 
 
-def _generated_key_request(
-    source: ModelDDLDeclaration, dialect: Any, fields: Sequence[str]
-) -> Any:
+def _generated_key_request(source: ModelDDLDeclaration, dialect: Any, fields: Sequence[str]) -> Any:
     """The generated-key preference for the table's identity column, if any."""
     from ..backend.suggestion.protocols import GeneratedKeySuggestionSupport
 
@@ -877,9 +1170,7 @@ def _generated_key_request(
     return None
 
 
-def _build_foreign_key_statements(
-    source: ModelDDLDeclaration, dialect: Any
-) -> Tuple[Any, ...]:
+def _build_foreign_key_statements(source: ModelDDLDeclaration, dialect: Any) -> Tuple[Any, ...]:
     """``ALTER TABLE ... ADD CONSTRAINT`` for each table-level foreign key."""
     return add_constraint_statements(
         dialect,
@@ -1018,9 +1309,7 @@ def _resolve_type(source: ModelDDLDeclaration, field: str, dialect: Any) -> Opti
     )
 
 
-def _suggested_storage_type(
-    source: ModelDDLDeclaration, field: str, dialect: Any
-) -> DataType:
+def _suggested_storage_type(source: ModelDDLDeclaration, field: str, dialect: Any) -> DataType:
     """The dialect's suggested declaration for a field that declares none.
 
     Lookup order matches the column-class tables: the suggested table first,
@@ -1126,7 +1415,7 @@ _OPERATION_PROTOCOLS = {
 }
 
 
-def partition_suggestion_outcome(
+def _partition_suggestion_outcome(
     dialect: Any, request: "PartitionRequest"
 ) -> "PartitionSuggestionResolution":
     """Consume one partition operation's suggestion, keeping structure distinct.
@@ -1151,7 +1440,7 @@ def partition_suggestion_outcome(
     return PartitionSuggestionResolution(implemented=True, answer=answer)
 
 
-def partition_suggestion_operations(
+def _partition_suggestion_operations(
     dialect: Any, request: "PartitionRequest"
 ) -> Optional[List[Any]]:
     """The ordered expression chain a backend suggests for a partition request.
@@ -1159,9 +1448,9 @@ def partition_suggestion_operations(
     Returns ``None`` when the dialect has no matching suggestion protocol, or
     when the answer is not ``valued`` (absorbed, no action, refused). For
     callers that must tell those apart, use
-    :func:`partition_suggestion_outcome` instead.
+    :func:`_partition_suggestion_outcome` instead.
     """
-    resolution = partition_suggestion_outcome(dialect, request)
+    resolution = _partition_suggestion_outcome(dialect, request)
     if not resolution.implemented or resolution.answer is None:
         return None
     if not resolution.answer.is_actionable:
@@ -1169,18 +1458,15 @@ def partition_suggestion_operations(
     return list(resolution.answer.operations)
 
 
-def integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
+def _integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
     """Return ``(storage type, auto-increment attributes)`` for a bare int field."""
     if isinstance(dialect, GeneratedKeySuggestionSupport):
-        answer = dialect.suggest_generated_key(
-            GeneratedKeyRequest(default_type=data_type)
-        )
+        answer = dialect.suggest_generated_key(GeneratedKeyRequest(default_type=data_type))
         if answer.action is GeneratedKeyAction.UNSUPPORTED:
             raise UnsupportedFeatureError(
                 dialect.name,
                 "generated key column",
-                answer.reason
-                or "the dialect reports no generated-key mechanism for this column",
+                answer.reason or "the dialect reports no generated-key mechanism for this column",
             )
         if answer.actionable:
             attributes = [answer.clause] if answer.clause is not None else []

@@ -46,7 +46,7 @@ from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
 )
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 
 @pytest.fixture
@@ -61,9 +61,13 @@ def sqlite_backend():
         ColumnDefinition(
             dialect,
             name="id",
-            data_type=integer_auto_increment_parts(dialect, SQLiteIntegerType(dialect))[0],
+            data_type=TableMigrationManager.integer_auto_increment_parts(
+                dialect, SQLiteIntegerType(dialect)
+            )[0],
             constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],
-            attributes=integer_auto_increment_parts(dialect, SQLiteIntegerType(dialect))[1],
+            attributes=TableMigrationManager.integer_auto_increment_parts(
+                dialect, SQLiteIntegerType(dialect)
+            )[1],
         ),
         ColumnDefinition(
             dialect,
@@ -99,9 +103,13 @@ def sqlite_backend():
         ColumnDefinition(
             dialect,
             name="id",
-            data_type=integer_auto_increment_parts(dialect, SQLiteIntegerType(dialect))[0],
+            data_type=TableMigrationManager.integer_auto_increment_parts(
+                dialect, SQLiteIntegerType(dialect)
+            )[0],
             constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],
-            attributes=integer_auto_increment_parts(dialect, SQLiteIntegerType(dialect))[1],
+            attributes=TableMigrationManager.integer_auto_increment_parts(
+                dialect, SQLiteIntegerType(dialect)
+            )[1],
         ),
         ColumnDefinition(dialect, name="user_id", data_type=SQLiteIntegerType(dialect)),
         ColumnDefinition(dialect, name="amount", data_type=SQLiteRealType(dialect=dialect)),

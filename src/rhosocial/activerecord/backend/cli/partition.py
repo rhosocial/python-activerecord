@@ -33,7 +33,7 @@ from ..suggestion import protocols as suggestion_protocols
 from ..suggestion.definitions import PartitionMoveTarget, PartitionSubpartition
 from ..expression.objects import Table
 from ..expression.column_types import Column
-from ...base.derivation import partition_suggestion_outcome
+from ...migration.manager import TableMigrationManager
 
 #: Exit codes shared by every backend CLI.
 EXIT_ACTION = 0
@@ -97,9 +97,7 @@ class PartitionCliAdapter(Protocol):
     def make_definition(self, dialect: Any, text: str) -> Any:
         """Turn a backend-defined definition text into a partition definition."""
 
-    def make_subpartition(
-        self, dialect: Any, text: str
-    ) -> Optional[PartitionSubpartition]:
+    def make_subpartition(self, dialect: Any, text: str) -> Optional[PartitionSubpartition]:
         """Turn ``STRATEGY:KEYS:COUNT`` into a ``PartitionSubpartition``."""
 
 
@@ -160,9 +158,7 @@ def _read_state(
         kwargs = {"schema": _state_schema(adapter, table)}
         if include_stats:
             kwargs["include_stats"] = True
-        return backend.introspector.get_partition_state(
-            getattr(table, "name", table), **kwargs
-        )
+        return backend.introspector.get_partition_state(getattr(table, "name", table), **kwargs)
     except Exception:  # noqa: BLE001 -- a missing table or no metadata support
         return None
 
@@ -216,16 +212,12 @@ def _request(
         names=tuple(args.name),
         source=args.source,
         target=target,
-        definitions=tuple(
-            adapter.make_definition(dialect, item) for item in args.definition
-        ),
+        definitions=tuple(adapter.make_definition(dialect, item) for item in args.definition),
         keys=tuple(Column(dialect, key) for key in args.key),
         count=args.count,
         interval=args.interval,
         subpartition=(
-            adapter.make_subpartition(dialect, args.subpartition)
-            if args.subpartition
-            else None
+            adapter.make_subpartition(dialect, args.subpartition) if args.subpartition else None
         ),
         cluster_keys=tuple(args.cluster_key),
         cutoff=args.cutoff,
@@ -241,20 +233,14 @@ def _request(
 
 
 def _add_table_args(parser: argparse.ArgumentParser, *, required: bool = True) -> None:
-    parser.add_argument(
-        "--table", required=required, help="Table name, optionally qualified"
-    )
+    parser.add_argument("--table", required=required, help="Table name, optionally qualified")
     parser.add_argument("--schema", default=None, help="Schema override")
     parser.add_argument("--catalog", default=None, help="Catalog override")
 
 
 def _add_request_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--op", required=True, choices=[op.value for op in PartitionOperation]
-    )
-    parser.add_argument(
-        "--strategy", choices=[item.value for item in PartitionStrategy]
-    )
+    parser.add_argument("--op", required=True, choices=[op.value for op in PartitionOperation])
+    parser.add_argument("--strategy", choices=[item.value for item in PartitionStrategy])
     parser.add_argument("--name", action="append", default=[], help="Partition name/id")
     parser.add_argument("--source", default=None)
     parser.add_argument("--target", action="append", default=[], help="Backend-defined text")
@@ -268,9 +254,7 @@ def _add_request_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--count", type=int, default=None)
     parser.add_argument("--cutoff", default=None)
     parser.add_argument("--destination", default=None)
-    parser.add_argument(
-        "--destination-kind", choices=[item.value for item in PartitionMoveTarget]
-    )
+    parser.add_argument("--destination-kind", choices=[item.value for item in PartitionMoveTarget])
     parser.add_argument("--validation", dest="validation", action="store_true", default=None)
     parser.add_argument("--no-validation", dest="validation", action="store_false")
     parser.add_argument("--including-indexes", action="store_true", default=None)
@@ -424,9 +408,7 @@ def _print_list(payload: dict, out: TextIO) -> None:
         print(f"  {item['name']:24} < {bounds}{stats}", file=out)
 
 
-def _answer_payload(
-    operation: PartitionOperation, table: Any, answer: Any, dialect: Any
-) -> dict:
+def _answer_payload(operation: PartitionOperation, table: Any, answer: Any, dialect: Any) -> dict:
     sql = []
     for expression in answer.operations:
         text, params = expression.to_sql()
@@ -485,7 +467,9 @@ def _exit_code(status: str, state: str) -> int:
     return EXIT_NO_ACTION
 
 
-def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[TextIO] = None) -> int:
+def run(
+    args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[TextIO] = None
+) -> int:
     """Handle one ``partition`` invocation and return its exit code."""
     if out is None:
         out = sys.stdout
@@ -517,9 +501,7 @@ def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[Te
 
         table = adapter.resolve_table(backend, args)
         args._table = table
-        state = _read_state(
-            adapter, backend, table, include_stats=getattr(args, "stats", False)
-        )
+        state = _read_state(adapter, backend, table, include_stats=getattr(args, "stats", False))
 
         if args.partition_command == "list":
             if not dialect.supports_partition_metadata_introspection():
@@ -538,7 +520,7 @@ def run(args: argparse.Namespace, adapter: PartitionCliAdapter, out: Optional[Te
                 file=out,
             )
             return EXIT_USAGE
-        resolution = partition_suggestion_outcome(dialect, request)
+        resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
         if not resolution.implemented:
             if args.format == "json":
                 print(

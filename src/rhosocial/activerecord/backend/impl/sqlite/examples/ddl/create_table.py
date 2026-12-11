@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -7,10 +7,15 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (  # noqa: E402
     IndexDefinition,
 )
-from rhosocial.activerecord.backend.expression import CreateTableStatement, ColumnDefinition, ColumnConstraint
+from rhosocial.activerecord.backend.expression import (
+    CreateTableStatement,
+    ColumnDefinition,
+    ColumnConstraint,
+)
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType, TimestampType
+
 """
 Create a table with primary key, auto-increment, and index.
 """
@@ -28,35 +33,41 @@ dialect = backend.dialect
 # ============================================================
 
 columns = [
-    ColumnDefinition(dialect, 
+    ColumnDefinition(
+        dialect,
         name="id",
-        data_type=integer_auto_increment_parts(dialect, IntegerType())[0],
+        data_type=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
         constraints=[
             ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
         ],
-     attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-    ColumnDefinition(dialect, 
+        attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[1],
+    ),
+    ColumnDefinition(
+        dialect,
         name="name",
         data_type=TextType(),
         constraints=[
             ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
         ],
     ),
-    ColumnDefinition(dialect, 
+    ColumnDefinition(
+        dialect,
         name="email",
         data_type=TextType(),
         constraints=[
             ColumnConstraint(dialect, branch=ColumnUniqueConstraint(dialect)),
         ],
     ),
-    ColumnDefinition(dialect, 
+    ColumnDefinition(
+        dialect,
         name="created_at",
         data_type=TimestampType(),
     ),
 ]
 
 indexes = [
-    IndexDefinition(dialect, 
+    IndexDefinition(
+        dialect,
         name="idx_users_email",
         columns=["email"],
     ),

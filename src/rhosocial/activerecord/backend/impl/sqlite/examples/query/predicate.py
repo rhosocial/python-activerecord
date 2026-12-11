@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -30,6 +30,7 @@ from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import FloatType, IntegerType, TextType
+
 """
 Complex predicates: LIKE, IN, BETWEEN, IS NULL.
 """
@@ -47,15 +48,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="products",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            integer_auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -81,7 +87,7 @@ products_data = [
 for row in products_data:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'products'),
+        into=Table(dialect, "products"),
         columns=["name", "price", "category", "description"],
         source=ValuesSource(dialect, [[Parameter(dialect, v) for v in row]]),
     )
@@ -98,8 +104,12 @@ for row in products_data:
 like_pred = LikePredicate(
     dialect, LikeOperator.LIKE, Column(dialect, "name"), Parameter(dialect, "%a%")
 )
-in_pred = InPredicate(dialect, Column(dialect, "category"), Parameter(dialect, ("Fruit", "Vegetable")))
-between_pred = BetweenPredicate(dialect, Column(dialect, "price"), Parameter(dialect, 0.5), Parameter(dialect, 2.0))
+in_pred = InPredicate(
+    dialect, Column(dialect, "category"), Parameter(dialect, ("Fruit", "Vegetable"))
+)
+between_pred = BetweenPredicate(
+    dialect, Column(dialect, "price"), Parameter(dialect, 0.5), Parameter(dialect, 2.0)
+)
 not_null_pred = IsNullPredicate(dialect, Column(dialect, "description"), is_not=True)
 
 combined_pred = LogicalPredicate(dialect, "AND", like_pred, in_pred, between_pred, not_null_pred)

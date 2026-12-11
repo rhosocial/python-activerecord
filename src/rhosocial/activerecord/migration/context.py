@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from ..backend.dialect.partition_capability import PartitionCapability
-from ..base.derivation import partition_suggestion_operations, partition_suggestion_outcome
+from .manager import TableMigrationManager
 from .core import DEFAULT_DIRECTION
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -59,12 +59,16 @@ class _SuggestionMixin:
     def suggest_partition_maintenance(
         self, request: "PartitionRequest"
     ) -> Optional[List["BaseExpression"]]:
-        return partition_suggestion_operations(self._suggestion_target(), request)
+        return TableMigrationManager.partition_suggestion_operations(
+            self._suggestion_target(), request
+        )
 
     def suggest_partition_maintenance_raw(
         self, request: "PartitionRequest"
     ) -> "PartitionSuggestionResolution":
-        return partition_suggestion_outcome(self._suggestion_target(), request)
+        return TableMigrationManager.partition_suggestion_outcome(
+            self._suggestion_target(), request
+        )
 
     def _change_suggestion(self, point: "SuggestionPoint") -> "ResolvedSuggestion":
         """Consume one frozen change point against the suggestion target."""
@@ -80,7 +84,9 @@ class _SuggestionMixin:
     ) -> "ResolvedSuggestion":
         return self._change_suggestion(point)
 
-    def suggest_table_index_change(self, point: "TableIndexChangeSuggestion") -> "ResolvedSuggestion":
+    def suggest_table_index_change(
+        self, point: "TableIndexChangeSuggestion"
+    ) -> "ResolvedSuggestion":
         return self._change_suggestion(point)
 
     def suggest_partition_scheme_change(
@@ -280,8 +286,7 @@ class _ContextBase(_SuggestionMixin):
             refusals = self._change_chain_refusals(statements)
             if refusals:
                 raise ValueError(
-                    "; ".join(refusals)
-                    + "; pass authorized_destructive=True to allow it."
+                    "; ".join(refusals) + "; pass authorized_destructive=True to allow it."
                 )
         return statements, rendered
 
@@ -368,6 +373,22 @@ class MigrationContext(_ContextBase):
         )
         return self._execute_rendered(rendered)
 
+    def apply_plan(self, plan: Any, *, dry_run: Optional[bool] = None) -> Any:
+        """Apply one table DDL plan with the backend's own failure policy.
+
+        This is the same executor ``Model.create_table`` / ``drop_table`` use:
+        an ``ATOMIC`` chain joins the backend's transaction, and a chain that
+        cannot roll back stops at the failure and reports what was applied.
+        ``dry_run`` defaults to the context's setting.
+        """
+        from ..base.ddl_execution import TableDDLExecutor
+
+        effective = self.dry_run if dry_run is None else dry_run
+        result = TableDDLExecutor(self.backend).execute(plan, dry_run=effective)
+        if effective:
+            self.dry_run_sql.extend(result.executed)
+        return result
+
 
 class AsyncMigrationContext(_ContextBase):
     """Asynchronous migration context (parity with MigrationContext)."""
@@ -395,3 +416,13 @@ class AsyncMigrationContext(_ContextBase):
             authorized_destructive=authorized_destructive,
         )
         return await self._execute_rendered_async(rendered)
+
+    async def apply_plan(self, plan: Any, *, dry_run: Optional[bool] = None) -> Any:
+        """Apply one table DDL plan asynchronously, with the backend's policy."""
+        from ..base.ddl_execution import AsyncTableDDLExecutor
+
+        effective = self.dry_run if dry_run is None else dry_run
+        result = await AsyncTableDDLExecutor(self.backend).execute(plan, dry_run=effective)
+        if effective:
+            self.dry_run_sql.extend(result.executed)
+        return result

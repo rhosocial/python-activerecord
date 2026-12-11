@@ -126,9 +126,7 @@ class PartitionServiceOutcome:
         """The suggestion protocol this operation's decision point belongs to."""
         if self.operation is None:
             return "PartitionSchemeChangeSuggestionSupport"
-        suffix = "".join(
-            part.capitalize() for part in self.operation.value.split("_")
-        )
+        suffix = "".join(part.capitalize() for part in self.operation.value.split("_"))
         return f"Partition{suffix}SuggestionSupport"
 
     @property
@@ -214,8 +212,7 @@ class PartitionServiceOutcome:
         if not self.applicable:
             if self.capability is PartitionCapability.AUTOMATIC:
                 return (
-                    "the engine manages partitioning itself; "
-                    "there is no partition DDL to target"
+                    "the engine manages partitioning itself; " "there is no partition DDL to target"
                 )
             return "the dialect has no table partitioning"
         if not self.implemented:
@@ -226,9 +223,7 @@ class PartitionServiceOutcome:
     def partition_clauses(self) -> Tuple[PartitionClause, ...]:
         """The ``PARTITION BY`` clauses carried by a valued build answer."""
         return tuple(
-            operation
-            for operation in self.operations
-            if isinstance(operation, PartitionClause)
+            operation for operation in self.operations if isinstance(operation, PartitionClause)
         )
 
     def report(self) -> str:
@@ -239,9 +234,7 @@ class PartitionServiceOutcome:
             f"status={self.status}, state={self.state or 'none'}."
         ]
         if self.kind == "refused":
-            alternatives = [
-                getattr(item, "value", str(item)) for item in self.alternatives
-            ]
+            alternatives = [getattr(item, "value", str(item)) for item in self.alternatives]
             if alternatives:
                 lines.append("  alternatives: " + ", ".join(alternatives))
             for report in self.property_reports:
@@ -308,9 +301,7 @@ class PartitionService:
     # -- request construction -------------------------------------------
 
     @classmethod
-    def build_request(
-        cls, source: Any, dialect: Any
-    ) -> Optional[PartitionRequest]:
+    def build_request(cls, source: Any, dialect: Any) -> Optional[PartitionRequest]:
         """A build request from the model's declared specification.
 
         The model supplies the facts: the clause's strategy word and keys, or
@@ -325,9 +316,7 @@ class PartitionService:
         clause.dialect = dialect
         keys = tuple(getattr(clause, "keys", ()) or ())
         if not keys:
-            keys = tuple(
-                Column(dialect, name) for name in source.partition_key_columns()
-            )
+            keys = tuple(Column(dialect, name) for name in source.partition_key_columns())
         for key in keys:
             if isinstance(key, BaseExpression):
                 key.dialect = dialect
@@ -358,9 +347,7 @@ class PartitionService:
         """
         strategy = cls._declared_strategy(source)
         if strategy is None and backend is not None:
-            state = cls.live_state(
-                backend, source.table_name(), source.schema_name()
-            )
+            state = cls.live_state(backend, source.table_name(), source.schema_name())
             scheme = getattr(state, "scheme", None)
             word = str(getattr(scheme, "value", scheme)).lower() if scheme else ""
             strategy = _SCHEME_STRATEGIES.get(word)
@@ -385,9 +372,7 @@ class PartitionService:
     # -- answers ---------------------------------------------------------
 
     @classmethod
-    def resolve(
-        cls, dialect: Any, request: PartitionRequest
-    ) -> PartitionServiceOutcome:
+    def resolve(cls, dialect: Any, request: PartitionRequest) -> PartitionServiceOutcome:
         """Ask the dialect for one request, gated by capability.
 
         AUTOMATIC and UNSUPPORTED targets never reach a suggestion: there is no
@@ -401,9 +386,9 @@ class PartitionService:
                 operation=request.operation,
                 request=request,
             )
-        from .derivation import partition_suggestion_outcome
+        from ..migration.manager import TableMigrationManager
 
-        resolution = partition_suggestion_outcome(dialect, request)
+        resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
         return PartitionServiceOutcome(
             capability=capability,
             operation=request.operation,
@@ -444,14 +429,10 @@ class PartitionService:
         The backend's table-drop answer is the ordinary DROP TABLE answer
         adapted to this operation; this method adds no drop logic of its own.
         """
-        return cls.resolve(
-            dialect, cls.table_drop_request(source, dialect, backend=backend)
-        )
+        return cls.resolve(dialect, cls.table_drop_request(source, dialect, backend=backend))
 
     @classmethod
-    def scheme_change(
-        cls, dialect: Any, point: Any
-    ) -> PartitionServiceOutcome:
+    def scheme_change(cls, dialect: Any, point: Any) -> PartitionServiceOutcome:
         """Resolve one partition-scheme change point (ALTER TABLE).
 
         AUTOMATIC is skipped: the engine owns the scheme, so there is no DDL to

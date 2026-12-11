@@ -52,8 +52,8 @@ from rhosocial.activerecord.backend.expression.types import IntegerType, VarChar
 from rhosocial.activerecord.backend.migration import migration, MigrationDirection
 
 
-# ActiveRecord already mixes in MigrationMixin, so the statement getters
-# (create_table_statement / drop_table_statement) are available on every model.
+# ActiveRecord mixes in the migration manager accessor (`migrator()`);
+# the statement getters live on the manager.
 class User(ActiveRecord):
     @classmethod
     def table_name(cls) -> str:
@@ -66,9 +66,9 @@ class User(ActiveRecord):
 @migration("v001_create_users", description="initial users table")
 def create_users(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(User.create_table_statement(backend=ctx.backend))
+        ctx.apply(User.migrator(backend=ctx.backend).create_statement())
     else:
-        ctx.apply(User.drop_table_statement(if_exists=True, backend=ctx.backend))
+        ctx.apply(User.migrator(backend=ctx.backend).drop_statement(if_exists=True))
 ```
 
 Key rules:
@@ -84,6 +84,71 @@ Key rules:
 - `ctx.apply(*expressions)` accepts statement objects (anything with `.to_sql() -> (sql, params)`) or
   a single list/tuple of them. It is the DDL path. The named-expression path is `ctx.execute(FQN, ...)`
   — see the [Named Expressions](../backend/named_expression.md) chapter.
+
+### 3.1b The whole table chain, not one statement
+
+`migrator().create_statement()` builds the declaration half only. Creating a table is usually more than
+one statement — a generated-key sequence, the table, partition children, standalone indexes,
+comments, deferred foreign keys — and each engine orders that chain its own way. `create_table()`
+and `drop_table()` ask the backend for that order and run it:
+
+```python
+result = User.migrator().create_table()       # create_statement + the rest of the chain
+print(result.count, result.failure_policy)    # how many statements ran, what the engine promised
+print(result.advisories)                      # a non-transactional chain still runs, but says so
+
+dry = User.drop_table(dry_run=True)           # render only, apply nothing
+```
+
+The result is a `TableDDLResult` carrying the plan (`operation`, `table_name`, ordered `steps`), the
+rendered statements, and the backend's own `failure_policy`:
+
+- `ATOMIC` — the chain runs inside the backend's transaction and rolls back on failure;
+- `STOP_AND_REPORT` — the engine cannot roll DDL back, so the chain stops at the failure and the
+  raised `TableDDLExecutionError` reports what was already applied (with the matching advisories);
+- `SINGLE_STATEMENT` — one statement, nothing beyond its own error.
+
+Dependent foreign keys and sequences that outlive the table are caller facts on `drop_table()`
+(`inbound_foreign_keys`, `owned_sequences`, `external_sequences`); the backend orders them.
+`ctx.apply_plan(plan)` runs the same executor, so a migration function and a direct model call
+share one execution path.
+
+Preview has two levels: `create_table_plan()` / `drop_table_plan()` return the ordered
+`TableDDLPlan` (expressions, roles, failure policy, advisories) without rendering or connecting;
+`dry_run=True` renders that same chain through the executor and applies nothing.
+
+The declaration material is readable on its own, too: `User.migrator().create_request()` returns the
+facts-only `CreateTableRequest` (columns, primary key, indexes, constraints, comments, partition,
+generated key, table options), `User.migrator().column_definitions()` the typed column definitions, and
+`table_name()` / `table_comment()` / `primary_key_columns()` / `table_indexes()` /
+`table_constraints()` / `table_partition()` the individual facts. `TableMigrationManager` consumes
+exactly this material, so what you read and what gets planned cannot drift.
+
+### 3.1c The migration manager
+
+DDL and partition operations are performed through `Model.migrator()`, which returns a fresh
+manager bound to the model (the `ActiveQuery` analogue). The manager reads the declaration off
+the model; the model itself only declares.
+
+```python
+User.migrator().create_table()                 # configured backend
+User.migrator(dialect=SQLiteDialect()).create_table_plan()   # offline planning
+User.migrator().alter_table(OldUser)           # target = User, source = OldUser
+User.migrator().partition().build()            # partition maintenance
+```
+
+The manager class is an extension point:
+
+```python
+class AuditLog(ActiveRecord):
+    __migration_manager_class__ = AuditLogManager   # a custom manager subclass
+
+class ExternalTable(ActiveRecord):
+    __migration_manager_class__ = None              # no manager; migrator() raises
+```
+
+A model without a manager is still a valid declaration source: another model's
+`alter_table_plan(ExternalTable)` reads only its declaration, never its manager.
 
 ### 3.2 Referencing a function (FQN)
 
@@ -242,5 +307,5 @@ during DDL), and `MigrationFunctionExecutionError` (wraps a failing function wit
 | Class bases | `NamedMigration`, `AsyncNamedMigration`, `MigrationDirection` | `backend.migration.core` |
 | Records | `MigrationRecord`, `MigrationRecordStore`, `JSONFileMigrationRecordStore` | `backend.migration.record` |
 | Exceptions | `MigrationError` and subclasses, `MigrationFunctionError` | `backend.migration.exceptions`, `functions` |
-| Model DDL | `MigrationMixin`, `AsyncMigrationMixin` | `base.migration_mixin` |
+| Model DDL | `TableMigrationManager`, `AsyncTableMigrationManager` | `migration.manager` |
 | CLI | `migrate` (model CLI), `named-migration` (backend CLI) | `cli`, `backend.migration.cli` |

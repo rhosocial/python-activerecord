@@ -39,8 +39,8 @@ from rhosocial.activerecord.backend.expression.types import IntegerType, VarChar
 from rhosocial.activerecord.backend.migration import migration, MigrationDirection
 
 
-# ActiveRecord already mixes in MigrationMixin, so the statement getters
-# (create_table_statement / drop_table_statement) are available on every model.
+# ActiveRecord mixes in the migration manager accessor (`migrator()`);
+# the statement getters live on the manager.
 class User(ActiveRecord):
     @classmethod
     def table_name(cls) -> str:
@@ -53,9 +53,9 @@ class User(ActiveRecord):
 @migration("v001_create_users", description="initial users table")
 def create_users(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(User.create_table_statement(backend=ctx.backend))
+        ctx.apply(User.migrator(backend=ctx.backend).create_statement())
     else:
-        ctx.apply(User.drop_table_statement(if_exists=True, backend=ctx.backend))
+        ctx.apply(User.migrator(backend=ctx.backend).drop_statement(if_exists=True))
 ```
 
 关键规则：
@@ -64,6 +64,53 @@ def create_users(ctx):
 - 迁移函数必须接收**且仅接收一个位置参数 `ctx`** —— 不得有必填的仅关键字参数，也不得有 `*args`/`**kwargs`。签名检查发生在函数引用被解析时，而非装饰时。
 - 函数可以是**模块级函数**，也可以是模型的 `@classmethod`/`@staticmethod`。普通实例方法会被拒绝。拥有该类方法的模型会被记录为该函数的 `owner`。
 - `ctx.apply(*expressions)` 接受语句对象（任何具有 `.to_sql() -> (sql, params)` 的对象）或由它们组成的单个 list/tuple。这是 DDL 路径。命名表达式路径为 `ctx.execute(FQN, ...)` —— 详见 [命名表达式（Named Expressions）](../backend/named_expression.md) 一章。
+
+### 3.1b 完整的建表/删表链，而不只是一条语句
+
+`migrator().create_statement()` 只给出声明部分。建表通常不止一条语句——生成键前置序列、表本身、分区子表、独立索引、注释、后置外键——每个引擎对这条链的排序不同。`User.migrator().create_table()` 与 `drop_table()` 会向取后端给出的顺序并执行：
+
+```python
+result = User.migrator().create_table()       # CREATE TABLE 加上链中其余语句
+print(result.count, result.failure_policy)    # 执行了几条、引擎能承诺什么
+print(result.advisories)                      # 非事务链仍会执行，但会明确告知
+
+dry = User.drop_table(dry_run=True)           # 只渲染，不落地
+```
+
+结果是 `TableDDLResult`：携带计划（`operation`、`table_name`、有序的 `steps`）、已渲染语句、以及后端自己的 `failure_policy`：
+
+- `ATOMIC` —— 整条链在后端事务内执行，失败即回滚；
+- `STOP_AND_REPORT` —— 引擎无法回滚 DDL，链在失败处停止，抛出的 `TableDDLExecutionError` 报告已生效的语句（并带上对应的 advisories）；
+- `SINGLE_STATEMENT` —— 只有一条语句，除自身错误外无需额外报告。
+
+依赖外键与比表更长命的序列由调用方提供（`drop_table()` 的 `inbound_foreign_keys`、`owned_sequences`、`external_sequences`），后端负责排序。`ctx.apply_plan(plan)` 复用同一执行器，因此迁移函数与直接调用模型走同一条执行路径。
+
+预览分两级：`create_table_plan()` / `drop_table_plan()` 直接返回有序的 `TableDDLPlan`（表达式、步骤角色、失败策略、advisories），不渲染也不连接数据库；`dry_run=True` 用同一执行器渲染这条链，但不落地。
+
+素材也可以单独读取：`User.migrator().create_request()` 返回 facts-only 的 `CreateTableRequest`（列、主键、索引、约束、注释、分区、生成键、表选项），`User.migrator().column_definitions()` 返回类型化列定义，`table_name()` / `table_comment()` / `primary_key_columns()` / `table_indexes()` / `table_constraints()` / `table_partition()` 给出单项事实。`TableMigrationManager` 消费的正是这批素材，读到的与规划出的不会分叉。
+
+### 3.1c 迁移管理器
+
+DDL 与分区操作统一走 `Model.migrator()`：它返回一个绑定该模型的新管理器（`ActiveQuery` 的同形设计）。管理器从模型读取声明，模型本身只声明。
+
+```python
+User.migrator().create_table()                 # 使用已配置的后端
+User.migrator(dialect=SQLiteDialect()).create_table_plan()   # 离线规划
+User.migrator().alter_table(OldUser)           # 目标 = User，源 = OldUser
+User.migrator().partition().build()            # 分区运维
+```
+
+管理器类是可覆写扩展点：
+
+```python
+class AuditLog(ActiveRecord):
+    __migration_manager_class__ = AuditLogManager   # 自定义管理器子类
+
+class ExternalTable(ActiveRecord):
+    __migration_manager_class__ = None              # 无管理器；migrator() 抛出明确错误
+```
+
+没有管理器的模型仍是合法的声明源：别的模型 `alter_table_plan(ExternalTable)` 只读它的声明，不碰它的管理器。
 
 ### 3.2 引用函数（FQN）
 
@@ -169,5 +216,5 @@ JSON 模式会输出一个 `{"command": "migrate", ...}` 载荷；失败信息�
 | 类式基类 | `NamedMigration`, `AsyncNamedMigration`, `MigrationDirection` | `backend.migration.core` |
 | 记录 | `MigrationRecord`, `MigrationRecordStore`, `JSONFileMigrationRecordStore` | `backend.migration.record` |
 | 异常 | `MigrationError` 及其子类, `MigrationFunctionError` | `backend.migration.exceptions`, `functions` |
-| 模型 DDL | `MigrationMixin`, `AsyncMigrationMixin` | `base.migration_mixin` |
+| 模型 DDL | `TableMigrationManager`, `AsyncTableMigrationManager` | `migration.manager` |
 | CLI | `migrate`（模型 CLI）, `named-migration`（后端 CLI） | `cli`, `backend.migration.cli` |
