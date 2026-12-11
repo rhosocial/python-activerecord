@@ -92,7 +92,7 @@ class CsvOutputProvider(OutputProvider):
             return
 
         headers = list(data[0].keys())
-        writer = csv.writer(sys.stdout)
+        writer = csv.writer(sys.stdout, lineterminator="\n")
         writer.writerow(headers)
         for row in data:
             writer.writerow([self._format_value(row.get(header)) for header in headers])
@@ -124,7 +124,7 @@ class CsvOutputProvider(OutputProvider):
         if not rows:
             logger.info(f"No data for {title}.")
             return
-        writer = csv.writer(sys.stdout)
+        writer = csv.writer(sys.stdout, lineterminator="\n")
         writer.writerow(columns)
         for row in rows:
             writer.writerow([self._format_value(row.get(col)) for col in columns])
@@ -153,7 +153,7 @@ class TsvOutputProvider(OutputProvider):
             return
 
         headers = list(data[0].keys())
-        writer = csv.writer(sys.stdout, delimiter="\t")
+        writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
         writer.writerow(headers)
         for row in data:
             writer.writerow([self._format_value(row.get(header)) for header in headers])
@@ -185,7 +185,7 @@ class TsvOutputProvider(OutputProvider):
         if not rows:
             logger.info(f"No data for {title}.")
             return
-        writer = csv.writer(sys.stdout, delimiter="\t")
+        writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
         writer.writerow(columns)
         for row in rows:
             writer.writerow([self._format_value(row.get(col)) for col in columns])

@@ -90,6 +90,9 @@ class TestCsvOutputProvider:
         assert len(rows) == 2
         assert rows[0] == ["1", "Alice", "alice@example.com"]
         assert rows[1] == ["2", "Bob", "bob@example.com"]
+        # The writer must not emit its own CRLF; text stdout already adds the
+        # platform newline, and a second CR produced blank CSV records.
+        assert "\r" not in captured.out
 
     def test_display_no_data(self):
         provider = CsvOutputProvider()
@@ -116,6 +119,9 @@ class TestTsvOutputProvider:
         assert len(rows) == 2
         assert rows[0] == ["1", "Alice", "alice@example.com"]
         assert rows[1] == ["2", "Bob", "bob@example.com"]
+        # The writer must not emit its own CRLF; text stdout already adds the
+        # platform newline, and a second CR produced blank CSV records.
+        assert "\r" not in captured.out
 
     def test_display_no_data(self):
         provider = TsvOutputProvider()
