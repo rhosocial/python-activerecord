@@ -64,7 +64,9 @@ class ExecutionMixin:
             params: Optional tuple of parameter values to bind to the SQL statement
             options: ExecutionOptions object containing all execution parameters including:
                     - stmt_type: Type of SQL statement (DQL, DML, DDL, etc.)
-                    - process_result_set: Whether to process result sets (defaults to DQL behavior)
+                    - process_result_set: Whether to process result sets. When
+                      None (the default) it is auto-detected: DQL, or any
+                      statement that produced a result set (e.g. DML RETURNING).
                     - column_adapters: Type adapters for processing result columns
                     - column_mapping: Column name to field name mapping for results
 
@@ -92,12 +94,6 @@ class ExecutionMixin:
                 self.connect()
 
             stmt_type = options.stmt_type
-            # Determine if result set should be processed based on statement type and process_result_set flag
-            # If process_result_set is explicitly set, use that; otherwise, default to DQL behavior
-            if options.process_result_set is not None:
-                is_select = options.process_result_set
-            else:
-                is_select = options.stmt_type == StatementType.DQL
             cursor = self._get_cursor()
 
             # Prepare parameters for database compatibility
@@ -126,6 +122,17 @@ class ExecutionMixin:
             final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
             warn_statement_scale(self, final_sql, len(final_params or ()))
             cursor = self._execute_query(cursor, final_sql, final_params)
+            # An explicit request wins. Otherwise process a result set when the
+            # statement either declared itself DQL or actually produced a result
+            # set: DML with RETURNING has a cursor.description even though its
+            # statement type is not DQL, and those rows belong in the result.
+            if options.process_result_set is not None:
+                is_select = options.process_result_set
+            else:
+                is_select = (
+                    options.stmt_type == StatementType.DQL
+                    or getattr(cursor, "description", None) is not None
+                )
             data = self._process_result_set(cursor, is_select, options.column_adapters, options.column_mapping)
             duration = time.perf_counter() - start_time
             log_execution_summary(self, stmt_type, sql, cursor, data, duration, options)
@@ -246,7 +253,9 @@ class AsyncExecutionMixin:
             params: Optional tuple of parameter values to bind to the SQL statement
             options: ExecutionOptions object containing all execution parameters including:
                     - stmt_type: Type of SQL statement (DQL, DML, DDL, etc.)
-                    - process_result_set: Whether to process result sets (defaults to DQL behavior)
+                    - process_result_set: Whether to process result sets. When
+                      None (the default) it is auto-detected: DQL, or any
+                      statement that produced a result set (e.g. DML RETURNING).
                     - column_adapters: Type adapters for processing result columns
                     - column_mapping: Column name to field name mapping for results
 
@@ -274,12 +283,6 @@ class AsyncExecutionMixin:
                 await self.connect()
 
             stmt_type = options.stmt_type
-            # Determine if result set should be processed based on statement type and process_result_set flag
-            # If process_result_set is explicitly set, use that; otherwise, default to DQL behavior
-            if options.process_result_set is not None:
-                is_select = options.process_result_set
-            else:
-                is_select = options.stmt_type == StatementType.DQL
             cursor = await self._get_cursor()
 
             # Prepare parameters for database compatibility
@@ -308,6 +311,15 @@ class AsyncExecutionMixin:
             final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
             warn_statement_scale(self, final_sql, len(final_params or ()))
             cursor = await self._execute_query(cursor, final_sql, final_params)
+            # Same rule as the synchronous path: an explicit request wins;
+            # otherwise a produced result set is processed even for DML.
+            if options.process_result_set is not None:
+                is_select = options.process_result_set
+            else:
+                is_select = (
+                    options.stmt_type == StatementType.DQL
+                    or getattr(cursor, "description", None) is not None
+                )
             data = await self._process_result_set(cursor, is_select, options.column_adapters, options.column_mapping)
             duration = time.perf_counter() - start_time
             log_execution_summary(self, stmt_type, sql, cursor, data, duration, options)

@@ -94,7 +94,9 @@ class ExecutionOptions:
     column_mapping: Optional[Dict[str, str]] = None
 
     # Flag to indicate whether result set should be processed even for DML statements
-    # This is useful for DML statements with RETURNING clauses
+    # This is useful for DML statements with RETURNING clauses.
+    # None (the default) auto-detects: DQL, or any statement that produced a
+    # result set (cursor.description is not None, e.g. DML with RETURNING).
     process_result_set: Optional[bool] = None
 
     # Structured logging context; SQL text and parameters remain the backend's
