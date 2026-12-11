@@ -65,6 +65,7 @@ class FakeAdapter:
 
     def add_connection_args(self, parser):
         parser.add_argument("--fake-connection", default=None)
+        parser.add_argument("--async", action="store_true", dest="is_async")
 
     def open_sync_backend(self, args):
         return self.backend
@@ -195,6 +196,17 @@ def test_force_lets_analyze_run_on_dml(parser, adapter, backend):
 def test_unsupported_option_is_refused_by_the_dialect(parser, adapter, backend):
     code, output = _run(parser, adapter, ["explain", "--buffers", "SELECT 1"])
     assert code == explain_cli.EXIT_REFUSED
+    assert backend.executed == []
+
+
+def test_an_adapter_may_declare_async_unsupported(parser, adapter, backend, capsys):
+    adapter.async_supported = False
+    adapter.async_unavailable_message = "no async driver here"
+
+    code, output = _run(parser, adapter, ["explain", "--async", "SELECT 1"])
+
+    assert code == explain_cli.EXIT_REFUSED
+    assert "no async driver here" in capsys.readouterr().err
     assert backend.executed == []
 
 

@@ -133,6 +133,10 @@ class ExplainCliAdapter(Protocol):
     # The hook returns the backend's QueryResult; the default path renders
     # one ExplainStatement and executes it. Oracle uses this because
     # EXPLAIN PLAN FOR writes PLAN_TABLE and the plan needs a second read.
+    #
+    # A backend without an async implementation sets ``async_supported = False``
+    # and may supply ``async_unavailable_message``. The command then refuses
+    # ``--async`` with the refused exit code instead of trying to construct it.
 
 
 class _Result:
@@ -384,6 +388,16 @@ def run(
 ) -> int:
     """Run one explain command and return its process exit code."""
     _configure_logging(args)
+    if getattr(args, "is_async", False) and not getattr(
+        adapter, "async_supported", True
+    ):
+        message = getattr(
+            adapter,
+            "async_unavailable_message",
+            "--async is not supported by this backend.",
+        )
+        print("Error: %s" % message, file=sys.stderr)
+        return EXIT_REFUSED
     stream = out if out is not None else sys.stdout
     with contextlib.redirect_stdout(stream):
         try:
