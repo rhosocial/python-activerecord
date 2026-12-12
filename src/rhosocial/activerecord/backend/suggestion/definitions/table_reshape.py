@@ -483,8 +483,8 @@ class TableReshapeSuggestion:
     mode: ReshapeMode
     route: ReshapeRoute
     native: Optional[NativeRebuildPlan] = None
-    swap: Optional[TableSwapSuggestion] = None
-    data: Optional[DataCopySuggestion] = None
+    swaps: Tuple[TableSwapSuggestion, ...] = ()
+    copies: Tuple[DataCopySuggestion, ...] = ()
     steps: Tuple[ReshapeStep, ...] = ()
     statements: Tuple[Any, ...] = ()
     window: str = ""
@@ -512,10 +512,14 @@ class TableReshapeSuggestion:
                 raise TypeError("steps must contain ReshapeStep values")
         if self.native is not None and not isinstance(self.native, NativeRebuildPlan):
             raise TypeError("native must be a NativeRebuildPlan or None")
-        if self.swap is not None and not isinstance(self.swap, TableSwapSuggestion):
-            raise TypeError("swap must be a TableSwapSuggestion or None")
-        if self.data is not None and not isinstance(self.data, DataCopySuggestion):
-            raise TypeError("data must be a DataCopySuggestion or None")
+        _require_tuple(self.swaps, "swaps")
+        _require_tuple(self.copies, "copies")
+        for swap in self.swaps:
+            if not isinstance(swap, TableSwapSuggestion):
+                raise TypeError("swaps must contain TableSwapSuggestion values")
+        for copy in self.copies:
+            if not isinstance(copy, DataCopySuggestion):
+                raise TypeError("copies must contain DataCopySuggestion values")
         if not isinstance(self.requires_quiesce, bool) or not isinstance(
             self.requires_data, bool
         ):
@@ -524,7 +528,7 @@ class TableReshapeSuggestion:
         if self.status is SuggestionAnswerStatus.REFUSED:
             if self.state is not SuggestionValueState.ABSENT:
                 raise ValueError("a refused reshape answer must be absent")
-            if self.native or self.swap or self.data or self.steps or self.statements:
+            if self.native or self.swaps or self.copies or self.steps or self.statements:
                 raise ValueError("a refused reshape answer must not carry a payload")
             if not self.alternatives:
                 raise ValueError("a refused reshape answer must name an alternative")
@@ -539,13 +543,17 @@ class TableReshapeSuggestion:
                 ReshapeRoute.SHADOW,
                 ReshapeRoute.PARTITION_EXCHANGE,
                 ReshapeRoute.SPLIT_MERGE,
-            ) and not (self.swap is not None and self.swap.is_actionable):
+            ) and not (
+                self.swaps and all(item.is_actionable for item in self.swaps)
+            ):
                 raise ValueError("a shadow/partition/split-merge route must carry a swap")
             if self.route in (
                 ReshapeRoute.SHADOW,
                 ReshapeRoute.PARTITION_EXCHANGE,
                 ReshapeRoute.SPLIT_MERGE,
-            ) and not (self.data is not None and self.data.is_actionable):
+            ) and not (
+                self.copies and all(item.is_actionable for item in self.copies)
+            ):
                 raise ValueError("a shadow/partition/split-merge route must carry a copy")
             if not self.is_actionable:
                 raise ValueError("a valued reshape answer must carry an executable payload")
@@ -561,8 +569,8 @@ class TableReshapeSuggestion:
         return bool(
             self.statements
             or (self.native is not None and self.native.is_actionable)
-            or (self.swap is not None and self.swap.is_actionable)
-            or (self.data is not None and self.data.is_actionable)
+            or any(swap.is_actionable for swap in self.swaps)
+            or any(copy.is_actionable for copy in self.copies)
         )
 
     def reports_cover(self, requested: Tuple[ReshapeProperty, ...]) -> bool:

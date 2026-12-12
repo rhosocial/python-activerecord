@@ -62,8 +62,8 @@ def _reshape_value(**kwargs):
         "state": SuggestionValueState.VALUED,
         "mode": ReshapeMode.RESHAPE,
         "route": ReshapeRoute.SHADOW,
-        "swap": _swap_value(),
-        "data": _copy_value(),
+        "swaps": (_swap_value(),),
+        "copies": (_copy_value(),),
         "steps": (ReshapeStep(ReshapeStepRole.CREATE_STAGING, object(), "t"),),
         "statements": (object(),),
     }
@@ -243,8 +243,8 @@ def test_copy_refusal_is_explicit():
 def test_reshape_native_route_carries_the_native_plan():
     answer = _reshape_value(
         route=ReshapeRoute.NATIVE,
-        swap=None,
-        data=None,
+        swaps=(),
+        copies=(),
         steps=(),
         statements=(),
         native=NativeRebuildPlan(
@@ -262,8 +262,8 @@ def test_reshape_native_route_carries_the_native_plan():
     with pytest.raises(ValueError, match="NativeRebuildPlan"):
         _reshape_value(
             route=ReshapeRoute.NATIVE,
-            swap=None,
-            data=None,
+            swaps=(),
+            copies=(),
             steps=(),
             statements=(),
             native=None,
@@ -275,9 +275,9 @@ def test_reshape_shadow_route_needs_swap_and_copy():
     assert answer.is_actionable
 
     with pytest.raises(ValueError, match="swap"):
-        _reshape_value(swap=None)
+        _reshape_value(swaps=())
     with pytest.raises(ValueError, match="copy"):
-        _reshape_value(data=None)
+        _reshape_value(copies=())
 
 
 def test_reshape_refusal_is_explicit_and_empty():
