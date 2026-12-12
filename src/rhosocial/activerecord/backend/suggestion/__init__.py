@@ -19,4 +19,9 @@ call the same synchronous suggestion methods.
 """
 
 from .definitions import *  # noqa: F401,F403
-from .protocols import DMLReturningSuggestionSupport  # noqa: F401
+from .protocols import (  # noqa: F401
+    DMLReturningSuggestionSupport,
+    DataCopySuggestionSupport,
+    TableReshapeSuggestionSupport,
+    TableSwapSuggestionSupport,
+)

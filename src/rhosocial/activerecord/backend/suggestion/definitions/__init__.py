@@ -71,6 +71,25 @@ from .table_options import (
     StorageEngineSuggestion,
     TextEncodingSuggestion,
 )
+from .table_reshape import (
+    DataCopyRequest,
+    DataCopyRoute,
+    DataCopySuggestion,
+    DependentsPolicy,
+    IdentityPolicy,
+    NativeRebuildPlan,
+    ReshapeMode,
+    ReshapeProperty,
+    ReshapeRoute,
+    ReshapeStep,
+    ReshapeStepRole,
+    ReshapeStrategy,
+    SwapStrategy,
+    TableReshapeRequest,
+    TableReshapeSuggestion,
+    TableSwapRequest,
+    TableSwapSuggestion,
+)
 from .partition_build_suggestion import PartitionBuildSuggestion
 from .partition_add_suggestion import PartitionAddSuggestion
 from .partition_drop_suggestion import PartitionDropSuggestion
@@ -338,4 +357,21 @@ __all__ = [
     "PartitionSubpartition",
     "partition_property_reports",
     "PartitionSuggestionResolution",
+    "DataCopyRequest",
+    "DataCopyRoute",
+    "DataCopySuggestion",
+    "DependentsPolicy",
+    "IdentityPolicy",
+    "NativeRebuildPlan",
+    "ReshapeMode",
+    "ReshapeProperty",
+    "ReshapeRoute",
+    "ReshapeStep",
+    "ReshapeStepRole",
+    "ReshapeStrategy",
+    "SwapStrategy",
+    "TableReshapeRequest",
+    "TableReshapeSuggestion",
+    "TableSwapRequest",
+    "TableSwapSuggestion",
 ]
