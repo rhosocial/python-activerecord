@@ -1,0 +1,153 @@
+name: Bug Report
+description: Report a reproducible defect in the core library, the built-in SQLite backend, cross-backend behavior, or documentation.
+title: "[BUG] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This form is for a confirmed, reproducible defect.**
+
+        If you are not sure whether this is a defect, or you need help reproducing it, start a [Help Debugging discussion](https://github.com/rhosocial/python-activerecord/discussions/new?category=help-debugging) instead. A maintainer will turn it into an issue when it is ready.
+  - type: input
+    id: discussion
+    attributes:
+      label: Discussion link
+      description: Link to the discussion where this item was confirmed. If a maintainer asked you to file this directly, write `maintainer-created`.
+      placeholder: "https://github.com/rhosocial/python-activerecord/discussions/123"
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a defect.
+
+        **Before you submit:**
+        - Search existing issues first.
+        - Do **not** report security vulnerabilities here. See
+          [SECURITY.md](https://github.com/rhosocial/python-activerecord/blob/main/SECURITY.md).
+        - If the problem is specific to an external backend (MySQL, PostgreSQL,
+          MariaDB, SQL Server, Oracle, Snowflake, ClickHouse, BigQuery, or
+          Firebird), report it in that backend's repository.
+        - If the problem is in the testsuite package, pytest plugin, or provider
+          interface, report it in
+          [python-activerecord-testsuite](https://github.com/rhosocial/python-activerecord-testsuite/issues).
+        - Provide a minimal, self-contained reproduction.
+        - Remove credentials, tokens, and other secrets.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of the project is affected?
+      options:
+        - Core library (model, query, field, relation, events, mixins)
+        - Built-in SQLite backend
+        - Cross-backend behavior
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: core-version
+    attributes:
+      label: rhosocial-activerecord version
+      placeholder: "1.0.0.dev30"
+    validations:
+      required: true
+
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      placeholder: "3.14"
+    validations:
+      required: true
+
+  - type: input
+    id: database
+    attributes:
+      label: Database and driver
+      description: Include the database version and Python driver version.
+      placeholder: "SQLite 3.45 (stdlib sqlite3)"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, Ubuntu 24.04, macOS 15"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Provide the smallest self-contained code sample, including model definitions and schema.
+      render: python
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Traceback or error output
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: sql
+    attributes:
+      label: Generated SQL (if relevant)
+      render: sql
+    validations:
+      required: false
+
+  - type: input
+    id: regression
+    attributes:
+      label: Regression
+      description: If this worked in an earlier version, which one?
+      placeholder: "Worked in 1.0.0.dev28"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I reproduced this on the latest release or the current release branch.
+          required: true
+        - label: I removed credentials, tokens, and other secrets from this report.
+          required: true
