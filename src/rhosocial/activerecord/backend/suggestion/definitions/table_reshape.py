@@ -222,20 +222,37 @@ class NativeRebuildPlan:
 
 @dataclass(frozen=True)
 class TableSwapRequest:
-    """A request to swap one old table with its staging successor."""
+    """A request to make one staging table visible under its final name.
 
-    table: Any
+    ``table`` is the old table when the final name is the old name (a replace);
+    it is ``None`` when the target is a new table name (a split branch or a
+    merged target).  A replace needs a backup name; a new-name swap has no old
+    table to back up.
+    """
+
     staging_name: str
-    backup_name: str
+    final_name: Optional[str] = None
+    table: Optional[Any] = None
+    backup_name: Optional[str] = None
     require_atomic: bool = True
 
     def __post_init__(self) -> None:
-        if self.table is None:
-            raise ValueError("a swap request needs the old table reference")
         _require_non_empty(self.staging_name, "staging_name")
-        _require_non_empty(self.backup_name, "backup_name")
+        resolved_name = self.final_name or (
+            self.table.name if self.table is not None else ""
+        )
+        _require_non_empty(resolved_name, "final_name")
+        if self.table is None:
+            if self.backup_name is not None:
+                raise ValueError("a new-name swap has no old table to back up")
+        elif not self.backup_name:
+            raise ValueError("replacing an existing table needs a backup name")
         if not isinstance(self.require_atomic, bool):
             raise TypeError("require_atomic must be a bool")
+
+    @property
+    def resolved_final_name(self) -> str:
+        return self.final_name or self.table.name
 
 
 @dataclass(frozen=True)

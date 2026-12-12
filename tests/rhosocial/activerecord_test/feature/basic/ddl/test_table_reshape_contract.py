@@ -6,6 +6,8 @@ their own suggestion implementations.  These tests pin the shape invariants
 that make a satisfied answer executable and a refusal explicit.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from rhosocial.activerecord.backend.suggestion import (
@@ -26,6 +28,7 @@ from rhosocial.activerecord.backend.suggestion import (
     SwapStrategy,
     TableReshapeRequest,
     TableReshapeSuggestion,
+    TableSwapRequest,
     TableSwapSuggestion,
 )
 
@@ -130,6 +133,23 @@ def test_request_counts_match_their_tuples():
             (object(),),
             backup_names=("b",),
         )
+
+
+def test_swap_request_distinguishes_replace_from_new_name():
+    old = SimpleNamespace(name="orders")
+
+    replace = TableSwapRequest(
+        staging_name="orders__new", table=old, backup_name="orders__old"
+    )
+    assert replace.resolved_final_name == "orders"
+
+    branch = TableSwapRequest(staging_name="orders_2026_01", final_name="orders_2026_01")
+    assert branch.resolved_final_name == "orders_2026_01"
+
+    with pytest.raises(ValueError, match="backup name"):
+        TableSwapRequest(staging_name="orders__new", table=old)
+    with pytest.raises(ValueError, match="no old table"):
+        TableSwapRequest(staging_name="s", final_name="t", backup_name="b")
 
 
 def test_swap_valued_answer_carries_its_chain():
