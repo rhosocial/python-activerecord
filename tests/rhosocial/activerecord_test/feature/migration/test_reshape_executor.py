@@ -1,0 +1,274 @@
+# tests/rhosocial/activerecord_test/feature/migration/test_reshape_executor.py
+"""The reshape executor, driven against a real SQLite database.
+
+SQLite answers the shadow route with a transactional swap, so a whole
+reshape -- create staging, copy in batches, validate the row count, swap,
+clean up -- actually runs here.  The failure tests refuse to pretend: a failed
+copy keeps its checkpoint and never swaps, and a failed swap reports that no
+live name changed.
+"""
+
+import pytest
+
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnConstraint,
+    ColumnDefinition,
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
+from rhosocial.activerecord.backend.options import ExecutionOptions
+from rhosocial.activerecord.backend.schema import StatementType
+from rhosocial.activerecord.backend.suggestion import (
+    ReshapeMode,
+    ReshapeStrategy,
+    TableReshapeRequest,
+)
+from rhosocial.activerecord.migration.reshape import (
+    InMemoryReshapeCheckpointStore,
+    ReshapeExecutionError,
+    ReshapeExecutor,
+    ReshapePhase,
+    ReshapePhaseStatus,
+)
+
+
+def _backend() -> SQLiteBackend:
+    backend = SQLiteBackend(SQLiteConnectionConfig(database=":memory:"))
+    backend.connect()
+    backend.execute(
+        "CREATE TABLE t (id INTEGER PRIMARY KEY, code TEXT)",
+        options=ExecutionOptions(stmt_type=StatementType.DDL),
+    )
+    backend.execute(
+        "INSERT INTO t (id, code) VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd'), (5, 'e')",
+        options=ExecutionOptions(stmt_type=StatementType.DML),
+    )
+    return backend
+
+
+def _declaration(backend, staging: str, extra_column: bool = False):
+    dialect = backend.dialect
+    columns = [
+        ColumnDefinition(
+            dialect,
+            "id",
+            IntegerType(dialect),
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+            ],
+        ),
+        ColumnDefinition(dialect, "code", TextType(dialect)),
+    ]
+    if extra_column:
+        columns.append(ColumnDefinition(dialect, "note", TextType(dialect)))
+    return CreateTableStatement(dialect, Table(dialect, staging), columns)
+
+
+def _request(backend, *, extra_column: bool = False, staging: str = "t__staging"):
+    dialect = backend.dialect
+    return TableReshapeRequest(
+        mode=ReshapeMode.RESHAPE,
+        sources=(Table(dialect, "t"),),
+        targets=(Table(dialect, "t"),),
+        target_declarations=(_declaration(backend, staging, extra_column),),
+        staging_names=(staging,),
+        backup_names=("t__backup",),
+        column_mappings=((("id", "id"), ("code", "code")),),
+    )
+
+
+def _rows(backend, table: str):
+    rows = (
+        backend.execute(
+            f"SELECT id, code FROM {table} ORDER BY id",
+            options=ExecutionOptions(stmt_type=StatementType.DQL),
+        ).data
+        or []
+    )
+    return [(row["id"], row["code"]) for row in rows]
+
+
+def _tables(backend) -> set:
+    rows = (
+        backend.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'",
+            options=ExecutionOptions(stmt_type=StatementType.DQL),
+        ).data
+        or []
+    )
+    return {row["name"] for row in rows if not row["name"].startswith("sqlite_")}
+
+
+def test_a_reshape_runs_every_phase_and_replaces_the_table():
+    backend = _backend()
+    try:
+        executor = ReshapeExecutor(backend, batch_size=2, drop_backups=True)
+        result = executor.reshape(_request(backend, extra_column=True))
+
+        assert result.completed
+        assert result.failed is None
+        assert tuple(phase.phase for phase in result.phases) == tuple(
+            phase for phase in ReshapePhase
+        )
+        assert _rows(backend, "t") == [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
+        assert _tables(backend) == {"t"}
+        columns = (
+            backend.execute(
+                "SELECT name FROM pragma_table_info('t')",
+                options=ExecutionOptions(stmt_type=StatementType.DQL),
+            ).data
+            or []
+        )
+        assert [row["name"] for row in columns] == ["id", "code", "note"]
+        copy = next(phase for phase in result.phases if phase.phase is ReshapePhase.COPY)
+        # Five rows, two per batch: three INSERT ... SELECT batches.
+        assert len(copy.executed) == 3
+        assert copy.checkpoint == (5,)
+    finally:
+        backend.disconnect()
+
+
+def test_a_dry_run_renders_every_phase_and_writes_nothing():
+    backend = _backend()
+    try:
+        executor = ReshapeExecutor(backend, batch_size=2)
+        result = executor.reshape(_request(backend), dry_run=True)
+
+        assert result.dry_run
+        assert result.completed
+        assert result.statements_sql()
+        assert _tables(backend) == {"t"}
+        assert _rows(backend, "t") == [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
+        # The dry run renders the first copy batch but never sends it.
+        assert any("INSERT INTO" in sql for sql in result.statements_sql())
+    finally:
+        backend.disconnect()
+
+
+def test_a_copy_resumes_from_the_checkpoint():
+    backend = _backend()
+    try:
+        store = InMemoryReshapeCheckpointStore()
+        store.save("t->t__staging", (3,))
+        # Counts are not comparable here: the seeded checkpoint claims rows the
+        # empty staging table does not have; the test is about the resume key.
+        executor = ReshapeExecutor(
+            backend, batch_size=2, checkpoint_store=store, verify_counts=False
+        )
+        result = executor.reshape(_request(backend, staging="t__staging"))
+
+        copy = next(phase for phase in result.phases if phase.phase is ReshapePhase.COPY)
+        assert copy.checkpoint == (5,)
+        # Rows 4 and 5 were copied after resuming from key 3; the swap then
+        # renamed staging over t, so only the resumed rows remain.
+        assert _rows(backend, "t") == [(4, "d"), (5, "e")]
+    finally:
+        backend.disconnect()
+
+
+def test_a_failed_copy_keeps_its_checkpoint_and_never_swaps():
+    backend = _backend()
+    try:
+        # The extra column is NOT NULL with no default and is not copied, so
+        # the INSERT fails on the first batch.
+        dialect = backend.dialect
+        declaration = CreateTableStatement(
+            dialect,
+            Table(dialect, "t__staging"),
+            (
+                ColumnDefinition(
+                    dialect,
+                    "id",
+                    IntegerType(dialect),
+                    constraints=[
+                        ColumnConstraint(
+                            dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                        )
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "mandatory",
+                    TextType(dialect),
+                    constraints=[
+                        ColumnConstraint(
+                            dialect, branch=ColumnNotNullConstraint(dialect)
+                        )
+                    ],
+                ),
+            ),
+        )
+        request = TableReshapeRequest(
+            mode=ReshapeMode.RESHAPE,
+            sources=(Table(dialect, "t"),),
+            targets=(Table(dialect, "t"),),
+            target_declarations=(declaration,),
+            staging_names=("t__staging",),
+            backup_names=("t__backup",),
+            column_mappings=((("id", "id"),),),
+        )
+        executor = ReshapeExecutor(backend, batch_size=2)
+        with pytest.raises(ReshapeExecutionError) as caught:
+            executor.execute(executor.plan(request))
+
+        result = caught.value.result
+        failed = result.failed
+        assert failed is not None
+        assert failed.phase is ReshapePhase.COPY
+        assert not result.partial
+        assert "t__staging" in _tables(backend)
+        assert "t__backup" not in _tables(backend)
+        assert _rows(backend, "t") == [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
+    finally:
+        backend.disconnect()
+
+
+def test_a_failed_swap_reports_that_no_live_name_changed():
+    backend = _backend()
+    try:
+        backend.execute(
+            "CREATE TABLE t__backup (id INTEGER PRIMARY KEY, code TEXT)",
+            options=ExecutionOptions(stmt_type=StatementType.DDL),
+        )
+        executor = ReshapeExecutor(backend, batch_size=2)
+        with pytest.raises(ReshapeExecutionError) as caught:
+            executor.execute(executor.plan(_request(backend)))
+
+        result = caught.value.result
+        assert result.failed is not None
+        assert result.failed.phase is ReshapePhase.SWAP
+        assert not result.partial
+        assert _rows(backend, "t") == [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
+    finally:
+        backend.disconnect()
+
+
+def test_a_refused_plan_fails_preflight_with_its_reason():
+    backend = _backend()
+    try:
+        dialect = backend.dialect
+        request = TableReshapeRequest(
+            mode=ReshapeMode.RESHAPE,
+            sources=(Table(dialect, "t"),),
+            targets=(Table(dialect, "t"),),
+            target_declarations=(_declaration(backend, "t__staging"),),
+            staging_names=("t__staging",),
+            backup_names=("t__backup",),
+            strategy=ReshapeStrategy.NATIVE,
+        )
+        executor = ReshapeExecutor(backend)
+        with pytest.raises(ReshapeExecutionError) as caught:
+            executor.execute(executor.plan(request))
+
+        result = caught.value.result
+        assert result.phases[0].phase is ReshapePhase.PREFLIGHT
+        assert result.phases[0].status is ReshapePhaseStatus.FAILED
+        assert "SQLite has no native structural rewrite" in result.phases[0].error
+        assert "t__staging" not in _tables(backend)
+    finally:
+        backend.disconnect()
