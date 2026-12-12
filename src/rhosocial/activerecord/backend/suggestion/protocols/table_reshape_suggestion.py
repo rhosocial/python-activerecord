@@ -38,7 +38,12 @@ class TableReshapeSuggestionSupport(Protocol):
 
 @runtime_checkable
 class TableSwapSuggestionSupport(Protocol):
-    """Answer how a backend swaps the old table with its staging successor."""
+    """Answer how a staging table becomes visible under its final name.
+
+    The request covers both forms: replacing an existing table (with a backup
+    name) and publishing a new target (split branch or merged table) that has
+    no old table to back up.
+    """
 
     def suggest_table_swap(self, request: "TableSwapRequest") -> TableSwapSuggestion:
         """Answer with the exact swap statements and the window they open."""

@@ -26,6 +26,7 @@ from ..backend.suggestion import (
     DataCopyRoute,
     DataCopySuggestion,
     ReshapeMode,
+    ReshapeRoute,
     ReshapeStep,
     ReshapeStepRole,
     TableReshapeRequest,
@@ -285,18 +286,23 @@ class ReshapePlan:
             return False
         if any(step.statement is None for step in self.answer.steps):
             return False
-        if self.answer.native is not None and not self.answer.swaps:
-            return self.answer.native.is_actionable
-        return bool(self.answer.swaps) and all(
-            swap.is_actionable for swap in self.answer.swaps
-        ) and bool(self.answer.copies) and all(
-            copy.is_actionable for copy in self.answer.copies
+        if self.route is ReshapeRoute.NATIVE:
+            return self.answer.native is not None and self.answer.native.is_actionable
+        return (
+            bool(self.answer.swaps)
+            and all(swap.is_actionable for swap in self.answer.swaps)
+            and bool(self.answer.copies)
+            and all(copy.is_actionable for copy in self.answer.copies)
         )
 
     @property
     def is_native(self) -> bool:
-        """Whether the answer is a single backend-native rebuild."""
-        return self.answer.native is not None and not self.answer.swaps
+        """Whether the answer is a single backend-native rebuild.
+
+        The route is the authority: a backend that reports ``NATIVE`` is run
+        natively even if it also published shadow sub-answers.
+        """
+        return self.route is ReshapeRoute.NATIVE
 
     def steps(self, role: ReshapeStepRole) -> Tuple[ReshapeStep, ...]:
         """The answer's steps carrying *role*, in answer order."""
