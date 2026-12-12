@@ -623,7 +623,8 @@ class ReshapeExecutor:
         order = tuple(copy.order_key) or keys
         if dry_run:
             rendered = self._copy_statement(
-                source, staging, mapping, keys, last, None, order, limit
+                source, staging, mapping, keys, last, None, order, limit,
+                source_filter=copy.source_filter,
             ).to_sql()
             executed.append(rendered)
             return last
@@ -642,7 +643,8 @@ class ReshapeExecutor:
                 else tuple(row)
             )
             statement = self._copy_statement(
-                source, staging, mapping, keys, last, upper, order, limit
+                source, staging, mapping, keys, last, upper, order, limit,
+                source_filter=copy.source_filter,
             )
             rendered = statement.to_sql()
             self._execute_dml(*rendered)
@@ -696,6 +698,7 @@ class ReshapeExecutor:
         upper: Optional[Tuple[Any, ...]],
         order: Tuple[str, ...],
         limit: int,
+        source_filter: Optional[Any] = None,
     ) -> Any:
         from ..backend.expression import (
             Column,
@@ -714,6 +717,10 @@ class ReshapeExecutor:
         if upper is not None:
             through = self._key_through(keys, upper)
             condition = through if condition is None else condition & through
+        if source_filter is not None:
+            condition = (
+                source_filter if condition is None else source_filter & condition
+            )
         select = QueryStatement(
             self.dialect,
             select=[Column(self.dialect, source_name) for source_name, _ in mapping],
@@ -1202,7 +1209,8 @@ class AsyncReshapeExecutor(ReshapeExecutor):
         order = tuple(copy.order_key) or keys
         if dry_run:
             rendered = self._copy_statement(
-                source, staging, mapping, keys, last, None, order, limit
+                source, staging, mapping, keys, last, None, order, limit,
+                source_filter=copy.source_filter,
             ).to_sql()
             executed.append(rendered)
             return last
@@ -1217,7 +1225,8 @@ class AsyncReshapeExecutor(ReshapeExecutor):
             row = rows[-1]
             upper = tuple(row.values()) if isinstance(row, dict) else tuple(row)
             statement = self._copy_statement(
-                source, staging, mapping, keys, last, upper, order, limit
+                source, staging, mapping, keys, last, upper, order, limit,
+                source_filter=copy.source_filter,
             )
             rendered = statement.to_sql()
             await self._execute_dml_async(*rendered)

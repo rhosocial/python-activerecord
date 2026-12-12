@@ -360,6 +360,10 @@ class DataCopySuggestion:
     chunk_key: Tuple[str, ...] = ()
     batch_limit: Optional[int] = None
     order_key: Tuple[str, ...] = ()
+    #: The backend's own row filter for this copy (a split branch predicate, a
+    #: merge source rule).  The ActiveRecord layer ANDs it into each batch's
+    #: WHERE clause without reading it; ``None`` means "every source row".
+    source_filter: Optional[Any] = None
     identity_policy: IdentityPolicy = IdentityPolicy.PRESERVE
     copy_statements: Tuple[Any, ...] = ()
     post_copy_statements: Tuple[Any, ...] = ()
