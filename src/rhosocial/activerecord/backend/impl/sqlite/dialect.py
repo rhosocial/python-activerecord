@@ -111,6 +111,7 @@ from .suggestion import (
     SQLiteCreateTableSuggestionMixin,
     SQLiteDropTableSuggestionMixin,
     SQLiteAlterTableSuggestionMixin,
+    SQLiteTableReshapeSuggestionMixin,
     SQLitePartitionTableDropSuggestionMixin,
     SQLiteDataTypeSuggestionsMixin,
 )
@@ -169,6 +170,7 @@ class SQLiteDialect(
     SQLiteCreateTableSuggestionMixin,
     SQLiteDropTableSuggestionMixin,
     SQLiteAlterTableSuggestionMixin,
+    SQLiteTableReshapeSuggestionMixin,
     SQLitePartitionTableDropSuggestionMixin,
     # Backend suggestion first: the answer to "how is an integer auto-increment
     # key declared here" is SQLite's alone, and a mixin placed after a class it
