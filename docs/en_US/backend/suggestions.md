@@ -313,7 +313,8 @@ making a new staging table visible under a new name (`final_name`, no backup).
 `PARTITION_ATTACH` or `NATIVE`. An `INSERT_SELECT` answer names the `chunk_key`
 and batch limit; the ActiveRecord layer builds the batches as generic DML, so
 batching, restart and idempotency stay in one place. Exchange, attach and native
-answers carry their own `copy_statements`.
+answers carry their own `copy_statements`. The per-backend route matrix and
+refusal notes are on [Table reshape across backends](table-reshape.md).
 
 ## Partition DDL vocabulary
 
