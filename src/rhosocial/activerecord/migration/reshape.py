@@ -42,6 +42,7 @@ __all__ = [
     "InMemoryReshapeCheckpointStore",
     "ReshapePlan",
     "ReshapeExecutor",
+    "AsyncReshapeExecutor",
 ]
 
 
@@ -986,3 +987,399 @@ class ReshapeExecutor:
         invalidate = getattr(introspector, "invalidate_cache", None)
         if callable(invalidate):
             invalidate()
+
+
+class AsyncReshapeExecutor(ReshapeExecutor):
+    """Asynchronous parity of :class:`ReshapeExecutor`.
+
+    Every step that touches the database is awaited; the pure planning pieces
+    (preflight, pair resolution, batch statement builders) are inherited
+    unchanged, so the sync and async routes cannot drift apart in what they
+    decide -- only in how they run it.
+    """
+
+    async def reshape(  # type: ignore[override]
+        self, request: TableReshapeRequest, *, dry_run: bool = False
+    ) -> ReshapeResult:
+        """Plan and execute asynchronously in one call."""
+        return await self.execute(self.plan(request), dry_run=dry_run)
+
+    async def execute(  # type: ignore[override]
+        self, plan: ReshapePlan, *, dry_run: bool = False
+    ) -> ReshapeResult:
+        """Run *plan* asynchronously; raise on the first failure."""
+        result = await self._run_async(plan, dry_run=dry_run)
+        if result.failed is not None:
+            raise ReshapeExecutionError(result)
+        return result
+
+    async def _run_async(self, plan: ReshapePlan, *, dry_run: bool) -> ReshapeResult:
+        phases: List[ReshapePhaseResult] = []
+        applied_swaps = 0
+
+        problem = self._preflight_problem(plan)
+        if problem:
+            phases.append(
+                ReshapePhaseResult(
+                    ReshapePhase.PREFLIGHT, ReshapePhaseStatus.FAILED, error=problem
+                )
+            )
+            return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+        phases.append(ReshapePhaseResult(ReshapePhase.PREFLIGHT, ReshapePhaseStatus.COMPLETED))
+
+        if plan.is_native:
+            native = plan.answer.native
+            phase = await self._run_statements_async(
+                ReshapePhase.NATIVE_REBUILD, tuple(native.statements), dry_run=dry_run
+            )
+            phases.append(phase)
+            if phase.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+            for skipped in (
+                ReshapePhase.CREATE_STAGING,
+                ReshapePhase.COPY,
+                ReshapePhase.VALIDATE,
+                ReshapePhase.SWAP,
+            ):
+                phases.append(ReshapePhaseResult(skipped, ReshapePhaseStatus.SKIPPED))
+            post = await self._post_swap_async(plan, dry_run=dry_run)
+            phases.append(post)
+            if post.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+            phases.append(await self._cleanup_async(plan, dry_run=dry_run))
+            return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+
+        phases.append(
+            ReshapePhaseResult(ReshapePhase.NATIVE_REBUILD, ReshapePhaseStatus.SKIPPED)
+        )
+        try:
+            phase = await self._create_staging_async(plan, dry_run=dry_run)
+            phases.append(phase)
+            if phase.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+
+            phase = await self._copy_async(plan, dry_run=dry_run)
+            phases.append(phase)
+            if phase.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+
+            phase = await self._validate_async(plan, dry_run=dry_run)
+            phases.append(phase)
+            if phase.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(plan, tuple(phases), dry_run=dry_run)
+
+            phase, applied_swaps = await self._swap_async(plan, dry_run=dry_run)
+            phases.append(phase)
+            if phase.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(
+                    plan, tuple(phases), dry_run=dry_run, applied_swaps=applied_swaps
+                )
+
+            phase = await self._post_swap_async(plan, dry_run=dry_run)
+            phases.append(phase)
+            if phase.status is ReshapePhaseStatus.FAILED:
+                return ReshapeResult(
+                    plan, tuple(phases), dry_run=dry_run, applied_swaps=applied_swaps
+                )
+
+            phases.append(await self._cleanup_async(plan, dry_run=dry_run))
+        finally:
+            self._invalidate_introspection()
+        return ReshapeResult(
+            plan, tuple(phases), dry_run=dry_run, applied_swaps=applied_swaps
+        )
+
+    async def _create_staging_async(
+        self, plan: ReshapePlan, *, dry_run: bool
+    ) -> ReshapePhaseResult:
+        statements = tuple(
+            step.statement for step in plan.steps(ReshapeStepRole.CREATE_STAGING)
+        )
+        return await self._run_statements_async(
+            ReshapePhase.CREATE_STAGING, statements, dry_run=dry_run
+        )
+
+    async def _copy_async(self, plan: ReshapePlan, *, dry_run: bool) -> ReshapePhaseResult:
+        executed: List[Tuple[str, Any]] = []
+        checkpoint: Optional[Tuple[Any, ...]] = None
+        for copy, (source, staging, mapping) in zip(plan.copies, self._copy_pairs(plan)):
+            key = f"{source.name}->{staging.name}"
+            last = self.checkpoint_store.load(key)
+            if copy.route is DataCopyRoute.INSERT_SELECT:
+                try:
+                    last = await self._copy_in_batches_async(
+                        copy, source, staging, mapping, key, last, executed, dry_run
+                    )
+                except Exception as exc:
+                    return ReshapePhaseResult(
+                        ReshapePhase.COPY,
+                        ReshapePhaseStatus.FAILED,
+                        executed=tuple(executed),
+                        checkpoint=last,
+                        error=str(exc),
+                    )
+                checkpoint = last
+            else:
+                try:
+                    for statement in copy.copy_statements:
+                        rendered = statement.to_sql()
+                        if not dry_run:
+                            await self._execute_ddl_async(*rendered)
+                        executed.append(rendered)
+                except Exception as exc:
+                    return ReshapePhaseResult(
+                        ReshapePhase.COPY,
+                        ReshapePhaseStatus.FAILED,
+                        executed=tuple(executed),
+                        checkpoint=checkpoint,
+                        error=str(exc),
+                    )
+        return ReshapePhaseResult(
+            ReshapePhase.COPY,
+            ReshapePhaseStatus.COMPLETED,
+            executed=tuple(executed),
+            checkpoint=checkpoint,
+        )
+
+    async def _copy_in_batches_async(
+        self,
+        copy: DataCopySuggestion,
+        source: Any,
+        staging: Any,
+        mapping: Tuple[Tuple[str, str], ...],
+        key: str,
+        last: Optional[Tuple[Any, ...]],
+        executed: List[Tuple[str, Any]],
+        dry_run: bool,
+    ) -> Optional[Tuple[Any, ...]]:
+        limit = copy.batch_limit or self.batch_size or 1000
+        keys = tuple(copy.chunk_key)
+        order = tuple(copy.order_key) or keys
+        if dry_run:
+            rendered = self._copy_statement(
+                source, staging, mapping, keys, last, None, order, limit
+            ).to_sql()
+            executed.append(rendered)
+            return last
+        while True:
+            probe = self._probe_statement(source, keys, last, order, limit)
+            sql, params = probe.to_sql()
+            rows = (
+                await self._query_async(sql, params)
+            ).data or []
+            if not rows:
+                break
+            row = rows[-1]
+            upper = tuple(row.values()) if isinstance(row, dict) else tuple(row)
+            statement = self._copy_statement(
+                source, staging, mapping, keys, last, upper, order, limit
+            )
+            rendered = statement.to_sql()
+            await self._execute_dml_async(*rendered)
+            executed.append(rendered)
+            self.checkpoint_store.save(key, upper)
+            last = upper
+        return last
+
+    async def _validate_async(
+        self, plan: ReshapePlan, *, dry_run: bool
+    ) -> ReshapePhaseResult:
+        statements: List[Any] = []
+        for copy in plan.copies:
+            statements.extend(copy.validation)
+        counts_checked = False
+        if self.verify_counts and plan.mode is ReshapeMode.RESHAPE and not plan.is_native:
+            statements.append(self._count_statement(plan.request.sources[0]))
+            statements.append(self._count_statement(plan.staging_table(0)))
+            counts_checked = True
+        if not statements:
+            return ReshapePhaseResult(ReshapePhase.VALIDATE, ReshapePhaseStatus.SKIPPED)
+        executed: List[Tuple[str, Any]] = []
+        try:
+            counts: List[int] = []
+            for statement in statements:
+                rendered = statement.to_sql()
+                if dry_run:
+                    executed.append(rendered)
+                    continue
+                data = (await self._query_async(*rendered)).data
+                executed.append(rendered)
+                if counts_checked:
+                    rows = data or ()
+                    if not rows:
+                        counts.append(0)
+                    else:
+                        row = rows[0]
+                        counts.append(
+                            int(next(iter(row.values())))
+                            if isinstance(row, dict)
+                            else int(row[0])
+                        )
+            if counts_checked and not dry_run and counts and counts[0] != counts[-1]:
+                return ReshapePhaseResult(
+                    ReshapePhase.VALIDATE,
+                    ReshapePhaseStatus.FAILED,
+                    executed=tuple(executed),
+                    error=(
+                        f"row count mismatch before swap: source={counts[0]} "
+                        f"staging={counts[-1]}"
+                    ),
+                )
+        except Exception as exc:
+            return ReshapePhaseResult(
+                ReshapePhase.VALIDATE,
+                ReshapePhaseStatus.FAILED,
+                executed=tuple(executed),
+                error=str(exc),
+            )
+        return ReshapePhaseResult(
+            ReshapePhase.VALIDATE, ReshapePhaseStatus.COMPLETED, executed=tuple(executed)
+        )
+
+    async def _swap_async(self, plan: ReshapePlan, *, dry_run: bool):
+        executed: List[Tuple[str, Any]] = []
+        applied = 0
+        for swap in plan.swaps:
+            try:
+                for statement in swap.statements:
+                    rendered = statement.to_sql()
+                    if not dry_run:
+                        await self._execute_ddl_async(*rendered)
+                    executed.append(rendered)
+            except Exception as exc:
+                undone = await self._undo_swaps_async(
+                    plan, applied, executed, dry_run=dry_run
+                )
+                detail = f"{exc}"
+                if undone:
+                    detail += f"; attempted {undone} rollback statement(s)"
+                else:
+                    detail += "; no rollback statement was available"
+                return (
+                    ReshapePhaseResult(
+                        ReshapePhase.SWAP,
+                        ReshapePhaseStatus.FAILED,
+                        executed=tuple(executed),
+                        error=detail,
+                    ),
+                    applied,
+                )
+            applied += 1
+        return (
+            ReshapePhaseResult(
+                ReshapePhase.SWAP, ReshapePhaseStatus.COMPLETED, executed=tuple(executed)
+            ),
+            applied,
+        )
+
+    async def _undo_swaps_async(
+        self,
+        plan: ReshapePlan,
+        applied: int,
+        executed: List[Tuple[str, Any]],
+        *,
+        dry_run: bool,
+    ) -> int:
+        undone = 0
+        for swap in reversed(plan.swaps[:applied]):
+            for statement in swap.rollback_statements:
+                try:
+                    rendered = statement.to_sql()
+                    if not dry_run:
+                        await self._execute_ddl_async(*rendered)
+                    executed.append(rendered)
+                    undone += 1
+                except Exception:
+                    return undone
+        return undone
+
+    async def _post_swap_async(
+        self, plan: ReshapePlan, *, dry_run: bool
+    ) -> ReshapePhaseResult:
+        statements: List[Any] = [
+            step.statement for step in plan.steps(ReshapeStepRole.POST_SWAP)
+        ]
+        for copy in plan.copies:
+            statements.extend(copy.post_copy_statements)
+        if not statements:
+            return ReshapePhaseResult(ReshapePhase.POST_SWAP, ReshapePhaseStatus.SKIPPED)
+        executed: List[Tuple[str, Any]] = []
+        try:
+            for statement in statements:
+                rendered = statement.to_sql()
+                if not dry_run:
+                    await self._execute_ddl_async(*rendered)
+                executed.append(rendered)
+        except Exception as exc:
+            undone = await self._undo_swaps_async(
+                plan, len(plan.swaps), executed, dry_run=dry_run
+            )
+            detail = f"{exc}"
+            if undone:
+                detail += f"; swapped names were restored with {undone} rollback statement(s)"
+            else:
+                detail += "; the swap could not be reversed and the names stay swapped"
+            return ReshapePhaseResult(
+                ReshapePhase.POST_SWAP,
+                ReshapePhaseStatus.FAILED,
+                executed=tuple(executed),
+                error=detail,
+            )
+        return ReshapePhaseResult(
+            ReshapePhase.POST_SWAP, ReshapePhaseStatus.COMPLETED, executed=tuple(executed)
+        )
+
+    async def _cleanup_async(self, plan: ReshapePlan, *, dry_run: bool) -> ReshapePhaseResult:
+        statements: List[Any] = [
+            step.statement for step in plan.steps(ReshapeStepRole.CLEANUP)
+        ]
+        if self.drop_backups:
+            from ..backend.expression.statements import DropTableStatement
+
+            for position in range(len(plan.request.backup_names)):
+                statements.append(
+                    DropTableStatement(self.dialect, plan.backup_table(position), if_exists=True)
+                )
+        if not statements:
+            return ReshapePhaseResult(ReshapePhase.CLEANUP, ReshapePhaseStatus.SKIPPED)
+        return await self._run_statements_async(
+            ReshapePhase.CLEANUP, tuple(statements), dry_run=dry_run
+        )
+
+    async def _run_statements_async(
+        self, phase: ReshapePhase, statements: Tuple[Any, ...], *, dry_run: bool
+    ) -> ReshapePhaseResult:
+        if not statements:
+            return ReshapePhaseResult(phase, ReshapePhaseStatus.SKIPPED)
+        executed: List[Tuple[str, Any]] = []
+        for statement in statements:
+            try:
+                rendered = statement.to_sql()
+                if not dry_run:
+                    await self._execute_ddl_async(*rendered)
+                executed.append(rendered)
+            except Exception as exc:
+                return ReshapePhaseResult(
+                    phase,
+                    ReshapePhaseStatus.FAILED,
+                    executed=tuple(executed),
+                    error=str(exc),
+                )
+        return ReshapePhaseResult(
+            phase, ReshapePhaseStatus.COMPLETED, executed=tuple(executed)
+        )
+
+    async def _execute_ddl_async(self, sql: str, params: Any) -> Any:
+        return await self.backend.execute(
+            sql, params, options=self._options(statement_type="DDL")
+        )
+
+    async def _execute_dml_async(self, sql: str, params: Any) -> Any:
+        return await self.backend.execute(
+            sql, params, options=self._options(statement_type="DML")
+        )
+
+    async def _query_async(self, sql: str, params: Any) -> Any:
+        return await self.backend.execute(
+            sql, params, options=self._options(statement_type="DQL")
+        )

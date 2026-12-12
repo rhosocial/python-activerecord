@@ -19,7 +19,10 @@ from rhosocial.activerecord.backend.expression.statements import (
     CreateTableStatement,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
-from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+from rhosocial.activerecord.backend.impl.sqlite.backend import (
+    AsyncSQLiteBackend,
+    SQLiteBackend,
+)
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
@@ -29,6 +32,7 @@ from rhosocial.activerecord.backend.suggestion import (
     TableReshapeRequest,
 )
 from rhosocial.activerecord.migration.reshape import (
+    AsyncReshapeExecutor,
     InMemoryReshapeCheckpointStore,
     ReshapeExecutionError,
     ReshapeExecutor,
@@ -272,3 +276,35 @@ def test_a_refused_plan_fails_preflight_with_its_reason():
         assert "t__staging" not in _tables(backend)
     finally:
         backend.disconnect()
+
+
+async def test_async_reshape_runs_the_same_phases():
+    backend = AsyncSQLiteBackend(SQLiteConnectionConfig(database=":memory:"))
+    await backend.connect()
+    try:
+        await backend.execute(
+            "CREATE TABLE t (id INTEGER PRIMARY KEY, code TEXT)",
+            options=ExecutionOptions(stmt_type=StatementType.DDL),
+        )
+        await backend.execute(
+            "INSERT INTO t (id, code) VALUES (1, 'a'), (2, 'b'), (3, 'c')",
+            options=ExecutionOptions(stmt_type=StatementType.DML),
+        )
+        executor = AsyncReshapeExecutor(backend, batch_size=2, drop_backups=True)
+        result = await executor.reshape(_request(backend))
+
+        assert result.completed
+        assert tuple(phase.phase for phase in result.phases) == tuple(ReshapePhase)
+        rows = (
+            await backend.execute(
+                "SELECT id, code FROM t ORDER BY id",
+                options=ExecutionOptions(stmt_type=StatementType.DQL),
+            )
+        ).data or []
+        assert [(row["id"], row["code"]) for row in rows] == [
+            (1, "a"),
+            (2, "b"),
+            (3, "c"),
+        ]
+    finally:
+        await backend.disconnect()
