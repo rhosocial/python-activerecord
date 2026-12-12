@@ -34,7 +34,7 @@ and the suggestion layer never renders SQL or queries the database.
 | Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` — **1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` — **8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
-| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_table` — **3 methods, one request each** | `CreateTableRequest` / `DropTableRequest` / `AlterTableRequest` and their answers |
+| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_table`, `suggest_table_reshape`, `suggest_table_swap`, `suggest_data_copy` — **6 methods, one request each** | `CreateTableRequest` / `DropTableRequest` / `AlterTableRequest` / `TableReshapeRequest` / `TableSwapRequest` / `DataCopyRequest` and their answers |
 | Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` — **4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
 | Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` — **4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
 | Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` — **3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
@@ -276,7 +276,44 @@ it, a `DataMovePlan`. `requires_data` without `data` is incomplete: the caller
 must not run the DDL as if the rows were already handled. Data movement is
 deliberately a separate vocabulary (`DataMoveRole`: copy, backfill, transform,
 validate, cleanup, archive) with its own batching, idempotency and restart
-semantics; no `suggest_data_move` protocol exists yet.
+semantics; the reshape protocols below are the executable route.
+
+## Table reshape vocabulary
+
+A structural rewrite that in-place ALTER cannot express — or a table split or
+merge — is answered by three protocols, never by one mixed method:
+
+| Protocol | Question |
+|---|---|
+| `TableReshapeSuggestionSupport.suggest_table_reshape` | Which route, and what does each phase execute? |
+| `TableSwapSuggestionSupport.suggest_table_swap` | How do the old and staging names swap, and what window opens? |
+| `DataCopySuggestionSupport.suggest_data_copy` | How do rows move, with what batch key and identity policy? |
+
+`TableReshapeRequest` fixes the cardinality through `ReshapeMode`:
+`RESHAPE` is one source to one target, `SPLIT` one source to several targets,
+`MERGE` several sources to one target. `sources` and `targets` are the final
+table names; `staging_names` are the shadow names; `target_declarations` are
+full `CreateTableStatement` expressions per target, so the staging table keeps
+exact columns, keys and constraints.
+
+A valued answer carries `swaps` and `copies` tuples (one swap per target, one
+copy per source/target pair) and has every reported step's statement. A
+`NATIVE` route instead carries an actionable `NativeRebuildPlan`; a shadow,
+partition-exchange or split-merge route must carry actionable swaps and copies.
+A refusal is `ABSENT`, empty, with a reason and alternatives. Online copy is
+refused unless a backend publishes a real change-capture route.
+
+`TableSwapRequest` distinguishes a replace (`table` plus `backup_name`) from
+making a new staging table visible under a new name (`final_name`, no backup).
+`TableSwapSuggestion.strategy` is one of `ATOMIC_MULTI_RENAME`,
+`TRANSACTIONAL_RENAMES`, `SWAP_WITH`, `SEQUENTIAL_WINDOW`, `NATIVE` or
+`UNSUPPORTED`; the answer reports `atomic`, `window` and rollback statements.
+
+`DataCopySuggestion` routes `INSERT_SELECT`, `PARTITION_EXCHANGE`,
+`PARTITION_ATTACH` or `NATIVE`. An `INSERT_SELECT` answer names the `chunk_key`
+and batch limit; the ActiveRecord layer builds the batches as generic DML, so
+batching, restart and idempotency stay in one place. Exchange, attach and native
+answers carry their own `copy_statements`.
 
 ## Partition DDL vocabulary
 
