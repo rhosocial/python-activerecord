@@ -278,6 +278,36 @@ def test_a_refused_plan_fails_preflight_with_its_reason():
         backend.disconnect()
 
 
+def test_phases_are_persisted_to_the_record_store():
+    from rhosocial.activerecord.migration.record import (
+        DatabaseMigrationRecordStore,
+        decode_checkpoint,
+    )
+
+    backend = _backend()
+    try:
+        store = DatabaseMigrationRecordStore(backend)
+        executor = ReshapeExecutor(
+            backend, batch_size=2, phase_store=store, version="v1"
+        )
+        result = executor.reshape(_request(backend))
+
+        phases = store.get_phases("v1")
+        assert [entry.phase for entry in phases] == [
+            phase.phase.value for phase in result.phases
+        ]
+        assert [entry.status for entry in phases] == [
+            phase.status.value for phase in result.phases
+        ]
+        copy = next(entry for entry in phases if entry.phase == "copy")
+        assert decode_checkpoint(copy.checkpoint) == (5,)
+        assert copy.staging == "t__staging"
+        assert copy.backup == "t__backup"
+        assert copy.target == "t"
+    finally:
+        backend.disconnect()
+
+
 async def test_async_reshape_runs_the_same_phases():
     backend = AsyncSQLiteBackend(SQLiteConnectionConfig(database=":memory:"))
     await backend.connect()

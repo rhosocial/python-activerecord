@@ -18,6 +18,7 @@ them.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from typing import Any, List, Optional, Protocol, Tuple, runtime_checkable
 
@@ -31,6 +32,7 @@ from ..backend.suggestion import (
     TableReshapeSuggestion,
     TableSwapSuggestion,
 )
+from .record import MigrationPhaseRecord, MigrationPhaseStore, encode_checkpoint
 
 __all__ = [
     "ReshapePhase",
@@ -347,6 +349,8 @@ class ReshapeExecutor:
         batch_size: Optional[int] = None,
         verify_counts: bool = True,
         drop_backups: bool = False,
+        phase_store: Optional[MigrationPhaseStore] = None,
+        version: str = "",
     ) -> None:
         self.backend = backend
         self.checkpoint_store = (
@@ -355,6 +359,8 @@ class ReshapeExecutor:
         self.batch_size = batch_size
         self.verify_counts = verify_counts
         self.drop_backups = drop_backups
+        self.phase_store = phase_store
+        self.version = version
 
     @property
     def dialect(self) -> Any:
@@ -382,9 +388,37 @@ class ReshapeExecutor:
     def execute(self, plan: ReshapePlan, *, dry_run: bool = False) -> ReshapeResult:
         """Run *plan*; raise :class:`ReshapeExecutionError` on the first failure."""
         result = self._run(plan, dry_run=dry_run)
+        self._record(plan, result)
         if result.failed is not None:
             raise ReshapeExecutionError(result)
         return result
+
+    def _record(self, plan: ReshapePlan, result: ReshapeResult) -> None:
+        """Persist every phase outcome once the run has stopped.
+
+        A dry run writes nothing.  A failed run records the phases that ran,
+        including the failed one, so the stored row is the truth and not an
+        optimistic "completed".
+        """
+        if self.phase_store is None or result.dry_run:
+            return
+        target = plan.request.targets[0].name if plan.request.targets else None
+        staging = plan.request.staging_names[0] if plan.request.staging_names else None
+        backup = plan.request.backup_names[0] if plan.request.backup_names else None
+        for phase in result.phases:
+            self.phase_store.record_phase(
+                MigrationPhaseRecord(
+                    version=self.version,
+                    phase=phase.phase.value,
+                    status=phase.status.value,
+                    target=target,
+                    checkpoint=encode_checkpoint(phase.checkpoint),
+                    staging=staging,
+                    backup=backup,
+                    error_message=phase.error or None,
+                    recorded_at=datetime.now(),
+                )
+            )
 
     # -- phases --------------------------------------------------------------
 
@@ -1013,6 +1047,7 @@ class AsyncReshapeExecutor(ReshapeExecutor):
     ) -> ReshapeResult:
         """Run *plan* asynchronously; raise on the first failure."""
         result = await self._run_async(plan, dry_run=dry_run)
+        self._record(plan, result)
         if result.failed is not None:
             raise ReshapeExecutionError(result)
         return result
