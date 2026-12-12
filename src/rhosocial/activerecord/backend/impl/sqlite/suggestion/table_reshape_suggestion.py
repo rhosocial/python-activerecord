@@ -445,7 +445,7 @@ class SQLiteTableReshapeSuggestionMixin:
         swaps: List[TableSwapSuggestion] = []
         swap_steps: List[ReshapeStep] = []
         swap_statements: List[AlterTableStatement] = []
-        rollback_all: List[AlterTableStatement] = []
+        swap_rollbacks: List[tuple] = []
         if request.mode is ReshapeMode.SPLIT:
             for position, target in enumerate(request.targets):
                 staging = staging_tables[position]
@@ -515,7 +515,7 @@ class SQLiteTableReshapeSuggestionMixin:
                 )
                 swap_steps.extend(steps)
                 swap_statements.extend(forward)
-                rollback_all.extend(reversed(inverse))
+                swap_rollbacks.append(tuple(reversed(inverse)))
         else:
             forward = []
             inverse = []
@@ -585,8 +585,13 @@ class SQLiteTableReshapeSuggestionMixin:
             )
             swap_steps.extend(steps)
             swap_statements.extend(forward)
-            rollback_all.extend(rollback)
+            swap_rollbacks.append(rollback)
 
+        rollback_all = [
+            statement
+            for group in reversed(swap_rollbacks)
+            for statement in group
+        ]
         steps = tuple(create_steps + swap_steps)
         statements = tuple(create_statements + swap_statements)
         honoured = {"route", "swap", "copy", "identity"}
