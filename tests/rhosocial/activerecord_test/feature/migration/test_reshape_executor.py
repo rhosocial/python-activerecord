@@ -31,6 +31,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ReshapeStrategy,
     TableReshapeRequest,
 )
+from rhosocial.activerecord.model import ActiveRecord
 from rhosocial.activerecord.migration.reshape import (
     AsyncReshapeExecutor,
     InMemoryReshapeCheckpointStore,
@@ -338,6 +339,64 @@ async def test_async_reshape_runs_the_same_phases():
         ]
     finally:
         await backend.disconnect()
+
+
+class ShapeV1(ActiveRecord):
+    __primary_key__ = "id"
+
+    @classmethod
+    def table_name(cls):
+        return "shape_rows"
+
+    id: "int | None" = None
+    code: "str | None" = None
+
+
+class ShapeV2(ActiveRecord):
+    __primary_key__ = "id"
+
+    @classmethod
+    def table_name(cls):
+        return "shape_rows"
+
+    id: "int | None" = None
+    code: "str | None" = None
+    note: "str | None" = None
+
+
+def test_a_model_reshape_goes_from_the_old_declaration_to_the_new_one():
+    backend = _backend()
+    try:
+        ShapeV1.migrator(backend=backend).create_table()
+        backend.execute(
+            "INSERT INTO shape_rows (id, code) VALUES (1, 'a'), (2, 'b')",
+            options=ExecutionOptions(stmt_type=StatementType.DML),
+        )
+        result = ShapeV2.migrator(backend=backend).reshape_from(
+            ShapeV1,
+            staging_name="shape_rows__staging",
+            backup_name="shape_rows__backup",
+            drop_backups=True,
+        )
+        assert result.completed
+        columns = (
+            backend.execute(
+                "SELECT name FROM pragma_table_info('shape_rows')",
+                options=ExecutionOptions(stmt_type=StatementType.DQL),
+            ).data
+            or []
+        )
+        assert [row["name"] for row in columns] == ["id", "code", "note"]
+        rows = (
+            backend.execute(
+                "SELECT id, code FROM shape_rows ORDER BY id",
+                options=ExecutionOptions(stmt_type=StatementType.DQL),
+            ).data
+            or []
+        )
+        assert [(row["id"], row["code"]) for row in rows] == [(1, "a"), (2, "b")]
+    finally:
+        backend.disconnect()
 
 
 def test_the_migration_context_runs_a_reshape_in_dry_run():

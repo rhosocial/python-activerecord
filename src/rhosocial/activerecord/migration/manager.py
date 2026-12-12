@@ -265,6 +265,49 @@ class _TableMigrationManagerBase:
             purge=purge,
         ).statements
 
+    def reshape_request(
+        self,
+        old_model: Any,
+        *,
+        staging_name: str,
+        backup_name: str,
+        column_mapping: Optional[Sequence[Tuple[str, str]]] = None,
+        strategy: str = "auto",
+        online: bool = False,
+    ) -> Any:
+        """The reshape request from *old_model*'s table to this model's.
+
+        The mapping defaults to every column both declarations share under the
+        same name; a rename must be supplied explicitly as a pair.  The target
+        declaration is this model's full CREATE expression, which the backend
+        remaps onto the staging table.
+        """
+        from ..backend.expression.objects import Table
+        from ..backend.suggestion import ReshapeMode, ReshapeStrategy, TableReshapeRequest
+
+        if old_model.table_name() != self.model.table_name():
+            raise ValueError(
+                f"reshape compares two declarations of one table: "
+                f"{old_model.table_name()!r} != {self.model.table_name()!r}. "
+                f"A table rename is a reshape with distinct target names."
+            )
+        if column_mapping is None:
+            shared = set(old_model.ddl_field_names()) & set(self.model.ddl_field_names())
+            mapping = tuple((name, name) for name in self.model.ddl_field_names() if name in shared)
+        else:
+            mapping = tuple(tuple(pair) for pair in column_mapping)
+        return TableReshapeRequest(
+            mode=ReshapeMode.RESHAPE,
+            sources=(Table(self.dialect, old_model.table_name()),),
+            targets=(Table(self.dialect, self.model.table_name()),),
+            target_declarations=(self.create_statement(),),
+            staging_names=(staging_name,),
+            backup_names=(backup_name,),
+            column_mappings=(mapping,),
+            strategy=ReshapeStrategy(strategy),
+            online=online,
+        )
+
     def alter_table_plan(self, old_model: Any) -> Any:
         """Plan the transformation from *old_model* to this manager's model.
 
@@ -388,6 +431,32 @@ class TableMigrationManager(_TableMigrationManagerBase):
         plan = self.alter_table_ddl_plan(old_model)
         return TableDDLExecutor(self.backend).execute(plan, dry_run=dry_run)
 
+    def reshape_from(
+        self,
+        old_model: Any,
+        *,
+        staging_name: str,
+        backup_name: str,
+        column_mapping: Optional[Sequence[Tuple[str, str]]] = None,
+        strategy: str = "auto",
+        online: bool = False,
+        dry_run: bool = False,
+        drop_backups: bool = False,
+    ) -> Any:
+        """Reshape the table from *old_model*'s declaration to this model's."""
+        from .reshape import ReshapeExecutor
+
+        request = self.reshape_request(
+            old_model,
+            staging_name=staging_name,
+            backup_name=backup_name,
+            column_mapping=column_mapping,
+            strategy=strategy,
+            online=online,
+        )
+        executor = ReshapeExecutor(self.backend, drop_backups=drop_backups)
+        return executor.reshape(request, dry_run=dry_run)
+
     def create_indexes(self, *, dry_run: bool = False) -> TableDDLResult:
         """Create the model's standalone indexes."""
         plan = self._standalone_plan(TableDDLOperation.CREATE, self.create_index_statements())
@@ -456,6 +525,32 @@ class AsyncTableMigrationManager(_TableMigrationManagerBase):
         """Transform the table asynchronously, from *old_model* to this model."""
         plan = self.alter_table_ddl_plan(old_model)
         return await AsyncTableDDLExecutor(self.backend).execute(plan, dry_run=dry_run)
+
+    async def reshape_from(
+        self,
+        old_model: Any,
+        *,
+        staging_name: str,
+        backup_name: str,
+        column_mapping: Optional[Sequence[Tuple[str, str]]] = None,
+        strategy: str = "auto",
+        online: bool = False,
+        dry_run: bool = False,
+        drop_backups: bool = False,
+    ) -> Any:
+        """Async parity of :meth:`TableMigrationManager.reshape_from`."""
+        from .reshape import AsyncReshapeExecutor
+
+        request = self.reshape_request(
+            old_model,
+            staging_name=staging_name,
+            backup_name=backup_name,
+            column_mapping=column_mapping,
+            strategy=strategy,
+            online=online,
+        )
+        executor = AsyncReshapeExecutor(self.backend, drop_backups=drop_backups)
+        return await executor.reshape(request, dry_run=dry_run)
 
     async def create_indexes(self, *, dry_run: bool = False) -> TableDDLResult:
         """Create the model's standalone indexes asynchronously."""
