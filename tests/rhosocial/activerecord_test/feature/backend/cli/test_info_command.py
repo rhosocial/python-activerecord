@@ -414,6 +414,9 @@ def test_the_table_lifecycle_family_holds_create_drop_and_alter():
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
         "AlterTableSuggestionSupport",
+        "TableReshapeSuggestionSupport",
+        "TableSwapSuggestionSupport",
+        "DataCopySuggestionSupport",
     }
     assert "Other" not in grouped
 

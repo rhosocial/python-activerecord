@@ -431,10 +431,13 @@ def test_sqlite_alter_plan_refuses_comments_with_the_migration_route():
     assert not answer.requires_data
 
 
-def test_table_lifecycle_family_names_create_drop_and_alter():
+def test_table_lifecycle_family_names_create_drop_alter_and_reshape():
     for protocol in (
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
         "AlterTableSuggestionSupport",
+        "TableReshapeSuggestionSupport",
+        "TableSwapSuggestionSupport",
+        "DataCopySuggestionSupport",
     ):
         assert suggestion_category(protocol) == "Table lifecycle"

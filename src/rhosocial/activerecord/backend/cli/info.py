@@ -239,6 +239,9 @@ _SUGGESTION_CATEGORY_MEMBERS: Dict[str, Tuple[str, ...]] = {
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
         "AlterTableSuggestionSupport",
+        "TableReshapeSuggestionSupport",
+        "TableSwapSuggestionSupport",
+        "DataCopySuggestionSupport",
     ),
     "Migration change points": (
         "ColumnReorderSuggestionSupport",
