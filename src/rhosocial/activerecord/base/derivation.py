@@ -1187,6 +1187,9 @@ def _build_foreign_key_statements(source: ModelDDLDeclaration, dialect: Any) -> 
 
 
 def _indexes(source: ModelDDLDeclaration) -> List[IndexDefinition]:
+    getter = getattr(source, "ddl_indexes", None)
+    if callable(getter):
+        return list(getter())
     indexes: List[IndexDefinition] = []
     for field in source.ddl_field_names():
         indexes.extend(source.column_indexes(field))

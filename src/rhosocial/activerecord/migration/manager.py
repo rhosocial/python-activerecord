@@ -270,9 +270,8 @@ class _TableMigrationManagerBase:
 
         The manager's model is the target (new) state; the argument is the
         source (old) state.  The returned ``ChangePlan`` carries the
-        single-action statements plus the unresolved decision points; call
-        ``alter_table()`` to resolve and execute, or inspect ``suggestion_points``
-        to choose a different route.
+        materialised statements, the backend's ordered steps and every
+        decision point this plan could not resolve.
         """
         from .schema_change import plan_changes
 
@@ -285,18 +284,14 @@ class _TableMigrationManagerBase:
         return plan_changes(old_model, self.model, self.dialect)
 
     def alter_table_ddl_plan(self, old_model: Any) -> TableDDLPlan:
-        """The resolved, executable ALTER plan from *old_model* to the model.
+        """The executable ALTER plan from *old_model* to the model.
 
-        Every decision point is resolved against the dialect first; an
-        unresolved point refuses the whole plan rather than applying only the
-        single-action half.
+        Any unresolved step or refusal refuses the whole chain rather than
+        applying only the part that happened to materialise.
         """
-        from .schema_change import resolve_suggestions
-
         plan = self.alter_table_plan(old_model)
-        resolution = resolve_suggestions(plan, self.dialect)
-        if not resolution.is_complete:
-            raise AlterTableRefusedError(self.model, resolution.unresolved)
+        if plan.unresolved:
+            raise AlterTableRefusedError(self.model, plan.unresolved)
 
         statements = tuple(plan.statements)
         transactional = dialect_transactional_ddl(self.dialect)

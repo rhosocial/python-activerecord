@@ -353,13 +353,13 @@ partition *scheme change* point belongs to this family (its `alternatives` is
 `PartitionFallback`, one section above.
 
 The consumer entry point is `ctx.plan_schema_change(old_model, new_model)`,
-which composes the declaration diff with suggestion resolution and returns a
-`SchemaChangeOutcome`. Every decision point is grouped by state —
-`supported` / `unsupported` / `no_answer` / `missing` — so an explicit refusal,
-an absent answer and a structurally absent protocol are never silently
-dropped. `ctx.apply_change(outcome, ...)` executes only the chain the outcome
-carries; the destructive part of a plan additionally requires
-`authorized_destructive=True`. The `report()` methods return text only.
+which asks the backend's `suggest_alter_table` and returns a
+`SchemaChangeOutcome`. `statements` is the materialised executable chain;
+`unresolved` holds every step or whole-request refusal the plan could not spell
+safely, so an explicit refusal is never silently dropped. `ctx.apply_change(
+outcome, ...)` executes only the chain the outcome carries; the destructive
+part of a plan additionally requires `authorized_destructive=True`. The
+`report()` methods return text only.
 
 ## Efficiency advice
 

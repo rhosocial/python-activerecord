@@ -26,7 +26,7 @@ from ..backend.suggestion.definitions import (
     PartitionOperation,
     SuggestionAnswerStatus,
 )
-from .schema_change import ResolvedSuggestion
+from .schema_change import ResolvedSuggestion  # noqa: F401  (compatibility export)
 
 
 @dataclass(frozen=True)
@@ -34,60 +34,34 @@ class SchemaChangeOutcome:
     """Result of planning a model-declaration schema change.
 
     ``statements`` is the executable chain: one core expression per statement,
-    already assembled by ``plan_changes`` and ``resolve_suggestions``. The four
-    grouped fields hold the *suggestion points* classified by answer state, so
-    every point considered during planning is accounted for:
-
-    * ``supported`` — the backend returned an expression chain (applied);
-    * ``unsupported`` — the backend answered ``False``;
-    * ``no_answer`` — the backend answered ``None``;
-    * ``missing`` — the dialect does not implement the matching protocol.
-
-    Direct single-action statements are not suggestion points: they are already
-    in ``statements``. The groups are tuples of frozen
-    :class:`~rhosocial.activerecord.migration.schema_change.ResolvedSuggestion`
-    entries, each retaining its point, protocol and operations.
+    already materialised by ``plan_changes`` from the backend's ALTER suggestion.
+    ``unresolved`` holds every step or whole-request refusal the plan could not
+    turn into a statement, so nothing is silently dropped. ``is_complete``
+    answers whether the chain may run as a whole.
     """
 
     statements: Tuple[Any, ...] = ()
-    supported: Tuple[ResolvedSuggestion, ...] = ()
-    unsupported: Tuple[ResolvedSuggestion, ...] = ()
-    no_answer: Tuple[ResolvedSuggestion, ...] = ()
-    missing: Tuple[ResolvedSuggestion, ...] = ()
+    unresolved: Tuple[Any, ...] = ()
 
     @property
     def is_complete(self) -> bool:
-        """True when no suggestion point was left unresolved."""
-        return not (self.unsupported or self.no_answer or self.missing)
+        """True when no planned step was left without an executable statement."""
+        return not self.unresolved
 
     def report(self) -> str:
         """A text description of what can be applied and what cannot, and why.
 
-        Deliberately SQL-free: it names statement counts, point labels and
+        Deliberately SQL-free: it names statement counts, plan labels and
         protocol names, never rendered SQL.
         """
         lines = [
             f"Schema change plan: {len(self.statements)} executable statement(s).",
-            f"  supported: {len(self.supported)} suggestion point(s) resolved by the backend.",
         ]
-        for entry in self.supported:
-            lines.append(f"    - {entry.point.label} via {entry.protocol}.")
-        for entry in self.unsupported:
-            lines.append(
-                f"  unsupported: {entry.point.label} — "
-                f"the backend explicitly reported it cannot address the change "
-                f"({entry.protocol})."
-            )
-        for entry in self.no_answer:
-            lines.append(
-                f"  no answer: {entry.point.label} — "
-                f"the backend returned no answer ({entry.protocol})."
-            )
-        for entry in self.missing:
-            lines.append(
-                f"  missing protocol: {entry.point.label} — "
-                f"the dialect does not implement {entry.protocol}."
-            )
+        for entry in self.unresolved:
+            label = getattr(entry, "label", "alter_table")
+            reason = getattr(entry, "reason", "") or "the backend did not resolve it"
+            protocol = getattr(entry, "protocol", "suggest_alter_table")
+            lines.append(f"  unsupported: {label} — {reason} ({protocol}).")
         return "\n".join(lines)
 
 

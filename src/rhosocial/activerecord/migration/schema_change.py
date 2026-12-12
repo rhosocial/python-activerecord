@@ -6,22 +6,17 @@ component. This module reads model declarations (AR concepts) and produces
 backend *expression instances* through the negotiated contract $\\mathcal{I}$ —
 backend stays ignorant of AR (A1/A2). It never imports ``base`` from backend.
 
-Mechanism split (backend-expression-dialect-suggestion.md §3.4):
+Mechanism (backend-expression-dialect-suggestion.md §3.4):
 
-* **Syntax-level, single-action changes** (add/drop column, rename, plain type
-  change) belong to the expression–dialect system. This module emits the
-  appropriate core ``AlterTableAction`` expressions directly; a dialect that
-  cannot render one fails fast at format time (capability stays in $\\mathcal{B}$,
-  invisible to $\\mathcal{A}$ — activerecord-migration.md §1).
-* **Multi-step strategy changes** (table rebuild, data-preserving type change,
-  add-NOT-NULL-with-backfill, partition ops) are decision points $\\delta$ that
-  must be resolved by a *backend suggestion* via $\\mathcal{I}$. This module only
-  identifies and describes them in frozen, dialect-neutral suggestion-point
-  objects; it does not hard-code a strategy or render any SQL. Each point keeps
-  both its original minimal projection and optional *live declaration* context
-  (full ``ColumnDefinition``, ``TableConstraint``, ``IndexDefinition``,
-  ``PartitionClause``) so a capable backend can build a real action instead of
-  refusing for lack of information.
+* The declaration diff is described as facts (`AlterTableRequest` shapes) in
+  :mod:..migration.alter_plan; the dialect answers with an
+  `AlterTableSuggestion`.
+* A step that carries its statement is used verbatim; a step the backend left
+  for the declaration holder is materialised there. A step that cannot be
+  spelled safely, and a whole-request refusal, stay unresolved and refuse the
+  chain rather than applying half of it.
+* The older frozen suggestion-point vocabulary remains for callers of
+  `resolve_suggestions`; `plan_changes` no longer emits points.
 
 Rename pairing (data-loss stopgap)
 ----------------------------------
@@ -36,15 +31,13 @@ silently discard data. A source that gains an explicit rename declaration
 (``column_renames()``) is preferred over this heuristic. ``RENAME`` already
 existed in the diff vocabulary and is reused as-is.
 
-Consumption (explicit, see :func:`resolve_suggestions`)
--------------------------------------------------------
+Legacy point consumption (see :func:
+esolve_suggestions)
+---------------------------------------------------------
 
-Planning only *describes* the decision points. A separate, caller-invoked step
-resolves them against a dialect that implements the matching ``suggest_*``
-protocol. That step appends the backend's expressions to the executable
-statement list and reports every tri-state answer (actions / explicit
-unsupported / no-answer / missing protocol) without ever rendering SQL or
-inventing an expression type on this side. ``plan_changes`` itself is unchanged.
+`plan_changes` now consumes the backend's ALTER suggestion itself. The
+frozen-point consumer is retained for callers of the older API; on a plan built
+by the current `plan_changes` it has no points and is a no-op.
 
 Equivalence normalisation (what "the same" means)
 -------------------------------------------------
@@ -62,11 +55,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from types import MappingProxyType
 from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from ..backend.schema.differ import ColumnChangeKind, SchemaDiff, TableDiff
-from ..base.derivation import _TableDeriver
 from ..backend.suggestion.definitions import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
@@ -110,7 +101,6 @@ class FieldChange:
             tuple(_freeze(a) for a in self.attributes),
             self.comment,
             self.has_identity,
-            tuple(self.index_names),
             tuple(_freeze_column_option(o) for o in self.column_options),
         )
 
@@ -201,6 +191,7 @@ def _explicit_rename_pairs(source: "ModelDDLDeclaration") -> Dict[str, str]:
 def diff_declarations(
     old_source: "ModelDDLDeclaration",
     new_source: "ModelDDLDeclaration",
+    dialect: Any = None,
 ) -> SchemaDiff:
     """Compare two ActiveRecord models field-by-field, table-by-table.
 
@@ -275,13 +266,16 @@ def diff_declarations(
     td.reordered_columns = [n for n in common_new if common_new.index(n) != common_old.index(n)]
     td.comment_changed = any(
         of.comment != new_by_name[k].comment for k, of in old_by_name.items() if k in new_by_name
-    )
+    ) or old_source.table_comment() != new_source.table_comment()
     # Table-level constraint/index/partition differences signal a multi-step
     # decision point; their concrete strategy comes from a backend suggestion.
     td.constraints_changed = _freeze(old_source.table_constraints()) != _freeze(
         new_source.table_constraints()
     )
-    td.indexes_changed = _freeze(old_source.table_indexes()) != _freeze(new_source.table_indexes())
+    td.indexes_changed = _indexes_differ(old_source, new_source, dialect)
+    td.table_options_changed = _freeze_column_option(
+        old_source.table_options()
+    ) != _freeze_column_option(new_source.table_options())
     td.partition_changed = _freeze(old_source.table_partition()) != _freeze(
         new_source.table_partition()
     )
@@ -297,26 +291,66 @@ def __column_diff(name, old, new, kind, new_name=None):
     return ColumnDiff(name, old, new, kind=kind, new_name=new_name)
 
 
+def _indexes_differ(old_source: Any, new_source: Any, dialect: Any) -> bool:
+    """Whether any index was added, removed or redefined.
+
+    ``table_indexes()`` sees only ``__table_indexes__``; a model that declares
+    its indexes on fields would look index-free.  The aggregated
+    ``ddl_indexes()`` view is the one the diff must use.
+    """
+    old = {index.name: index for index in old_source.ddl_indexes()}
+    new = {index.name: index for index in new_source.ddl_indexes()}
+    if set(old) != set(new):
+        return True
+    return any(
+        _index_fingerprint(old[name], dialect) != _index_fingerprint(new[name], dialect)
+        for name in old
+    )
+
+
+def _index_fingerprint(index: Any, dialect: Any) -> tuple:
+    condition = index.partial_condition
+    if callable(condition) and not hasattr(condition, "to_sql"):
+        condition = condition(dialect) if dialect is not None else None
+    return (
+        tuple(_freeze(column) for column in index.columns),
+        bool(index.unique),
+        index.type,
+        tuple(index.include_columns or ()),
+        index.tablespace,
+        bool(index.if_exists),
+        index.concurrent,
+        _freeze(condition),
+    )
+
+
 @dataclass
 class ChangePlan:
     """Result of planning a schema change.
 
-    ``statements`` are core ALTER expressions (one action each), ready for
-    ``MigrationContext.apply``. ``suggestion_points`` are frozen, dialect-neutral
-    decision objects the user resolves by asking the backend (via
-    $\\mathcal{I}$); AR does not hard-code their strategy. Each object still
-    compares equal to its old bare label for caller compatibility.
+    ``statements`` are the backend's ALTER steps, materialised into core
+    expressions ready for ``MigrationContext.apply``. ``suggestion_steps`` is
+    the backend's ordered step list; ``unresolved`` holds every step or
+    whole-request refusal this plan could not materialise. ``suggestion_points``
+    is retained for callers of the older frozen-point API and is empty for a
+    plan built by the current ``plan_changes``.
     """
 
     statements: List[Any] = field(default_factory=list)
     suggestion_points: List["SuggestionPoint"] = field(default_factory=list)
+    #: The backend's ordered ALTER steps, when the plan came from a suggestion.
+    suggestion_steps: Tuple[Any, ...] = ()
+    #: Decision points and steps this plan could not materialise safely.
+    unresolved: List[Any] = field(default_factory=list)
     diff: Optional[SchemaDiff] = None
     # Private bookkeeping so explicit resolution is one-shot per point.
     _resolved_point_ids: set = field(default_factory=set, repr=False, compare=False)
 
     @property
     def has_changes(self) -> bool:
-        return bool(self.statements) or bool(self.suggestion_points)
+        return bool(self.statements) or bool(self.suggestion_points) or bool(
+            self.suggestion_steps
+        )
 
 
 def plan_changes(
@@ -324,138 +358,60 @@ def plan_changes(
     new_source: "ModelDDLDeclaration",
     dialect: Any,
 ) -> ChangePlan:
-    """Plan an old→new schema change.
+    """Plan an old→new ALTER through the backend's suggestion contract.
 
-    Single-action changes become core ALTER expressions directly (syntax-level,
-    expression–dialect system). Multi-step changes are recorded as suggestion
-    points to resolve via a backend suggestion contract, never hard-coded here.
+    The difference is described as facts, the dialect answers with an
+    ``AlterTableSuggestion``, and the steps it returns are materialised here
+    where the dialect left that to the declaration holder.  A step this layer
+    cannot spell safely, a whole-request refusal, and a group the backend
+    planned no step for all remain in ``plan.unresolved``; the caller refuses
+    the chain instead of applying half of it.
     """
-    from ..backend.expression.statements import (
-        AddColumnAction,
-        DropColumnAction,
-        RenameColumnAction,
-        AlterTableStatement,
+    from ..backend.suggestion import SuggestionAnswerStatus
+    from ..backend.suggestion.protocols import AlterTableSuggestionSupport
+    from .alter_plan import (
+        AlterPlanUnresolved,
+        UnsupportedAlterRequest,
+        answer_refusal,
+        build_alter_request,
+        materialise_alter,
     )
-    from ..backend.expression.objects import Table
 
-    diff = diff_declarations(old_source, new_source)
+    diff = diff_declarations(old_source, new_source, dialect)
     plan = ChangePlan(diff=diff)
 
-    new_columns = {c.name: c for c in _TableDeriver(new_source, dialect).column_definitions()}
     td = diff.table_diffs.get(new_source.table_name())
     if td is None:
         return plan
-    table = Table(dialect, td.table_name)
+    if not isinstance(dialect, AlterTableSuggestionSupport):
+        plan.unresolved.append(
+            AlterPlanUnresolved(
+                protocol="AlterTableSuggestionSupport",
+                state="missing-protocol",
+                reason="the dialect does not answer ALTER TABLE suggestions",
+            )
+        )
+        return plan
 
-    for cd in sorted(td.column_diffs, key=lambda d: d.column_name):
-        if cd.kind is ColumnChangeKind.ADD:
-            col = new_columns.get(cd.column_name)
-            if col is not None:
-                plan.statements.append(
-                    AlterTableStatement(dialect, table, AddColumnAction(dialect, col))
-                )
-        elif cd.kind is ColumnChangeKind.DROP:
-            plan.statements.append(
-                AlterTableStatement(dialect, table, DropColumnAction(dialect, cd.column_name))
-            )
-        elif cd.kind is ColumnChangeKind.MODIFY:
-            # Plain type change is syntax-level (expression system). Emit the
-            # neutral core expression; the dialect formatter decides the spelling
-            # and fails fast if it cannot render it (capability stays in B).
-            # Choosing a backend-specific class here would leak B knowledge into A.
-            from ..backend.expression.statements import (
-                AlterColumnAction,
-                ColumnAlterOperation,
-            )
+    try:
+        request = build_alter_request(old_source, new_source, dialect, td)
+    except UnsupportedAlterRequest as exc:
+        plan.unresolved.append(
+            AlterPlanUnresolved(protocol="suggest_alter_table", reason=str(exc))
+        )
+        return plan
 
-            col = new_columns.get(cd.column_name)
-            if col is not None and col.data_type is not None:
-                plan.statements.append(
-                    AlterTableStatement(
-                        dialect,
-                        table,
-                        AlterColumnAction(
-                            dialect,
-                            cd.column_name,
-                            operation=ColumnAlterOperation.SET_DATA_TYPE,
-                            new_value=col.data_type,
-                        ),
-                    )
-                )
-        elif cd.kind is ColumnChangeKind.RENAME and cd.new_name:
-            # A confidently paired rename is a single syntax-level action: the
-            # neutral core expression carries the old and new names, and the
-            # dialect formatter decides whether it can render it.
-            plan.statements.append(
-                AlterTableStatement(
-                    dialect,
-                    table,
-                    RenameColumnAction(
-                        dialect,
-                        old_name=cd.column_name,
-                        new_name=cd.new_name,
-                    ),
-                )
-            )
+    answer = dialect.suggest_alter_table(request)
+    plan.suggestion_steps = tuple(answer.steps)
+    if answer.status is SuggestionAnswerStatus.REFUSED:
+        plan.unresolved.append(answer_refusal(answer))
+        return plan
 
-    if td.reordered_columns:
-        old_order = tuple(old_source.column_name(n) for n in old_source.ddl_field_names())
-        new_order = tuple(new_source.column_name(n) for n in new_source.ddl_field_names())
-        # The name-only projections above cannot tell a backend how to rebuild
-        # a column for MODIFY COLUMN ... FIRST|AFTER. _TableDeriver.column_definitions
-        # resolves the same declarations already used for ADD/MODIFY statements,
-        # keyed by database column name, so the full typed spec travels with
-        # the point without any backend vocabulary entering A.
-        old_fields = {
-            column.name: column
-            for column in _TableDeriver(old_source, dialect).column_definitions()
-        }
-        plan.suggestion_points.append(
-            ColumnReorderSuggestion(
-                table_name=td.table_name,
-                old_order=old_order,
-                new_order=new_order,
-                reordered_columns=tuple(td.reordered_columns),
-                old_fields=MappingProxyType(old_fields),
-                new_fields=MappingProxyType(new_columns),
-            )
-        )
-    if td.constraints_changed:
-        old_decls = tuple(old_source.table_constraints())
-        new_decls = tuple(new_source.table_constraints())
-        plan.suggestion_points.append(
-            TableConstraintChangeSuggestion(
-                table_name=td.table_name,
-                old_constraints=tuple(_freeze(c) for c in old_decls),
-                new_constraints=tuple(_freeze(c) for c in new_decls),
-                old_constraint_declarations=old_decls,
-                new_constraint_declarations=new_decls,
-            )
-        )
-    if td.indexes_changed:
-        old_decls = tuple(old_source.table_indexes())
-        new_decls = tuple(new_source.table_indexes())
-        plan.suggestion_points.append(
-            TableIndexChangeSuggestion(
-                table_name=td.table_name,
-                old_indexes=tuple(_freeze(i) for i in old_decls),
-                new_indexes=tuple(_freeze(i) for i in new_decls),
-                old_index_declarations=old_decls,
-                new_index_declarations=new_decls,
-            )
-        )
-    if td.partition_changed:
-        old_decl = old_source.table_partition()
-        new_decl = new_source.table_partition()
-        plan.suggestion_points.append(
-            PartitionSchemeChangeSuggestion(
-                table_name=td.table_name,
-                old_partition=_freeze(old_decl),
-                new_partition=_freeze(new_decl),
-                old_partition_declaration=old_decl,
-                new_partition_declaration=new_decl,
-            )
-        )
+    statements, unresolved = materialise_alter(
+        answer, request, dialect, td
+    )
+    plan.statements.extend(statements)
+    plan.unresolved.extend(unresolved)
     return plan
 
 

@@ -157,8 +157,8 @@ def test_no_probe_check_in_a_side_planning():
     assert isinstance(plan.statements[0].action, AlterColumnAction)
 
 
-def test_multi_step_changes_become_suggestion_points():
-    """Reorder / partition changes are named δ, not hard-coded strategies."""
+def test_multi_step_changes_become_suggestion_steps():
+    """Reorder changes are planned by the backend, not hard-coded strategies."""
     class _Reordered(ActiveRecord):
         @classmethod
         def table_name(cls):
@@ -168,7 +168,7 @@ def test_multi_step_changes_become_suggestion_points():
         id: Optional[int] = None
 
     plan = plan_changes(_Old, _Reordered, DummyDialect())
-    assert "column_reorder" in plan.suggestion_points
+    assert any(step.role.value == "reorder_column" for step in plan.suggestion_steps)
 
 
 def _kinds(td):

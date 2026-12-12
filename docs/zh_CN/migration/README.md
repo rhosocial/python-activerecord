@@ -87,7 +87,7 @@ dry = User.drop_table(dry_run=True)           # 只渲染，不落地
 
 预览分两级：`create_table_plan()` / `drop_table_plan()` 直接返回有序的 `TableDDLPlan`（表达式、步骤角色、失败策略、advisories），不渲染也不连接数据库；`dry_run=True` 用同一执行器渲染这条链，但不落地。
 
-素材也可以单独读取：`User.migrator().create_request()` 返回 facts-only 的 `CreateTableRequest`（列、主键、索引、约束、注释、分区、生成键、表选项），`User.migrator().column_definitions()` 返回类型化列定义，`table_name()` / `table_comment()` / `primary_key_columns()` / `table_indexes()` / `table_constraints()` / `table_partition()` 给出单项事实。`TableMigrationManager` 消费的正是这批素材，读到的与规划出的不会分叉。
+素材也可以单独读取：`User.migrator().create_request()` 返回 facts-only 的 `CreateTableRequest`（列、主键、索引、约束、注释、分区、生成键、表选项），`User.migrator().column_definitions()` 返回类型化列定义，`table_name()` / `table_comment()` / `primary_key_columns()` / `table_indexes()` / `ddl_indexes()` / `table_constraints()` / `table_partition()` 给出单项事实。`ddl_indexes()` 是聚合视图：包含字段上声明的 `UseIndex`，不只有 `__table_indexes__`。`TableMigrationManager` 消费的正是这批素材，读到的与规划出的不会分叉。
 
 ### 3.1c 迁移管理器
 

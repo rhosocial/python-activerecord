@@ -125,6 +125,7 @@ The table below describes the default `DDLSourceMixin` implementation. A custom 
 | `table_storage_options()` | `None`, expression, or sequence | `None` by default; an override is returned unchanged. |
 | `table_partition()` | `None`, `PartitionClause`, or sequence | `None` by default; an override is returned unchanged. |
 | `table_indexes()` | `Sequence[IndexDefinition]` | Shallow copy of `__table_indexes__`. |
+| `ddl_indexes()` | `Sequence[IndexDefinition]` | Every declared index: field `UseIndex` markers plus `__table_indexes__`, deduplicated by name (the table-level declaration wins). |
 | `create_table_statement_classes()` | `None`, class, or class sequence | `None` by default; returns candidates without instantiating them. |
 | `table_constraints()` | `Sequence[TableConstraint]` | Shallow copy of explicit constraints; a composite primary key is reused or completed according to the source rules. |
 | `table_inherits()` | `Optional[List[str]]` | `None` by default; an override is returned unchanged. |

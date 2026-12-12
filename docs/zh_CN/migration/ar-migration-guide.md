@@ -97,13 +97,12 @@ DOWN 逆序执行。依赖必须出现在组内更早位置或已应用；重复
 
 ## 8. 面向用户的变更规划 API
 
-不必自行拼装 `plan_changes` / `resolve_suggestions` / `suggest_partition_*_raw`，
-上下文提供两个返回**冻结、与方言无关结果**的入口：
+不必自行拼装声明 diff 与后端的 ALTER 步骤，上下文提供两个返回**冻结、与方言无关结果**的入口：
 
 - `ctx.plan_schema_change(old_model, new_model) -> SchemaChangeOutcome`
-  组合模型声明 diff 与建议解析。`statements` 是可执行表达式链（每条语句一个动作）；
-  `supported` / `unsupported` / `no_answer` / `missing` 按状态分组保存**每一个**决策点，
-  `False`（明确不支持）、`None`（无应答）与缺少协议都不会被悄悄丢弃。
+  组合模型声明 diff 与后端 `AlterTableSuggestion`。`statements` 是可执行表达式链
+  （每条语句一个动作）；`unresolved` 保存每一个无法物化的步骤或整请求拒绝，
+  不会被悄悄丢弃。
 - `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
   先读取 `dialect.partition_capability()`，再决定是否询问后端。`capability` 为
   `NATIVE` / `AUTOMATIC` / `UNSUPPORTED` 三者之一：

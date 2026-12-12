@@ -46,9 +46,19 @@ class AlterTableSupport(Protocol):
         ...  # pragma: no cover
 
     def supports_alter_column_type(self) -> bool:
-        """Whether the engine accepts the form ``alter_column_type``.
+        """Whether the shared ``AlterColumnAction(SET DATA TYPE)`` is renderable.
 
-        Defaults to ``False``; a dialect that accepts it returns ``True``.
+        This answers a **spelling** question, not the feature question "can a
+        column's type be changed". The node carries only the new type, so a
+        backend whose grammar needs the complete column definition (MySQL's
+        ``MODIFY COLUMN``, ClickHouse's ``MODIFY COLUMN``, SQLite's rebuild)
+        answers ``False`` and its formatter refuses; the feature is then
+        reached through the backend's own alter-table suggestion. A backend
+        whose formatter does implement the node -- in the standard spelling or
+        its own, like Firebird's ``ALTER COLUMN ... TYPE`` -- answers ``True``.
+
+        Defaults to ``False``; a dialect whose formatter implements it returns
+        ``True``.
         """
         ...  # pragma: no cover
 

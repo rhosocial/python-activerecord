@@ -107,16 +107,15 @@ in each. The short version:
 
 ## 8. User-facing change planning API
 
-Instead of assembling `plan_changes` / `resolve_suggestions` /
-`suggest_partition_*_raw` yourself, the context offers two entry points that
-return **frozen, dialect-neutral outcomes**:
+Instead of assembling the declaration diff and the backend's ALTER steps
+yourself, the context offers two entry points that return **frozen,
+dialect-neutral outcomes**:
 
 - `ctx.plan_schema_change(old_model, new_model) -> SchemaChangeOutcome`
-  composes the model-declaration diff with suggestion resolution. `statements`
-  is the executable expression chain (one action per statement);
-  `supported` / `unsupported` / `no_answer` / `missing` group **every** decision
-  point by state, so `False` (explicitly unsupported), `None` (no answer) and a
-  missing protocol are never silently dropped.
+  composes the model-declaration diff with the backend's
+  `AlterTableSuggestion`. `statements` is the executable expression chain (one
+  action per statement); `unresolved` lists every step or whole-request refusal
+  the plan could not materialise, so nothing is silently dropped.
 - `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
   reads `dialect.partition_capability()` **first**, then decides whether to ask
   the backend at all. `capability` is one of `NATIVE` / `AUTOMATIC` /

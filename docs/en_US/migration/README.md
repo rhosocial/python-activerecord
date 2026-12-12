@@ -121,8 +121,10 @@ The declaration material is readable on its own, too: `User.migrator().create_re
 facts-only `CreateTableRequest` (columns, primary key, indexes, constraints, comments, partition,
 generated key, table options), `User.migrator().column_definitions()` the typed column definitions, and
 `table_name()` / `table_comment()` / `primary_key_columns()` / `table_indexes()` /
-`table_constraints()` / `table_partition()` the individual facts. `TableMigrationManager` consumes
-exactly this material, so what you read and what gets planned cannot drift.
+`ddl_indexes()` / `table_constraints()` / `table_partition()` the individual facts.
+`ddl_indexes()` is the aggregate view: it includes `UseIndex` markers declared on fields, not
+only `__table_indexes__`. `TableMigrationManager` consumes exactly this material, so what you
+read and what gets planned cannot drift.
 
 ### 3.1c The migration manager
 

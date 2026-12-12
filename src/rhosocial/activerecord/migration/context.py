@@ -130,15 +130,14 @@ class _ContextBase(_SuggestionMixin):
     def plan_changes(self, old_model: Any, new_model: Any) -> Any:
         """Plan the schema change from *old_model* to *new_model*.
 
-        Returns a ``ChangePlan`` whose ``statements`` are core ALTER expressions
-        ready for :meth:`apply`::
+        Returns a ``ChangePlan`` whose ``statements`` are the backend's ALTER
+        steps, materialised and ready for :meth:`apply`::
 
             ctx.apply(*ctx.plan_changes(User20261124, User).statements)
 
-        Single-action changes are emitted directly (expression–dialect system,
-        layer-separation A1). Multi-step changes appear in
-        ``plan.suggestion_points`` for the user to resolve via a backend
-        suggestion — this module never hard-codes a backend strategy.
+        Every step the backend planned but this layer could not spell safely
+        is listed in ``plan.unresolved``; the caller refuses the chain instead
+        of applying half of it.
         """
         from .schema_change import plan_changes as _plan
 
@@ -147,11 +146,9 @@ class _ContextBase(_SuggestionMixin):
     def resolve_suggestions(self, plan: "ChangePlan") -> "SuggestionResolution":
         """Explicitly resolve *plan*'s frozen suggestion points.
 
-        ``plan_changes`` is unchanged; this is a separate, caller-invoked step.
-        Actionable expressions are appended to ``plan.statements`` so a migration
-        can apply them with ``ctx.apply(*plan.statements)``. The returned report
-        keeps "unsupported" / "no-answer" / "missing-protocol" distinct, so a
-        ``False`` answer is never silently dropped.
+        Retained for callers of the older point API. ``plan_changes`` now
+        resolves the backend's ALTER steps itself, so a plan built by it has
+        no points left; this call is a no-op for such a plan.
         """
         from .schema_change import resolve_suggestions as _resolve
 
@@ -160,23 +157,18 @@ class _ContextBase(_SuggestionMixin):
     # -- User-facing planning -------------------------------------------------
 
     def plan_schema_change(self, old_model: Any, new_model: Any) -> "SchemaChangeOutcome":
-        """Plan a model-declaration change and resolve all of its points.
+        """Plan a model-declaration change and collect its unresolved entries.
 
-        One entry point for users who previously had to call ``plan_changes``
-        and ``resolve_suggestions`` themselves. The returned outcome carries the
-        executable chain plus a grouped account of every suggestion point —
-        ``False``, ``None`` and a missing protocol are never silently dropped.
+        The returned outcome carries the executable chain plus every step the
+        backend planned but this layer could not materialise. ``is_complete``
+        answers whether the chain may run as a whole.
         """
         from .outcome import SchemaChangeOutcome
 
         plan = self.plan_changes(old_model, new_model)
-        resolution = self.resolve_suggestions(plan)
         return SchemaChangeOutcome(
             statements=tuple(plan.statements),
-            supported=tuple(resolution.resolved),
-            unsupported=tuple(resolution.unsupported),
-            no_answer=tuple(resolution.no_answer),
-            missing=tuple(resolution.missing),
+            unresolved=tuple(plan.unresolved),
         )
 
     def _partition_capability(self) -> PartitionCapability:

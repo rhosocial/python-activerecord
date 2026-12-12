@@ -51,9 +51,13 @@ class TableMixin(CreateTableMixin, DropTableMixin):
         return True
 
     def supports_alter_column_type(self) -> bool:
-        """Whether altering column data type is supported.
+        """Whether the shared ``AlterColumnAction(SET DATA TYPE)`` is renderable.
 
-        Defaults to True.
+        This is a spelling switch: the node carries only the new type, so a
+        grammar that needs the complete column definition answers ``False``
+        and the formatter refuses. The feature question is answered by the
+        backend's alter-table suggestion. Defaults to True for dialects whose
+        formatter implements the node.
         """
         return True
 

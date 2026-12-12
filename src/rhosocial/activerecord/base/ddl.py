@@ -682,6 +682,16 @@ class ModelDDLDeclaration(Protocol):
 
     def table_indexes(self) -> Sequence[IndexDefinition]: ...
 
+    def ddl_indexes(self) -> Sequence[IndexDefinition]:
+        """Every declared index: field ``UseIndex`` markers plus table-level ones.
+
+        ``table_indexes()`` answers only ``__table_indexes__``; a model that
+        declares its indexes on fields would otherwise look index-free to a
+        caller asking the obvious question.  Names are deduplicated, with the
+        table-level declaration winning.
+        """
+        ...
+
     def table_constraints(self) -> Sequence[TableConstraint]: ...
 
     def table_inherits(self) -> Optional[List[str]]: ...
@@ -749,6 +759,18 @@ class ModelDDLDeclarationMixin:
     def table_indexes(cls) -> Sequence[IndexDefinition]:
         cls._validate_ddl_annotations()
         return list(getattr(cls, "__table_indexes__", ()) or [])
+
+    @classmethod
+    def ddl_indexes(cls) -> Sequence[IndexDefinition]:
+        """Every declared index, deduplicated by name (table-level wins)."""
+        cls._validate_ddl_annotations()
+        indexes: Dict[str, IndexDefinition] = {}
+        for field in cls.ddl_field_names():
+            for index in cls.column_indexes(field):
+                indexes.setdefault(index.name, index)
+        for index in cls.table_indexes():
+            indexes[index.name] = index
+        return list(indexes.values())
 
     @classmethod
     def partition_key_columns(cls) -> Tuple[str, ...]:

@@ -7,19 +7,20 @@ bound to the target model; ``alter_table`` takes the source declaration as its
 argument.
 """
 
-from dataclasses import replace
-from typing import Optional
+from typing import Annotated, Optional
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.objects import Index, Table
+from rhosocial.activerecord.base import UseIndex
 from rhosocial.activerecord.backend.expression.statements import (
     AddColumnAction,
+    AddIndexAction,
     AlterColumnAction,
     AlterTableStatement,
     DropColumnAction,
-    DropIndexStatement,
+    DropIndexAction,
     DropTableStatement,
+    ModifyColumnAction,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     IndexDefinition,
@@ -74,6 +75,28 @@ class DemoAccountPlain(ActiveRecord):
     id: Optional[int] = None
     name: str = ""
     balance: float = 0.0
+
+
+class DemoAccountIndexed(ActiveRecord):
+    """A field-declared index: the view ``table_indexes()`` does not include."""
+
+    @classmethod
+    def table_name(cls) -> str:
+        return "indexed_accounts"
+
+    id: Optional[int] = None
+    name: Annotated[str, UseIndex("idx_old_name")] = ""
+
+
+class DemoAccountReindexed(ActiveRecord):
+    """Same declaration, different index name: an index-only change."""
+
+    @classmethod
+    def table_name(cls) -> str:
+        return "indexed_accounts"
+
+    id: Optional[int] = None
+    name: Annotated[str, UseIndex("idx_new_name")] = ""
 
 
 class DemoAccountWithEmail(ActiveRecord):
@@ -150,10 +173,15 @@ def test_create_prefers_inline_when_the_caller_says_so():
 
 
 def test_alter_plan_computes_the_difference_from_the_source_model():
-    manager = DemoAccountV2.migrator(dialect=SQLiteDialect())
+    manager = DemoAccountV2.migrator(dialect=DummyDialect())
     plan = manager.alter_table_plan(DemoAccount)
 
-    assert [type(statement).__name__ for statement in plan.statements]
+    assert [type(statement).__name__ for statement in plan.statements] == [
+        "AlterTableStatement",
+        "AlterTableStatement",
+        "AlterTableStatement",
+        "AlterTableStatement",
+    ]
     actions = [
         statement.action
         for statement in plan.statements
@@ -163,6 +191,7 @@ def test_alter_plan_computes_the_difference_from_the_source_model():
     assert AddColumnAction in kinds
     assert DropColumnAction in kinds
     assert AlterColumnAction in kinds
+    assert DropIndexAction in kinds
 
     added = next(a for a in actions if isinstance(a, AddColumnAction))
     assert added.column.name == "email"
@@ -170,14 +199,35 @@ def test_alter_plan_computes_the_difference_from_the_source_model():
     assert dropped.column_name == "balance"
 
 
-def test_alter_plan_exposes_multi_step_points_instead_of_guessing():
-    manager = DemoAccountV2.migrator(dialect=SQLiteDialect())
+def test_alter_plan_exposes_the_backends_ordered_steps():
+    manager = DemoAccountV2.migrator(dialect=DummyDialect())
     plan = manager.alter_table_plan(DemoAccount)
-    # The demo drops an index, which is a strategy decision, not a single ALTER:
-    # it stays a frozen point for a backend suggestion to resolve.
-    assert [type(point).__name__ for point in plan.suggestion_points] == [
-        "TableIndexChangeSuggestion"
+    # The suggestion orders the chain; no decision point is left for the caller
+    # to guess at, because the index change is one of the backend's own steps.
+    assert [step.role.value for step in plan.suggestion_steps] == [
+        "drop_column",
+        "drop_index",
+        "modify_column",
+        "add_column",
     ]
+    assert plan.suggestion_points == []
+
+
+def test_ddl_indexes_includes_field_markers():
+    assert [index.name for index in DemoAccountIndexed.ddl_indexes()] == ["idx_old_name"]
+    assert DemoAccountIndexed.table_indexes() == []
+
+
+def test_index_only_change_is_not_mistaken_for_a_column_change():
+    manager = DemoAccountReindexed.migrator(dialect=DummyDialect())
+    plan = manager.alter_table_plan(DemoAccountIndexed)
+
+    actions = [statement.action for statement in plan.statements]
+    assert any(isinstance(action, DropIndexAction) for action in actions)
+    assert any(isinstance(action, AddIndexAction) for action in actions)
+    assert not any(
+        isinstance(action, (ModifyColumnAction, AlterColumnAction)) for action in actions
+    )
 
 
 def test_alter_plan_rejects_two_different_tables():
@@ -193,49 +243,36 @@ def test_alter_plan_rejects_two_different_tables():
         manager.alter_table_plan(OtherTable)
 
 
-class _IndexDroppingDialect(DummyDialect):
-    """A backend suggestion that turns the index point into a concrete statement."""
-
-    def suggest_table_index_change(self, point):
-        return replace(
-            point,
-            operations=(
-                DropIndexStatement(
-                    self,
-                    index=Index(self, "idx_demo_name"),
-                    table=Table(self, point.table_name),
-                ),
-            ),
-        )
-
-
-def test_alter_execution_refuses_unresolved_points():
-    manager = DemoAccountV2.migrator(dialect=DummyDialect())
+def test_alter_execution_refuses_a_route_the_backend_cannot_materialise():
+    manager = DemoAccountV2.migrator(dialect=SQLiteDialect())
     with pytest.raises(AlterTableRefusedError) as caught:
         manager.alter_table_ddl_plan(DemoAccount)
     assert caught.value.entries
+    assert "cannot change in place" in str(caught.value)
 
 
-def test_resolving_points_extends_the_executable_chain():
-    dialect = _IndexDroppingDialect()
+def test_explicit_resolution_does_not_duplicate_the_suggested_chain():
+    dialect = DummyDialect()
     manager = DemoAccountV2.migrator(dialect=dialect)
     plan = manager.alter_table_plan(DemoAccount)
     planned = len(plan.statements)
 
     resolve_suggestions(plan, dialect)
 
-    assert len(plan.statements) == planned + 1
-    assert isinstance(plan.statements[-1], DropIndexStatement)
+    assert len(plan.statements) == planned
 
 
-def test_alter_ddl_plan_is_complete_when_the_dialect_answers():
-    dialect = _IndexDroppingDialect()
+def test_alter_ddl_plan_is_complete_when_the_dialect_materialises():
+    dialect = DummyDialect()
     manager = DemoAccountV2.migrator(dialect=dialect)
     plan = manager.alter_table_ddl_plan(DemoAccount)
 
     assert plan.operation is TableDDLOperation.ALTER
     assert plan.table_name == "demo_accounts"
-    assert any(isinstance(statement, DropIndexStatement) for statement in plan.statements)
+    assert any(
+        isinstance(getattr(statement, "action", None), DropIndexAction)
+        for statement in plan.statements
+    )
 
 
 # -- DROP: the end point -----------------------------------------------------
