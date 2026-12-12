@@ -165,6 +165,10 @@ class ReshapeResult:
         """Every rendered statement of the run, in execution order."""
         return tuple(sql for phase in self.phases for sql in phase.sql())
 
+    def rendered(self) -> Tuple[Tuple[str, Any], ...]:
+        """Every rendered ``(sql, params)`` pair of the run, in order."""
+        return tuple(pair for phase in self.phases for pair in phase.executed)
+
     def report(self) -> str:
         """A one-line-per-phase text summary."""
         lines = [f"reshape of {self.plan.describe()} ({'dry run' if self.dry_run else 'run'})"]

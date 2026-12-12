@@ -308,3 +308,47 @@ async def test_async_reshape_runs_the_same_phases():
         ]
     finally:
         await backend.disconnect()
+
+
+def test_the_migration_context_runs_a_reshape_in_dry_run():
+    from rhosocial.activerecord.migration import MigrationContext
+
+    backend = _backend()
+    try:
+        context = MigrationContext(backend, version="v1", dry_run=True)
+        plan = context.plan_reshape(_request(backend))
+        assert plan.is_actionable
+        result = context.reshape(_request(backend))
+        assert result.dry_run
+        assert context.dry_run_sql
+        assert _tables(backend) == {"t"}
+    finally:
+        backend.disconnect()
+
+
+async def test_the_async_context_runs_a_reshape():
+    from rhosocial.activerecord.migration import AsyncMigrationContext
+
+    backend = AsyncSQLiteBackend(SQLiteConnectionConfig(database=":memory:"))
+    await backend.connect()
+    try:
+        await backend.execute(
+            "CREATE TABLE t (id INTEGER PRIMARY KEY, code TEXT)",
+            options=ExecutionOptions(stmt_type=StatementType.DDL),
+        )
+        await backend.execute(
+            "INSERT INTO t (id, code) VALUES (1, 'a'), (2, 'b')",
+            options=ExecutionOptions(stmt_type=StatementType.DML),
+        )
+        context = AsyncMigrationContext(backend, version="v1")
+        result = await context.reshape(_request(backend))
+        assert result.completed
+        rows = (
+            await backend.execute(
+                "SELECT id FROM t ORDER BY id",
+                options=ExecutionOptions(stmt_type=StatementType.DQL),
+            )
+        ).data or []
+        assert [row["id"] for row in rows] == [1, 2]
+    finally:
+        await backend.disconnect()

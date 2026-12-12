@@ -134,17 +134,25 @@ def test_runner_dry_run_applies_nothing_and_no_records():
 def test_runner_dependency_and_duplicate_guards():
     backend = FakeBackend()
     runner = MigrationRunner(backend)
+    store = InMemoryMigrationRecordStore()
     with pytest.raises(MigrationDependencyError):
-        runner.run([_migration("v2", ["UP2"], ["DOWN2"], deps=("v1",))])
+        runner.run([_migration("v2", ["UP2"], ["DOWN2"], deps=("v1",))], store=store)
     with pytest.raises(MigrationError):
-        runner.run([_migration("v1", ["UP1"], ["D1"]), _migration("v1", ["UP1"], ["D1"])])
+        runner.run(
+            [_migration("v1", ["UP1"], ["D1"]), _migration("v1", ["UP1"], ["D1"])],
+            store=store,
+        )
 
 
 def test_runner_guards_on_unapplied_down():
     backend = FakeBackend()
     runner = MigrationRunner(backend)
     with pytest.raises(MigrationNotAppliedError):
-        runner.run([_migration("v9", ["UP9"], ["DOWN9"])], direction="down")
+        runner.run(
+            [_migration("v9", ["UP9"], ["DOWN9"])],
+            direction="down",
+            store=InMemoryMigrationRecordStore(),
+        )
 
 
 def test_runner_guards_on_already_applied():

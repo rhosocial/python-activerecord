@@ -15,11 +15,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import List, Optional, Sequence, TYPE_CHECKING
+from typing import Any, List, Optional, Sequence, TYPE_CHECKING
 
 from .context import AsyncMigrationContext, MigrationContext
 from .core import AsyncMigration, Migration, DEFAULT_DIRECTION
-from .record import InMemoryMigrationRecordStore, MigrationRecord, MigrationRecordStore
+from .record import (
+    AsyncDatabaseMigrationRecordStore,
+    AsyncMigrationRecordStore,
+    DatabaseMigrationRecordStore,
+    MigrationRecord,
+    MigrationRecordStore,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..backend.base import StorageBackend
@@ -65,15 +71,18 @@ def _utcnow() -> datetime:
 
 
 class _RunnerBase:
-    def _validate(
-        self, migrations: Sequence[Migration], direction: str, store: MigrationRecordStore
+    def _ordered(
+        self,
+        migrations: Sequence[Migration],
+        direction: str,
+        applied: set,
     ) -> List[Migration]:
+        """Validate and order *migrations* for *direction* against *applied*."""
         seen = set()
         for m in migrations:
             if m.version in seen:
                 raise MigrationError(f"duplicate migration version {m.version!r}")
             seen.add(m.version)
-        applied = set(store.get_applied())
         for i, m in enumerate(migrations):
             if direction == "up":
                 if m.version in applied:
@@ -89,6 +98,11 @@ class _RunnerBase:
                     raise MigrationNotAppliedError(m.version)
         return list(reversed(list(migrations))) if direction == "down" else list(migrations)
 
+    def _validate(
+        self, migrations: Sequence[Migration], direction: str, store: MigrationRecordStore
+    ) -> List[Migration]:
+        return self._ordered(migrations, direction, set(store.get_applied()))
+
 
 class MigrationRunner(_RunnerBase):
     def __init__(self, backend: "StorageBackend"):
@@ -102,7 +116,7 @@ class MigrationRunner(_RunnerBase):
         store: Optional[MigrationRecordStore] = None,
         dry_run: bool = False,
     ) -> MigrationGroupResult:
-        store = store or InMemoryMigrationRecordStore()
+        store = store or DatabaseMigrationRecordStore(self.backend)
         ordered = self._validate(migrations, direction, store)
         versions = [m.version for m in ordered]
         results: List[MigrationResult] = []
@@ -130,16 +144,31 @@ class AsyncMigrationRunner(_RunnerBase):
     def __init__(self, backend: "StorageBackend"):
         self.backend = backend
 
+    async def _avalidate(
+        self,
+        migrations: Sequence[AsyncMigration],
+        direction: str,
+        store: Any,
+    ) -> List[AsyncMigration]:
+        """Validate against an async or sync store, without blocking the loop."""
+        if isinstance(store, AsyncMigrationRecordStore):
+            applied = set(await store.aget_applied())
+        else:
+            applied = set(store.get_applied())
+        return self._ordered(migrations, direction, applied)
+
     async def run(
         self,
         migrations: Sequence[AsyncMigration],
         *,
         direction: str = DEFAULT_DIRECTION,
-        store: Optional[MigrationRecordStore] = None,
+        store: Optional[Any] = None,
         dry_run: bool = False,
     ) -> MigrationGroupResult:
-        store = store or InMemoryMigrationRecordStore()
-        ordered = self._validate(migrations, direction, store)
+        if store is None:
+            store = AsyncDatabaseMigrationRecordStore(self.backend)
+            await store.aensure_tables()
+        ordered = await self._avalidate(migrations, direction, store)
         versions = [m.version for m in ordered]
         results: List[MigrationResult] = []
         applied: List[str] = []
@@ -157,6 +186,10 @@ class AsyncMigrationRunner(_RunnerBase):
             )
             if dry_run:
                 continue
-            store.record(MigrationRecord(m.version, direction, _utcnow(), True))
+            entry = MigrationRecord(m.version, direction, _utcnow(), True)
+            if isinstance(store, AsyncMigrationRecordStore):
+                await store.arecord(entry)
+            else:
+                store.record(entry)
             (applied if direction == "up" else rolled_back).append(m.version)
         return MigrationGroupResult(direction, dry_run, versions, applied, rolled_back, results)

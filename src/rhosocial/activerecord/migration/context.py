@@ -380,6 +380,28 @@ class MigrationContext(_ContextBase):
             self.dry_run_sql.extend(result.executed)
         return result
 
+    def plan_reshape(self, request: Any) -> Any:
+        """Ask the backend how to reshape, without running anything."""
+        from .reshape import ReshapeExecutor
+
+        return ReshapeExecutor(self.backend).plan(request)
+
+    def reshape(self, request: Any, *, dry_run: Optional[bool] = None) -> Any:
+        """Run one table reshape and return its phase report.
+
+        The context only supplies the backend and the dry-run switch; the
+        phase order, batching and failure handling belong to the executor.
+        Under dry-run every statement is rendered into ``dry_run_sql`` and the
+        database is untouched.
+        """
+        from .reshape import ReshapeExecutor
+
+        effective = self.dry_run if dry_run is None else dry_run
+        result = ReshapeExecutor(self.backend).reshape(request, dry_run=effective)
+        if effective:
+            self.dry_run_sql.extend(result.rendered())
+        return result
+
 
 class AsyncMigrationContext(_ContextBase):
     """Asynchronous migration context (parity with MigrationContext)."""
@@ -416,4 +438,22 @@ class AsyncMigrationContext(_ContextBase):
         result = await AsyncTableDDLExecutor(self.backend).execute(plan, dry_run=effective)
         if effective:
             self.dry_run_sql.extend(result.executed)
+        return result
+
+    def plan_reshape(self, request: Any) -> Any:
+        """Ask the backend how to reshape, without running anything."""
+        from .reshape import AsyncReshapeExecutor
+
+        return AsyncReshapeExecutor(self.backend).plan(request)
+
+    async def reshape(self, request: Any, *, dry_run: Optional[bool] = None) -> Any:
+        """Async parity of :meth:`MigrationContext.reshape`."""
+        from .reshape import AsyncReshapeExecutor
+
+        effective = self.dry_run if dry_run is None else dry_run
+        result = await AsyncReshapeExecutor(self.backend).reshape(
+            request, dry_run=effective
+        )
+        if effective:
+            self.dry_run_sql.extend(result.rendered())
         return result
