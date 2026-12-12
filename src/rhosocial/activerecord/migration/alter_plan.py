@@ -1,51 +1,30 @@
 ﻿# src/rhosocial/activerecord/migration/alter_plan.py
-"""Build the backend ALTER request from two declarations, then materialise it.
+"""Build the backend ALTER request from two declarations, then take the backend's payload.
 
-The migration layer used to turn a declaration diff into a handful of
-syntax-level actions by itself.  A type change reached ``AlterColumnAction``
-carrying only the new type, so every backend whose grammar needs the whole
-column definition either emitted SQL the server rejects (MySQL/MariaDB/
-ClickHouse) or refused late.  This module replaces that route with the two
-steps the backend contract already defines:
+The migration layer describes a declaration difference as facts
+(``AlterTableRequest`` shapes) and hands it to the backend's own suggestion
+contract.  The suggestion is the strategy layer: a satisfying answer carries
+the backend's expressions.  This module only collects those expressions; it
+never constructs one, never chooses a spelling, and never asks a capability
+switch what to render.
 
-* :func:`build_alter_request` describes the difference as facts
-  (``AlterTableRequest`` shapes), and
-* :func:`materialise_alter` consumes the backend's ``AlterTableSuggestion``:
-  a step that carries its own statement is used verbatim, and a step the
-  backend left for the declaration holder is materialised here.
-
-A step this layer cannot spell safely stays un-materialised and is reported;
-``alter_table_ddl_plan`` then refuses the whole chain instead of applying half
-of it.  No SQL is rendered here.
+A step without an expression payload is not an executable answer and is
+reported as unresolved; ``alter_table_ddl_plan`` then refuses the whole chain
+instead of applying half of it.  No SQL is rendered here.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from ..backend.expression.objects import Index, Table
+from ..backend.expression.objects import Table
 from ..backend.expression.statements import (
-    AddColumnAction,
-    AddIndexAction,
-    AddTableConstraintAction,
-    AlterColumnAction,
-    AlterTableStatement,
-    ColumnAlterOperation,
-    CommentOnStatement,
-    CommentObjectType,
-    DropColumnAction,
-    DropIndexAction,
-    DropTableConstraintAction,
-    ModifyColumnAction,
-    RenameColumnAction,
-    TableConstraint,
     TableForeignKeyConstraint,
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
 from ..backend.suggestion import (
-    AlterStepRole,
     AlterTableProperty,
     AlterTableRequest,
     ColumnChangeShape,
@@ -65,8 +44,6 @@ __all__ = [
     "AlterPlanUnresolved",
     "UnsupportedAlterRequest",
     "build_alter_request",
-    "materialise_alter",
-    "answer_refusal",
 ]
 
 
@@ -115,7 +92,7 @@ def build_alter_request(
 ) -> AlterTableRequest:
     """Describe the old鈫抧ew difference as backend-facing shapes."""
     table = Table(dialect, td.table_name, schema_name=new_source.schema_name())
-    include_comments = _supports(dialect, "supports_column_comment")
+    include_comments = True
 
     old_columns = _column_map(old_source, dialect, include_comments)
     new_columns = _column_map(new_source, dialect, include_comments)
@@ -355,25 +332,14 @@ def _constraint_changes(
 
     old_pk = tuple(old_source.primary_key_columns())
     new_pk = tuple(new_source.primary_key_columns())
-    primary_key = None
-    if old_pk != new_pk:
-        if not old_pk or not new_pk:
-            raise UnsupportedAlterRequest(
-                "a primary key added to or removed from an existing table needs "
-                "a declared constraint and an explicit migration"
-            )
-        primary_key = ConstraintChangeShape(
-            ConstraintKind.PRIMARY_KEY,
-            TableObjectOperation.ALTER,
-            columns=new_pk,
-            old_declaration=_primary_key_declaration(old_pk, dialect),
-            declaration=_primary_key_declaration(new_pk, dialect),
+    if old_pk != new_pk and not any(
+        shape.kind is ConstraintKind.PRIMARY_KEY for shape in shapes
+    ):
+        raise UnsupportedAlterRequest(
+            "a primary-key change needs a declared table-level constraint and an "
+            "explicit migration"
         )
-    return shapes, primary_key
-
-
-def _primary_key_declaration(columns: Sequence[str], dialect: Any) -> Any:
-    return TableConstraint(dialect, branch=TablePrimaryKeyConstraint(dialect, list(columns)))
+    return shapes, None
 
 
 def _constraint_map(source: Any) -> Dict[str, Tuple[Any, Tuple[str, ...], Optional[str], Any]]:
@@ -462,361 +428,4 @@ def _table_options_change(old_source: Any, new_source: Any) -> Optional[TableOpt
 # -- suggestion consumption -------------------------------------------------
 
 
-def materialise_alter(
-    answer: Any,
-    request: AlterTableRequest,
-    dialect: Any,
-    td: Any,
-) -> Tuple[List[Any], List[AlterPlanUnresolved]]:
-    """Turn the suggestion's steps into executable statements where safe."""
-    statements: List[Any] = []
-    unresolved: List[AlterPlanUnresolved] = []
-    table = request.table
 
-    for step in answer.steps:
-        if step.statement is not None:
-            statements.append(step.statement)
-            continue
-        built = _materialise_step(step, request, dialect, table, td)
-        if built is None:
-            unresolved.append(_step_unresolved(step))
-            continue
-        if isinstance(built, (list, tuple)):
-            statements.extend(built)
-        else:
-            statements.append(built)
-
-    unresolved.extend(_coverage_refusals(request, answer))
-    return statements, unresolved
-
-
-def _materialise_step(
-    step: Any,
-    request: AlterTableRequest,
-    dialect: Any,
-    table: Any,
-    td: Any,
-) -> Any:
-    role = step.role
-
-    if role is AlterStepRole.ADD_COLUMN:
-        shape = _column_shape(request, step.target, TableObjectOperation.CREATE)
-        if shape is not None and shape.new_declaration is not None:
-            return AlterTableStatement(
-                dialect, table, AddColumnAction(dialect, shape.new_declaration)
-            )
-        return None
-
-    if role is AlterStepRole.DROP_COLUMN:
-        return AlterTableStatement(dialect, table, DropColumnAction(dialect, step.target))
-
-    if role is AlterStepRole.RENAME_COLUMN:
-        shape = _rename_shape(request, step.target)
-        if shape is None or not _supports(dialect, "supports_rename_column"):
-            return None
-        return AlterTableStatement(
-            dialect,
-            table,
-            RenameColumnAction(
-                dialect, old_name=shape.name, new_name=shape.new_name
-            ),
-        )
-
-    if role is AlterStepRole.MODIFY_COLUMN:
-        shape = _column_shape(request, step.target, TableObjectOperation.ALTER)
-        return _modify_statement(shape, dialect, table, False, None, td)
-
-    if role is AlterStepRole.REORDER_COLUMN:
-        shape = _column_shape(request, step.target, TableObjectOperation.REORDER)
-        if shape is None or shape.position is None:
-            return None
-        first = shape.position.kind is ColumnPositionKind.FIRST
-        return _modify_statement(
-            shape,
-            dialect,
-            table,
-            first,
-            shape.position.after,
-            td,
-        )
-
-    if role is AlterStepRole.ADD_INDEX:
-        shape = _index_shape(request, step.target, TableObjectOperation.CREATE)
-        if (
-            shape is None
-            or shape.declaration is None
-            or not _supports(dialect, "supports_alter_table_index_actions")
-        ):
-            return None
-        return AlterTableStatement(
-            dialect, table, AddIndexAction(dialect, shape.declaration)
-        )
-
-    if role is AlterStepRole.DROP_INDEX:
-        if not _supports(dialect, "supports_alter_table_index_actions"):
-            return None
-        return AlterTableStatement(
-            dialect, table, DropIndexAction(dialect, Index(dialect, step.target))
-        )
-
-    if role is AlterStepRole.ADD_CONSTRAINT:
-        shape = _constraint_shape(request, step.target, TableObjectOperation.CREATE)
-        if shape is None or shape.declaration is None:
-            return None
-        return AlterTableStatement(
-            dialect, table, AddTableConstraintAction(dialect, shape.declaration)
-        )
-
-    if role is AlterStepRole.DROP_CONSTRAINT:
-        shape = _constraint_shape(request, step.target, TableObjectOperation.DROP)
-        if shape is None:
-            return None
-        return AlterTableStatement(
-            dialect,
-            table,
-            DropTableConstraintAction(
-                dialect,
-                constraint_name=shape.name,
-                constraint=shape.old_declaration,
-            ),
-        )
-
-    if role is AlterStepRole.COMMENT:
-        shape = _comment_shape(request, step.target)
-        if shape is None or not _supports(dialect, "supports_comment_on"):
-            return None
-        text = None if shape.clear else shape.new_text
-        if shape.target is CommentTarget.TABLE:
-            return CommentOnStatement(
-                dialect, CommentObjectType.TABLE, table, text
-            )
-        return CommentOnStatement(
-            dialect, CommentObjectType.COLUMN, table, text, column=shape.column
-        )
-
-    return None
-
-
-def _modify_statement(
-    shape: Optional[ColumnChangeShape],
-    dialect: Any,
-    table: Any,
-    first: bool,
-    after: Optional[str],
-    td: Any,
-) -> Any:
-    if shape is None or shape.new_declaration is None:
-        return None
-    type_only = not first and after is None and _only_type_changed(td, shape.name)
-    if type_only and _supports(dialect, "supports_alter_column_type"):
-        # The standard node changes only the type.  Prefer it where it is
-        # renderable: repeating an unchanged NOT NULL in a full-definition
-        # MODIFY is not idempotent on every engine (Oracle rejects it with
-        # ORA-01442), while a type-only clause cannot.
-        return AlterTableStatement(
-            dialect,
-            table,
-            AlterColumnAction(
-                dialect,
-                shape.name,
-                ColumnAlterOperation.SET_DATA_TYPE,
-                new_value=shape.new_declaration.data_type,
-            ),
-        )
-    if _supports(dialect, "supports_modify_column"):
-        return AlterTableStatement(
-            dialect,
-            table,
-            ModifyColumnAction(dialect, shape.new_declaration, first=first, after_column=after),
-        )
-    return None
-
-
-def _only_type_changed(td: Any, name: Optional[str]) -> bool:
-    """Whether the declaration diff for *name* is the SQL type and nothing else."""
-    from ..backend.schema.differ import ColumnChangeKind
-
-    for change in td.column_diffs:
-        if change.column_name != name or change.kind is not ColumnChangeKind.MODIFY:
-            continue
-        old, new = change.old, change.new
-        if old is None or new is None:
-            return False
-        old_signature = old.signature()
-        new_signature = new.signature()
-        # The first two entries are the Python type and the declared type; every
-        # entry after them is a non-type fact (constraints, attributes, comment,
-        # identity, column options).
-        return (
-            old_signature[:2] != new_signature[:2]
-            and old_signature[2:] == new_signature[2:]
-        )
-    return False
-
-
-def _column_shape(
-    request: AlterTableRequest, target: Optional[str], operation: TableObjectOperation
-) -> Optional[ColumnChangeShape]:
-    for shape in request.columns:
-        if shape.operation is operation and (
-            shape.name == target or shape.new_name == target
-        ):
-            return shape
-    return None
-
-
-def _rename_shape(
-    request: AlterTableRequest, target: Optional[str]
-) -> Optional[ColumnChangeShape]:
-    for shape in request.columns:
-        if shape.operation is TableObjectOperation.RENAME and shape.new_name == target:
-            return shape
-    return None
-
-
-def _index_shape(
-    request: AlterTableRequest, target: Optional[str], operation: TableObjectOperation
-) -> Optional[IndexChangeShape]:
-    accepted = {
-        TableObjectOperation.DROP: (
-            TableObjectOperation.DROP,
-            TableObjectOperation.ALTER,
-            TableObjectOperation.RENAME,
-        ),
-        TableObjectOperation.CREATE: (
-            TableObjectOperation.CREATE,
-            TableObjectOperation.ALTER,
-            TableObjectOperation.RENAME,
-        ),
-    }[operation]
-    for shape in request.indexes:
-        if shape.operation in accepted and (
-            shape.name == target or shape.new_name == target
-        ):
-            return shape
-    return None
-
-
-def _constraint_shape(
-    request: AlterTableRequest, target: Optional[str], operation: TableObjectOperation
-) -> Optional[ConstraintChangeShape]:
-    accepted = {
-        TableObjectOperation.DROP: (
-            TableObjectOperation.DROP,
-            TableObjectOperation.ALTER,
-            TableObjectOperation.RENAME,
-        ),
-        TableObjectOperation.CREATE: (
-            TableObjectOperation.CREATE,
-            TableObjectOperation.ALTER,
-            TableObjectOperation.RENAME,
-        ),
-    }[operation]
-    shapes = list(request.constraints)
-    if request.primary_key is not None:
-        shapes.append(request.primary_key)
-    for shape in shapes:
-        if shape.operation not in accepted:
-            continue
-        if (
-            shape.name == target
-            or shape.new_name == target
-            or (target is not None and target == shape.kind.value)
-        ):
-            return shape
-    return None
-
-
-def _comment_shape(
-    request: AlterTableRequest, target: Optional[str]
-) -> Optional[CommentChangeShape]:
-    for shape in request.comments:
-        if shape.target is CommentTarget.TABLE and target == "table":
-            return shape
-        if shape.target is CommentTarget.COLUMN and shape.column == target:
-            return shape
-    return None
-
-
-def _coverage_refusals(
-    request: AlterTableRequest, answer: Any
-) -> List[AlterPlanUnresolved]:
-    roles = {step.role for step in answer.steps}
-    checks = (
-        (
-            request.columns,
-            {
-                AlterStepRole.ADD_COLUMN,
-                AlterStepRole.DROP_COLUMN,
-                AlterStepRole.RENAME_COLUMN,
-                AlterStepRole.MODIFY_COLUMN,
-                AlterStepRole.REORDER_COLUMN,
-            },
-            "columns",
-        ),
-        (
-            request.indexes,
-            {AlterStepRole.ADD_INDEX, AlterStepRole.DROP_INDEX},
-            "indexes",
-        ),
-        (
-            request.constraints,
-            {AlterStepRole.ADD_CONSTRAINT, AlterStepRole.DROP_CONSTRAINT},
-            "constraints",
-        ),
-        (
-            request.primary_key is not None,
-            {AlterStepRole.ADD_CONSTRAINT, AlterStepRole.DROP_CONSTRAINT},
-            "primary key",
-        ),
-        (
-            request.comments,
-            {AlterStepRole.COMMENT, AlterStepRole.TABLE_OPTIONS},
-            "comments",
-        ),
-        (
-            request.table_options,
-            {AlterStepRole.TABLE_OPTIONS},
-            "table options",
-        ),
-    )
-    refusals: List[AlterPlanUnresolved] = []
-    for present, expected, label in checks:
-        if present and not (roles & expected):
-            refusals.append(
-                AlterPlanUnresolved(
-                    protocol="suggest_alter_table",
-                    state="unsupported",
-                    reason=f"the backend planned no step for {label}",
-                )
-            )
-    return refusals
-
-
-def answer_refusal(answer: Any) -> AlterPlanUnresolved:
-    """The plan entry for a suggestion that refused the whole request."""
-    reason = getattr(answer, "reason", "") or "the backend declined the ALTER"
-    alternatives = tuple(str(item) for item in getattr(answer, "alternatives", ()))
-    return AlterPlanUnresolved(
-        protocol="suggest_alter_table",
-        state="unsupported",
-        reason=reason,
-        alternatives=alternatives,
-        property_reports=tuple(getattr(answer, "property_reports", ())),
-    )
-
-
-def _step_unresolved(step: Any) -> AlterPlanUnresolved:
-    return AlterPlanUnresolved(
-        protocol="suggest_alter_table",
-        state="unsupported",
-        reason=(
-            f"the backend planned step {step.role.value!r} for "
-            f"{step.target!r} but left it without a materialised statement"
-        ),
-    )
-
-
-def _supports(dialect: Any, name: str) -> bool:
-    probe = getattr(dialect, name, None)
-    return bool(probe()) if callable(probe) else False

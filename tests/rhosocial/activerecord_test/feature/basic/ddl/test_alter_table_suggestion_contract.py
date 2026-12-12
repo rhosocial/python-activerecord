@@ -9,6 +9,11 @@ import pytest
 
 from rhosocial.activerecord.backend.cli.info import suggestion_category
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnDefinition,
+    IndexDefinition,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
@@ -115,7 +120,7 @@ def test_sequence_drop_requires_a_name():
         SequenceChangeShape(TableObjectOperation.DROP)
 
 
-def test_absorbed_answer_carries_steps_and_not_statements():
+def test_absorbed_answer_is_not_executable_by_itself():
     answer = AlterTableSuggestion(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSORBED,
@@ -127,12 +132,12 @@ def test_absorbed_answer_carries_steps_and_not_statements():
         failure_policy=FailurePolicy.STOP_AND_REPORT,
         advisories=(TableAdvisory.NON_TRANSACTIONAL_CHAIN,),
     )
-    assert answer.is_actionable
+    assert not answer.is_actionable
+    assert answer.plan_or_none() is None
     assert answer.step_roles == (
         AlterStepRole.DROP_INDEX,
         AlterStepRole.DROP_COLUMN,
     )
-    assert answer.plan_or_none() == answer.steps
 
 
 def test_absorbed_answer_must_not_carry_a_statement_chain():
@@ -249,8 +254,9 @@ def test_data_plan_is_actionable_only_with_a_step():
 def test_alter_answer_without_the_required_data_is_incomplete():
     answer = AlterTableSuggestion(
         status=SuggestionAnswerStatus.SATISFIED,
-        state=SuggestionValueState.ABSORBED,
+        state=SuggestionValueState.VALUED,
         steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
+        statements=(object(),),
         requires_data=True,
     )
     assert answer.is_actionable
@@ -259,8 +265,9 @@ def test_alter_answer_without_the_required_data_is_incomplete():
 
     complete = AlterTableSuggestion(
         status=SuggestionAnswerStatus.SATISFIED,
-        state=SuggestionValueState.ABSORBED,
+        state=SuggestionValueState.VALUED,
         steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
+        statements=(object(),),
         requires_data=True,
         data=DataMovePlan(steps=(DataMoveStep(DataMoveRole.BACKFILL),)),
     )
@@ -271,8 +278,9 @@ def test_alter_answer_rejects_an_empty_data_plan():
     with pytest.raises(ValueError):
         AlterTableSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
-            state=SuggestionValueState.ABSORBED,
+            state=SuggestionValueState.VALUED,
             steps=(AlterStep(AlterStepRole.ADD_COLUMN, target="code"),),
+            statements=(object(),),
             data=DataMovePlan(),
         )
 
@@ -343,17 +351,33 @@ def test_dummy_alter_reference_plan_orders_the_object_graph():
 
 
 def test_sqlite_alter_plan_orders_the_in_place_actions():
+    dialect = SQLiteDialect()
     request = AlterTableRequest(
         table=_table(),
         columns=(
             ColumnChangeShape("old_name", TableObjectOperation.RENAME, new_name="name"),
-            ColumnChangeShape("code", TableObjectOperation.CREATE),
+            ColumnChangeShape(
+                "code",
+                TableObjectOperation.CREATE,
+                new_declaration=ColumnDefinition(
+                    dialect, "code", IntegerType(dialect)
+                ),
+            ),
         ),
-        indexes=(IndexChangeShape("idx_code", TableObjectOperation.CREATE),),
+        indexes=(
+            IndexChangeShape(
+                "idx_code",
+                TableObjectOperation.CREATE,
+                declaration=IndexDefinition(
+                    dialect, name="idx_code", columns=["code"]
+                ),
+            ),
+        ),
         rename="demo_v2",
     )
-    answer = SQLiteDialect().suggest_alter_table(request)
-    assert answer.state is SuggestionValueState.ABSORBED
+    answer = dialect.suggest_alter_table(request)
+    assert answer.state is SuggestionValueState.VALUED
+    assert len(answer.statements) == 4
     assert answer.ordered
     assert answer.step_roles == (
         AlterStepRole.RENAME_COLUMN,

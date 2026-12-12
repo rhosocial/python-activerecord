@@ -269,9 +269,9 @@ class _TableMigrationManagerBase:
         """Plan the transformation from *old_model* to this manager's model.
 
         The manager's model is the target (new) state; the argument is the
-        source (old) state.  The returned ``ChangePlan`` carries the
-        materialised statements, the backend's ordered steps and every
-        decision point this plan could not resolve.
+        source (old) state.  The returned ``ChangePlan`` carries the backend's
+        executable payload, its ordered steps and every refusal the backend
+        reported.
         """
         from .schema_change import plan_changes
 
@@ -286,8 +286,8 @@ class _TableMigrationManagerBase:
     def alter_table_ddl_plan(self, old_model: Any) -> TableDDLPlan:
         """The executable ALTER plan from *old_model* to the model.
 
-        Any unresolved step or refusal refuses the whole chain rather than
-        applying only the part that happened to materialise.
+        Any refusal the backend reported refuses the whole chain rather than
+        applying only the part that happened to be present.
         """
         plan = self.alter_table_plan(old_model)
         if plan.unresolved:

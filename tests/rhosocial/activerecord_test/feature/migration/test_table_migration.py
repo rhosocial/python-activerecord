@@ -14,13 +14,10 @@ import pytest
 from rhosocial.activerecord.base import UseIndex
 from rhosocial.activerecord.backend.expression.statements import (
     AddColumnAction,
-    AddIndexAction,
-    AlterColumnAction,
     AlterTableStatement,
-    DropColumnAction,
-    DropIndexAction,
+    CreateIndexStatement,
+    DropIndexStatement,
     DropTableStatement,
-    ModifyColumnAction,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     IndexDefinition,
@@ -172,44 +169,23 @@ def test_create_prefers_inline_when_the_caller_says_so():
 # -- ALTER: the state transformation ----------------------------------------
 
 
-def test_alter_plan_computes_the_difference_from_the_source_model():
-    manager = DemoAccountV2.migrator(dialect=DummyDialect())
-    plan = manager.alter_table_plan(DemoAccount)
+def test_alter_plan_carries_the_backend_payload():
+    manager = DemoAccountWithEmail.migrator(dialect=SQLiteDialect())
+    plan = manager.alter_table_plan(DemoAccountPlain)
 
     assert [type(statement).__name__ for statement in plan.statements] == [
         "AlterTableStatement",
-        "AlterTableStatement",
-        "AlterTableStatement",
-        "AlterTableStatement",
     ]
-    actions = [
-        statement.action
-        for statement in plan.statements
-        if isinstance(statement, AlterTableStatement)
-    ]
-    kinds = {type(action) for action in actions}
-    assert AddColumnAction in kinds
-    assert DropColumnAction in kinds
-    assert AlterColumnAction in kinds
-    assert DropIndexAction in kinds
-
-    added = next(a for a in actions if isinstance(a, AddColumnAction))
-    assert added.column.name == "email"
-    dropped = next(a for a in actions if isinstance(a, DropColumnAction))
-    assert dropped.column_name == "balance"
+    action = plan.statements[0].action
+    assert isinstance(action, AddColumnAction)
+    assert action.column.name == "email"
+    assert plan.unresolved == []
 
 
 def test_alter_plan_exposes_the_backends_ordered_steps():
-    manager = DemoAccountV2.migrator(dialect=DummyDialect())
-    plan = manager.alter_table_plan(DemoAccount)
-    # The suggestion orders the chain; no decision point is left for the caller
-    # to guess at, because the index change is one of the backend's own steps.
-    assert [step.role.value for step in plan.suggestion_steps] == [
-        "drop_column",
-        "drop_index",
-        "modify_column",
-        "add_column",
-    ]
+    manager = DemoAccountWithEmail.migrator(dialect=SQLiteDialect())
+    plan = manager.alter_table_plan(DemoAccountPlain)
+    assert [step.role.value for step in plan.suggestion_steps] == ["add_column"]
     assert plan.suggestion_points == []
 
 
@@ -219,15 +195,16 @@ def test_ddl_indexes_includes_field_markers():
 
 
 def test_index_only_change_is_not_mistaken_for_a_column_change():
-    manager = DemoAccountReindexed.migrator(dialect=DummyDialect())
+    manager = DemoAccountReindexed.migrator(dialect=SQLiteDialect())
     plan = manager.alter_table_plan(DemoAccountIndexed)
 
-    actions = [statement.action for statement in plan.statements]
-    assert any(isinstance(action, DropIndexAction) for action in actions)
-    assert any(isinstance(action, AddIndexAction) for action in actions)
-    assert not any(
-        isinstance(action, (ModifyColumnAction, AlterColumnAction)) for action in actions
-    )
+    assert [step.role.value for step in plan.suggestion_steps] == [
+        "drop_index",
+        "add_index",
+    ]
+    assert any(isinstance(statement, DropIndexStatement) for statement in plan.statements)
+    assert any(isinstance(statement, CreateIndexStatement) for statement in plan.statements)
+    assert not any(isinstance(statement, AlterTableStatement) for statement in plan.statements)
 
 
 def test_alter_plan_rejects_two_different_tables():
@@ -262,17 +239,14 @@ def test_explicit_resolution_does_not_duplicate_the_suggested_chain():
     assert len(plan.statements) == planned
 
 
-def test_alter_ddl_plan_is_complete_when_the_dialect_materialises():
-    dialect = DummyDialect()
-    manager = DemoAccountV2.migrator(dialect=dialect)
-    plan = manager.alter_table_ddl_plan(DemoAccount)
+def test_alter_ddl_plan_is_complete_when_the_backend_supplies_the_payload():
+    dialect = SQLiteDialect()
+    manager = DemoAccountReindexed.migrator(dialect=dialect)
+    plan = manager.alter_table_ddl_plan(DemoAccountIndexed)
 
     assert plan.operation is TableDDLOperation.ALTER
-    assert plan.table_name == "demo_accounts"
-    assert any(
-        isinstance(getattr(statement, "action", None), DropIndexAction)
-        for statement in plan.statements
-    )
+    assert plan.table_name == "indexed_accounts"
+    assert any(isinstance(statement, DropIndexStatement) for statement in plan.statements)
 
 
 # -- DROP: the end point -----------------------------------------------------

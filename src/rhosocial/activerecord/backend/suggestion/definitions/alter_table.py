@@ -10,14 +10,14 @@ partition declaration and table options.
 The vocabulary deliberately mirrors the CREATE/DROP pair: the same shapes
 (``ColumnShape``, ``IndexShape``, ``ConstraintShape``, ``CommentShape``,
 ``GeneratedKeyRequest``, ``PartitionRequest``) describe the same objects, and
-:class:`AlterStepRole` mirrors ``TableStepRole`` so a consumer can report which
+:class:`AlterStepRole` mirrors ``TableStepRole`` so a caller can report which
 step failed.  No renderer and no SQL live here: a backend answers with
 *existing* expression instances, or with a refusal that names the route it
 recommends.
 
 Every field is typed: a request or answer carrying a raw string where an enum
 belongs is rejected at construction, not silently normalised.  That keeps a
-consumer from depending on a coercion the contract never promised.
+caller from depending on a coercion the contract never promised.
 """
 
 from __future__ import annotations
@@ -146,10 +146,11 @@ class AlterStepRole(str, Enum):
 class AlterStep:
     """One entry of an ordered ALTER TABLE plan.
 
-    ``statement=None`` means the role is planned but the consumer materialises
-    the expression (the ActiveRecord side builds the column/constraint/index
-    action from the declaration it already holds).  ``target`` names the object
-    the step addresses, so a failure report can say which object it belongs to.
+    ``statement`` is the expression this backend supplies for the step.  A
+    satisfying answer must supply it for every step it reports; a step without
+    one is a reporting placeholder and is not executable.  ``target`` names the
+    object the step addresses, so a failure report can say which object it
+    belongs to.
     """
 
     role: AlterStepRole
@@ -326,9 +327,8 @@ class DataMoveRole(str, Enum):
 class DataMoveStep:
     """One entry of a data-movement plan.
 
-    ``statement=None`` means the role is planned but the consumer materialises
-    the DML (the ActiveRecord side already holds the source/target tables and
-    the column mapping).  ``batch_size`` is the row budget for this step when
+    ``statement=None`` means the role is planned but no expression was supplied;
+    the step is not executable as-is.  ``batch_size`` is the row budget for this step when
     the backend publishes one; it is not a promise that the step fits it.
     """
 
@@ -388,11 +388,11 @@ class TableRebuildPlan:
 
     A rebuild is a chain, not one statement: create the target shape (often
     under a temporary name), copy the data, drop the old table and rename the
-    temporary one.  The steps are the backend's, and the consumer applies them
+    temporary one.  The steps are the backend's, and the caller applies them
     in order; ``reason`` explains why an in-place change was refused.
 
     ``data`` is the copy/validate/cleanup half.  When ``data_copy`` is true and
-    ``data`` is empty the rebuild is planned but not executable: the consumer
+    ``data`` is empty the rebuild is planned but not executable: the caller
     must supply the data route or refuse, never silently drop the rows.
     """
 
@@ -523,20 +523,20 @@ class AlterTableRequest:
 
 @dataclass(frozen=True)
 class AlterTableSuggestion:
-    """The ALTER TABLE answer: an ordered step plan, or an explicit refusal.
+    """The ALTER TABLE answer: a complete statement chain, or a refusal.
 
-    ``ABSORBED`` is the normal answer: the plan is carried by ``steps`` and the
-    consumer materialises the statements from the declarations it holds.
-    ``VALUED`` is a backend that builds every statement itself; the flat
-    ``statements`` chain is then directly executable.  ``ABSENT`` is a refusal
-    or "nothing to do"; a refusal must name at least one fallback route in
-    ``alternatives`` and explain it in ``reason``.
+    A satisfying answer carries its executable expressions in ``statements``
+    (``VALUED``).  ``ABSORBED`` means the change is already carried by another
+    supplied expression; it never means that a later party will build the
+    missing statements.  ``ABSENT`` is a refusal or "nothing to do"; a refusal
+    must name at least one fallback route in ``alternatives`` and explain it in
+    ``reason``.
 
     ``requires_data`` says the schema change cannot run safely without a data
     route (a NOT NULL backfill, a narrowing type change, a rebuild copy).
     ``data`` carries that route when the backend can render it.  A DDL plan
     marked ``requires_data`` without ``data`` is still actionable, but
-    ``is_complete`` is false: the consumer must not run it as if the rows were
+    ``is_complete`` is false: the caller must not run it as if the rows were
     already handled.
     """
 
@@ -584,6 +584,14 @@ class AlterTableSuggestion:
             self.requires_data, bool
         ):
             raise TypeError("ordered and requires_data must be bools")
+        if (
+            self.status is SuggestionAnswerStatus.SATISFIED
+            and self.state is SuggestionValueState.VALUED
+            and not self.statements
+        ):
+            raise ValueError(
+                "a valued ALTER answer must carry its statement chain"
+            )
         _require_enum(self.failure_policy, FailurePolicy, "failure_policy")
         if self.rebuild is not None and not isinstance(self.rebuild, TableRebuildPlan):
             raise TypeError("rebuild must be a TableRebuildPlan or None")
@@ -607,11 +615,9 @@ class AlterTableSuggestion:
 
     @property
     def is_actionable(self) -> bool:
-        """Whether the answer carries a plan the consumer can apply."""
+        """Whether the answer carries an executable expression chain."""
         if self.state is SuggestionValueState.VALUED:
             return bool(self.statements)
-        if self.state is SuggestionValueState.ABSORBED:
-            return bool(self.steps)
         return False
 
     @property
@@ -630,11 +636,9 @@ class AlterTableSuggestion:
         return tuple(step.role for step in self.steps)
 
     def plan_or_none(self) -> Optional[Tuple[Any, ...]]:
-        """The plan to apply: statements when valued, steps when absorbed."""
+        """The executable chain: statements when valued, otherwise ``None``."""
         if self.state is SuggestionValueState.VALUED:
             return self.statements
-        if self.state is SuggestionValueState.ABSORBED:
-            return self.steps
         return None
 
     def reports_cover(self, requested) -> bool:

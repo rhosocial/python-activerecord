@@ -1,12 +1,11 @@
 # tests/rhosocial/activerecord_test/feature/migration/test_schema_change.py
-"""ActiveRecord-layer schema change: model diff → core ALTER expressions.
+"""ActiveRecord-layer schema change: model diff → backend ALTER payload.
 
 Layering (layer-separation.md A1/A2): this lives in A, reads model declarations,
-emits backend expression instances through the contract. Backend never sees AR.
-Mechanism (suggestion.md §3.4): single-action changes emit expressions directly;
-multi-step changes are frozen suggestion-point objects, not hard-coded strategies.
-A conservatively recognised rename (one removal + one addition, equivalent except
-the name) is also a single action; ambiguous cases stay drop+add.
+and hands the difference to the backend's suggestion. The suggestion supplies
+the expressions; A only takes that payload or records a refusal. A conservatively
+recognised rename (one removal + one addition, equivalent except the name) is
+part of the same diff.
 """
 from typing import Optional
 
@@ -21,6 +20,7 @@ from rhosocial.activerecord.backend.schema.differ import ColumnChangeKind
 from rhosocial.activerecord.base import UseSqlType
 from rhosocial.activerecord.backend.expression.types import VarCharType
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -122,27 +122,22 @@ def test_identical_declarations_produce_no_diff():
     assert diff_declarations(_Old, _Old).is_empty
 
 
-def test_plan_emits_one_expression_per_single_action_change():
-    plan = plan_changes(_Old, _New, DummyDialect())
+def test_plan_carries_the_backend_payload_per_action():
+    plan = plan_changes(_Old, _New, SQLiteDialect())
     assert len(plan.statements) == 2
     assert all(st.action is not None for st in plan.statements)
 
 
 def test_plan_statements_are_individually_executable_sql():
-    plan = plan_changes(_Old, _New, DummyDialect())
+    plan = plan_changes(_Old, _New, SQLiteDialect())
     for st in plan.statements:
         sql, _ = st.to_sql()
         assert sql.count("ALTER TABLE") == 1
         assert ";" not in sql
 
 
-def test_no_probe_check_in_a_side_planning():
-    """A side emits the neutral core expression; capability is B's formatter.
-
-    A dialect whose formatter refuses the action fails fast at to_sql(), not via
-    an A-side supports_* check. We assert the plan holds a core AlterColumnAction
-    for a type change regardless of probe values.
-    """
+def test_plan_does_not_fabricate_backend_expressions():
+    """A backend that supplies no payload leaves the plan unresolved."""
     class _Changed(ActiveRecord):
         @classmethod
         def table_name(cls):
@@ -151,10 +146,8 @@ def test_no_probe_check_in_a_side_planning():
         gone: Annotated[str, UseSqlType(VarCharType(length=64))] = ""
 
     plan = plan_changes(_Old, _Changed, DummyDialect())
-    # One MODIFY statement emitted; no A-side capability gating happened.
-    assert len(plan.statements) == 1
-    from rhosocial.activerecord.backend.expression.statements.ddl_alter import AlterColumnAction
-    assert isinstance(plan.statements[0].action, AlterColumnAction)
+    assert plan.statements == []
+    assert plan.unresolved
 
 
 def test_multi_step_changes_become_suggestion_steps():
@@ -187,7 +180,7 @@ def test_rename_detected_when_one_removal_and_one_addition_match():
 
 
 def test_rename_becomes_a_single_rename_column_action():
-    plan = plan_changes(_RenameOld, _RenameNew, DummyDialect())
+    plan = plan_changes(_RenameOld, _RenameNew, SQLiteDialect())
     assert len(plan.statements) == 1
     from rhosocial.activerecord.backend.expression.statements.ddl_alter import RenameColumnAction
     action = plan.statements[0].action

@@ -6,17 +6,16 @@ component. This module reads model declarations (AR concepts) and produces
 backend *expression instances* through the negotiated contract $\\mathcal{I}$ —
 backend stays ignorant of AR (A1/A2). It never imports ``base`` from backend.
 
-Mechanism (backend-expression-dialect-suggestion.md §3.4):
+Mechanism:
 
-* The declaration diff is described as facts (`AlterTableRequest` shapes) in
-  :mod:..migration.alter_plan; the dialect answers with an
-  `AlterTableSuggestion`.
-* A step that carries its statement is used verbatim; a step the backend left
-  for the declaration holder is materialised there. A step that cannot be
-  spelled safely, and a whole-request refusal, stay unresolved and refuse the
-  chain rather than applying half of it.
+* The declaration diff is described as facts (``AlterTableRequest`` shapes) in
+  :mod:`..migration.alter_plan`; the dialect answers with an
+  ``AlterTableSuggestion``.
+* A satisfying answer carries the complete statement chain in ``statements``.
+  This module takes that payload or records the refusal; it never builds an
+  expression, and a step without a statement is not executable.
 * The older frozen suggestion-point vocabulary remains for callers of
-  `resolve_suggestions`; `plan_changes` no longer emits points.
+  ``resolve_suggestions``; ``plan_changes`` no longer emits points.
 
 Rename pairing (data-loss stopgap)
 ----------------------------------
@@ -31,13 +30,12 @@ silently discard data. A source that gains an explicit rename declaration
 (``column_renames()``) is preferred over this heuristic. ``RENAME`` already
 existed in the diff vocabulary and is reused as-is.
 
-Legacy point consumption (see :func:
-esolve_suggestions)
+Legacy point consumption (see :func:`resolve_suggestions`)
 ---------------------------------------------------------
 
-`plan_changes` now consumes the backend's ALTER suggestion itself. The
-frozen-point consumer is retained for callers of the older API; on a plan built
-by the current `plan_changes` it has no points and is a no-op.
+``plan_changes`` uses the backend's ALTER payload directly. The frozen-point
+resolver is retained for callers of the older API; on a plan built by the
+current ``plan_changes`` it has no points and is a no-op.
 
 Equivalence normalisation (what "the same" means)
 -------------------------------------------------
@@ -328,19 +326,19 @@ def _index_fingerprint(index: Any, dialect: Any) -> tuple:
 class ChangePlan:
     """Result of planning a schema change.
 
-    ``statements`` are the backend's ALTER steps, materialised into core
-    expressions ready for ``MigrationContext.apply``. ``suggestion_steps`` is
-    the backend's ordered step list; ``unresolved`` holds every step or
-    whole-request refusal this plan could not materialise. ``suggestion_points``
-    is retained for callers of the older frozen-point API and is empty for a
-    plan built by the current ``plan_changes``.
+    ``statements`` are the backend's ALTER payload, ready for
+    ``MigrationContext.apply``. ``suggestion_steps`` is the backend's ordered
+    step list; ``unresolved`` holds every refusal or missing payload this plan
+    could not execute. ``suggestion_points`` is retained for callers of the
+    older frozen-point API and is empty for a plan built by the current
+    ``plan_changes``.
     """
 
     statements: List[Any] = field(default_factory=list)
     suggestion_points: List["SuggestionPoint"] = field(default_factory=list)
     #: The backend's ordered ALTER steps, when the plan came from a suggestion.
     suggestion_steps: Tuple[Any, ...] = ()
-    #: Decision points and steps this plan could not materialise safely.
+    #: Decision points and steps this plan could not execute safely.
     unresolved: List[Any] = field(default_factory=list)
     diff: Optional[SchemaDiff] = None
     # Private bookkeeping so explicit resolution is one-shot per point.
@@ -360,21 +358,17 @@ def plan_changes(
 ) -> ChangePlan:
     """Plan an old→new ALTER through the backend's suggestion contract.
 
-    The difference is described as facts, the dialect answers with an
-    ``AlterTableSuggestion``, and the steps it returns are materialised here
-    where the dialect left that to the declaration holder.  A step this layer
-    cannot spell safely, a whole-request refusal, and a group the backend
-    planned no step for all remain in ``plan.unresolved``; the caller refuses
-    the chain instead of applying half of it.
+    The difference is described as facts, and the dialect answers with an
+    ``AlterTableSuggestion``.  A satisfying answer carries the complete
+    expression chain in ``statements``; this layer takes that payload or
+    records an explicit refusal.  It never builds a backend expression.
     """
     from ..backend.suggestion import SuggestionAnswerStatus
     from ..backend.suggestion.protocols import AlterTableSuggestionSupport
     from .alter_plan import (
         AlterPlanUnresolved,
         UnsupportedAlterRequest,
-        answer_refusal,
         build_alter_request,
-        materialise_alter,
     )
 
     diff = diff_declarations(old_source, new_source, dialect)
@@ -404,14 +398,29 @@ def plan_changes(
     answer = dialect.suggest_alter_table(request)
     plan.suggestion_steps = tuple(answer.steps)
     if answer.status is SuggestionAnswerStatus.REFUSED:
-        plan.unresolved.append(answer_refusal(answer))
+        plan.unresolved.append(
+            AlterPlanUnresolved(
+                protocol="suggest_alter_table",
+                state="unsupported",
+                reason=answer.reason or "the backend declined the ALTER",
+                alternatives=tuple(str(item) for item in answer.alternatives),
+                property_reports=tuple(answer.property_reports),
+            )
+        )
         return plan
 
-    statements, unresolved = materialise_alter(
-        answer, request, dialect, td
-    )
-    plan.statements.extend(statements)
-    plan.unresolved.extend(unresolved)
+    payload = tuple(answer.statements)
+    if not payload:
+        plan.unresolved.append(
+            AlterPlanUnresolved(
+                protocol="suggest_alter_table",
+                state="absent",
+                reason="the backend returned no expression payload",
+            )
+        )
+        return plan
+
+    plan.statements.extend(payload)
     return plan
 
 
@@ -535,7 +544,7 @@ def _check_single_action(expression: Any, protocol: str, label: str) -> None:
 def resolve_point(point: SuggestionPoint, dialect: Any) -> ResolvedSuggestion:
     """Consume one frozen change point against *dialect*, keeping tri-state.
 
-    This is the A-side consumer of the four ``suggest_*`` protocols. The
+    This is the A-side resolver for the four ``suggest_*`` protocols. The
     returned chain is exactly what the backend handed back -- no SQL is
     rendered and no expression type is constructed here. ``False`` is reported
     as ``"unsupported"`` and ``None`` as ``"no-answer"``; neither is collapsed

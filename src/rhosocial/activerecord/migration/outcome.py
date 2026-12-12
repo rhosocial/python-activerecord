@@ -34,10 +34,10 @@ class SchemaChangeOutcome:
     """Result of planning a model-declaration schema change.
 
     ``statements`` is the executable chain: one core expression per statement,
-    already materialised by ``plan_changes`` from the backend's ALTER suggestion.
-    ``unresolved`` holds every step or whole-request refusal the plan could not
-    turn into a statement, so nothing is silently dropped. ``is_complete``
-    answers whether the chain may run as a whole.
+    supplied by ``plan_changes`` from the backend's ALTER suggestion, and
+    ``unresolved`` holds every refusal or missing payload, so nothing is
+    silently dropped. ``is_complete`` answers whether the chain may run as a
+    whole.
     """
 
     statements: Tuple[Any, ...] = ()

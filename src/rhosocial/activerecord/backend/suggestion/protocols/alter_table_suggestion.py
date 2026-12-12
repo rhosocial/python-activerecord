@@ -2,9 +2,8 @@
 """AlterTableSuggestionSupport protocol.
 
 One decision point: how does this backend transform a table from one declaration
-into another?  The dialect answers with an ordered step plan (the consumer
-materialises the statements from the declarations it holds), with a ready
-statement chain, or with an explicit refusal naming the route it recommends.
+into another?  The dialect answers with the complete statement chain it is
+willing to execute, or with an explicit refusal naming the route it recommends.
 A backend either implements this protocol or it does not; there is no third
 state.
 """

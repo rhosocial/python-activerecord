@@ -215,9 +215,7 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 | 分区 | `partition`（`PartitionRequest`） | `partitioned` 标志 | `partition`（`PartitionRequest`） |
 | 表选项 | `table_options`、`storage`、`tablespace`、`inherits`、`if_not_exists` | — | `table_options`（`TableOptionsChangeShape`） |
 
-答案始终是有序计划，不是扁平猜测。CREATE 与 ALTER 正常返回 `ABSORBED` + `steps`，
-由消费方用自己手里的声明物化语句；DROP 返回 `VALUED` + `statements`，后端直接给出
-可执行链。拒绝是 `ABSENT`，必须至少给出一个 `ChangePointFallback` 成员和 `reason`。
+答案始终是有序计划，不是扁平猜测。CREATE 正常返回 ABSORBED + steps；ALTER 满足请求时返回 VALUED + 完整 statements，ABSORBED 只表示变更已由别处携带，不表示由上层补写；DROP 返回 VALUED + statements，后端直接给出可执行链。
 
 `TableStepRole` 命名 CREATE/DROP 的位置（`GENERATED_KEY_OBJECT`、`TABLE`、
 `PARTITION_CHILD`、`INDEX`、`COMMENT`、`CONSTRAINT`、`DEPENDENT_CONSTRAINT`、

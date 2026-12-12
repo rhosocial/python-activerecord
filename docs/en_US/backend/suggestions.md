@@ -249,9 +249,11 @@ the same graph at three moments:
 | partition | `partition` (`PartitionRequest`) | `partitioned` flag | `partition` (`PartitionRequest`) |
 | table options | `table_options`, `storage`, `tablespace`, `inherits`, `if_not_exists` | — | `table_options` (`TableOptionsChangeShape`) |
 
-The answer is an ordered plan, never a flat guess. CREATE and ALTER normally
-answer `ABSORBED` with `steps`; the consumer materialises the statement from the
-declaration it already holds. DROP answers `VALUED` with a ready `statements`
+The answer is an ordered plan, never a flat guess. An ALTER answer that
+satisfies the request carries its complete expression chain in `statements`
+(`VALUED`); a step without its own statement is not executable, and `ABSORBED`
+means the change is already carried by another supplied expression — it never
+asks a later layer to build one. DROP answers `VALUED` with a ready `statements`
 chain. A refusal is `ABSENT` and names at least one `ChangePointFallback`
 member plus a `reason`.
 
@@ -270,7 +272,7 @@ that cannot roll back is `STOP_AND_REPORT`, never `ATOMIC`.
 
 A schema change that needs data movement (a NOT NULL backfill, a narrowing type
 change, a rebuild copy) carries `requires_data` and, when the backend can render
-it, a `DataMovePlan`. `requires_data` without `data` is incomplete: the consumer
+it, a `DataMovePlan`. `requires_data` without `data` is incomplete: the caller
 must not run the DDL as if the rows were already handled. Data movement is
 deliberately a separate vocabulary (`DataMoveRole`: copy, backfill, transform,
 validate, cleanup, archive) with its own batching, idempotency and restart
@@ -352,7 +354,7 @@ partition *scheme change* point belongs to this family (its `alternatives` is
 `ChangePointFallback`); the eight partition *lifecycle* verbs stay on
 `PartitionFallback`, one section above.
 
-The consumer entry point is `ctx.plan_schema_change(old_model, new_model)`,
+The user-facing entry point is `ctx.plan_schema_change(old_model, new_model)`,
 which asks the backend's `suggest_alter_table` and returns a
 `SchemaChangeOutcome`. `statements` is the materialised executable chain;
 `unresolved` holds every step or whole-request refusal the plan could not spell

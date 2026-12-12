@@ -233,10 +233,19 @@ class SQLiteAlterTableSuggestionMixin:
         )
         transactional = dialect_transactional_ddl(self)
         honoured = tuple(item.value for item in request.requested)
+        payload = tuple(step.statement for step in steps if step.statement is not None)
+        if len(payload) != len(steps):
+            return AlterTableSuggestion(
+                status=SuggestionAnswerStatus.REFUSED,
+                state=SuggestionValueState.ABSENT,
+                alternatives=(ChangePointFallback.REBUILD,),
+                reason="some planned steps have no expression payload; use the rebuild route",
+            )
         return AlterTableSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
-            state=SuggestionValueState.ABSORBED,
+            state=SuggestionValueState.VALUED,
             steps=steps,
+            statements=payload,
             ordered=True,
             failure_policy=failure_policy(transactional, len(steps) or 1),
             advisories=chain_advisories(transactional, len(steps) or 1),

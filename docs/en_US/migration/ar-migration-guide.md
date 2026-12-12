@@ -115,7 +115,7 @@ dialect-neutral outcomes**:
   composes the model-declaration diff with the backend's
   `AlterTableSuggestion`. `statements` is the executable expression chain (one
   action per statement); `unresolved` lists every step or whole-request refusal
-  the plan could not materialise, so nothing is silently dropped.
+  the plan could not execute, so nothing is silently dropped.
 - `ctx.plan_partition_change(intent, request) -> PartitionChangeOutcome`
   reads `dialect.partition_capability()` **first**, then decides whether to ask
   the backend at all. `capability` is one of `NATIVE` / `AUTOMATIC` /

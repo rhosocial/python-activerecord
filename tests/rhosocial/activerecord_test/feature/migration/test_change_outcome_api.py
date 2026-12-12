@@ -176,7 +176,7 @@ def _plan(dialect, old=_Base, new=_ColumnChange):
 
 
 def test_schema_outcome_carries_the_materialised_chain():
-    outcome = _plan(DummyDialect())
+    outcome = _plan(SQLiteDialect())
 
     assert len(outcome.statements) == 1
     assert outcome.is_complete is True
@@ -386,7 +386,7 @@ def test_builtin_dialects_answer_the_scheme_change_point():
 
 
 def test_sync_context_applies_only_the_outcome_chain():
-    backend = _Backend(DummyDialect())
+    backend = _Backend(SQLiteDialect())
     ctx = MigrationContext(backend)
 
     outcome = ctx.plan_schema_change(_Base, _ColumnChange)
@@ -396,7 +396,7 @@ def test_sync_context_applies_only_the_outcome_chain():
 
 @pytest.mark.asyncio
 async def test_async_context_matches_sync_planning_and_application():
-    backend = _AsyncBackend(DummyDialect())
+    backend = _AsyncBackend(SQLiteDialect())
     ctx = AsyncMigrationContext(backend)
 
     outcome = ctx.plan_schema_change(_Base, _ColumnChange)

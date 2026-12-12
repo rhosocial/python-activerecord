@@ -131,13 +131,12 @@ class _ContextBase(_SuggestionMixin):
         """Plan the schema change from *old_model* to *new_model*.
 
         Returns a ``ChangePlan`` whose ``statements`` are the backend's ALTER
-        steps, materialised and ready for :meth:`apply`::
+        payload, ready for :meth:`apply`::
 
             ctx.apply(*ctx.plan_changes(User20261124, User).statements)
 
-        Every step the backend planned but this layer could not spell safely
-        is listed in ``plan.unresolved``; the caller refuses the chain instead
-        of applying half of it.
+        Every refusal the backend reported is listed in ``plan.unresolved``;
+        the caller refuses the chain instead of applying half of it.
         """
         from .schema_change import plan_changes as _plan
 
