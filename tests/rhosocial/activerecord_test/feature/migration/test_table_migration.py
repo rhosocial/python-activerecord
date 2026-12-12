@@ -7,7 +7,12 @@ bound to the target model; ``alter_table`` takes the source declaration as its
 argument.
 """
 
-from typing import Annotated, Optional
+from typing import Optional
+
+try:
+    from typing import Annotated
+except ImportError:  # Python 3.8
+    from typing_extensions import Annotated
 
 import pytest
 
