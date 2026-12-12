@@ -8,6 +8,8 @@ copy keeps its checkpoint and never swaps, and a failed swap reports that no
 live name changed.
 """
 
+from typing import Optional
+
 import pytest
 
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -348,8 +350,8 @@ class ShapeV1(ActiveRecord):
     def table_name(cls):
         return "shape_rows"
 
-    id: "int | None" = None
-    code: "str | None" = None
+    id: Optional[int] = None
+    code: Optional[str] = None
 
 
 class ShapeV2(ActiveRecord):
@@ -359,9 +361,9 @@ class ShapeV2(ActiveRecord):
     def table_name(cls):
         return "shape_rows"
 
-    id: "int | None" = None
-    code: "str | None" = None
-    note: "str | None" = None
+    id: Optional[int] = None
+    code: Optional[str] = None
+    note: Optional[str] = None
 
 
 def test_a_model_reshape_goes_from_the_old_declaration_to_the_new_one():
