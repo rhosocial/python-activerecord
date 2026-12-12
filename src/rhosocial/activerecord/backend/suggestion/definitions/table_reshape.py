@@ -425,8 +425,12 @@ class TableReshapeRequest:
     """The facts-only request for a table reshape.
 
     The mode fixes the source/target cardinality: one→one for a reshape,
-    one→many for a split, many→one for a merge.  A backend answers with the
-    route it will take and the expressions each phase needs.
+    one→many for a split, many→one for a merge.  ``targets`` are the final
+    table names; ``staging_names`` are the shadow names the backend creates
+    first.  ``target_declarations`` carries the caller's full ``CREATE TABLE``
+    expression per target, so a backend can reconstruct the staging statement
+    with exact columns, keys and constraints; an absent declaration means the
+    structure is unchanged and the backend may carry it forward.
     """
 
     mode: ReshapeMode
