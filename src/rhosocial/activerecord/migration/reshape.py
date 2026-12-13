@@ -990,7 +990,7 @@ class ReshapeExecutor:
         statements: List[Any] = [
             step.statement for step in plan.steps(ReshapeStepRole.CLEANUP)
         ]
-        if self.drop_backups:
+        if self.drop_backups and not plan.is_native:
             from ..backend.expression.statements import DropTableStatement
 
             for position in range(len(plan.request.backup_names)):
@@ -1397,7 +1397,7 @@ class AsyncReshapeExecutor(ReshapeExecutor):
         statements: List[Any] = [
             step.statement for step in plan.steps(ReshapeStepRole.CLEANUP)
         ]
-        if self.drop_backups:
+        if self.drop_backups and not plan.is_native:
             from ..backend.expression.statements import DropTableStatement
 
             for position in range(len(plan.request.backup_names)):
