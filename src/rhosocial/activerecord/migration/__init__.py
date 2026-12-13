@@ -18,6 +18,7 @@ Managed pieces (per activerecord-migration.md formalization):
 
 from .context import AsyncMigrationContext, MigrationContext
 from .core import AsyncMigration, Migration
+from .errors import IrreversibleMigrationError
 from .outcome import PartitionChangeOutcome, SchemaChangeOutcome
 from .runner import (
     AsyncMigrationRunner,
@@ -25,6 +26,7 @@ from .runner import (
     MigrationError,
     MigrationDependencyError,
     MigrationAlreadyAppliedError,
+    MigrationConfirmationRequired,
     MigrationNotAppliedError,
 )
 from .record import (
@@ -81,6 +83,8 @@ __all__ = [
     "MigrationError",
     "MigrationDependencyError",
     "MigrationAlreadyAppliedError",
+    "MigrationConfirmationRequired",
+    "IrreversibleMigrationError",
     "MigrationNotAppliedError",
     "MigrationRecord",
     "MigrationRecordStore",

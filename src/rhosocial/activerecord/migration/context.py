@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from ..backend.dialect.partition_capability import PartitionCapability
+from .errors import IrreversibleMigrationError
 from .manager import TableMigrationManager
 from .core import DEFAULT_DIRECTION
 
@@ -104,13 +105,26 @@ class _ContextBase(_SuggestionMixin):
         version: str = "",
         dry_run: bool = False,
         phase_store: Optional[Any] = None,
+        irreversible_confirmed: bool = False,
     ):
         self.backend = backend
         self.direction = direction
         self.version = version
         self.dry_run = dry_run
         self.phase_store = phase_store
+        self.irreversible_confirmed = irreversible_confirmed
         self.dry_run_sql: List[tuple] = []
+
+    def mark_irreversible(self, reason: str = "") -> None:
+        """Declare that what follows cannot be undone.
+
+        Raises :class:`IrreversibleMigrationError` unless this run was
+        explicitly confirmed.  Call it before the irreversible work -- the
+        runner treats any occurrence, however deep in the migration's logic,
+        as the same warning.
+        """
+        if not self.irreversible_confirmed:
+            raise IrreversibleMigrationError(reason)
 
     @property
     def is_up(self) -> bool:

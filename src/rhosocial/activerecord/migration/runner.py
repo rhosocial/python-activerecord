@@ -19,6 +19,7 @@ from typing import Any, List, Optional, Sequence, TYPE_CHECKING
 
 from .context import AsyncMigrationContext, MigrationContext
 from .core import AsyncMigration, Migration, DEFAULT_DIRECTION
+from .errors import IrreversibleMigrationError
 from .record import (
     AsyncDatabaseMigrationRecordStore,
     AsyncMigrationRecordStore,
@@ -46,6 +47,14 @@ class MigrationAlreadyAppliedError(MigrationError):
 
 class MigrationNotAppliedError(MigrationError):
     pass
+
+
+class MigrationConfirmationRequired(MigrationError):
+    """A migration declared itself irreversible and no confirmation was given.
+
+    ``allow_irreversible`` on the run answers it; nothing was applied by the
+    migration that raised the marker.
+    """
 
 
 @dataclass
@@ -116,6 +125,7 @@ class MigrationRunner(_RunnerBase):
         direction: str = DEFAULT_DIRECTION,
         store: Optional[MigrationRecordStore] = None,
         dry_run: bool = False,
+        allow_irreversible: bool = False,
     ) -> MigrationGroupResult:
         store = store or DatabaseMigrationRecordStore(self.backend)
         ordered = self._validate(migrations, direction, store)
@@ -124,16 +134,34 @@ class MigrationRunner(_RunnerBase):
         applied: List[str] = []
         rolled_back: List[str] = []
         for m in ordered:
+            fn = m.up if direction == "up" else m.down
+            phase_store = store if isinstance(store, MigrationPhaseStore) else None
+            if not dry_run and direction == "up" and not allow_irreversible:
+                # Probe in dry-run mode first: the marker must be raised before
+                # any irreversible work, so the probe applies nothing.
+                probe = MigrationContext(
+                    self.backend,
+                    direction=direction,
+                    version=m.version,
+                    dry_run=True,
+                    phase_store=phase_store,
+                )
+                try:
+                    fn(probe)
+                except IrreversibleMigrationError as exc:
+                    raise MigrationConfirmationRequired(
+                        f"{m.version} is irreversible: {exc.reason or exc}"
+                    ) from exc
             ctx = MigrationContext(
                 self.backend,
                 direction=direction,
                 version=m.version,
                 dry_run=dry_run,
-                phase_store=(
-                    store if isinstance(store, MigrationPhaseStore) else None
+                phase_store=phase_store,
+                irreversible_confirmed=(
+                    dry_run or (allow_irreversible and direction == "up")
                 ),
             )
-            fn = m.up if direction == "up" else m.down
             fn(ctx)
             results.append(
                 MigrationResult(
@@ -171,6 +199,7 @@ class AsyncMigrationRunner(_RunnerBase):
         direction: str = DEFAULT_DIRECTION,
         store: Optional[Any] = None,
         dry_run: bool = False,
+        allow_irreversible: bool = False,
     ) -> MigrationGroupResult:
         if store is None:
             store = AsyncDatabaseMigrationRecordStore(self.backend)
@@ -181,16 +210,32 @@ class AsyncMigrationRunner(_RunnerBase):
         applied: List[str] = []
         rolled_back: List[str] = []
         for m in ordered:
+            fn = m.up if direction == "up" else m.down
+            phase_store = store if isinstance(store, MigrationPhaseStore) else None
+            if not dry_run and direction == "up" and not allow_irreversible:
+                probe = AsyncMigrationContext(
+                    self.backend,
+                    direction=direction,
+                    version=m.version,
+                    dry_run=True,
+                    phase_store=phase_store,
+                )
+                try:
+                    await fn(probe)
+                except IrreversibleMigrationError as exc:
+                    raise MigrationConfirmationRequired(
+                        f"{m.version} is irreversible: {exc.reason or exc}"
+                    ) from exc
             ctx = AsyncMigrationContext(
                 self.backend,
                 direction=direction,
                 version=m.version,
                 dry_run=dry_run,
-                phase_store=(
-                    store if isinstance(store, MigrationPhaseStore) else None
+                phase_store=phase_store,
+                irreversible_confirmed=(
+                    dry_run or (allow_irreversible and direction == "up")
                 ),
             )
-            fn = m.up if direction == "up" else m.down
             await fn(ctx)
             results.append(
                 MigrationResult(

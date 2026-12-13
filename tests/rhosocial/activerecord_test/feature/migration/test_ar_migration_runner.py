@@ -16,8 +16,10 @@ from rhosocial.activerecord.migration import (
     AsyncMigrationContext,
     AsyncMigrationRunner,
     InMemoryMigrationRecordStore,
+    IrreversibleMigrationError,
     Migration,
     MigrationAlreadyAppliedError,
+    MigrationConfirmationRequired,
     MigrationContext,
     MigrationDependencyError,
     MigrationError,
@@ -129,6 +131,60 @@ def test_runner_dry_run_applies_nothing_and_no_records():
     assert backend.executed == []
     assert store.get_applied() == []
     assert result.results[0].dry_run_sql == [("UP1", ())]
+
+
+def _irreversible_migration(version="v1"):
+    def up(ctx):
+        ctx.apply([FakeExpr("CREATE TABLE t")])
+        ctx.mark_irreversible("drops rows")
+        ctx.apply([FakeExpr("DROP TABLE t")])
+
+    def down(ctx):
+        ctx.mark_irreversible("cannot restore the dropped rows")
+
+    return Migration(version, up, down)
+
+
+def test_an_irreversible_migration_needs_confirmation():
+    backend = FakeBackend()
+    runner = MigrationRunner(backend)
+    store = InMemoryMigrationRecordStore()
+
+    with pytest.raises(MigrationConfirmationRequired) as caught:
+        runner.run([_irreversible_migration()], store=store)
+
+    assert "drops rows" in str(caught.value)
+    # The probe is a dry run: nothing was executed or recorded.
+    assert backend.executed == []
+    assert store.get_applied() == []
+
+
+def test_allow_irreversible_runs_the_migration():
+    backend = FakeBackend()
+    runner = MigrationRunner(backend)
+    store = InMemoryMigrationRecordStore()
+
+    result = runner.run(
+        [_irreversible_migration()], store=store, allow_irreversible=True
+    )
+
+    assert result.applied == ["v1"]
+    assert [sql for sql, _, _ in backend.executed] == [
+        "CREATE TABLE t",
+        "DROP TABLE t",
+    ]
+
+
+def test_a_down_that_declares_irreversibility_is_not_recorded_as_rolled_back():
+    backend = FakeBackend()
+    runner = MigrationRunner(backend)
+    store = InMemoryMigrationRecordStore()
+    runner.run([_irreversible_migration()], store=store, allow_irreversible=True)
+
+    with pytest.raises(IrreversibleMigrationError):
+        runner.run([_irreversible_migration()], direction="down", store=store)
+
+    assert store.get_applied() == ["v1"]
 
 
 def test_runner_dependency_and_duplicate_guards():
