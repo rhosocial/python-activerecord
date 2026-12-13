@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import List
 
+from ....expression import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import (
     AlterTableStatement,
@@ -425,7 +426,9 @@ class SQLiteTableReshapeSuggestionMixin:
                         source_filter=(
                             request.merge_rules[position]
                             if request.merge_rules
-                            and hasattr(request.merge_rules[position], "to_sql")
+                            and isinstance(
+                                request.merge_rules[position], BaseExpression
+                            )
                             else None
                         ),
                         identity_policy=IdentityPolicy.PRESERVE,
@@ -446,7 +449,9 @@ class SQLiteTableReshapeSuggestionMixin:
                             request.split_rules[position]
                             if request.mode is ReshapeMode.SPLIT
                             and request.split_rules
-                            and hasattr(request.split_rules[position], "to_sql")
+                            and isinstance(
+                                request.split_rules[position], BaseExpression
+                            )
                             else None
                         ),
                         identity_policy=IdentityPolicy.PRESERVE,
