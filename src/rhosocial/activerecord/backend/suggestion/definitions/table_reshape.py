@@ -122,6 +122,26 @@ class DependentsPolicy(str, Enum):
     UNKNOWN = "unknown"
 
 
+@dataclass(frozen=True)
+class DependentObject:
+    """One object that depends on a reshaped table, with what rebuilds it.
+
+    ``kind`` names the object family (``view``, ``trigger``, ...) and
+    ``definition`` is the backend expression that recreates it -- for a view,
+    the query it selects.  The suggestion stage is offline, so the caller
+    supplies the definition; a backend that cannot rebuild this kind must
+    refuse instead of claiming to follow it.
+    """
+
+    kind: str
+    name: str
+    definition: Any = None
+
+    def __post_init__(self) -> None:
+        _require_non_empty(self.kind, "kind")
+        _require_non_empty(self.name, "name")
+
+
 class IdentityPolicy(str, Enum):
     """How a copy preserves generated keys."""
 
