@@ -19,6 +19,7 @@ call the same synchronous suggestion methods.
 """
 
 from .definitions import *  # noqa: F401,F403
+from .partition_resolution import resolve_partition_suggestion  # noqa: F401
 from .protocols import (  # noqa: F401
     DMLReturningSuggestionSupport,
     DataCopySuggestionSupport,

@@ -18,16 +18,14 @@ import copy
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..backend.suggestion.definitions import (
-        PartitionRequest,
-        PartitionSuggestionResolution,
-    )
+    from ..backend.suggestion.definitions import PartitionRequest
     from .ddl_execution import TableDDLPlan
 
 from ..backend.dialect.exceptions import (
     UnsupportedDataTypeError,
     UnsupportedFeatureError,
 )
+from ..backend.suggestion.partition_resolution import resolve_partition_suggestion
 from ..backend.suggestion.protocols import GeneratedKeySuggestionSupport
 from ..backend.suggestion.definitions import (
     GeneratedKeyAction,
@@ -245,7 +243,7 @@ class _TableDeriver:
     @staticmethod
     def partition_suggestion_outcome(dialect: Any, request: Any) -> Any:
         """One partition operation's suggestion, structure kept distinct."""
-        return _partition_suggestion_outcome(dialect, request)
+        return resolve_partition_suggestion(dialect, request)
 
     @staticmethod
     def partition_suggestion_operations(dialect: Any, request: Any) -> Any:
@@ -1372,75 +1370,10 @@ def _bind(node: Any, dialect: Any) -> Any:
 
 # ---------------------------------------------------------------------------
 # Suggestion consumers. A suggestion is a complete decision returned as a
-# frozen value; these helpers only gate on protocol support and turn the
-# value's expression payload into the list the caller applies. No rendering
-# layer lives in backend.suggestion.
+# frozen value; the protocol resolution lives in backend.suggestion, and these
+# helpers only turn the resolved value's expression payload into the list the
+# caller applies. No rendering layer lives here.
 # ---------------------------------------------------------------------------
-
-#: operation -> (protocol name, method name). Each operation has its own
-#: protocol and its own method; a backend implements only the ones it supports.
-_OPERATION_PROTOCOLS = {
-    "build": ("PartitionBuildSuggestionSupport", "suggest_partition_build"),
-    "add": ("PartitionAddSuggestionSupport", "suggest_partition_add"),
-    "drop": ("PartitionDropSuggestionSupport", "suggest_partition_drop"),
-    "truncate": ("PartitionTruncateSuggestionSupport", "suggest_partition_truncate"),
-    "detach": ("PartitionDetachSuggestionSupport", "suggest_partition_detach"),
-    "attach": ("PartitionAttachSuggestionSupport", "suggest_partition_attach"),
-    "exchange": ("PartitionExchangeSuggestionSupport", "suggest_partition_exchange"),
-    "split": ("PartitionSplitSuggestionSupport", "suggest_partition_split"),
-    "merge": ("PartitionMergeSuggestionSupport", "suggest_partition_merge"),
-    "coalesce": ("PartitionCoalesceSuggestionSupport", "suggest_partition_coalesce"),
-    "remove_partitioning": (
-        "PartitionRemovePartitioningSuggestionSupport",
-        "suggest_partition_remove_partitioning",
-    ),
-    "move": ("PartitionMoveSuggestionSupport", "suggest_partition_move"),
-    "analyze": ("PartitionAnalyzeSuggestionSupport", "suggest_partition_analyze"),
-    "check": ("PartitionCheckSuggestionSupport", "suggest_partition_check"),
-    "optimize": ("PartitionOptimizeSuggestionSupport", "suggest_partition_optimize"),
-    "rebuild": ("PartitionRebuildSuggestionSupport", "suggest_partition_rebuild"),
-    "repair": ("PartitionRepairSuggestionSupport", "suggest_partition_repair"),
-    "retention": ("PartitionRetentionSuggestionSupport", "suggest_partition_retention"),
-    "table_drop": ("PartitionTableDropSuggestionSupport", "suggest_partition_table_drop"),
-    "sub_add": ("PartitionSubAddSuggestionSupport", "suggest_partition_sub_add"),
-    "sub_drop": ("PartitionSubDropSuggestionSupport", "suggest_partition_sub_drop"),
-    "sub_split": ("PartitionSubSplitSuggestionSupport", "suggest_partition_sub_split"),
-    "sub_merge": ("PartitionSubMergeSuggestionSupport", "suggest_partition_sub_merge"),
-    "sub_move": ("PartitionSubMoveSuggestionSupport", "suggest_partition_sub_move"),
-    "sub_exchange": (
-        "PartitionSubExchangeSuggestionSupport",
-        "suggest_partition_sub_exchange",
-    ),
-    "sub_coalesce": (
-        "PartitionSubCoalesceSuggestionSupport",
-        "suggest_partition_sub_coalesce",
-    ),
-}
-
-
-def _partition_suggestion_outcome(
-    dialect: Any, request: "PartitionRequest"
-) -> "PartitionSuggestionResolution":
-    """Consume one partition operation's suggestion, keeping structure distinct.
-
-    Each operation has its own protocol and its own method. A dialect that does
-    not implement the operation's protocol gets ``implemented=False`` -- that is
-    a structural skip, not an ``absent`` value: the decision point does not
-    exist for this backend. When the protocol is present, the backend's answer
-    is carried through unchanged; its ``status``/``state`` vocabulary already
-    distinguishes a valued chain, an absorbed answer, no action and a refusal
-    with alternatives.
-    """
-    from ..backend.suggestion import protocols as suggestion_protocols
-    from ..backend.suggestion.definitions import PartitionSuggestionResolution
-
-    operation = request.operation.value
-    protocol_name, method_name = _OPERATION_PROTOCOLS[operation]
-    protocol = getattr(suggestion_protocols, protocol_name)
-    if not isinstance(dialect, protocol):
-        return PartitionSuggestionResolution(implemented=False)
-    answer = getattr(dialect, method_name)(request)
-    return PartitionSuggestionResolution(implemented=True, answer=answer)
 
 
 def _partition_suggestion_operations(
@@ -1451,9 +1384,9 @@ def _partition_suggestion_operations(
     Returns ``None`` when the dialect has no matching suggestion protocol, or
     when the answer is not ``valued`` (absorbed, no action, refused). For
     callers that must tell those apart, use
-    :func:`_partition_suggestion_outcome` instead.
+    :func:`resolve_partition_suggestion` instead.
     """
-    resolution = _partition_suggestion_outcome(dialect, request)
+    resolution = resolve_partition_suggestion(dialect, request)
     if not resolution.implemented or resolution.answer is None:
         return None
     if not resolution.answer.is_actionable:

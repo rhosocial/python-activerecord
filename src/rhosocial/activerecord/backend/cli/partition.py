@@ -30,10 +30,10 @@ from ..suggestion import (
     SuggestionValueState,
 )
 from ..suggestion import protocols as suggestion_protocols
+from ..suggestion import resolve_partition_suggestion
 from ..suggestion.definitions import PartitionMoveTarget, PartitionSubpartition
 from ..expression.objects import Table
 from ..expression.column_types import Column
-from ...base.derivation import _TableDeriver
 
 #: Exit codes shared by every backend CLI.
 EXIT_ACTION = 0
@@ -520,7 +520,7 @@ def run(
                 file=out,
             )
             return EXIT_USAGE
-        resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
+        resolution = resolve_partition_suggestion(dialect, request)
         if not resolution.implemented:
             if args.format == "json":
                 print(
