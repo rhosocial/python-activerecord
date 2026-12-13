@@ -12,6 +12,11 @@ from typing import Optional
 
 import pytest
 
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    ComparisonPredicate,
+    Parameter,
+)
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnConstraint,
@@ -89,6 +94,31 @@ def _request(backend, *, extra_column: bool = False, staging: str = "t__staging"
     )
 
 
+def _split_request(backend):
+    dialect = backend.dialect
+    mapping = (("id", "id"), ("code", "code"))
+    return TableReshapeRequest(
+        mode=ReshapeMode.SPLIT,
+        sources=(Table(dialect, "t"),),
+        targets=(Table(dialect, "ta"), Table(dialect, "tb")),
+        target_declarations=(
+            _declaration(backend, "ta__staging"),
+            _declaration(backend, "tb__staging"),
+        ),
+        staging_names=("ta__staging", "tb__staging"),
+        backup_names=("t__backup",),
+        column_mappings=(mapping, mapping),
+        split_rules=(
+            ComparisonPredicate(
+                dialect, "<=", Column(dialect, "id"), Parameter(dialect, 2)
+            ),
+            ComparisonPredicate(
+                dialect, ">", Column(dialect, "id"), Parameter(dialect, 2)
+            ),
+        ),
+    )
+
+
 def _rows(backend, table: str):
     rows = (
         backend.execute(
@@ -136,6 +166,21 @@ def test_a_reshape_runs_every_phase_and_replaces_the_table():
         # Five rows, two per batch: three INSERT ... SELECT batches.
         assert len(copy.executed) == 3
         assert copy.checkpoint == (5,)
+    finally:
+        backend.disconnect()
+
+
+def test_a_split_copies_each_row_only_to_its_branch():
+    backend = _backend()
+    try:
+        executor = ReshapeExecutor(backend, batch_size=2, drop_backups=True)
+        result = executor.reshape(_split_request(backend))
+
+        assert result.completed
+        assert result.failed is None
+        assert _rows(backend, "ta") == [(1, "a"), (2, "b")]
+        assert _rows(backend, "tb") == [(3, "c"), (4, "d"), (5, "e")]
+        assert _tables(backend) == {"ta", "tb"}
     finally:
         backend.disconnect()
 

@@ -629,7 +629,9 @@ class ReshapeExecutor:
             executed.append(rendered)
             return last
         while True:
-            probe = self._probe_statement(source, keys, last, order, limit)
+            probe = self._probe_statement(
+                source, keys, last, order, limit, source_filter=copy.source_filter
+            )
             sql, params = probe.to_sql()
             rows = self.backend.execute(
                 sql, params, options=self._options(statement_type="DQL")
@@ -663,6 +665,7 @@ class ReshapeExecutor:
         last: Optional[Tuple[Any, ...]],
         order: Tuple[str, ...],
         limit: int,
+        source_filter: Optional[Any] = None,
     ) -> Any:
         from ..backend.expression import (
             Column,
@@ -673,13 +676,18 @@ class ReshapeExecutor:
             WhereClause,
         )
 
+        condition = self._key_after(keys, last) if last is not None else None
+        if source_filter is not None:
+            condition = (
+                source_filter if condition is None else source_filter & condition
+            )
         return QueryStatement(
             self.dialect,
             select=[Column(self.dialect, name) for name in keys],
             from_=NamedRelationRef(self.dialect, source),
             where=(
-                WhereClause(self.dialect, condition=self._key_after(keys, last))
-                if last is not None
+                WhereClause(self.dialect, condition=condition)
+                if condition is not None
                 else None
             ),
             order_by=OrderByClause(
@@ -1215,7 +1223,9 @@ class AsyncReshapeExecutor(ReshapeExecutor):
             executed.append(rendered)
             return last
         while True:
-            probe = self._probe_statement(source, keys, last, order, limit)
+            probe = self._probe_statement(
+                source, keys, last, order, limit, source_filter=copy.source_filter
+            )
             sql, params = probe.to_sql()
             rows = (
                 await self._query_async(sql, params)
