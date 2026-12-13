@@ -5,13 +5,16 @@ SQLite-specific Introspection implementation.
 This module provides the SQLiteIntrospectionCapabilityMixin class.
 """
 
-import re
 import sqlite3
 from functools import lru_cache
-from typing import List, Optional, Tuple, TYPE_CHECKING
+from typing import Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.dialect.mixins.introspection import (
+    IntrospectionMixin,
+)
 from rhosocial.activerecord.backend.introspection.types import ProfileSource
+from rhosocial.activerecord.backend.textscan import is_simple_name
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.introspection import (
@@ -38,14 +41,19 @@ if TYPE_CHECKING:
         SQLiteTableDdlStatement,
         SQLiteTableStorageStatement,
     )
-    from rhosocial.activerecord.backend.introspection.types import IntrospectionScope
 
 
-#: A PRAGMA value the engine reads in its own vocabulary rather than as a SQL
-#: literal: keywords (``WAL``, ``ON``) and numbers (``1000``). Anything else is
-#: written as an escaped string literal, which is the form that cannot carry
-#: statement text into the assignment.
-_PRAGMA_VALUE_TOKEN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_+\-.]*")
+# A PRAGMA value the engine reads in its own vocabulary rather than as a SQL
+# literal: keywords (``WAL``, ``ON``) and numbers (``1000``). Anything else is
+# written as an escaped string literal, which is the form that cannot carry
+# statement text into the assignment.
+def _is_pragma_value_token(value: str) -> bool:
+    """Whether *value* is a bare PRAGMA token: name characters, sign and dot.
+
+    The first character must be alphanumeric or an underscore, so a leading
+    sign cannot start a token; after it, signs and dots are admitted.
+    """
+    return is_simple_name(value, extra="+-.") and value[0] not in "+-."
 
 
 @lru_cache(maxsize=1)
@@ -72,10 +80,17 @@ def _dbstat_compiled_in() -> bool:
         connection.close()
 
 
-class SQLiteIntrospectionCapabilityMixin:
+class SQLiteIntrospectionCapabilityMixin(
+    IntrospectionMixin
+):
+    # The one-check validate_* methods come from the core mixins above; SQLite
+    # owns only its version-gated supports_* answers and its own spelling.
+    # Composing the aggregate means every family's group exists on the surface,
+    # so a family SQLite refuses is reported as an answer rather than absence.
+
     """SQLite introspection capability declaration.
 
-    This mixin implements the IntrospectionSupport protocol by declaring
+    This mixin answers the four introspection family protocols by declaring
     which introspection features SQLite supports based on version.
     The actual introspection implementation is in the backend layer
     via SQLiteIntrospectionMixin from the introspection module.
@@ -91,11 +106,27 @@ class SQLiteIntrospectionCapabilityMixin:
     - PRAGMA index_xinfo: SQLite 3.9.0+ (extended index column info)
     - PRAGMA foreign_key_list: SQLite 3.6.19+
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     # ========== Capability Detection ==========
 
-    def supports_introspection(self) -> bool:
-        """SQLite supports introspection."""
+    # supports_introspection is the container's OR of the four domain umbrellas;
+    # SQLite answers two of them True, so the container answers True without a
+    # second local declaration shadowing the generic container group.
+
+    def supports_structure(self) -> bool:
+        """SQLite answers structure introspection."""
+        return True
+
+    def supports_operational_stats(self) -> bool:
+        """SQLite keeps no operational statistic to report."""
+        return False
+
+    def supports_data_profile(self) -> bool:
+        """SQLite profiles column data by aggregating the rows."""
         return True
 
     def supports_database_info(self) -> bool:
@@ -161,10 +192,6 @@ class SQLiteIntrospectionCapabilityMixin:
         return False
 
     # ========== Structure Information ==========
-
-    def supports_partition_info(self) -> bool:
-        """SQLite does not support partition information (no partitions in SQLite)."""
-        return False
 
     def supports_object_dependencies(self) -> bool:
         """SQLite does not support object dependencies introspection."""
@@ -278,23 +305,6 @@ class SQLiteIntrospectionCapabilityMixin:
         """
         return self.version_at_least((3, 9, 0))
 
-    def get_supported_introspection_scopes(self) -> List["IntrospectionScope"]:
-        """Get list of supported introspection scopes."""
-        from rhosocial.activerecord.backend.introspection.types import IntrospectionScope
-
-        scopes = [
-            IntrospectionScope.DATABASE,
-            IntrospectionScope.TABLE,
-            IntrospectionScope.COLUMN,
-            IntrospectionScope.INDEX,
-            IntrospectionScope.VIEW,
-            IntrospectionScope.TRIGGER,
-        ]
-        # Foreign key introspection requires SQLite 3.6.19+
-        if self.supports_foreign_key_introspection():
-            scopes.append(IntrospectionScope.FOREIGN_KEY)
-        return scopes
-
     # ========== Query Formatting ==========
 
     # ------------------------------------------------------------------
@@ -339,7 +349,7 @@ class SQLiteIntrospectionCapabilityMixin:
             QueryStatement,
             WhereClause,
         )
-        from rhosocial.activerecord.backend.expression.sources.relation import (
+        from rhosocial.activerecord.backend.expression.sources import (
             NamedRelationRef,
         )
         from ..expression import SQLiteTable
@@ -420,7 +430,7 @@ class SQLiteIntrospectionCapabilityMixin:
         if expr.argument is not None:
             name = f"{name}({expr.argument})"
 
-        if isinstance(expr.value, str) and _PRAGMA_VALUE_TOKEN.fullmatch(expr.value):
+        if isinstance(expr.value, str) and _is_pragma_value_token(expr.value):
             value = expr.value
         else:
             value = self.format_literal(expr.value)
@@ -445,7 +455,7 @@ class SQLiteIntrospectionCapabilityMixin:
             ComparisonPredicate,
             LikeOperator,
             LikePredicate,
-            Literal,
+            Parameter,
             count,
         )
 
@@ -454,13 +464,13 @@ class SQLiteIntrospectionCapabilityMixin:
             [count(self, alias="table_count")],
             [
                 ComparisonPredicate(
-                    self, "eq", Column(self, "type"), Literal(self, "table", inline=True)
+                    self, "eq", Column(self, "type"), Parameter(self, "table", inline=True)
                 ),
                 LikePredicate(
                     self,
                     LikeOperator.NOT_LIKE,
                     Column(self, "name"),
-                    Literal(self, "sqlite_%", inline=True),
+                    Parameter(self, "sqlite_%", inline=True),
                 ),
             ],
         )
@@ -478,18 +488,18 @@ class SQLiteIntrospectionCapabilityMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Literal
+        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 
         return self.sqlite_master_query(
             expr.schema or "main",
             [Column(self, "sql")],
             [
                 ComparisonPredicate(
-                    self, "eq", Column(self, "type"), Literal(self, "table", inline=True)
+                    self, "eq", Column(self, "type"), Parameter(self, "table", inline=True)
                 ),
-                ComparisonPredicate(self, "eq", Column(self, "name"), Literal(self, expr.table_name)),
+                ComparisonPredicate(self, "eq", Column(self, "name"), Parameter(self, expr.table_name)),
                 ComparisonPredicate(
-                    self, "eq", Column(self, "tbl_name"), Literal(self, expr.table_name)
+                    self, "eq", Column(self, "tbl_name"), Parameter(self, expr.table_name)
                 ),
             ],
         )
@@ -506,16 +516,16 @@ class SQLiteIntrospectionCapabilityMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Literal
+        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 
         return self.sqlite_master_query(
             expr.schema or "main",
             [Column(self, "sql")],
             [
                 ComparisonPredicate(
-                    self, "eq", Column(self, "type"), Literal(self, "index", inline=True)
+                    self, "eq", Column(self, "type"), Parameter(self, "index", inline=True)
                 ),
-                ComparisonPredicate(self, "eq", Column(self, "name"), Literal(self, expr.index_name)),
+                ComparisonPredicate(self, "eq", Column(self, "name"), Parameter(self, expr.index_name)),
             ],
         )
 
@@ -538,7 +548,7 @@ class SQLiteIntrospectionCapabilityMixin:
             raise UnsupportedFeatureError(self.name, "table storage introspection")
 
         from rhosocial.activerecord.backend.expression import Column, QueryStatement
-        from rhosocial.activerecord.backend.expression.sources.relation import (
+        from rhosocial.activerecord.backend.expression.sources import (
             NamedRelationRef,
         )
         from ..expression import SQLiteTable
@@ -575,7 +585,7 @@ class SQLiteIntrospectionCapabilityMixin:
         from rhosocial.activerecord.backend.expression import (
             Column,
             ComparisonPredicate,
-            Literal,
+            Parameter,
         )
 
         return self.sqlite_master_query(
@@ -583,7 +593,7 @@ class SQLiteIntrospectionCapabilityMixin:
             [Column(self, "name"), Column(self, "tbl_name")],
             [
                 ComparisonPredicate(
-                    self, "eq", Column(self, "type"), Literal(self, "index", inline=True)
+                    self, "eq", Column(self, "type"), Parameter(self, "index", inline=True)
                 ),
             ],
             [Column(self, "name")],
@@ -611,7 +621,7 @@ class SQLiteIntrospectionCapabilityMixin:
         # since PRAGMA cannot filter them out at the SQL level.
         # For user-only queries, sqlite_master provides native filtering.
         if self.supports_table_list_pragma() and include_system:
-            from ..expression.introspection import SQLitePragmaQueryStatement
+            from ..expression.introspection.introspection import SQLitePragmaQueryStatement
 
             return SQLitePragmaQueryStatement(self, "table_list", schema=schema).to_sql()
 
@@ -630,7 +640,7 @@ class SQLiteIntrospectionCapabilityMixin:
             InPredicate,
             LikeOperator,
             LikePredicate,
-            Literal,
+            Parameter,
             LogicalPredicate,
             OrderByClause,
             QueryStatement,
@@ -638,7 +648,7 @@ class SQLiteIntrospectionCapabilityMixin:
         )
 
         values = ("table", "view") if include_views else ("table",)
-        conditions = [InPredicate(self, Column(self, "type"), Literal(self, values, inline=True))]
+        conditions = [InPredicate(self, Column(self, "type"), Parameter(self, values, inline=True))]
 
         # Exclude system tables unless requested
         if not include_system:
@@ -647,7 +657,7 @@ class SQLiteIntrospectionCapabilityMixin:
                     self,
                     LikeOperator.NOT_LIKE,
                     Column(self, "name"),
-                    Literal(self, "sqlite_%", inline=True),
+                    Parameter(self, "sqlite_%", inline=True),
                 )
             )
 
@@ -656,7 +666,7 @@ class SQLiteIntrospectionCapabilityMixin:
             spelled = "table" if table_type == "BASE TABLE" else table_type.lower()
             conditions.append(
                 ComparisonPredicate(
-                    self, "eq", Column(self, "type"), Literal(self, spelled, inline=True)
+                    self, "eq", Column(self, "type"), Parameter(self, spelled, inline=True)
                 )
             )
 
@@ -683,12 +693,12 @@ class SQLiteIntrospectionCapabilityMixin:
         params = expr.get_params()
         table_name = params.get("table_name", "")
         schema = params.get("schema") or "main"
-        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Literal
+        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 
         return self.sqlite_master_query(
             schema,
             [Column(self, "name"), Column(self, "type"), Column(self, "sql")],
-            [ComparisonPredicate(self, "eq", Column(self, "name"), Literal(self, table_name))],
+            [ComparisonPredicate(self, "eq", Column(self, "name"), Parameter(self, table_name))],
         )
 
     def format_column_info_query_statement(self, expr: "ColumnInfoQueryStatement") -> Tuple[str, tuple]:
@@ -708,7 +718,7 @@ class SQLiteIntrospectionCapabilityMixin:
         include_hidden = params.get("include_hidden", False)
         schema = params.get("schema") or "main"
 
-        from ..expression.introspection import SQLitePragmaQueryStatement
+        from ..expression.introspection.introspection import SQLitePragmaQueryStatement
 
         # Use table_xinfo for hidden columns if supported and requested
         pragma = "table_xinfo" if include_hidden and self.supports_table_xinfo_pragma() else "table_info"
@@ -731,7 +741,7 @@ class SQLiteIntrospectionCapabilityMixin:
         table_name = params.get("table_name", "")
         schema = params.get("schema") or "main"
 
-        from ..expression.introspection import SQLitePragmaQueryStatement
+        from ..expression.introspection.introspection import SQLitePragmaQueryStatement
 
         return SQLitePragmaQueryStatement(
             self, "index_list", self.format_identifier(table_name), schema=schema
@@ -752,7 +762,7 @@ class SQLiteIntrospectionCapabilityMixin:
         table_name = params.get("table_name", "")
         schema = params.get("schema") or "main"
 
-        from ..expression.introspection import SQLitePragmaQueryStatement
+        from ..expression.introspection.introspection import SQLitePragmaQueryStatement
 
         return SQLitePragmaQueryStatement(
             self, "foreign_key_list", self.format_identifier(table_name), schema=schema
@@ -778,12 +788,12 @@ class SQLiteIntrospectionCapabilityMixin:
             ComparisonPredicate,
             LikeOperator,
             LikePredicate,
-            Literal,
+            Parameter,
         )
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", Column(self, "type"), Literal(self, "view", inline=True)
+                self, "eq", Column(self, "type"), Parameter(self, "view", inline=True)
             )
         ]
         # Exclude system views unless requested
@@ -793,7 +803,7 @@ class SQLiteIntrospectionCapabilityMixin:
                     self,
                     LikeOperator.NOT_LIKE,
                     Column(self, "name"),
-                    Literal(self, "sqlite_%", inline=True),
+                    Parameter(self, "sqlite_%", inline=True),
                 )
             )
 
@@ -826,15 +836,15 @@ class SQLiteIntrospectionCapabilityMixin:
         from rhosocial.activerecord.backend.expression import (
             Column,
             ComparisonPredicate,
-            Literal,
+            Parameter,
         )
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", Column(self, "type"), Literal(self, "view", inline=True)
+                self, "eq", Column(self, "type"), Parameter(self, "view", inline=True)
             ),
             # The name is bound, exactly as the concatenated form bound it.
-            ComparisonPredicate(self, "eq", Column(self, "name"), Literal(self, view_name)),
+            ComparisonPredicate(self, "eq", Column(self, "name"), Parameter(self, view_name)),
         ]
         return self.sqlite_master_query(
             schema, [Column(self, "name"), Column(self, "sql")], conditions
@@ -858,19 +868,19 @@ class SQLiteIntrospectionCapabilityMixin:
         from rhosocial.activerecord.backend.expression import (
             Column,
             ComparisonPredicate,
-            Literal,
+            Parameter,
         )
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", Column(self, "type"), Literal(self, "trigger", inline=True)
+                self, "eq", Column(self, "type"), Parameter(self, "trigger", inline=True)
             )
         ]
         # Filtering by table drops the ordering -- an asymmetry worth keeping
         # visible in the tree rather than hiding in a string branch.
         if table_name:
             conditions.append(
-                ComparisonPredicate(self, "eq", Column(self, "tbl_name"), Literal(self, table_name))
+                ComparisonPredicate(self, "eq", Column(self, "tbl_name"), Parameter(self, table_name))
             )
             return self.sqlite_master_query(
                 schema,
@@ -903,14 +913,14 @@ class SQLiteIntrospectionCapabilityMixin:
         from rhosocial.activerecord.backend.expression import (
             Column,
             ComparisonPredicate,
-            Literal,
+            Parameter,
         )
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", Column(self, "type"), Literal(self, "trigger", inline=True)
+                self, "eq", Column(self, "type"), Parameter(self, "trigger", inline=True)
             ),
-            ComparisonPredicate(self, "eq", Column(self, "name"), Literal(self, trigger_name)),
+            ComparisonPredicate(self, "eq", Column(self, "name"), Parameter(self, trigger_name)),
         ]
         return self.sqlite_master_query(
             schema,
@@ -942,21 +952,19 @@ class SQLiteIntrospectionCapabilityMixin:
     def _profile_label(self, text: "Optional[str]", alias: str):
         """A constant label as a named select-list entry.
 
-        ``Literal`` is deliberately unaliasable -- a value has nothing to name
-        (see :class:`~...expression.core.Literal`) -- so the constant is cast
+        ``Parameter`` is deliberately unaliasable -- a value has nothing to name
+        (see :class:`~...expression.value_types.parameter.Parameter`) -- so the constant is cast
         to text, which is the smallest node in the tree that produces a named
         result. The cast is not there for its type: it is there so the label
         can be called ``column_name`` or ``source``, which is what the parser
         reads. ``None`` is the same node carrying SQL NULL, which is how the
         empty profile says "the column name is absent" without inventing one.
         """
-        from rhosocial.activerecord.backend.expression.core import (
-            CastExpression,
-            Literal,
-        )
-        from rhosocial.activerecord.backend.expression.types.string import CharType
+        from rhosocial.activerecord.backend.expression.value_types import Parameter
+        from rhosocial.activerecord.backend.expression.types import CharType
+        from rhosocial.activerecord.backend.expression.functions import CastExpression
 
-        return CastExpression(self, Literal(self, text, inline=True), CharType(self), alias=alias)
+        return CastExpression(self, Parameter(self, text, inline=True), CharType(self), alias=alias)
 
     def _profile_arm(self, table_name: str, schema: "Optional[str]", column_name: str):
         """One column's arm of the profile, as a node.
@@ -980,7 +988,7 @@ class SQLiteIntrospectionCapabilityMixin:
             CountFunction,
             FunctionCall,
             IsNullPredicate,
-            Literal,
+            Parameter,
             QueryStatement,
             RowCountWildcard,
             SumFunction,
@@ -998,10 +1006,10 @@ class SQLiteIntrospectionCapabilityMixin:
                         cases=[
                             (
                                 IsNullPredicate(self, column),
-                                Literal(self, 1, inline=True),
+                                Parameter(self, 1, inline=True),
                             )
                         ],
-                        else_result=Literal(self, 0, inline=True),
+                        else_result=Parameter(self, 0, inline=True),
                     ),
                 ).as_("null_count"),
                 CountFunction(self, column, distinct=True).as_("distinct_count"),
@@ -1052,7 +1060,7 @@ class SQLiteIntrospectionCapabilityMixin:
             # cannot hold, which is what "no columns" answers as.
             from rhosocial.activerecord.backend.expression import (
                 ComparisonPredicate,
-                Literal,
+                Parameter,
                 QueryStatement,
                 WhereClause,
             )
@@ -1065,8 +1073,8 @@ class SQLiteIntrospectionCapabilityMixin:
                     ComparisonPredicate(
                         self,
                         "eq",
-                        Literal(self, 0, inline=True),
-                        Literal(self, 1, inline=True),
+                        Parameter(self, 0, inline=True),
+                        Parameter(self, 1, inline=True),
                     ),
                 ),
             ).to_sql()
@@ -1075,7 +1083,7 @@ class SQLiteIntrospectionCapabilityMixin:
         # node rather than a join of rendered text: the operator word is the
         # dialect's, and the projection, identifiers and parameters of each
         # arm stay with the renderer that owns them.
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
         from rhosocial.activerecord.backend.expression.statements import (
@@ -1163,7 +1171,7 @@ class SQLiteIntrospectionCapabilityMixin:
             CountFunction,
             FunctionCall,
             InPredicate,
-            Literal,
+            Parameter,
             LogicalPredicate,
             QueryStatement,
             RowCountWildcard,
@@ -1217,14 +1225,14 @@ class SQLiteIntrospectionCapabilityMixin:
                         self,
                         "NULLIF",
                         CountFunction(self, column, distinct=True),
-                        Literal(self, 0, inline=True),
+                        Parameter(self, 0, inline=True),
                     )
                 ],
                 from_=source,
                 where=WhereClause(self, column.is_not_null()),
             ),
         )
-        return (covered * Literal(self, 1.0, inline=True)) / total
+        return (covered * Parameter(self, 1.0, inline=True)) / total
 
     def format_join_coverage_query_statement(
         self, expr: "JoinCoverageQueryStatement"

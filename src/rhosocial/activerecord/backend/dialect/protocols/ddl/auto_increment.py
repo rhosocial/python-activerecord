@@ -27,11 +27,18 @@ class AutoIncrementColumnSupport(Protocol):
     that rejects it; dialects declare the capability they really have.
     """
 
+    __capability_group__ = "auto_increment_column"
+    __capability_gate__ = True
+
     def supports_auto_increment_column(self) -> bool:
         """Whether the dialect accepts a bare ``AUTO_INCREMENT`` column marker.
 
         Defaults to ``False``; a dialect that accepts the marker returns ``True``.
         """
+        ...  # pragma: no cover
+
+    def validate_auto_increment_column_gate(self, expr: "AutoIncrementClause") -> bool:
+        """One check: the dialect accepts a bare ``AUTO_INCREMENT`` marker."""
         ...  # pragma: no cover
 
     def format_auto_increment_clause(self, expr: "AutoIncrementClause") -> Tuple[str, tuple]:

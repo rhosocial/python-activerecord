@@ -24,9 +24,19 @@ class CommentSupport(Protocol):
     (PostgreSQL/Oracle/Firebird/Snowflake); dialects whose only comment
     mechanism is the inline clause do not.
     """
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "ddl_comment"
+    #: Aggregates finer domains; it answers no single capability question.
+    __capability_kind__ = "container"
+
 
     def supports_comment_on(self) -> bool:
         """Whether standalone ``COMMENT ON`` statements are supported."""
+        ...  # pragma: no cover
+
+    def validate_comment_on(self, expr: "CommentOnStatement") -> bool:
+        """One check: standalone ``COMMENT ON`` is supported."""
         ...  # pragma: no cover
 
     def format_comment_on_statement(self, expr: "CommentOnStatement") -> Tuple[str, tuple]:

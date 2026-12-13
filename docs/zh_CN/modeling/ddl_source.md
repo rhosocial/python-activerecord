@@ -125,6 +125,7 @@ class Report(ActiveRecord):
 | `table_storage_options()` | `None`、表达式或其序列 | 默认 `None`；覆盖方法的结果原样返回。 |
 | `table_partition()` | `None`、`PartitionClause` 或其序列 | 默认 `None`；覆盖方法的结果原样返回。 |
 | `table_indexes()` | `Sequence[IndexDefinition]` | `__table_indexes__` 的浅拷贝。 |
+| `ddl_indexes()` | `Sequence[IndexDefinition]` | 所有声明的索引：字段 `UseIndex` + `__table_indexes__`，按名称去重（表级声明优先）。 |
 | `create_table_statement_classes()` | `None`、类或类序列 | 默认 `None`；只提供声明候选，不实例化。 |
 | `table_constraints()` | `Sequence[TableConstraint]` | 显式表约束的浅副本；复合主键按规则补充或复用显式定义。 |
 | `table_inherits()` | `Optional[List[str]]` | 默认 `None`；覆盖方法的结果原样返回。 |

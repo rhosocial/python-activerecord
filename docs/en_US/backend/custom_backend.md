@@ -260,23 +260,42 @@ This principle ensures:
 - **Clear Responsibilities**: Generic protocols cover standard SQL, backend-specific ones cover deviations
 - **Maintainability**: Changes to standard SQL only need to happen in one place
 
-#### 4. Backend-Specific Options via dialect_options
+#### 4. Backend-Specific Options Belong to the Formatter
 
-When a generic protocol's formatting interface has backend-specific parameters, use the `dialect_options` parameter:
+Three contracts answer three different questions, and they must not be mixed:
+
+| Contract | Shape | Answers |
+|---|---|---|
+| support switch (`supports_*`) | no arguments, returns `bool` | whether this dialect can build the feature at all |
+| validator (`validate_*`) | `(self, expr)`, returns `True` or raises | whether this particular node is legal for this dialect |
+| formatter (`format_*`) | takes the node, plus any backend-specific options | how this one statement is spelled |
+
+A validator is called **from the formatter**, before any spelling happens. Four
+rules govern it:
+
+1. The name starts with `validate_` and is **globally unique** — it answers one
+   question for the whole framework, not one per backend.
+2. The signature is `(self, expr)`. Annotate `expr` with the same concrete type
+   as the `format_*` that calls it. It returns `True` on success or raises a
+   validation error; it never returns `False` for the caller to interpret.
+3. A validator does **one check only**. Keep the body to a single condition so
+   cyclomatic complexity stays at one; a second rule gets a second validator.
+4. The formatter calls it before rendering. A concrete backend that needs
+   different rules overrides that same method; it does not introduce a
+   second name for the same question.
+
+These four rules apply to **every** `validate_*` with no exceptions. An existing
+validator that returns a spelling or `None` must migrate: validation answers only
+true/false; spelling belongs to `format_*`.
+
+A switch that accepted options would answer a different question on each call, which breaks the rule that a dialect answers the same thing however often it is asked. Choices that vary per statement therefore live on the formatting interface:
 
 ```python
 from typing import Any, Dict, Optional, Protocol, Tuple
 
-# Generic protocol defines the interface with dialect_options
 class JSONSupport(Protocol):
-    def supports_json_table(
-        self, dialect_options: Optional[Dict[str, Any]] = None
-    ) -> bool:
-        """Check if JSON_TABLE is supported.
-
-        Args:
-            dialect_options: Backend-specific options
-        """
+    def supports_json_table(self) -> bool:
+        """Whether this dialect can build JSON_TABLE at all."""
         ...
 
     def format_json_table_expression(
@@ -288,9 +307,8 @@ class JSONSupport(Protocol):
 
         Args:
             expr: JSONTableExpression instance
-            dialect_options: Backend-specific options, e.g.:
+            dialect_options: Backend-specific spelling choices, e.g.:
                 - MySQL: {'on_error': 'IGNORE'}
-                - PostgreSQL: {...}
         """
         ...
 ```
@@ -298,9 +316,10 @@ class JSONSupport(Protocol):
 **Usage in expression:**
 
 ```python
-# Backend-specific options belong to the capability probe, not to the
-# expression: JSONTableExpression takes the generic arguments only.
-from rhosocial.activerecord.backend.expression.query_sources import (
+# Backend-specific options belong to the formatter, not to the capability
+# probe and not to the expression node: JSONTableExpression takes the
+# generic arguments only.
+from rhosocial.activerecord.backend.expression.sources.query_sources import (
     JSONTableColumn,
     JSONTableExpression,
 )
@@ -315,10 +334,10 @@ JSONTableExpression(
 ```
 
 **Benefits:**
-- **Consistent Interface**: Generic protocol defines the signature
-- **Extensible**: Each backend documents its own options
-- **Type Safety**: Type checkers can verify the interface signature
-- **Backward Compatible**: Adding options doesn't break existing implementations
+- **One answer per dialect**: a switch reports the same bool however often it is asked
+- **One place for per-statement choices**: the formatter, whose output is exactly one statement
+- **Consistent surface**: every switch has the same shape, so callers can enumerate them
+- **No leaking of statement options into capability**: a capability answer never changes because a caller passed different options
 
 After mixing in a protocol, verify the corresponding formatting methods. For example, if you mix in `WindowFunctionMixin`, check `format_window_specification` in the mixin/base class; the `OVER (...)` clause itself is assembled by `format_function_call`, which every function call goes through.
 
@@ -327,22 +346,34 @@ After mixing in a protocol, verify the corresponding formatting methods. For exa
 
 ## RETURNING Clause Support (Important)
 
-When saving new records (INSERT), the framework needs to retrieve the database-generated primary key value. This is achieved through two methods:
+When saving new records (INSERT), the framework needs to retrieve the database-generated primary key value. This is a **capability**, and the dialect also publishes a **policy** that tells the write path which mechanism to use. See [DML Write-Back](dml_returning.md) for the full decision flow and Mermaid diagrams.
 
 ### Primary Key Retrieval Strategy
 
-| Priority | Method | Requirement |
-|----------|--------|-------------|
-| 1 | RETURNING clause | Backend implements `supports_returning_insert()` / `supports_returning_update()` / `supports_returning_delete()` for the relevant statement types |
-| 2 | last_insert_id | Backend provides integer primary key via `cursor.lastrowid` |
+The write path does not pick a method from a priority list. It asks
+`dialect.suggest_dml_returning(request)` and follows the returned
+`DMLReturningSuggestion`:
+
+| Mechanism | What the write path does |
+|----------|--------------------------|
+| `IMMEDIATE` + `result=ROW` | Request the key columns and read `result.data` |
+| `IMMEDIATE` + `result=SCALAR`, `columns=KEY_ONLY` | Read `result.last_insert_id` (single integer key only) |
+| `FOLLOW_UP` | No immediate value; a caller/natural key is required for a later read |
+| `NONE` | Writable, but the new record cannot be handed back |
+
+The capability probes below still decide whether a statement may carry the
+clause at all; a backend must implement both the capability and the suggestion.
 
 ### Backend Implementation Requirements
 
-**If the database supports RETURNING clause** (e.g., PostgreSQL, SQLite 3.35+, MariaDB 10.5+):
+**If the database supports RETURNING clause** (e.g., PostgreSQL, SQLite 3.35+, MariaDB 10.5+ for INSERT/DELETE):
 
-The `ReturningMixin` methods are provided by the generic `DMLMixin`; a backend
-only overrides the `supports_returning_*()` probes for the statement types it
-supports (and, optionally, the generic capability switches below).
+`ReturningMixin` composes three statement domains (`ReturningInsertMixin`,
+`ReturningUpdateMixin`, `ReturningDeleteMixin`), and the generic `DMLMixin`
+inherits it. A backend only overrides the `supports_returning_*()` probes for
+the statement types it supports (and, optionally, the generic support switches
+below); the corresponding `format_*_returning_clause()` formatters gate on
+those probes.
 
 ```python
 from rhosocial.activerecord.backend.dialect.mixins import DMLMixin
@@ -354,7 +385,30 @@ class MyDialect(DMLMixin, ReturningSupport):
         return self.version >= (x, y, z)  # Replace with actual version
 ```
 
-Optionally override the generic capability switches to reflect dialect
+Then implement the insert-return policy next to the other suggestions:
+
+```python
+class MyDMLReturningSuggestionMixin:
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
+        if request.object_kind is ObjectKind.VIEW:
+            return DMLReturningSuggestion(writable=False, mechanism=ReturningMechanism.NONE, ...)
+        if self.supports_returning_insert():
+            return DMLReturningSuggestion(
+                writable=True,
+                mechanism=ReturningMechanism.IMMEDIATE,
+                result=ReturningResult.ROW,
+                columns=ReturningColumns.ANY,
+                scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
+            )
+        ...  # immediate scalar identity / FOLLOW_UP / NONE
+```
+
+The suggestion mixin is composed into the dialect bases; a plain class is
+enough (a runtime-checkable protocol is satisfied structurally, and inheriting
+it would let the protocol's placeholder `__init__` swallow the dialect
+constructor).
+
+Optionally override the generic support switches to reflect dialect
 limitations (all default optimistically):
 
 | Switch | Default | Meaning |
@@ -368,18 +422,35 @@ limitations (all default optimistically):
 
 **If the database doesn't support RETURNING clause**:
 
-- Must ensure `cursor.lastrowid` is available (most Python database drivers support this)
-- Only supports integer auto-increment primary keys (`IntegerPKMixin`)
-- Backends without RETURNING support will fail when saving new records with non-integer primary keys (e.g., UUID)
+- The suggestion may answer `IMMEDIATE` with `result=SCALAR` and
+  `columns=KEY_ONLY` only when the key is a single, integer,
+  database-generated column (`cursor.lastrowid` / `last_insert_id`).
+- With a natural key or a caller-supplied key, `FOLLOW_UP` can promise a later
+  read. It must carry a `FollowUpReadPlan` (timing, key source, lock);
+  ActiveRecord executes the SELECT with its query builder in the write
+  transaction.
+- For UPDATE, a follow-up reads after the write; for DELETE it reads before the
+  write and answers `NONE` when no key or pre-read is available.
+- `delete(keep_snapshot=True)` and `bulk_delete(records, keep_snapshot=True)`
+  use a normal pre-read SELECT of every mapped column; they do not require the
+  DELETE statement itself to support `RETURNING`.
+- Otherwise return `NONE`: the row is writable, but the generated key cannot be
+  read back. Do not leave the key silently `NULL`.
 
 ### Compatibility Matrix
 
-| Database | RETURNING Support | Minimum Version |
-|----------|-------------------|-----------------|
-| SQLite | ✅ | 3.35.0 |
-| PostgreSQL | ✅ | All versions |
-| MySQL | ❌ | - (uses last_insert_id) |
-| MariaDB | ❌ | - (uses last_insert_id) |
+| Database | RETURNING Support | Read-back note |
+|----------|-------------------|----------------|
+| SQLite | 3.35.0+ | `lastrowid` otherwise (single integer key) |
+| PostgreSQL | 8.2+ | `RETURNING`; `SERIAL` family is sequence-backed |
+| MySQL | No | `last_insert_id` only (single integer key) |
+| MariaDB | 10.5+ INSERT/DELETE; 13.0+ UPDATE | `RETURNING` or `last_insert_id` |
+| SQL Server | `OUTPUT` (not `RETURNING`) | `OUTPUT` result set; no `last_insert_id` |
+| Oracle | `RETURNING INTO` | per-row output binds; no `last_insert_id` |
+| Firebird | 3.0+ `RETURNING` | result set, not `INTO`; per-row read-back for bulk (backend loops) |
+| Snowflake | No DML RETURNING | follow-up by key only; generated identity is not readable |
+| ClickHouse | No | backend-generated integer key via `last_insert_id` |
+| BigQuery | No | backend-generated integer key via `last_insert_id` |
 
 > 💡 **AI Prompt Example**: "How do I implement RETURNING clause support in a custom backend? What are the limitations if RETURNING is not supported?"
 
@@ -473,11 +544,11 @@ There are two types of expressions in rhosocial-activerecord:
 Each backend-specific feature typically follows this pattern:
 
 ```
-Protocol (supports_* + format_*) 
+Protocol (supports_* + validate_* + format_*)
     ↓
 Expression (collects parameters, calls dialect.format_*)
     ↓
-Dialect format implementation
+Dialect format implementation (calls validate_* first, then spells)
 ```
 
 #### Example: MySQL MATCH...AGAINST
@@ -509,7 +580,7 @@ from typing import List, Optional
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.expression import AliasableMixin, SQLValue
-from rhosocial.activerecord.backend.expression.mixins import ComparisonMixin
+from rhosocial.activerecord.backend.expression.bases.mixins import ComparisonMixin
 
 
 class MatchAgainstExpression(AliasableMixin, ComparisonMixin, SQLValue):
@@ -648,15 +719,16 @@ Benefits:
 | Method Type | Purpose |
 |------------|---------|
 | `supports_*` | Check if feature is supported (version-based) |
-| `format_*` | Generate SQL for the feature |
+| `validate_*` | Check one property of the node; return `True` or raise |
+| `format_*` | Generate SQL for the feature (calls `validate_*` first) |
 | `format_create_*` | Generate CREATE statement (if applicable) |
 
 ### Mandatory Process: New Dialect Methods Must Follow Protocol → Mixin → Dialect
 
-**Never add `format_*` or `supports_*` methods directly to a dialect class.** Every new dialect method must follow this three-step process:
+**Never add `format_*`, `validate_*` or `supports_*` methods directly to a dialect class.** Every new dialect method must follow this three-step process:
 
-1. **Protocol**: Declare the interface signature (`supports_*` + `format_*`) in the corresponding Protocol class
-2. **Mixin**: Provide a default implementation in the corresponding Mixin class (raise `UnsupportedFeatureError` for unsupported features, `supports_*` defaults to `False`)
+1. **Protocol**: Declare the interface signature (`supports_*`, `validate_*` where needed, `format_*`) in the corresponding Protocol class
+2. **Mixin**: Provide a default implementation in the corresponding Mixin class (raise `UnsupportedFeatureError` for unsupported features, `supports_*` defaults to `False`, `validate_*` defaults to `True`)
 3. **Dialect**: Mix in the Protocol + Mixin into the specific dialect class, overriding methods as needed
 
 **Reason**: The inspect tool (`devtools/inspect`) relies on Protocols and Mixins to discover capability declarations and method signatures. Skipping any step causes the inspect tool to miss that method, making backend capabilities undetectable.

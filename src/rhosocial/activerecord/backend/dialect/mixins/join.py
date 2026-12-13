@@ -8,13 +8,54 @@ JOIN, and table-function source expressions into dialect SQL.
 from typing import TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.expression.query_parts import JoinType
-from rhosocial.activerecord.backend.expression.query_sources import LateralExpression
+from rhosocial.activerecord.backend.expression.sources import LateralExpression
 
 from ..exceptions import UnsupportedFeatureError
+from ...textscan import split_top_level
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression import bases
-    from ...expression.query_parts import JoinClause
+    from ...expression.query_parts.query_parts import JoinClause
+
+
+def _is_ascii_name_char(char: str) -> bool:
+    """Whether *char* is part of an ASCII identifier word."""
+    return (
+        "A" <= char <= "Z" or "a" <= char <= "z" or "0" <= char <= "9" or char == "_"
+    )
+
+
+def _is_declared_column_type(text: str) -> bool:
+    """Whether *text* is a column type spelling a set-returning function may declare.
+
+    The grammar is a leading word run that may contain spaces (``double
+    precision``), an optional precision of one or two numbers (``numeric(10,
+    2)``), then any number of ``[]`` array markers.
+    """
+    length = len(text)
+    if not length or not (_is_ascii_name_char(text[0]) and not text[0].isdigit()):
+        return False
+    index = 1
+    while index < length and (_is_ascii_name_char(text[index]) or text[index] == " "):
+        index += 1
+    if index < length and text[index] == "(":
+        close = text.find(")", index + 1)
+        if close == -1:
+            return False
+        pieces = split_top_level(text[index + 1 : close], ",")
+        if len(pieces) > 2:
+            return False
+        for piece in pieces:
+            stripped = piece.strip()
+            if not stripped or not all(char.isdecimal() for char in stripped):
+                return False
+        index = close + 1
+    while index < length and text[index] == "[":
+        index += 1
+        if index >= length or text[index] != "]":
+            return False
+        index += 1
+    return index == length
 
 
 class LateralJoinMixin:
@@ -29,8 +70,8 @@ class LateralJoinMixin:
         """Whether LATERAL joins are supported. Defaults to False."""
         return False
 
-    def format_lateral_expression(self, expr: "LateralExpression") -> Tuple[str, tuple]:
-        """Format a :class:`~...expression.query_sources.LateralExpression` node.
+    def format_lateral_expression(self, expr: "LateralExpression") -> "Tuple[str, tuple]":
+        """Format a :class:`~...expression.sources.query_sources.LateralExpression` node.
 
         Args:
             expr: The LateralExpression node containing the joined expression,
@@ -58,8 +99,22 @@ class LateralJoinMixin:
             sql = f"{join_phrase} LATERAL {expr_sql}"
         return sql, expr_params
 
-    def format_table_function_expression(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Format a :class:`~...expression.query_sources.TableFunctionExpression` node.
+    def validate_table_function_columns_aligned(self, expr: "bases.BaseExpression") -> bool:
+        """One check: declared column types align with column names.
+
+        Returns True or raises.
+        """
+        from ...expression.sources.query_sources import TableFunctionExpression
+
+        if isinstance(expr, TableFunctionExpression):
+            column_types = expr.column_types
+            column_names = expr.column_names
+            if column_types and column_names and len(column_types) != len(column_names):
+                raise ValueError("column_types and column_names must have the same length")
+        return True
+
+    def format_table_function_expression(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
+        """Format a :class:`~...expression.sources.query_sources.TableFunctionExpression` node.
 
         Args:
             expr: The TableFunctionExpression node containing the function
@@ -81,13 +136,40 @@ class LateralJoinMixin:
 
         cols_sql = ""
         if column_names:
-            cols_sql = f"({', '.join(self.format_identifier(name) for name in column_names)})"
+            from ...expression.sources.query_sources import TableFunctionExpression
+
+            column_types = (
+                expr.column_types if isinstance(expr, TableFunctionExpression) else []
+            )
+            if column_types:
+                self.validate_table_function_columns_aligned(expr)
+                pairs = ", ".join(
+                    f"{self.format_identifier(name)} {self._format_column_type(kind)}"
+                    for name, kind in zip(column_names, column_types)
+                )
+            else:
+                pairs = ", ".join(
+                    self.format_identifier(name) for name in column_names
+                )
+            cols_sql = f"({pairs})"
 
         if alias is not None:
             sql = f"{func_name.upper()}({args_str}) AS {self.format_identifier(alias)}{cols_sql}"
         else:
             sql = f"{func_name.upper()}({args_str}){cols_sql}"
         return sql, tuple(all_params)
+
+    def _format_column_type(self, type_name: str) -> str:
+        """Render a declared column type from a set-returning function.
+
+        Type names are DDL vocabulary (``int``, ``double precision``,
+        ``numeric(10, 2)``), not identifiers, so they cannot go through
+        ``format_identifier``. A conservative character check keeps a
+        caller-supplied type from becoming an extra SQL statement.
+        """
+        if not isinstance(type_name, str) or not _is_declared_column_type(type_name.strip()):
+            raise ValueError(f"Unsupported column type spelling: {type_name!r}")
+        return type_name.strip()
 
 
 class JoinMixin:
@@ -97,6 +179,16 @@ class JoinMixin:
     ``supports_*_join`` probes, and :meth:`format_join_clause` renders the
     clause while validating that support.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
+
+    def supports_explicit_inner_join(self) -> bool:
+        return False  # default: not supported
+
+    def supports_straight_join(self) -> bool:
+        """Whether MySQL STRAIGHT_JOIN is supported. Defaults to False."""
+        return False
 
     def supports_inner_join(self) -> bool:
         """Whether INNER JOIN is supported. Defaults to True."""
@@ -122,18 +214,24 @@ class JoinMixin:
         """Whether NATURAL JOIN is supported. Defaults to True."""
         return True
 
-    def supports_straight_join(self) -> bool:
-        """Whether MySQL STRAIGHT_JOIN is supported. Defaults to False."""
-        return False
+    def validate_join_has_condition(self, expr: "JoinClause") -> bool:
+        """One check: a non-CROSS join carries ON or USING.
 
-    def format_join_clause(self, join_expr: "JoinClause") -> Tuple[str, Tuple]:
+        Returns True or raises.
+        """
+        if not expr.natural and expr.join_type is not JoinType.CROSS:
+            if not expr.condition and not expr.using:
+                raise ValueError(f"{expr.join_type.phrase} requires a condition or USING clause.")
+        return True
+
+    def format_join_clause(self, expr: "JoinClause") -> "Tuple[str, tuple]":
         """Format a JOIN expression into dialect SQL.
 
         Validates support for the given join type using the ``supports_*``
         protocol methods before rendering the clause.
 
         Args:
-            join_expr: The JoinClause node to format.
+            expr: The JoinClause node to format.
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the join clause.
@@ -150,9 +248,10 @@ class JoinMixin:
         # artifact never spells a join. The capability is read off the member,
         # not off parsed text: LEFT_OUTER needs exactly what LEFT needs, and
         # splitting "LEFT OUTER JOIN" on a space to rediscover that was how the
-        # two could drift apart. STRAIGHT_JOIN is not probed -- it is MySQL-only,
-        # so the backend that defines it is also the only one that would refuse.
-        join_type = join_expr.join_type
+        # two could drift apart. STRAIGHT is a common operation with a MySQL
+        # spelling, so a dialect that does not answer for it refuses here rather
+        # than emitting SQL the server will reject.
+        join_type = expr.join_type
 
         if join_type in (JoinType.INNER, JoinType.JOIN) and not self.supports_inner_join():
             raise UnsupportedFeatureError(self.name, join_type.phrase)
@@ -164,48 +263,49 @@ class JoinMixin:
             raise UnsupportedFeatureError(self.name, join_type.phrase)
         elif join_type is JoinType.CROSS and not self.supports_cross_join():
             raise UnsupportedFeatureError(self.name, join_type.phrase)
+        elif join_type is JoinType.STRAIGHT and not self.supports_straight_join():
+            raise UnsupportedFeatureError(self.name, join_type.phrase)
 
-        if join_expr.natural and not self.supports_natural_join():
+        if expr.natural and not self.supports_natural_join():
             raise UnsupportedFeatureError(self.name, "NATURAL JOIN")
 
         all_params = []
 
         # Format left and right sides of the join
-        left_sql, left_params = join_expr.left_table.to_sql()
-        if isinstance(join_expr.left_table, (QueryStatement, JoinClause)):
+        left_sql, left_params = expr.left_table.to_sql()
+        if isinstance(expr.left_table, (QueryStatement, JoinClause)):
             left_sql = f"({left_sql})"
         all_params.extend(left_params)
 
-        right_sql, right_params = join_expr.right_table.to_sql()
-        if isinstance(join_expr.right_table, (QueryStatement, JoinClause)):
+        right_sql, right_params = expr.right_table.to_sql()
+        if isinstance(expr.right_table, (QueryStatement, JoinClause)):
             right_sql = f"({right_sql})"
         all_params.extend(right_params)
 
         # Build the join clause
         join_parts = [left_sql]
 
-        if join_expr.natural:
+        if expr.natural:
             join_parts.append("NATURAL")
 
         join_parts.append(join_type.phrase)
         join_parts.append(right_sql)
 
+        self.validate_join_has_condition(expr)
+
         # Handle ON or USING clause, which are not used with NATURAL JOIN
-        if not join_expr.natural:
-            if join_expr.condition:
-                cond_sql, cond_params = join_expr.condition.to_sql()
+        if not expr.natural:
+            if expr.condition:
+                cond_sql, cond_params = expr.condition.to_sql()
                 join_parts.append(f"ON {cond_sql}")
                 all_params.extend(cond_params)
-            elif join_expr.using:
-                using_cols = ", ".join(self.format_identifier(col) for col in join_expr.using)
+            elif expr.using:
+                using_cols = ", ".join(self.format_identifier(col) for col in expr.using)
                 join_parts.append(f"USING ({using_cols})")
-            elif join_type is not JoinType.CROSS:
-                raise ValueError(f"{join_type.phrase} requires a condition or USING clause.")
 
         sql = " ".join(join_parts)
 
         # Add alias for the joined result if provided
-        if join_expr.alias:
-            sql = f"({sql}) AS {self.format_identifier(join_expr.alias)}"
-
+        if expr.alias:
+            sql = f"({sql}) AS {self.format_identifier(expr.alias)}"
         return sql, tuple(all_params)

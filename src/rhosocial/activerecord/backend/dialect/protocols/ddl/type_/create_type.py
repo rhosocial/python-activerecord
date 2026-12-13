@@ -8,7 +8,7 @@ Naming an object is not here -- that is
 :mod:`~rhosocial.activerecord.backend.dialect.protocols.object`.
 """
 
-from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
+from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING, Type as TypingType
 
 if TYPE_CHECKING:  # pragma: no cover
     from .....expression.statements import (
@@ -53,11 +53,20 @@ class CreateTypeSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def supports_type_definition(self) -> bool:
-        """Whether the engine accepts the form ``type_definition``.
+    def validate_create_type_objects_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: user-defined type objects exist. Returns True or raises."""
+        ...  # pragma: no cover
 
-        Defaults to ``False``; a dialect that accepts it returns ``True``.
-        """
+    def validate_create_type_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE TYPE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_type_if_not_exists_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE TYPE IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_type_or_replace_supported(self, expr: "CreateTypeStatement") -> bool:
+        """One check: CREATE OR REPLACE TYPE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_create_type_statement(self, expr: "CreateTypeStatement") -> Tuple[str, tuple]:
@@ -74,4 +83,9 @@ class CreateTypeSupport(Protocol):
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
         """
+        ...  # pragma: no cover
+
+
+    def supported_type_definitions(self) -> Tuple[TypingType["TypeDefinition"], ...]:
+        """Mirror of the dialect method; see the concrete implementation."""
         ...  # pragma: no cover

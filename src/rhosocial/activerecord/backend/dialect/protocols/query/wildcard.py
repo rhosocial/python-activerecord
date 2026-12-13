@@ -6,9 +6,10 @@ see that package for the full protocol surface and the rules the conformance
 tests enforce.
 """
 
-from typing import Tuple, Protocol, runtime_checkable
+from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
-from ....expression import bases
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.value_types.wildcards import AllColumnsWildcard, RowCountWildcard
 
 @runtime_checkable
 class WildcardSupport(Protocol):
@@ -20,10 +21,10 @@ class WildcardSupport(Protocol):
     one entry alone.
     """
 
-    def format_all_columns_wildcard(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
+    def format_all_columns_wildcard(self, expr: "AllColumnsWildcard") -> "Tuple[str, tuple]":
         """Format an AllColumnsWildcard node (* or rel.*)."""
         ...  # pragma: no cover
 
-    def format_row_count_wildcard(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
+    def format_row_count_wildcard(self, expr: "RowCountWildcard") -> "Tuple[str, tuple]":
         """Format a RowCountWildcard node (the bare * of COUNT(*))."""
         ...  # pragma: no cover

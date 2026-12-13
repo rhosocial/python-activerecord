@@ -9,10 +9,10 @@ probes.
 """
 from typing import List, Tuple, TYPE_CHECKING
 
-from ...expression.query_sources import SetOperationKind
+from ...expression.sources.query_sources import SetOperationKind
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.query_sources import SetOperation
+    from ...expression.sources.query_sources import SetOperation
     from ...expression.statements import SetOperationStatement
 
 #: Compound-SELECT word form -> the SQL keyword this dialect spells it with.
@@ -32,6 +32,9 @@ class SetOperationMixin:
     The capability probes default to False; dialects that support compound
     queries override the ones relevant to their syntax.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_union(self) -> bool:
         """Whether UNION operation is supported.
@@ -61,7 +64,7 @@ class SetOperationMixin:
         """
         return False
 
-    def format_set_operation(self, expr: "SetOperation") -> Tuple[str, Tuple]:
+    def format_set_operation(self, expr: "SetOperation") -> "Tuple[str, tuple]":
         """Format a set operation node (UNION, INTERSECT, EXCEPT).
 
         Args:
@@ -99,7 +102,7 @@ class SetOperationMixin:
 
     def format_set_operation_statement(
         self, expr: "SetOperationStatement"
-    ) -> Tuple[str, Tuple]:
+    ) -> "Tuple[str, tuple]":
         """Format a compound SELECT: its parts joined by the operator word.
 
         The only text this method contributes is the keyword itself, mapped

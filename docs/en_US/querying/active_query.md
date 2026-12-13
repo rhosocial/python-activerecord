@@ -64,6 +64,13 @@ User.query().where((User.c.role == 'admin') | (User.c.role == 'moderator'))
 User.query().where('status = ?', ('active',))
 ```
 
+> ⚠️ **Unsafe escape hatch — use with caution.** The string form of `.where()`
+> embeds caller-vouched SQL text and is retained only for backward compatibility.
+> It is a **SQL-injection risk** if any value is interpolated into the string.
+> Prefer typed `FieldProxy` expressions (`User.c.status == "active"`), which
+> parameterize values automatically; never build a condition string from
+> untrusted input.
+
 * **Notes**:
 * **Parameter Type**: `.where()` only accepts `SQLPredicate` expressions or SQL strings, **does NOT support dictionary arguments**.
 * **Precedence Issue**: When using `&` (AND) and `|` (OR), **always use parentheses** around each sub-condition, as bitwise operators have higher precedence in Python.

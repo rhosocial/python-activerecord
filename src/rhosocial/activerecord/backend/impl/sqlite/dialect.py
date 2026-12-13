@@ -6,67 +6,24 @@ This dialect implements only the protocols for features that SQLite actually sup
 based on the SQLite version provided at initialization.
 """
 
+
+
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.dialect.protocols import (
-    CollationSupport,
-    CTESupport,
-    FilterClauseSupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    UUIDSupport,
-    ReturningSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    ExplainSupport,
-    GraphSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    TemporalTableSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    WildcardSupport,
-    JoinSupport,
-    SetOperationSupport,
-    # DDL statement protocols
-    ConstraintSupport,
-    TruncateSupport,
-    TransactionalDDLSupport,
-    CreateSchemaSupport,
-    DropSchemaSupport,
-    GeneratedColumnSupport,
-    AutoIncrementColumnSupport,
-    IdentityColumnSupport,
-    ColumnAttributeSupport,
-    # Introspection Protocol
-    IntrospectionSupport,
-    # Transaction Control Protocol
-    TransactionControlSupport,
-    # Function Support Protocol
-    SQLFunctionSupport,
-    # Type Support Protocol
-    DataTypeSupport,
-    # Column Class Support Protocol
-    ColumnTypeSupport,
-)
 from rhosocial.activerecord.backend.dialect.mixins import (
     RelationSourceMixin,
     NamespaceMixin,
-    TableNameMixin,
-    ViewNameMixin,
-    MaterializedViewNameMixin,
-    ForeignTableNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TriggerNameMixin,
-    FunctionNameMixin,
-    ProcedureNameMixin,
-    TypeNameMixin,
-    DomainNameMixin,
-    SynonymNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    ForeignTableObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
+    SynonymObjectMixin,
     SchemaNameMixin,
     DatabaseNameMixin,
     PropertyGraphNameMixin,
@@ -93,14 +50,23 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     JoinMixin,
     # DDL Mixins
     TableMixin,
+    TruncateMixin,
     ConstraintMixin,
-    CommentOnMixin,
+    CommentMixin,
     SchemaMixin,
     IndexMixin,
     GeneratedColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     IdentityColumnMixin,
     PartitionMixin,
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
+    # Composed so the domains these answer exist as groups; the SQLite-specific
+    # answers for the two whose value differs from the generic default live in
+    # mixins/database_assigned_column.py and mixins/transactional_d_d_l.py.
+    ILIKEMixin,
+    DatabaseAssignedColumnMixin,
+    TransactionalDDLMixin,
     # New Mixins
     PredicateMixin,
     TrimMixin,
@@ -111,6 +77,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DQLMixin,
     DateTimeMixin,
     DDLColumnMixin,
+    ColumnAttributeMixin,
     UserDefinedTypeMixin,
     DomainMixin,
     DMLMixin,
@@ -123,30 +90,31 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
-    from rhosocial.activerecord.backend.expression.advanced_functions import (
+    from rhosocial.activerecord.backend.expression.functions import (
         ArrayValue,
         JSONDocumentValue,
         OrderedSetAggregation,
         TrimExpression,
     )
-    from rhosocial.activerecord.backend.expression.graph import MatchClause
+    from rhosocial.activerecord.backend.expression.statements import MatchClause
     from rhosocial.activerecord.backend.expression.predicates import DistinctFromPredicate
     from rhosocial.activerecord.backend.expression.query_parts import QualifyClause
-    from rhosocial.activerecord.backend.expression.statements import ExplainStatement
-    from rhosocial.activerecord.backend.expression.statements.ddl_truncate import TruncateStatement
+    from rhosocial.activerecord.backend.expression.statements import TruncateStatement
 
-from .protocols import (
-    SQLiteExtensionSupport,
-    SQLitePragmaSupport,
-    SQLiteReindexSupport,
-    SQLiteVirtualTableSupport,
-    SQLiteFTS5Support,
-    SQLiteRTreeSupport,
-    SQLiteGeopolySupport,
-    SQLiteJSON1Support,
-    SQLiteMaintenanceSupport,
-)
 from .reserved_words import SQLITE_RESERVED_WORDS
+from .suggestion import (
+    SQLiteIndexSuggestionMixin,
+    SQLiteGeneratedKeySuggestionMixin,
+    SQLiteDMLReturningSuggestionMixin,
+    SQLiteBatchLimitsSuggestionMixin,
+    SQLitePartitionSchemeChangeSuggestionMixin,
+    SQLiteCreateTableSuggestionMixin,
+    SQLiteDropTableSuggestionMixin,
+    SQLiteAlterTableSuggestionMixin,
+    SQLiteTableReshapeSuggestionMixin,
+    SQLitePartitionTableDropSuggestionMixin,
+    SQLiteDataTypeSuggestionsMixin,
+)
 from .mixins import (
     SQLitePragmaMixin,
     SQLiteIntrospectionCapabilityMixin,
@@ -165,9 +133,15 @@ from .mixins import (
     SQLiteGeopolyMixin,
     # Object naming: SQLite's schema is an attached-database name, which is not
     # the SQL-standard construct, so naming is answered here rather than by the
-    # DDL probes. Placed ahead of the shared TableNameMixin in the class list.
+    # DDL probes. Placed ahead of the shared TableObjectMixin in the class list.
     SQLiteObjectNameMixin,
-    SQLiteIntegerAutoIncrementColumnSuggestionMixin,
+    # EXPLAIN: switches plus the formatter, in one module so they form one
+    # group. They were declared on the dialect class below, which grouped them
+    # as ``sqlite:dialect`` and left ``supports_explain_plan`` with no group to
+    # land in at all. Placed ahead of the generic ExplainMixin it stands beside.
+    SQLiteExplainMixin,
+    SQLiteDatabaseAssignedColumnMixin,
+    SQLiteTransactionalDDLMixin,
     SQLiteTypeSupportMixin,
     # Value literals: SQLite's blob spelling, overriding the base's
     # format_binary_value / format_uuid_value by MRO position.
@@ -177,17 +151,32 @@ from .mixins import (
     # NumericColumn. There is no generic table in core to compose.
     SQLiteColumnTypeMixin,
     # Suggested storage declarations: the DDL half, also answered in full here.
-    SQLiteDataTypeSuggestionsMixin,
 )
-from rhosocial.activerecord.backend.expression.query_sources import JSONTableExpression
+from rhosocial.activerecord.backend.expression.sources import JSONTableExpression
+from .suggestion.general_suggestions import (
+    SQLiteCreateTableLayoutSuggestionMixin,
+    SQLiteStringConcatenationSuggestionMixin,
+)
 
 class SQLiteDialect(
+    SQLiteDataTypeSuggestionsMixin,
+    SQLiteCreateTableLayoutSuggestionMixin,
+    SQLiteStringConcatenationSuggestionMixin,
+    SQLiteIndexSuggestionMixin,
+    SQLiteGeneratedKeySuggestionMixin,
+    SQLiteDMLReturningSuggestionMixin,
+    SQLiteBatchLimitsSuggestionMixin,
+    SQLitePartitionSchemeChangeSuggestionMixin,
+    SQLiteCreateTableSuggestionMixin,
+    SQLiteDropTableSuggestionMixin,
+    SQLiteAlterTableSuggestionMixin,
+    SQLiteTableReshapeSuggestionMixin,
+    SQLitePartitionTableDropSuggestionMixin,
     # Backend suggestion first: the answer to "how is an integer auto-increment
     # key declared here" is SQLite's alone, and a mixin placed after a class it
     # overrides never wins MRO.
-    SQLiteIntegerAutoIncrementColumnSuggestionMixin,
     # SQLite's column formatter spells AUTOINCREMENT; it must precede the core
-    # AutoIncrementMixin, whose AUTO_INCREMENT formatter would otherwise win.
+    # AutoIncrementColumnMixin, whose AUTO_INCREMENT formatter would otherwise win.
     SQLiteDDLColumnMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
@@ -206,23 +195,20 @@ class SQLiteDialect(
     LiteralValueMixin,
     # Suggested data types: the DDL half of the same answer. A method
     # `SQLDialectBase` also answers has to be won here, ahead of it.
-    SQLiteDataTypeSuggestionsMixin,
     SQLDialectBase,
     RelationSourceMixin,
     # Named objects: each *NameMixin inherits NamespaceMixin, so they precede it.
     SQLiteObjectNameMixin,
-    TableNameMixin,
-    ViewNameMixin,
-    MaterializedViewNameMixin,
-    ForeignTableNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TriggerNameMixin,
-    FunctionNameMixin,
-    ProcedureNameMixin,
-    TypeNameMixin,
-    DomainNameMixin,
-    SynonymNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    ForeignTableObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
+    SynonymObjectMixin,
     SchemaNameMixin,
     DatabaseNameMixin,
     PropertyGraphNameMixin,
@@ -236,6 +222,10 @@ class SQLiteDialect(
     # Include mixins for features that SQLite does NOT support but need the methods to exist
 
     ArrayMixin,
+    # The EXPLAIN answers moved to SQLiteExplainMixin above; the generic
+    # ExplainMixin composed here supplies the switches SQLite does not restate,
+    # so the explain domain exists on both sides.
+    SQLiteExplainMixin,
     ExplainMixin,
     GraphMixin,
 
@@ -252,26 +242,47 @@ class SQLiteDialect(
     # never wins, so core's answer was the one in force and SQLite's was dead
     # code.
     SQLiteViewMixin,
+    # The three domains below are composed so the dialect *has* a group to answer
+    # from, which is what GRP-04 requires of a group the dialect does not lack.
+    # Each answers from SQLite's own mixin where SQLite's answer differs from the
+    # generic default, so the group holds the answer and the switch lives on the
+    # surface: "this engine refuses it" stays distinguishable from "nobody asked".
+    # ILIKEMixin needs no override: SQLite has no native ILIKE operator and the
+    # generic default of False says exactly that -- but the mixin is not
+    # fail-closed, it is a portable fallback, so False selects the LOWER()-based
+    # rendering rather than refusing. Composing it therefore makes ILIKE work on
+    # SQLite instead of leaving the statement unrenderable.
+    ILIKEMixin,
+    # SQLite's two True answers live in their own domain modules, ahead of the
+    # generic classes they stand in for.
+    SQLiteDatabaseAssignedColumnMixin,
+    DatabaseAssignedColumnMixin,
+    SQLiteTransactionalDDLMixin,
+    TransactionalDDLMixin,
     TableMixin,
+    TruncateMixin,
     ConstraintMixin,
-    CommentOnMixin,
+    CommentMixin,
     SchemaMixin,
     IndexMixin,
-    # No SequenceMixin here, and its absence is deliberate: SQLite has no
-    # sequence object. It numbers rows with AUTOINCREMENT/ROWID, so CREATE,
-    # DROP and ALTER SEQUENCE are not statements the engine parses. Leaving the
-    # mixin out makes the absence structural -- the dispatch finds no formatter
-    # and raises UnsupportedFeatureError naming the dialect and the statement,
-    # rather than rendering SQL SQLite would reject. SequenceNameMixin above
-    # stays: naming a Sequence and creating one are separate jobs.
+    # No SequenceMixin here, and its absence is deliberate and separately
+    # tested: SQLite has no sequence object, and the mixin's three formatters
+    # would be reachable through the dispatch and render CREATE/DROP/ALTER
+    # SEQUENCE that the server rejects. The master switch is declared below so
+    # a caller gating on it is told no rather than left without an answer.
+    # test_sequence_capability_conformance pins exactly this pairing.
     GeneratedColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     IdentityColumnMixin,
     # Both nodes stay fail-closed on SQLite as standalone column clauses: it
     # has no GENERATED ... AS IDENTITY grammar, and AUTOINCREMENT lives only
     # inside INTEGER PRIMARY KEY. The suggestion mixin placed first in the
     # bases supplies the rowid-alias form through its own attribute clause.
     PartitionMixin,
+    # Maintenance is an independent generic subset; SQLite introduces neither
+    # provider's statements, so the default-negative surface is the answer.
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     # New Mixins (without SQLite overrides)
     # SQLiteFunctionMixin rides first among them: it carries the dialect's
     # function spellings and emulations, and those must win over the generic
@@ -312,65 +323,21 @@ class SQLiteDialect(
     # Generic mixins (fallback for methods not overridden by SQLite)
     DateTimeMixin,
     DDLColumnMixin,
+    ColumnAttributeMixin,
     DMLMixin,
     TransactionControlMixin,
     ViewMixin,
     TriggerMixin,
     SetOperationMixin,
     # Protocols for type checking
-    CollationSupport,
-    CTESupport,
-    FilterClauseSupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    UUIDSupport,
-    ReturningSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    ExplainSupport,
-    GraphSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    TemporalTableSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    WildcardSupport,
-    JoinSupport,
-    SetOperationSupport,
     # DDL statement protocols
-    ConstraintSupport,
-    TruncateSupport,
-    TransactionalDDLSupport,
-    GeneratedColumnSupport,
-    AutoIncrementColumnSupport,
-    IdentityColumnSupport,
-    ColumnAttributeSupport,
     # SQLite-specific protocols
-    SQLiteExtensionSupport,
-    SQLitePragmaSupport,
-    SQLiteVirtualTableSupport,
-    SQLiteReindexSupport,
-    SQLiteFTS5Support,
-    SQLiteRTreeSupport,
-    SQLiteGeopolySupport,
-    SQLiteJSON1Support,
-    SQLiteMaintenanceSupport,
     # Introspection Protocol
-    IntrospectionSupport,
     # Transaction Control Protocol
-    TransactionControlSupport,
-    # Function Support Protocol
-    SQLFunctionSupport,
     # DataType Support Protocol
-    DataTypeSupport,
     # Column Class Support Protocol
-    ColumnTypeSupport,
     # DDL statement protocols follow the DDL mixins: a protocol's empty
     # body would otherwise win over the mixin that actually renders.
-    CreateSchemaSupport,
-    DropSchemaSupport,
 ):
     """
     SQLite dialect implementation that adapts to the SQLite version.
@@ -382,6 +349,10 @@ class SQLiteDialect(
     - JSON operations (with JSON1 extension, since 3.38.0)
     - FILTER clause (since 3.10.0)
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def __init__(self, version: Optional[Tuple[int, int, int]] = None):
         """
@@ -393,7 +364,8 @@ class SQLiteDialect(
                 backend.introspect_and_adapt() before version-dependent
                 features can be used.
         """
-        super().__init__()
+        from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
+        SQLDialectBase.__init__(self)
         self._reserved_words = SQLITE_RESERVED_WORDS
         if version is not None:
             self.version = version
@@ -427,40 +399,6 @@ class SQLiteDialect(
         )
 
         return SQLiteSchemaDiffer()
-
-    def substitute_data_types(self) -> Dict[str, type]:
-        """Cross-backend type-consistency suggestions for SQLite.
-
-        Values are the suggested replacement DataType **classes** (same
-        value type as :meth:`supports_data_types`). Suggestions reflect
-        SQLite's real storage model:
-
-        - ``uuid`` / ``enum`` / ``xml``: no native types — ``uuid`` and ``enum``
-          degrade to TEXT affinity, and SQLite stores an XML document as text
-          with no validation, so all three are suggested as ``SQLiteTextType``.
-        - ``binary`` / ``varbinary``: no fixed/variable-length byte-string
-          types — everything is BLOB affinity (the same mapping
-          ``parse_type`` applies to ``BINARY`` / ``VARBINARY`` type
-          strings), so the suggested replacement is ``SQLiteBlobType``.
-        - ``array``: SQLite has no array type. An array column is stored as
-          text (or as a JSON document in it), so ``SQLiteTextType`` is what
-          this backend actually stores.
-
-        Types the type mixin does render (``json``, ``jsonb``, ``varchar``,
-        ``date``, …) are deliberately absent: they already have a rendering
-        path here, so there is nothing to suggest (suggested keys and
-        supported keys are disjoint by contract).
-        """
-        from .expression.types import SQLiteBlobType, SQLiteTextType
-
-        return {
-            "uuid": SQLiteTextType,
-            "enum": SQLiteTextType,
-            "xml": SQLiteTextType,
-            "array": SQLiteTextType,
-            "binary": SQLiteBlobType,
-            "varbinary": SQLiteBlobType,
-        }
 
     # region Protocol Support Checks based on version
     def supports_basic_cte(self) -> bool:
@@ -515,7 +453,7 @@ class SQLiteDialect(
         """SQLite supports -> and ->> operators from version 3.38.0+."""
         return self.version_at_least((3, 38, 0))
 
-    def format_json_function_expression(self, expr: "JSONDocumentValue") -> Tuple[str, tuple]:
+    def format_json_function_expression(self, expr: "JSONDocumentValue") -> "Tuple[str, tuple]":
         """Render a JSON path access with SQLite's own JSON1 functions.
 
         Without this, ``JSONPathMode.FUNCTION`` fell through to the core
@@ -546,10 +484,6 @@ class SQLiteDialect(
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, params
-
-    def get_json_access_operator(self) -> str:
-        """SQLite uses '->' for JSON access."""
-        return "->"
 
     def supports_json_table(self) -> bool:
         """SQLite does not directly support JSON_TABLE as a table function."""
@@ -583,35 +517,6 @@ class SQLiteDialect(
         """SQLite does not support array subscript access."""
         return False
 
-    def supports_explain_analyze(self) -> bool:
-        """Whether EXPLAIN ANALYZE is supported."""
-        # SQLite supports EXPLAIN but not necessarily ANALYZE depending on version/config
-        # For simplicity, we'll say it's supported
-        return True
-
-    def supports_explain_format(self, format_type: str) -> bool:
-        """Check if specific EXPLAIN format is supported."""
-        # SQLite has limited support for different EXPLAIN formats
-        return format_type.upper() in ["TEXT", "DOT"]
-
-    def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
-        """Format EXPLAIN / EXPLAIN QUERY PLAN for SQLite.
-
-        SQLite supports two forms:
-        - ``EXPLAIN <stmt>``         — shows the bytecode program
-        - ``EXPLAIN QUERY PLAN <stmt>`` — shows the query strategy
-
-        ExplainType.QUERY_PLAN maps to the second form; all other types
-        (and the default None) use the first form.  The ``analyze`` flag is
-        not meaningful for SQLite and is silently ignored.
-        """
-        from rhosocial.activerecord.backend.expression.statements import ExplainType
-
-        statement_sql, statement_params = expr.statement.to_sql()
-        options = expr.options
-        if options is not None and hasattr(options, "type") and options.type == ExplainType.QUERY_PLAN:
-            return f"EXPLAIN QUERY PLAN {statement_sql}", statement_params
-        return f"EXPLAIN {statement_sql}", statement_params
 
     def supports_graph_match(self) -> bool:
         """Whether graph query MATCH clause is supported."""
@@ -654,15 +559,6 @@ class SQLiteDialect(
         """Whether UPSERT (ON CONFLICT) is supported."""
         # UPSERT (ON CONFLICT) is supported since SQLite 3.24.0
         return self.version_at_least((3, 24, 0))
-
-    def get_upsert_syntax_type(self) -> str:
-        """
-        Get UPSERT syntax type.
-
-        Returns:
-            'ON CONFLICT' (PostgreSQL/SQLite) or 'ON DUPLICATE KEY' (MySQL)
-        """
-        return "ON CONFLICT"
 
     def supports_on_conflict_clause(self) -> bool:
         """Whether the ON CONFLICT clause form is supported in INSERT."""
@@ -707,7 +603,7 @@ class SQLiteDialect(
         """Whether SQLite accepts ``IS [NOT] DISTINCT FROM`` (3.39.0+)."""
         return self.version_at_least((3, 39, 0))
 
-    def format_distinct_from_predicate(self, expr: "DistinctFromPredicate") -> Tuple[str, tuple]:
+    def format_distinct_from_predicate(self, expr: "DistinctFromPredicate") -> "Tuple[str, tuple]":
         """Format a NULL-safe distinctness check, refusing below SQLite 3.39.0.
 
         SQLite has had the standard spelling since 3.39.0 (2022-06-25). Below
@@ -737,7 +633,7 @@ class SQLiteDialect(
             f"{left_sql} IS{not_str} DISTINCT FROM {right_sql}", expr
         ), left_params + right_params
 
-    def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, tuple]:
+    def format_trim_expression(self, expr: "TrimExpression") -> "Tuple[str, tuple]":
         """Render TRIM as SQLite's function form.
 
         SQLite parses no ``trim(<chars> from <string>)`` syntax at all -- the
@@ -762,7 +658,7 @@ class SQLiteDialect(
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, params
 
-    def format_values_expression(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
+    def format_values_expression(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """SQLite override: VALUES does not support ``AS alias(col, ...)`` syntax.
 
         The base ``ExpressionMixin`` implementation appends a parenthesised
@@ -794,9 +690,53 @@ class SQLiteDialect(
         """SQLite does not support TRUNCATE TABLE (use DELETE FROM instead)."""
         return False
 
-    def format_truncate_statement(self, expr: "TruncateStatement") -> Tuple[str, tuple]:
+    def supports_truncate_table_keyword(self) -> bool:
+        """SQLite has no TRUNCATE keyword."""
+        return False
+
+    def supports_truncate_restart_identity(self) -> bool:
+        """SQLite has no TRUNCATE ... RESTART IDENTITY."""
+        return False
+
+    def supports_truncate_cascade(self) -> bool:
+        """SQLite has no TRUNCATE ... CASCADE."""
+        return False
+
+    def supports_truncate_restrict(self) -> bool:
+        """SQLite has no TRUNCATE ... RESTRICT."""
+        return False
+
+    # Truncate validation is inherited from core's TruncateMixin (mixed in above);
+    # SQLite's version-gated supports_* answers and its refusal formatter are the
+    # only local overrides.
+
+    def format_truncate_statement(self, expr: "TruncateStatement") -> "Tuple[str, tuple]":
         """SQLite does not support TRUNCATE TABLE."""
         raise UnsupportedFeatureError(self.name, "TRUNCATE TABLE", "Use DELETE FROM instead.")
+
+    def format_unused_indexes_query_statement(self, expr) -> "Tuple[str, tuple]":
+        """SQLite has no unused-indexes catalogue query."""
+        raise UnsupportedFeatureError(self.name, "format_unused_indexes_query_statement")
+
+    def format_table_usage_stats_query_statement(self, expr) -> "Tuple[str, tuple]":
+        """SQLite has no table usage-statistics query."""
+        raise UnsupportedFeatureError(self.name, "format_table_usage_stats_query_statement")
+
+    def format_runtime_metrics_query_statement(self, expr) -> "Tuple[str, tuple]":
+        """SQLite has no runtime metrics query."""
+        raise UnsupportedFeatureError(self.name, "format_runtime_metrics_query_statement")
+
+    def format_index_usage_stats_query_statement(self, expr) -> "Tuple[str, tuple]":
+        """SQLite has no index usage-statistics query."""
+        raise UnsupportedFeatureError(self.name, "format_index_usage_stats_query_statement")
+
+    def format_object_dependency_query_statement(self, expr) -> "Tuple[str, tuple]":
+        """SQLite has no object dependency query."""
+        raise UnsupportedFeatureError(self.name, "format_object_dependency_query_statement")
+
+    def format_ddl_statement_query_statement(self, expr) -> "Tuple[str, tuple]":
+        """SQLite has no DDL statement catalogue query."""
+        raise UnsupportedFeatureError(self.name, "format_ddl_statement_query_statement")
 
     def supports_generated_columns(self) -> bool:
         """Whether generated columns are supported."""
@@ -824,6 +764,16 @@ class SQLiteDialect(
         """Whether ALTER TABLE is supported."""
         return True
 
+    def supports_alter_column_type(self) -> bool:
+        """SQLite cannot change a column's declared type in place.
+
+        ``ALTER TABLE ... ALTER COLUMN ... SET DATA TYPE`` is not SQLite
+        grammar; changing a column's type requires rebuilding the table. With
+        this probe False the core formatter raises ``UnsupportedFeatureError``
+        rather than emitting SQL SQLite would reject.
+        """
+        return False
+
     def supports_temporary_table(self) -> bool:
         """Whether TEMPORARY tables are supported."""
         return True
@@ -836,20 +786,6 @@ class SQLiteDialect(
         """Whether DROP TABLE IF EXISTS is supported."""
         return True
 
-    def supports_transactional_ddl(self) -> bool:
-        """SQLite DDL participates in transactions."""
-        return True
-
-    def supports_database_assigned_integer_column(self) -> bool:
-        """An ``INTEGER PRIMARY KEY`` is numbered by the engine when omitted.
-
-        SQLite has no ``AUTO_INCREMENT`` token and no identity clause, so
-        ``supports_auto_increment_column`` stays ``False``; the value is still
-        assigned, through the rowid alias the ``is_auto_increment`` column path
-        already renders. The two questions therefore answer differently on the
-        same dialect, which is why they are separate probes.
-        """
-        return True
 
     def supports_drop_table_cascade(self) -> bool:
         """SQLite does not recognize the CASCADE keyword on DROP TABLE.
@@ -1021,16 +957,12 @@ class SQLiteDialect(
     # sequence object, so CREATE/DROP/ALTER SEQUENCE are not statements the
     # engine parses; this class does not mix in SequenceMixin, and this probe
     # is what tells a caller why. See the base list for the structural half.
+
     def supports_sequence(self) -> bool:
-        """Whether sequence objects are supported. SQLite has none."""
+        """SQLite numbers rows with AUTOINCREMENT/ROWID, not a sequence."""
         return False
 
-    # ILIKESupport protocol implementation
-    def supports_ilike(self) -> bool:
-        """Whether ILIKE (case-insensitive LIKE) is supported."""
-        return False
 
-    # SetOperationSupport protocol implementation
     def supports_union(self) -> bool:
         """Whether UNION operation is supported."""
         return True
@@ -1057,7 +989,7 @@ class SQLiteDialect(
         """SQLite does not support explicit NULLS FIRST/LAST ordering."""
         return False
 
-    def format_grouping_clause(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
+    def format_grouping_clause(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Format grouping expression (ROLLUP, CUBE, GROUPING SETS)."""
         operation = expr.operation
         # Check feature support based on operation type
@@ -1076,7 +1008,7 @@ class SQLiteDialect(
             self.name, f"{operation} grouping operation", f"{operation} is not supported by SQLite."
         )
 
-    def format_array_expression(self, expr: "ArrayValue") -> Tuple[str, Tuple]:
+    def format_array_expression(self, expr: "ArrayValue") -> "Tuple[str, tuple]":
         """Format array expression."""
         # SQLite does not support native array types
         raise UnsupportedFeatureError(
@@ -1086,7 +1018,7 @@ class SQLiteDialect(
             "or comma-separated values.",
         )
 
-    def format_json_table_expression(self, _expr: "JSONTableExpression") -> Tuple[str, Tuple]:
+    def format_json_table_expression(self, expr: "JSONTableExpression") -> "Tuple[str, tuple]":
         """Format JSON_TABLE expression — unsupported in SQLite."""
         # SQLite does not support JSON_TABLE function directly
         raise UnsupportedFeatureError(
@@ -1096,7 +1028,7 @@ class SQLiteDialect(
             "json_extract() with subqueries.",
         )
 
-    def format_match_clause(self, _clause: "MatchClause") -> Tuple[str, tuple]:
+    def format_match_clause(self, expr: "MatchClause") -> "Tuple[str, tuple]":
         """
         Format MATCH clause with expression.
 
@@ -1111,7 +1043,7 @@ class SQLiteDialect(
             self.name, "graph MATCH clause", "SQLite does not support graph MATCH clause."
         )
 
-    def format_ordered_set_aggregation(self, _aggregation: "OrderedSetAggregation") -> Tuple[str, Tuple]:
+    def format_ordered_set_aggregation(self, expr: "OrderedSetAggregation") -> "Tuple[str, tuple]":
         """
         Format ordered-set aggregation function call.
 
@@ -1128,7 +1060,7 @@ class SQLiteDialect(
             "SQLite does not support ordered-set aggregate functions (WITHIN GROUP).",
         )
 
-    def format_qualify_clause(self, _clause: "QualifyClause") -> Tuple[str, tuple]:
+    def format_qualify_clause(self, expr: "QualifyClause") -> "Tuple[str, tuple]":
         """Format QUALIFY clause."""
         # SQLite does not support QUALIFY clause
         raise UnsupportedFeatureError(

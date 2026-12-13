@@ -52,6 +52,22 @@ class DropSchemaSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_schema_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_schema_if_exists_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_schema_cascade_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA CASCADE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_schema_restrict_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA RESTRICT is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_schema_statement(self, expr: "DropSchemaStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropSchemaStatement`.
 

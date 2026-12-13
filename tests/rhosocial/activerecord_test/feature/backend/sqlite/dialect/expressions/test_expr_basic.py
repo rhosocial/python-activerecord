@@ -1,6 +1,8 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/dialect/expressions/test_expr_basic.py
 import pytest
-from rhosocial.activerecord.backend.expression import Literal, Column, Identifier, RawSQL
+
+from rhosocial.activerecord.backend.expression import Column, FunctionCall, Identifier, Parameter
+from rhosocial.activerecord.backend.expression.functions import current_timestamp
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 
@@ -28,17 +30,19 @@ class TestBasicExpressions:
             ([1, 2, "three"], "?", ([1, 2, "three"],)),
         ],
     )
-    def test_literal_various_types(self, sqlite_dialect_3_8_0: SQLiteDialect, value, expected_sql, expected_params):
-        """Test Literal with various data types."""
-        literal = Literal(sqlite_dialect_3_8_0, value)
+    def test_literal_various_types(
+        self, sqlite_dialect_3_8_0: SQLiteDialect, value, expected_sql, expected_params
+    ):
+        """Test Parameter with various data types."""
+        literal = Parameter(sqlite_dialect_3_8_0, value)
         sql, params = literal.to_sql()
         assert sql == expected_sql
         assert params == expected_params
 
     def test_literal_repr(self, sqlite_dialect_3_8_0: SQLiteDialect):
-        """Test Literal repr method."""
-        literal = Literal(sqlite_dialect_3_8_0, "test_value")
-        assert repr(literal) == "Literal('test_value')"
+        """Test Parameter repr method."""
+        literal = Parameter(sqlite_dialect_3_8_0, "test_value")
+        assert repr(literal) == "Parameter('test_value')"
 
     def test_column_basic(self, sqlite_dialect_3_8_0: SQLiteDialect):
         """Test basic Column functionality."""
@@ -89,16 +93,23 @@ class TestBasicExpressions:
         assert sql == '"user-defined"'
         assert params == ()
 
-    def test_raw_sql_expression(self, sqlite_dialect_3_8_0: SQLiteDialect):
-        """Test RawSQL functionality."""
-        raw_sql = RawSQL(sqlite_dialect_3_8_0, "CURRENT_TIMESTAMP")
-        sql, params = raw_sql.to_sql()
+    def test_current_timestamp_function(self, sqlite_dialect_3_8_0: SQLiteDialect):
+        """Test the typed CURRENT_TIMESTAMP value function."""
+        expr = current_timestamp(sqlite_dialect_3_8_0)
+        sql, params = expr.to_sql()
         assert sql == "CURRENT_TIMESTAMP"
         assert params == ()
 
-    def test_raw_sql_with_params(self, sqlite_dialect_3_8_0: SQLiteDialect):
-        """Test RawSQL with parameters."""
-        raw_sql = RawSQL(sqlite_dialect_3_8_0, "datetime('now', ?)", ("localtime",))
-        sql, params = raw_sql.to_sql()
-        assert sql == "datetime('now', ?)"
+    def test_function_call_with_inline_and_bound_arguments(
+        self, sqlite_dialect_3_8_0: SQLiteDialect
+    ):
+        """A typed function call inlines one argument and binds the other."""
+        expr = FunctionCall(
+            sqlite_dialect_3_8_0,
+            "datetime",
+            Parameter(sqlite_dialect_3_8_0, "now", inline=True),
+            Parameter(sqlite_dialect_3_8_0, "localtime"),
+        )
+        sql, params = expr.to_sql()
+        assert sql == "DATETIME('now', ?)"
         assert params == ("localtime",)

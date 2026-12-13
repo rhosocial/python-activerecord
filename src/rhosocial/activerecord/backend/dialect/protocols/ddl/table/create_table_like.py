@@ -31,6 +31,10 @@ class CreateTableLikeSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_table_like_supported(self, expr: "CreateTableLikeStatement") -> bool:
+        """One check: CREATE TABLE ... LIKE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_table_like_statement(self, expr: "CreateTableLikeStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateTableLikeStatement`.
 

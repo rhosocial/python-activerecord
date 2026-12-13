@@ -19,7 +19,10 @@ from rhosocial.activerecord.backend.expression.statements import (
     ColumnUniqueConstraint,
     TableUniqueConstraint,
 )
-from rhosocial.activerecord.base.ddl import CharacterSetAttribute, CollationAttribute
+from rhosocial.activerecord.backend.expression.statements import (
+    CharacterSetClause,
+    CollationClause,
+)
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.expression.statements import (
@@ -29,7 +32,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableConstraint,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 
@@ -44,7 +47,7 @@ def probed(**answers):
 
 
 def check_constraint(dialect):
-    condition = NumericColumn(dialect, "age") > Literal(dialect, 0, inline=True)
+    condition = NumericColumn(dialect, "age") > Parameter(dialect, 0, inline=True)
     return ColumnConstraint(dialect, branch=ColumnCheckConstraint(dialect, condition))
 
 
@@ -139,7 +142,7 @@ class TestCheckConstraintGate:
         # in the order the caller wrote them. They used to come out reversed as
         # ``0 < "age"``, and this test recorded that as "the dialect normalises
         # a > b to b < a" -- it does not. Bare ``Column`` carries no comparison
-        # operator, so ``Column("age") > Literal(0)`` fell through to Python's
+        # operator, so ``Column("age") > Parameter(0)`` fell through to Python's
         # reflected-operator fallback and built the predicate from the other
         # end. Naming the column's type is what puts the order back.
         assert sql == ' CHECK ("age" > 0)'
@@ -191,26 +194,26 @@ class TestColumnAttributeGates:
         dialect = probed(supports_column_collation=False)()
 
         with pytest.raises(UnsupportedFeatureError, match="COLLATE"):
-            dialect.format_column_attribute(CollationAttribute(name="NOCASE"))
+            dialect.format_column_attribute(CollationClause(dialect, "NOCASE"))
 
     def test_collation_renders_where_supported(self):
         dialect = SQLiteDialect()
 
         assert dialect.format_column_attribute(
-            CollationAttribute(name="NOCASE")
+            CollationClause(dialect, "NOCASE")
         ) == (" COLLATE NOCASE", ())
 
     def test_character_set_is_refused_where_unsupported(self):
         dialect = SQLiteDialect()  # declares character sets unsupported
 
         with pytest.raises(UnsupportedFeatureError, match="CHARACTER SET"):
-            dialect.format_column_attribute(CharacterSetAttribute(name="utf8"))
+            dialect.format_column_attribute(CharacterSetClause(dialect, "utf8"))
 
     def test_character_set_renders_where_supported(self):
         dialect = probed(supports_column_character_set=True)()
 
         assert dialect.format_column_attribute(
-            CharacterSetAttribute(name="utf8")
+            CharacterSetClause(dialect, "utf8")
         ) == (" CHARACTER SET utf8", ())
 
 
@@ -288,7 +291,7 @@ class TestConstraintNamingGates:
             constraint.to_sql()
 
     def test_naming_defaults_true_on_the_shared_mixin(self):
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 
@@ -326,7 +329,7 @@ class TestEnforcementGates:
             ColumnConstraint(
                 dialect,
                 branch=ColumnCheckConstraint(
-                    dialect, NumericColumn(dialect, "age") > Literal(dialect, 0, inline=True)
+                    dialect, NumericColumn(dialect, "age") > Parameter(dialect, 0, inline=True)
                 ),
                 enforced=True,
             ).to_sql()
@@ -350,7 +353,7 @@ class TestEnforcementGates:
         formatter re-checks the exclusion as the last line of defence.
         """
         dialect = probed(supports_constraint_enforced=True)()
-        condition = NumericColumn(dialect, "age") > Literal(dialect, 0, inline=True)
+        condition = NumericColumn(dialect, "age") > Parameter(dialect, 0, inline=True)
         constraint = ColumnConstraint(
             dialect, branch=ColumnCheckConstraint(dialect, condition), enforced=True
         )

@@ -108,14 +108,15 @@ never a silent substitution of a different question:
 - Construction-time refusal: the core factory that builds the node
   (`functions/string.py`, `functions/math.py`), so every caller meets the same
   error before SQL exists.
-- Rendering overrides: the dialect's `format_*` hook. **A factory that needs a
-  dialect's help builds a node, never a SQL string**: `raw SQL` is text by the
-  time anyone could vote on it, so no hook can reach it. The worked example is
-  `TrimExpression` -- the core factory builds the node, `TrimMixin` renders the
-  standard form, and SQLite overrides `format_trim_expression` because it parses
-  no `trim(... from ...)` syntax at all. `ILikePredicate` and `ArrayExpression`
-  follow the same shape. A factory reaching for `RawSQL` (or a
-  `WildcardExpression` standing in for `COUNT(*)`'s star) is a bug in review
-  terms, not a shortcut.
+- Rendering overrides: the dialect's `format_*` hook. **任何需要方言帮助的地方都构造
+  类型化节点，绝不构造 SQL 字符串**：`raw SQL` 到任何人能投票时已经是文本，任何 hook 都
+  够不到它。范例是 `TrimExpression`——核心工厂造节点，`TrimMixin` 渲染标准形式，SQLite
+  覆盖 `format_trim_expression` 是因为它根本不解析 `trim(... from ...)` 语法；
+  `ILikePredicate` 与 `ArrayExpression` 同型。库内部出现 `RawSQL` / `RawSQLPredicate`
+  （或以 `WildcardExpression` 冒充 `COUNT(*)` 的星号）按缺陷处理，不是捷径。
+- 例外（显式用户边界）：这两个类本身、专门测试它们的测试、介绍它们的文档、公开导出、
+  为兼容字符串参数保留的 `where()` / `having()` / JOIN `on` 重载，以及接受用户传入它们的
+  宽松 API 参数——这些保留，但公开入口必须带「不安全、谨慎使用」的警示；不新增拒绝检查。
+  保留不等于推荐：内部实现不得依赖它们。
 - Capability statements: this file, plus the docstring of the method that
   makes the statement.

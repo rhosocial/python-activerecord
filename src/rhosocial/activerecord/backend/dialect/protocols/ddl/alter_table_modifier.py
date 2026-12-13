@@ -24,6 +24,10 @@ class AlterTableModifierSupport(Protocol):
     ``@requires_protocol`` markers against this protocol to skip unsupported
     backends.
     """
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_add_column_if_not_exists(self) -> bool:
         """Whether ``ALTER TABLE ADD COLUMN IF NOT EXISTS`` is supported."""

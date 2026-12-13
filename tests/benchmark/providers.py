@@ -7,6 +7,7 @@ is what turns those contracts from "skip: no implementation" into real
 measurements.  Direct ``StorageBackend.execute`` benchmarks stay backend-owned
 under ``tests/benchmark/backend/`` and do not use this registry.
 """
+
 import tempfile
 import uuid
 from pathlib import Path
@@ -40,7 +41,7 @@ from support.sqlite import SCENARIOS, scenario
 # --------------------------------------------------------------------------- #
 # Minimal benchmark-only models.  Each run uses a fresh dataset, so these are
 # declared locally instead of reusing feature fixtures.  DDL is derived from
-# the model via BaseMigrationMixin (no hand-built SQL).
+# the model via its table-lifecycle mixin (no hand-built SQL).
 # --------------------------------------------------------------------------- #
 class _BenchUserBase:
     @classmethod
@@ -96,7 +97,9 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         BenchUser.configure(cfg, sc.backend_class)
         backend = BenchUser.backend()
-        backend.execute(*BenchUser.create_table_statement(backend=backend).to_sql(), options=DDL)
+        backend.execute(
+            *BenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL
+        )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = []
@@ -104,8 +107,15 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
             obj = BenchUser(**payload)
             obj.save()
             ids.append(obj.id)
-        return CrudBenchmarkContext(scenario_name, size, BenchUser, payloads, ids,
-                                    "rhosocial.activerecord.backend.impl.sqlite", "sqlite")
+        return CrudBenchmarkContext(
+            scenario_name,
+            size,
+            BenchUser,
+            payloads,
+            ids,
+            "rhosocial.activerecord.backend.impl.sqlite",
+            "sqlite",
+        )
 
     def sync_teardown(self, scenario_name, context):
         for backend in self._backends:
@@ -116,12 +126,21 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         await AsyncBenchUser.configure(cfg, sc.async_backend_class)
         backend = AsyncBenchUser.backend()
-        await backend.execute(*AsyncBenchUser.create_table_statement(backend=backend).to_sql(), options=DDL)
+        await backend.execute(
+            *AsyncBenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL
+        )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = await _seed_async(AsyncBenchUser, payloads)
-        return CrudBenchmarkContext(scenario_name, size, AsyncBenchUser, payloads, ids,
-                                    "rhosocial.activerecord.backend.impl.sqlite", "sqlite")
+        return CrudBenchmarkContext(
+            scenario_name,
+            size,
+            AsyncBenchUser,
+            payloads,
+            ids,
+            "rhosocial.activerecord.backend.impl.sqlite",
+            "sqlite",
+        )
 
     async def async_teardown(self, scenario_name, context):
         for backend in self._backends:
@@ -131,39 +150,82 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
 
 class QueryBenchmarkImpl(CrudBenchmarkImpl):
     """Query benchmark shares the CRUD context shape."""
+
     def sync_setup(self, scenario_name, size):
         ctx = super().sync_setup(scenario_name, size)
-        return QueryBenchmarkContext(ctx.scenario, ctx.size, ctx.model_class, ctx.payloads,
-                                     ctx.record_ids, ctx.backend_namespace, ctx.backend_name)
+        return QueryBenchmarkContext(
+            ctx.scenario,
+            ctx.size,
+            ctx.model_class,
+            ctx.payloads,
+            ctx.record_ids,
+            ctx.backend_namespace,
+            ctx.backend_name,
+        )
 
     async def async_setup(self, scenario_name, size, strategy="context"):
         ctx = await super().async_setup(scenario_name, size, strategy)
-        return QueryBenchmarkContext(ctx.scenario, ctx.size, ctx.model_class, ctx.payloads,
-                                     ctx.record_ids, ctx.backend_namespace, ctx.backend_name)
+        return QueryBenchmarkContext(
+            ctx.scenario,
+            ctx.size,
+            ctx.model_class,
+            ctx.payloads,
+            ctx.record_ids,
+            ctx.backend_namespace,
+            ctx.backend_name,
+        )
 
 
 class TransactionBenchmarkImpl(CrudBenchmarkImpl):
     def sync_setup(self, scenario_name, size):
         ctx = super().sync_setup(scenario_name, size)
-        return TransactionBenchmarkContext(ctx.scenario, ctx.size, ctx.model_class, ctx.payloads,
-                                           ctx.record_ids, ctx.backend_namespace, ctx.backend_name)
+        return TransactionBenchmarkContext(
+            ctx.scenario,
+            ctx.size,
+            ctx.model_class,
+            ctx.payloads,
+            ctx.record_ids,
+            ctx.backend_namespace,
+            ctx.backend_name,
+        )
 
     async def async_setup(self, scenario_name, size, strategy="context"):
         ctx = await super().async_setup(scenario_name, size, strategy)
-        return TransactionBenchmarkContext(ctx.scenario, ctx.size, ctx.model_class, ctx.payloads,
-                                           ctx.record_ids, ctx.backend_namespace, ctx.backend_name)
+        return TransactionBenchmarkContext(
+            ctx.scenario,
+            ctx.size,
+            ctx.model_class,
+            ctx.payloads,
+            ctx.record_ids,
+            ctx.backend_namespace,
+            ctx.backend_name,
+        )
 
 
 class MixinBenchmarkImpl(CrudBenchmarkImpl):
     def sync_setup(self, scenario_name, size):
         ctx = super().sync_setup(scenario_name, size)
-        return MixinBenchmarkContext(ctx.scenario, ctx.size, ctx.model_class, ctx.payloads,
-                                     ctx.record_ids, ctx.backend_namespace, ctx.backend_name)
+        return MixinBenchmarkContext(
+            ctx.scenario,
+            ctx.size,
+            ctx.model_class,
+            ctx.payloads,
+            ctx.record_ids,
+            ctx.backend_namespace,
+            ctx.backend_name,
+        )
 
     async def async_setup(self, scenario_name, size, strategy="context"):
         ctx = await super().async_setup(scenario_name, size, strategy)
-        return MixinBenchmarkContext(ctx.scenario, ctx.size, ctx.model_class, ctx.payloads,
-                                     ctx.record_ids, ctx.backend_namespace, ctx.backend_name)
+        return MixinBenchmarkContext(
+            ctx.scenario,
+            ctx.size,
+            ctx.model_class,
+            ctx.payloads,
+            ctx.record_ids,
+            ctx.backend_namespace,
+            ctx.backend_name,
+        )
 
 
 # DDL options used by the derived statements.

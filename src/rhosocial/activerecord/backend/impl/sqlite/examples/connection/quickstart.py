@@ -1,4 +1,4 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -13,8 +13,9 @@ from rhosocial.activerecord.backend.expression.statements import (
     ColumnConstraint,
     ColumnDefinition,
 )
-from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.predicates.predicates import ComparisonPredicate
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
     CreateTableStatement,
@@ -24,6 +25,7 @@ from rhosocial.activerecord.backend.expression import (
     ValuesSource,
     WhereClause,
 )
+
 """
 Quick Start: Connect to SQLite and execute queries.
 
@@ -58,17 +60,22 @@ def execute_expression(expression, options=None):
 def create_demo_tables():
     users_table = CreateTableStatement(
         dialect=dialect,
-        table=Table(dialect, 'users'),
+        table=Table(dialect, "users"),
         columns=[
-            ColumnDefinition(dialect, 
+            ColumnDefinition(
+                dialect,
                 "id"[0],
-                auto_increment_parts(dialect, IntegerType())[0],
+                TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                     ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
                 ],
-             attributes=auto_increment_parts(dialect, IntegerType())[1]),
-            ColumnDefinition(dialect, 
+                attributes=TableMigrationManager.integer_auto_increment_parts(
+                    dialect, IntegerType()
+                )[1],
+            ),
+            ColumnDefinition(
+                dialect,
                 "name",
                 TextType(),
                 constraints=[ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))],
@@ -81,17 +88,22 @@ def create_demo_tables():
 
     logs_table = CreateTableStatement(
         dialect=dialect,
-        table=Table(dialect, 'logs'),
+        table=Table(dialect, "logs"),
         columns=[
-            ColumnDefinition(dialect, 
+            ColumnDefinition(
+                dialect,
                 "id"[0],
-                auto_increment_parts(dialect, IntegerType())[0],
+                TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                     ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
                 ],
-             attributes=auto_increment_parts(dialect, IntegerType())[1]),
-            ColumnDefinition(dialect, 
+                attributes=TableMigrationManager.integer_auto_increment_parts(
+                    dialect, IntegerType()
+                )[1],
+            ),
+            ColumnDefinition(
+                dialect,
                 "message",
                 TextType(),
                 constraints=[ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))],
@@ -105,12 +117,12 @@ def create_demo_tables():
 def seed_demo_data():
     insert_users = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'users'),
+        into=Table(dialect, "users"),
         columns=["name", "status"],
         source=ValuesSource(
             [
-                [Literal(dialect, "Alice"), Literal(dialect, "active")],
-                [Literal(dialect, "Bob"), Literal(dialect, "inactive")],
+                [Parameter(dialect, "Alice"), Parameter(dialect, "active")],
+                [Parameter(dialect, "Bob"), Parameter(dialect, "inactive")],
             ],
         ),
     )
@@ -142,7 +154,7 @@ query = QueryStatement(
         condition=ComparisonPredicate(
             "=",
             Column(dialect, "status"),
-            Literal(dialect, "active"),
+            Parameter(dialect, "active"),
         ),
     ),
 )
@@ -176,12 +188,12 @@ filtered_query = QueryStatement(
         condition=ComparisonPredicate(
             "=",
             Column(dialect, "id"),
-            Literal(dialect, 1),
+            Parameter(dialect, 1),
         )
         & ComparisonPredicate(
             "=",
             Column(dialect, "status"),
-            Literal(dialect, "active"),
+            Parameter(dialect, "active"),
         ),
     ),
 )
@@ -194,9 +206,9 @@ print(f"Parameterized query result: {result.data}")
 with backend.transaction():
     insert_log = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'logs'),
+        into=Table(dialect, "logs"),
         columns=["message"],
-        source=ValuesSource(dialect, [[Literal(dialect, "quickstart transaction")]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, "quickstart transaction")]]),
     )
     execute_expression(insert_log)
 
@@ -224,10 +236,10 @@ except Exception as error:
 # ============================================================
 # SECTION: Disconnect
 # ============================================================
-drop_logs = DropTableStatement(dialect=dialect, table=Table(dialect, 'logs'), if_exists=True)
+drop_logs = DropTableStatement(dialect=dialect, table=Table(dialect, "logs"), if_exists=True)
 execute_expression(drop_logs, ddl_options)
 
-drop_users = DropTableStatement(dialect=dialect, table=Table(dialect, 'users'), if_exists=True)
+drop_users = DropTableStatement(dialect=dialect, table=Table(dialect, "users"), if_exists=True)
 execute_expression(drop_users, ddl_options)
 
 backend.disconnect()

@@ -17,7 +17,7 @@ __all__ = ["SchemaNameMixin"]
 class SchemaNameMixin(NamespaceMixin):
     """Renders a schema as its name."""
 
-    def format_schema_object(self, expr: "Schema") -> Tuple[str, tuple]:
+    def format_schema_object(self, expr: "Schema") -> "Tuple[str, tuple]":
         """Render *expr* as a schema name.
 
         Args:

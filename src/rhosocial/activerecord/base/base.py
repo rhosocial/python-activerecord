@@ -1,9 +1,10 @@
 # src/rhosocial/activerecord/base/base.py
 """Core BaseActiveRecord implementation."""
 
-import logging
 import inspect
+import logging
 from collections.abc import Mapping as MappingABC
+from datetime import datetime, timezone
 from typing import (
     Any,
     Callable,
@@ -11,40 +12,50 @@ from typing import (
     List,
     Mapping,
     Optional,
+    Tuple,
     Type,
     Union,
-    get_origin,
     get_args,
-    Tuple,
+    get_origin,
 )
 
-from ..backend.base import StorageBackend, AsyncStorageBackend
+from ..backend.base import AsyncStorageBackend, StorageBackend
 from ..backend.config import ConnectionConfig
+from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.errors import (
     DatabaseError,
     IntegrityError,
     RecordNotFound,
     UnaddressableRecordError,
-    ValidationError as DBValidationError,
 )
+from ..backend.errors import ValidationError as DBValidationError
+from ..backend.suggestion.definitions import (
+    DMLOperation,
+    FollowUpLock,
+    FollowUpTiming,
+    ReturningColumns,
+    ReturningMechanism,
+    ReturningResult,
+)
+from .deleted_snapshot import AsyncDeletedSnapshotMixin, DeletedSnapshotMixin
+from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
+from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
     ColumnBase,
     ComparisonPredicate,
     InPredicate,
-    Literal,
+    Parameter,
     SQLPredicate,
 )
 from ..backend.expression.bases import QueryWithParams
-from ..backend.options import DeleteOptions, UpdateOptions
-from ..backend.options import InsertOptions, LogContext
+from ..backend.options import DeleteOptions, InsertOptions, LogContext, UpdateOptions
 from ..interface import IActiveRecord, IAsyncActiveRecord, ModelEvent
 from ..interface.update import IDataPreparationBehavior, IDeleteBehavior, IUpdateBehavior
 from ..logging import LoggingConfig, LoggingMixin
 from ..types import WriteOperation
-from .bulk_operations import BulkOperationsMixin, AsyncBulkOperationsMixin
+from .bulk_operations import AsyncBulkOperationsMixin, BulkOperationsMixin
 from .field_generation import apply_field_generators
-
 
 
 def collect_field_values(instance, exclude=None):
@@ -66,14 +77,17 @@ def collect_field_values(instance, exclude=None):
         A new dict mapping field names to their raw attribute values.
     """
     excluded = set(exclude or ())
-    return {
-        name: getattr(instance, name)
-        for name in instance.model_fields
-        if name not in excluded
-    }
+    return {name: getattr(instance, name) for name in instance.model_fields if name not in excluded}
 
 
-class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
+class BaseActiveRecord(
+    BulkOperationsMixin,
+    LoggingMixin,
+    DMLReturningMixin,
+    DMLFollowUpMixin,
+    DeletedSnapshotMixin,
+    IActiveRecord,
+):
     """
     Core ActiveRecord implementation providing the fundamental ORM functionality.
     """
@@ -161,7 +175,11 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         instance.reset_tracking()
 
         if derived_fields:
-            col_to_field = {df.column_name: name for name, df in derived_fields.items() if df.column_name is not None}
+            col_to_field = {
+                df.column_name: name
+                for name, df in derived_fields.items()
+                if df.column_name is not None
+            }
             for name in derived_fields:
                 instance.__dict__[name] = None
             for k, v in extra_data.items():
@@ -174,7 +192,9 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         return instance
 
     @classmethod
-    def create_collection_from_database(cls, rows: List[Dict[str, Any]]) -> List["BaseActiveRecord"]:
+    def create_collection_from_database(
+        cls, rows: List[Dict[str, Any]]
+    ) -> List["BaseActiveRecord"]:
         return [cls.create_from_database(row) for row in rows]
 
     def _get_pk_value(self) -> Any:
@@ -216,7 +236,9 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         columns = cls.primary_key_columns()
 
         if not cls.is_composite_pk():
-            return ComparisonPredicate(dialect, "=", Column(dialect, columns[0]), Literal(dialect, pk_value))
+            return ComparisonPredicate(
+                dialect, "=", Column(dialect, columns[0]), Parameter(dialect, pk_value)
+            )
 
         if not isinstance(pk_value, dict):
             raise TypeError(
@@ -232,7 +254,7 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             if val is None:
                 raise ValueError(f"Primary key column '{col}' has value None")
             predicates.append(
-                ComparisonPredicate(dialect, "=", Column(dialect, col), Literal(dialect, val))
+                ComparisonPredicate(dialect, "=", Column(dialect, col), Parameter(dialect, val))
             )
         result = predicates[0]
         for p in predicates[1:]:
@@ -269,15 +291,29 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         prepared_data = self.__class__._map_fields_to_columns(adapted_data)
         generated = self.__class__.get_generated_columns()
         if generated:
-            prepared_data = {
-                k: v for k, v in prepared_data.items() if k not in generated
-            }
+            prepared_data = {k: v for k, v in prepared_data.items() if k not in generated}
         self.log_data(logging.DEBUG, "Data with database column names", prepared_data)
         self.log(logging.DEBUG, f"Inserting new {self.__class__.__name__}")
-        supports_returning = self.backend().dialect.supports_returning_insert()
+        backend = self.backend()
+        pk_columns = self.primary_key_columns()
+        caller_key = bool(pk_columns) and all(
+            column in prepared_data and prepared_data[column] is not None for column in pk_columns
+        )
+        plan = backend.dialect.suggest_dml_returning(
+            self._build_dml_returning_request(
+                operation=DMLOperation.INSERT,
+                bulk=False,
+                caller_key=caller_key,
+            )
+        )
+        if not plan.writable:
+            raise UnsupportedFeatureError(
+                self.__class__.__name__,
+                f"{self.table_name()} is a view and is not writable",
+            )
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
+            returning_columns = list(pk_columns)
 
         insert_options = InsertOptions(
             table=self.table_name(),
@@ -292,8 +328,13 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                 schema=self.schema_name(),
             ),
         )
-        result = self.backend().insert(insert_options)
-        self.__class__._adapt_result_rows(result)
+        with self._follow_up_transaction(plan.follow_up):
+            result = self.backend().insert(insert_options)
+            self.__class__._adapt_result_rows(result)
+            if plan.follow_up is not None:
+                # The dialect named a read-back route; execute it instead of
+                # leaving the caller to guess which key or which transaction.
+                self._read_follow_up(plan.follow_up)
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -314,8 +355,16 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                             retrieved_val = first_row[field]
                         elif isinstance(first_row, dict) and col in first_row:
                             retrieved_val = first_row[col]
-                    if retrieved_val is None and col == pk_columns[0] and result.last_insert_id is not None:
+                    if (
+                        retrieved_val is None
+                        and col == pk_columns[0]
+                        and result.last_insert_id is not None
+                        and plan.mechanism is ReturningMechanism.IMMEDIATE
+                        and plan.result is ReturningResult.SCALAR
+                        and plan.columns is ReturningColumns.KEY_ONLY
+                    ):
                         import types
+
                         field_type = self.__class__.model_fields[field].annotation
                         origin = get_origin(field_type)
                         if origin in (Union, Optional) or origin is types.UnionType:
@@ -328,14 +377,15 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                         setattr(self, field, retrieved_val)
                         pk_retrieved = True
                 elif (
-                    field in self.__class__.model_fields
-                    and getattr(self, field, None) is not None
+                    field in self.__class__.model_fields and getattr(self, field, None) is not None
                 ):
                     pk_retrieved = True
             if not pk_retrieved and not self.__class__.is_composite_pk():
                 pk_column = pk_columns[0]
                 pk_field_name = self.__class__._get_field_name(pk_column)
-                error_msg = f"Failed to retrieve primary key '{pk_field_name}' for new record after insert."
+                error_msg = (
+                    f"Failed to retrieve primary key '{pk_field_name}' for new record after insert."
+                )
                 self.log(logging.ERROR, f"{error_msg}")
                 raise DatabaseError(error_msg)
 
@@ -387,7 +437,8 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                         behavior_conditions = cls.get_update_conditions(self)
                         if behavior_conditions:
                             self.log(
-                                logging.DEBUG, f"  Adding {len(behavior_conditions)} condition(s) from {cls.__name__}"
+                                logging.DEBUG,
+                                f"  Adding {len(behavior_conditions)} condition(s) from {cls.__name__}",
                             )
                             update_conditions.extend(behavior_conditions)
                         else:
@@ -432,12 +483,19 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                     f"Skipping non-predicate condition in update: {condition} (type: {type(condition)})",
                 )
         self.log(
-            logging.DEBUG, f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied"
+            logging.DEBUG,
+            f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied",
         )
-        supports_returning = backend.dialect.supports_returning_update()
+        plan = backend.dialect.suggest_dml_returning(
+            self._build_dml_returning_request(
+                operation=DMLOperation.UPDATE,
+                bulk=False,
+                caller_key=self._caller_key_is_known(),
+            )
+        )
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
+            returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
             schema_name=self.schema_name(),
@@ -456,8 +514,17 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             logging.DEBUG,
             f"Executing update operation on table '{self.table_name()}' with {len(data)} field(s) to update",
         )
-        result = backend.update(update_options)
-        self.__class__._adapt_result_rows(result)
+        with self._follow_up_transaction(plan.follow_up):
+            result = backend.update(update_options)
+            self.__class__._adapt_result_rows(result)
+            if result.data and isinstance(result.data[0], dict):
+                self._copy_follow_up_mapping(result.data[0])
+            if (
+                plan.follow_up is not None
+                and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
+                and result.affected_rows > 0
+            ):
+                self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
         return result
 
     def _prepare_save_data(self) -> Dict[str, Any]:
@@ -468,14 +535,17 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             data = collect_field_values(self, exclude=self.__class__._insert_pk_exclusions())
         else:
             all_data = collect_field_values(self)
-            data = {field: all_data[field] for field in self._dirty_fields if field not in pk_fields}
+            data = {
+                field: all_data[field] for field in self._dirty_fields if field not in pk_fields
+            }
         # Generated columns are database-computed: never insert/update them.
         if generated:
             data = {k: v for k, v in data.items() if k not in generated}
         bases = self.__class__.__mro__
         for base in bases:
             if issubclass(base, IDataPreparationBehavior) and base not in (
-                IDataPreparationBehavior, BaseActiveRecord
+                IDataPreparationBehavior,
+                BaseActiveRecord,
             ):
                 prepare_method = base.prepare_save_data
                 data = prepare_method(self, data, is_new)
@@ -494,7 +564,9 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
     @classmethod
     def find_one(
         cls: Type["BaseActiveRecord"],
-        condition: Union[Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]],
+        condition: Union[
+            Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]
+        ],
         *,
         derived: Union[bool, str, list, dict] = False,
         extra_derived: Optional[Dict[str, Any]] = None,
@@ -512,12 +584,16 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                         # key may be a bare Column reference (whose class offers
                         # no operations by design) and the query must not care.
                         query = query.where(
-                            ComparisonPredicate(key.dialect, "=", key, Literal(key.dialect, value))
+                            ComparisonPredicate(
+                                key.dialect, "=", key, Parameter(key.dialect, value)
+                            )
                         )
                     elif isinstance(key, str):
                         column = getattr(cls.c, key)
                         query = query.where(
-                            ComparisonPredicate(column.dialect, "=", column, Literal(column.dialect, value))
+                            ComparisonPredicate(
+                                column.dialect, "=", column, Parameter(column.dialect, value)
+                            )
                         )
                     else:
                         raise TypeError(
@@ -540,12 +616,11 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
             dialect = cls.backend().dialect
             pk_column = Column(dialect, pk_field_name)
             query = query.where(
-                ComparisonPredicate(dialect, "=", pk_column, Literal(dialect, condition))
+                ComparisonPredicate(dialect, "=", pk_column, Parameter(dialect, condition))
             )
         else:
             raise TypeError(
-                f"{cls.__name__} has composite primary key; "
-                "pass a dict or tuple as condition"
+                f"{cls.__name__} has composite primary key; " "pass a dict or tuple as condition"
             )
         cls._apply_derived_to_query(query, derived, extra_derived)
         return query.one()
@@ -554,7 +629,14 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
     def find_all(
         cls: Type["BaseActiveRecord"],
         condition: Optional[
-            Union[Any, List[Any], Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]]
+            Union[
+                Any,
+                List[Any],
+                Dict[str, Any],
+                Dict["ColumnBase", Any],
+                "SQLPredicate",
+                Tuple[str, tuple],
+            ]
         ] = None,
         *,
         derived: Union[bool, str, list, dict] = False,
@@ -576,12 +658,16 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                         # key may be a bare Column reference (whose class offers
                         # no operations by design) and the query must not care.
                         query = query.where(
-                            ComparisonPredicate(key.dialect, "=", key, Literal(key.dialect, value))
+                            ComparisonPredicate(
+                                key.dialect, "=", key, Parameter(key.dialect, value)
+                            )
                         )
                     elif isinstance(key, str):
                         column = getattr(cls.c, key)
                         query = query.where(
-                            ComparisonPredicate(column.dialect, "=", column, Literal(column.dialect, value))
+                            ComparisonPredicate(
+                                column.dialect, "=", column, Parameter(column.dialect, value)
+                            )
                         )
                     else:
                         raise TypeError(
@@ -612,7 +698,11 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                 pk_field_name = cls.primary_key()
                 dialect = cls.backend().dialect
                 query = query.where(
-                    InPredicate(dialect, Column(dialect, pk_field_name), Literal(dialect, tuple(condition)))
+                    InPredicate(
+                        dialect,
+                        Column(dialect, pk_field_name),
+                        Parameter(dialect, tuple(condition)),
+                    )
                 )
         elif QueryWithParams.holds(condition):
             sql, params = condition
@@ -625,7 +715,9 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                 return []
             dialect = cls.backend().dialect
             query = query.where(
-                InPredicate(dialect, Column(dialect, pk_field_name), Literal(dialect, tuple(condition)))
+                InPredicate(
+                    dialect, Column(dialect, pk_field_name), Parameter(dialect, tuple(condition))
+                )
             )
         cls._apply_derived_to_query(query, derived, extra_derived)
         return query.all()
@@ -633,14 +725,19 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
     @classmethod
     def find_one_or_fail(
         cls: Type["BaseActiveRecord"],
-        condition: Union[Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]],
+        condition: Union[
+            Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]
+        ],
         *,
         derived: Union[bool, str, list, dict] = False,
         extra_derived: Optional[Dict[str, Any]] = None,
     ) -> "BaseActiveRecord":
         record = cls.find_one(condition, derived=derived, extra_derived=extra_derived)
         if record is None:
-            cls.log(logging.DEBUG, f"Record not found for {cls.__name__} with find_one condition: {condition}")
+            cls.log(
+                logging.DEBUG,
+                f"Record not found for {cls.__name__} with find_one condition: {condition}",
+            )
             raise RecordNotFound(f"Record not found for {cls.__name__}")
         return record
 
@@ -681,9 +778,7 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         elif isinstance(defaults, MappingABC):
             default_values = dict(defaults)
         else:
-            raise TypeError(
-                f"defaults must be a mapping or None, got {type(defaults).__name__}"
-            )
+            raise TypeError(f"defaults must be a mapping or None, got {type(defaults).__name__}")
 
         declared_key = tuple(cls.natural_key())
         if not lookup and declared_key:
@@ -752,7 +847,7 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         for field, value in lookup.items():
             column = getattr(cls.c, field)
             comparison = ComparisonPredicate(
-                column.dialect, "=", column, Literal(column.dialect, value)
+                column.dialect, "=", column, Parameter(column.dialect, value)
             )
             condition = comparison if condition is None else condition & comparison
         query = query.where(condition)
@@ -915,14 +1010,16 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         if not self.is_new_record and not self.is_dirty:
             return 0
         try:
-            return self._save_internal()
+            result = self._save_internal()
+            self._clear_deleted_snapshot()
+            return result
         except DatabaseError:
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")
             raise DatabaseError(str(e)) from e
 
-    def delete(self) -> int:
+    def delete(self, *, keep_snapshot: bool = False) -> int:
         """
         Delete the record from database.
 
@@ -934,6 +1031,12 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         and updates the internal state of the record. If the model has a 'prepare_delete' method,
         a soft delete is performed by updating the record instead of removing it.
 
+        Args:
+            keep_snapshot: When true, read the full row before the write and keep it as
+                ``deleted_snapshot`` after the delete succeeds. The snapshot is frozen,
+                full-column and all-or-nothing; a backend that cannot supply every
+                mapped column refuses the delete instead of storing a partial row.
+
         Returns:
             int: Number of affected rows in the database
                  - Returns 1 if the record was successfully deleted
@@ -944,10 +1047,13 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                           the database
             ValueError: If the record doesn't have a valid primary key value
             ReadOnlyError: If the model is read-only
+            UnsupportedFeatureError: If ``keep_snapshot`` is requested but the full
+                          row cannot be read back
         """
         self.refuse_read_only("delete")
         if not self.backend():
             raise DatabaseError("No backend configured")
+        self._clear_deleted_snapshot()
         if self.is_new_record:
             return 0
         self._trigger_event(ModelEvent.BEFORE_DELETE)
@@ -955,33 +1061,71 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         pk_value = self._get_pk_value()
         where_predicate = self._build_pk_where_predicate(pk_value)
         is_soft_delete = isinstance(self, IDeleteBehavior)
-        if is_soft_delete:
-            self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
-            data = self.prepare_delete()
-            update_opts = UpdateOptions(
-                table=self.table_name(),
-                schema_name=self.schema_name(),
-                data=data,
-                where=where_predicate,
-                log_context=LogContext(
-                    model=self.__class__,
-                    operation="soft_delete",
-                    object_name=self.table_name(),
-                    schema=self.schema_name(),
-                ),
+
+        # A delete snapshot wants the whole row. Ask the dialect whether the
+        # write can hand it back atomically instead of pre-reading and racing.
+        snapshot_columns = None
+        snapshot_lock = FollowUpLock.NONE
+        returning_snapshot = False
+        if keep_snapshot and not is_soft_delete and self.addressable():
+            plan = backend.dialect.suggest_dml_returning(
+                self._build_dml_returning_request(
+                    operation=DMLOperation.DELETE,
+                    bulk=False,
+                    caller_key=self._caller_key_is_known(),
+                )
             )
-            result = backend.update(update_opts)
-        else:
+            if not plan.writable:
+                raise UnsupportedFeatureError(
+                    self.__class__.__name__,
+                    f"{self.table_name()} is a view and is not writable",
+                )
+            returning_snapshot = (
+                plan.result is ReturningResult.ROW
+                and plan.mechanism.is_immediate
+                and plan.columns is ReturningColumns.ANY
+            )
+            if returning_snapshot:
+                snapshot_columns = [
+                    self.__class__.get_column_name(field)
+                    for field in self.__class__._snapshot_field_names()
+                ]
+            else:
+                if (
+                    plan.follow_up is None
+                    or plan.follow_up.timing is not FollowUpTiming.BEFORE_WRITE
+                ):
+                    raise UnsupportedFeatureError(
+                        self.__class__.__name__,
+                        "full-row delete snapshot",
+                        "the dialect reports no way to hand the deleted row back",
+                    )
+                snapshot_lock = plan.follow_up.lock
+
+        def _run_delete():
+            if is_soft_delete:
+                self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
+                data = self.prepare_delete()
+                update_opts = UpdateOptions(
+                    table=self.table_name(),
+                    schema_name=self.schema_name(),
+                    data=data,
+                    where=where_predicate,
+                    log_context=LogContext(
+                        model=self.__class__,
+                        operation="soft_delete",
+                        object_name=self.table_name(),
+                        schema=self.schema_name(),
+                    ),
+                )
+                return backend.update(update_opts)
+
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
-            supports_returning = backend.dialect.supports_returning_delete()
-            returning_columns = None
-            if supports_returning:
-                returning_columns = list(self.primary_key_columns())
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
                 where=where_predicate,
-                returning_columns=returning_columns,
+                returning_columns=snapshot_columns,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
@@ -989,8 +1133,50 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
                     schema=self.schema_name(),
                 ),
             )
-            result = backend.delete(delete_opts)
-        affected_rows = result.affected_rows
+            return backend.delete(delete_opts)
+
+        if keep_snapshot and returning_snapshot:
+            result = _run_delete()
+            self.__class__._adapt_result_rows(result)
+            # A row-returning DELETE yields one row per deleted row. Some
+            # drivers report a positive rowcount when nothing matched (Firebird)
+            # and some fill the output buffer even for zero rows (Oracle), so
+            # neither the count nor the presence of a row is trusted on its own:
+            # the returned row must identify this record.
+            identity = self._snapshot_identity()
+            matches = []
+            for row in (result.data or []):
+                if not isinstance(row, dict):
+                    continue
+                returned = self.__class__._snapshot_identity_of(row)
+                if returned == identity and all(value is not None for value in returned):
+                    matches.append(row)
+            if result.affected_rows == 0:
+                # An engine that says zero rows were affected did not delete
+                # one, whatever a stale output buffer contains.
+                matches = []
+            affected_rows = len(matches)
+            if matches:
+                self._deleted_snapshot = self._build_deleted_snapshot(
+                    matches[0],
+                    deleted_at=datetime.now(timezone.utc),
+                )
+        elif keep_snapshot:
+            with self._snapshot_transaction():
+                snapshot_row = self._read_snapshot_row(
+                    lock=snapshot_lock is FollowUpLock.ROW
+                )
+                result = _run_delete()
+                affected_rows = result.affected_rows
+                if affected_rows > 0 and snapshot_row is not None:
+                    self._deleted_snapshot = self._build_deleted_snapshot(
+                        snapshot_row,
+                        deleted_at=datetime.now(timezone.utc),
+                    )
+        else:
+            result = _run_delete()
+            affected_rows = result.affected_rows
+
         if affected_rows > 0:
             if not is_soft_delete:
                 for pk_field in self.__class__.primary_key_fields():
@@ -1070,8 +1256,14 @@ class BaseActiveRecord(BulkOperationsMixin, LoggingMixin, IActiveRecord):
         return cls.backend().transaction()
 
 
-
-class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActiveRecord):
+class AsyncBaseActiveRecord(
+    AsyncBulkOperationsMixin,
+    LoggingMixin,
+    DMLReturningMixin,
+    AsyncDMLFollowUpMixin,
+    AsyncDeletedSnapshotMixin,
+    IAsyncActiveRecord,
+):
     """
     Core Async ActiveRecord implementation providing the fundamental ORM functionality.
     """
@@ -1084,8 +1276,11 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         async handlers (coroutine functions) are awaited so that I/O
         performed inside them (e.g. nested ``await child.save()``) actually
         runs. Sync/async event handling stays on equal footing without
-        mixing execution models.
+        mixing execution models. Write events carry one ``now`` for the whole
+        event, shared by every handler and stamped field.
         """
+        if ModelEvent.is_write_event(event) and "now" not in kwargs:
+            kwargs["now"] = datetime.now(timezone.utc)
         if hasattr(self, "_event_handlers"):
             for handler in self._event_handlers[event]:
                 result = handler(self, **kwargs)
@@ -1124,7 +1319,9 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         columns = cls.primary_key_columns()
 
         if not cls.is_composite_pk():
-            return ComparisonPredicate(dialect, "=", Column(dialect, columns[0]), Literal(dialect, pk_value))
+            return ComparisonPredicate(
+                dialect, "=", Column(dialect, columns[0]), Parameter(dialect, pk_value)
+            )
 
         if not isinstance(pk_value, dict):
             raise TypeError(
@@ -1140,7 +1337,7 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             if val is None:
                 raise ValueError(f"Primary key column '{col}' has value None")
             predicates.append(
-                ComparisonPredicate(dialect, "=", Column(dialect, col), Literal(dialect, val))
+                ComparisonPredicate(dialect, "=", Column(dialect, col), Parameter(dialect, val))
             )
         result = predicates[0]
         for p in predicates[1:]:
@@ -1230,7 +1427,11 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         instance.reset_tracking()
 
         if derived_fields:
-            col_to_field = {df.column_name: name for name, df in derived_fields.items() if df.column_name is not None}
+            col_to_field = {
+                df.column_name: name
+                for name, df in derived_fields.items()
+                if df.column_name is not None
+            }
             for name in derived_fields:
                 instance.__dict__[name] = None
             for k, v in extra_data.items():
@@ -1243,7 +1444,9 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         return instance
 
     @classmethod
-    def create_collection_from_database(cls, rows: List[Dict[str, Any]]) -> List["AsyncBaseActiveRecord"]:
+    def create_collection_from_database(
+        cls, rows: List[Dict[str, Any]]
+    ) -> List["AsyncBaseActiveRecord"]:
         return [cls.create_from_database(row) for row in rows]
 
     async def _insert_internal(self, data) -> Any:
@@ -1276,15 +1479,29 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         prepared_data = self.__class__._map_fields_to_columns(adapted_data)
         generated = self.__class__.get_generated_columns()
         if generated:
-            prepared_data = {
-                k: v for k, v in prepared_data.items() if k not in generated
-            }
+            prepared_data = {k: v for k, v in prepared_data.items() if k not in generated}
         self.log_data(logging.DEBUG, "Data with database column names", prepared_data)
         self.log(logging.DEBUG, f"Inserting new {self.__class__.__name__}")
-        supports_returning = self.backend().dialect.supports_returning_insert()
+        backend = self.backend()
+        pk_columns = self.primary_key_columns()
+        caller_key = bool(pk_columns) and all(
+            column in prepared_data and prepared_data[column] is not None for column in pk_columns
+        )
+        plan = backend.dialect.suggest_dml_returning(
+            self._build_dml_returning_request(
+                operation=DMLOperation.INSERT,
+                bulk=False,
+                caller_key=caller_key,
+            )
+        )
+        if not plan.writable:
+            raise UnsupportedFeatureError(
+                self.__class__.__name__,
+                f"{self.table_name()} is a view and is not writable",
+            )
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
+            returning_columns = list(pk_columns)
 
         insert_options = InsertOptions(
             table=self.table_name(),
@@ -1299,8 +1516,11 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                 schema=self.schema_name(),
             ),
         )
-        result = await self.backend().insert(insert_options)
-        self.__class__._adapt_result_rows(result)
+        async with self._follow_up_transaction(plan.follow_up):
+            result = await self.backend().insert(insert_options)
+            self.__class__._adapt_result_rows(result)
+            if plan.follow_up is not None:
+                await self._read_follow_up(plan.follow_up)
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -1321,8 +1541,16 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                             retrieved_val = first_row[field]
                         elif isinstance(first_row, dict) and col in first_row:
                             retrieved_val = first_row[col]
-                    if retrieved_val is None and col == pk_columns[0] and result.last_insert_id is not None:
+                    if (
+                        retrieved_val is None
+                        and col == pk_columns[0]
+                        and result.last_insert_id is not None
+                        and plan.mechanism is ReturningMechanism.IMMEDIATE
+                        and plan.result is ReturningResult.SCALAR
+                        and plan.columns is ReturningColumns.KEY_ONLY
+                    ):
                         import types
+
                         field_type = self.__class__.model_fields[field].annotation
                         origin = get_origin(field_type)
                         if origin in (Union, Optional) or origin is types.UnionType:
@@ -1335,14 +1563,15 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                         setattr(self, field, retrieved_val)
                         pk_retrieved = True
                 elif (
-                    field in self.__class__.model_fields
-                    and getattr(self, field, None) is not None
+                    field in self.__class__.model_fields and getattr(self, field, None) is not None
                 ):
                     pk_retrieved = True
             if not pk_retrieved and not self.__class__.is_composite_pk():
                 pk_column = pk_columns[0]
                 pk_field_name = self.__class__._get_field_name(pk_column)
-                error_msg = f"Failed to retrieve primary key '{pk_field_name}' for new record after insert."
+                error_msg = (
+                    f"Failed to retrieve primary key '{pk_field_name}' for new record after insert."
+                )
                 self.log(logging.ERROR, f"{error_msg}")
                 raise DatabaseError(error_msg)
 
@@ -1394,7 +1623,8 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                         behavior_conditions = cls.get_update_conditions(self)
                         if behavior_conditions:
                             self.log(
-                                logging.DEBUG, f"  Adding {len(behavior_conditions)} condition(s) from {cls.__name__}"
+                                logging.DEBUG,
+                                f"  Adding {len(behavior_conditions)} condition(s) from {cls.__name__}",
                             )
                             update_conditions.extend(behavior_conditions)
                         else:
@@ -1439,12 +1669,19 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                     f"Skipping non-predicate condition in update: {condition} (type: {type(condition)})",
                 )
         self.log(
-            logging.DEBUG, f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied"
+            logging.DEBUG,
+            f"Final WHERE clause conditions: {len(update_conditions)} additional condition(s) applied",
         )
-        supports_returning = backend.dialect.supports_returning_update()
+        plan = backend.dialect.suggest_dml_returning(
+            self._build_dml_returning_request(
+                operation=DMLOperation.UPDATE,
+                bulk=False,
+                caller_key=self._caller_key_is_known(),
+            )
+        )
         returning_columns = None
-        if supports_returning:
-            returning_columns = list(self.primary_key_columns())
+        if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
+            returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
             schema_name=self.schema_name(),
@@ -1463,8 +1700,17 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             logging.DEBUG,
             f"Executing update operation on table '{self.table_name()}' with {len(data)} field(s) to update",
         )
-        result = await backend.update(update_options)
-        self.__class__._adapt_result_rows(result)
+        async with self._follow_up_transaction(plan.follow_up):
+            result = await backend.update(update_options)
+            self.__class__._adapt_result_rows(result)
+            if result.data and isinstance(result.data[0], dict):
+                self._copy_follow_up_mapping(result.data[0])
+            if (
+                plan.follow_up is not None
+                and plan.follow_up.timing is FollowUpTiming.AFTER_WRITE
+                and result.affected_rows > 0
+            ):
+                await self._read_follow_up(plan.follow_up, write_predicate=where_predicate)
         return result
 
     def _prepare_save_data(self) -> Dict[str, Any]:
@@ -1475,14 +1721,17 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             data = collect_field_values(self, exclude=self.__class__._insert_pk_exclusions())
         else:
             all_data = collect_field_values(self)
-            data = {field: all_data[field] for field in self._dirty_fields if field not in pk_fields}
+            data = {
+                field: all_data[field] for field in self._dirty_fields if field not in pk_fields
+            }
         # Generated columns are database-computed: never insert/update them.
         if generated:
             data = {k: v for k, v in data.items() if k not in generated}
         bases = self.__class__.__mro__
         for base in bases:
             if issubclass(base, IDataPreparationBehavior) and base not in (
-                IDataPreparationBehavior, AsyncBaseActiveRecord
+                IDataPreparationBehavior,
+                AsyncBaseActiveRecord,
             ):
                 prepare_method = base.prepare_save_data
                 data = prepare_method(self, data, is_new)
@@ -1499,7 +1748,9 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
     @classmethod
     async def find_one(
         cls: Type["AsyncBaseActiveRecord"],
-        condition: Union[Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]],
+        condition: Union[
+            Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]
+        ],
         *,
         derived: Union[bool, str, list, dict] = False,
         extra_derived: Optional[Dict[str, Any]] = None,
@@ -1517,12 +1768,16 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                         # key may be a bare Column reference (whose class offers
                         # no operations by design) and the query must not care.
                         query = query.where(
-                            ComparisonPredicate(key.dialect, "=", key, Literal(key.dialect, value))
+                            ComparisonPredicate(
+                                key.dialect, "=", key, Parameter(key.dialect, value)
+                            )
                         )
                     elif isinstance(key, str):
                         column = getattr(cls.c, key)
                         query = query.where(
-                            ComparisonPredicate(column.dialect, "=", column, Literal(column.dialect, value))
+                            ComparisonPredicate(
+                                column.dialect, "=", column, Parameter(column.dialect, value)
+                            )
                         )
                     else:
                         raise TypeError(
@@ -1545,12 +1800,11 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
             dialect = cls.backend().dialect
             pk_column = Column(dialect, pk_field_name)
             query = query.where(
-                ComparisonPredicate(dialect, "=", pk_column, Literal(dialect, condition))
+                ComparisonPredicate(dialect, "=", pk_column, Parameter(dialect, condition))
             )
         else:
             raise TypeError(
-                f"{cls.__name__} has composite primary key; "
-                "pass a dict or tuple as condition"
+                f"{cls.__name__} has composite primary key; " "pass a dict or tuple as condition"
             )
         cls._apply_derived_to_query(query, derived, extra_derived)
         return await query.one()
@@ -1559,7 +1813,14 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
     async def find_all(
         cls: Type["AsyncBaseActiveRecord"],
         condition: Optional[
-            Union[Any, List[Any], Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]]
+            Union[
+                Any,
+                List[Any],
+                Dict[str, Any],
+                Dict["ColumnBase", Any],
+                "SQLPredicate",
+                Tuple[str, tuple],
+            ]
         ] = None,
         *,
         derived: Union[bool, str, list, dict] = False,
@@ -1581,12 +1842,16 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                         # key may be a bare Column reference (whose class offers
                         # no operations by design) and the query must not care.
                         query = query.where(
-                            ComparisonPredicate(key.dialect, "=", key, Literal(key.dialect, value))
+                            ComparisonPredicate(
+                                key.dialect, "=", key, Parameter(key.dialect, value)
+                            )
                         )
                     elif isinstance(key, str):
                         column = getattr(cls.c, key)
                         query = query.where(
-                            ComparisonPredicate(column.dialect, "=", column, Literal(column.dialect, value))
+                            ComparisonPredicate(
+                                column.dialect, "=", column, Parameter(column.dialect, value)
+                            )
                         )
                     else:
                         raise TypeError(
@@ -1617,7 +1882,11 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                 pk_field_name = cls.primary_key()
                 dialect = cls.backend().dialect
                 query = query.where(
-                    InPredicate(dialect, Column(dialect, pk_field_name), Literal(dialect, tuple(condition)))
+                    InPredicate(
+                        dialect,
+                        Column(dialect, pk_field_name),
+                        Parameter(dialect, tuple(condition)),
+                    )
                 )
         elif QueryWithParams.holds(condition):
             sql, params = condition
@@ -1630,7 +1899,9 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                 return []
             dialect = cls.backend().dialect
             query = query.where(
-                InPredicate(dialect, Column(dialect, pk_field_name), Literal(dialect, tuple(condition)))
+                InPredicate(
+                    dialect, Column(dialect, pk_field_name), Parameter(dialect, tuple(condition))
+                )
             )
         cls._apply_derived_to_query(query, derived, extra_derived)
         return await query.all()
@@ -1638,14 +1909,19 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
     @classmethod
     async def find_one_or_fail(
         cls: Type["AsyncBaseActiveRecord"],
-        condition: Union[Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]],
+        condition: Union[
+            Any, Dict[str, Any], Dict["ColumnBase", Any], "SQLPredicate", Tuple[str, tuple]
+        ],
         *,
         derived: Union[bool, str, list, dict] = False,
         extra_derived: Optional[Dict[str, Any]] = None,
     ) -> "AsyncBaseActiveRecord":
         record = await cls.find_one(condition, derived=derived, extra_derived=extra_derived)
         if record is None:
-            cls.log(logging.DEBUG, f"Record not found for {cls.__name__} with find_one condition: {condition}")
+            cls.log(
+                logging.DEBUG,
+                f"Record not found for {cls.__name__} with find_one condition: {condition}",
+            )
             raise RecordNotFound(f"Record not found for {cls.__name__}")
         return record
 
@@ -1686,9 +1962,7 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         elif isinstance(defaults, MappingABC):
             default_values = dict(defaults)
         else:
-            raise TypeError(
-                f"defaults must be a mapping or None, got {type(defaults).__name__}"
-            )
+            raise TypeError(f"defaults must be a mapping or None, got {type(defaults).__name__}")
 
         declared_key = tuple(cls.natural_key())
         if not lookup and declared_key:
@@ -1757,7 +2031,7 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         for field, value in lookup.items():
             column = getattr(cls.c, field)
             comparison = ComparisonPredicate(
-                column.dialect, "=", column, Literal(column.dialect, value)
+                column.dialect, "=", column, Parameter(column.dialect, value)
             )
             condition = comparison if condition is None else condition & comparison
         query = query.where(condition)
@@ -1923,14 +2197,16 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         if not self.is_new_record and not self.is_dirty:
             return 0
         try:
-            return await self._save_internal()
+            result = await self._save_internal()
+            self._clear_deleted_snapshot()
+            return result
         except DatabaseError:
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")
             raise DatabaseError(str(e)) from e
 
-    async def delete(self) -> int:
+    async def delete(self, *, keep_snapshot: bool = False) -> int:
         """
         Delete the record from database asynchronously.
 
@@ -1942,6 +2218,10 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         and updates the internal state of the record. If the model has a 'prepare_delete' method,
         a soft delete is performed by updating the record instead of removing it.
 
+        Args:
+            keep_snapshot: When true, read the full row before the write and keep it as
+                ``deleted_snapshot`` after the delete succeeds.
+
         Returns:
             int: Number of affected rows in the database
                  - Returns 1 if the record was successfully deleted
@@ -1952,10 +2232,13 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                           the database
             ValueError: If the record doesn't have a valid primary key value
             ReadOnlyError: If the model is read-only
+            UnsupportedFeatureError: If ``keep_snapshot`` is requested but the full
+                          row cannot be read back
         """
         self.refuse_read_only("delete")
         if not self.backend():
             raise DatabaseError("No backend configured")
+        self._clear_deleted_snapshot()
         if self.is_new_record:
             return 0
         await self._trigger_event(ModelEvent.BEFORE_DELETE)
@@ -1963,33 +2246,73 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         pk_value = self._get_pk_value()
         where_predicate = self._build_pk_where_predicate(pk_value)
         is_soft_delete = isinstance(self, IDeleteBehavior)
-        if is_soft_delete:
-            self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
-            data = self.prepare_delete()
-            update_opts = UpdateOptions(
-                table=self.table_name(),
-                schema_name=self.schema_name(),
-                data=data,
-                where=where_predicate,
-                log_context=LogContext(
-                    model=self.__class__,
-                    operation="soft_delete",
-                    object_name=self.table_name(),
-                    schema=self.schema_name(),
-                ),
+
+        # A delete snapshot wants the whole row. Ask the dialect whether the
+        # write can hand it back atomically instead of pre-reading and racing.
+        snapshot_columns = None
+        snapshot_lock = FollowUpLock.NONE
+        returning_snapshot = False
+        if keep_snapshot and not is_soft_delete and self.addressable():
+            plan = backend.dialect.suggest_dml_returning(
+                self._build_dml_returning_request(
+                    operation=DMLOperation.DELETE,
+                    bulk=False,
+                    caller_key=self._caller_key_is_known(),
+                )
             )
-            result = await backend.update(update_opts)
-        else:
+            if not plan.writable:
+                raise UnsupportedFeatureError(
+                    self.__class__.__name__,
+                    f"{self.table_name()} is a view and is not writable",
+                )
+            returning_snapshot = (
+                plan.result is ReturningResult.ROW
+                and plan.mechanism.is_immediate
+                and plan.columns is ReturningColumns.ANY
+            )
+            if returning_snapshot:
+                snapshot_columns = [
+                    self.__class__.get_column_name(field)
+                    for field in self.__class__._snapshot_field_names()
+                ]
+            else:
+                if (
+                    plan.follow_up is None
+                    or plan.follow_up.timing is not FollowUpTiming.BEFORE_WRITE
+                ):
+                    raise UnsupportedFeatureError(
+                        self.__class__.__name__,
+                        "full-row delete snapshot",
+                        "the dialect reports no way to hand the deleted row back",
+                    )
+                snapshot_lock = plan.follow_up.lock
+
+        async def _run_delete():
+            if is_soft_delete:
+                self.log(logging.DEBUG, f"Soft deleting {self.__class__.__name__}#{pk_value}")
+                data = self.prepare_delete()
+                if inspect.isawaitable(data):
+                    data = await data
+                update_opts = UpdateOptions(
+                    table=self.table_name(),
+                    schema_name=self.schema_name(),
+                    data=data,
+                    where=where_predicate,
+                    log_context=LogContext(
+                        model=self.__class__,
+                        operation="soft_delete",
+                        object_name=self.table_name(),
+                        schema=self.schema_name(),
+                    ),
+                )
+                return await backend.update(update_opts)
+
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
-            supports_returning = backend.dialect.supports_returning_delete()
-            returning_columns = None
-            if supports_returning:
-                returning_columns = list(self.primary_key_columns())
             delete_opts = DeleteOptions(
                 table=self.table_name(),
                 schema_name=self.schema_name(),
                 where=where_predicate,
-                returning_columns=returning_columns,
+                returning_columns=snapshot_columns,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
@@ -1997,8 +2320,50 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
                     schema=self.schema_name(),
                 ),
             )
-            result = await backend.delete(delete_opts)
-        affected_rows = result.affected_rows
+            return await backend.delete(delete_opts)
+
+        if keep_snapshot and returning_snapshot:
+            result = await _run_delete()
+            self.__class__._adapt_result_rows(result)
+            # A row-returning DELETE yields one row per deleted row. Some
+            # drivers report a positive rowcount when nothing matched (Firebird)
+            # and some fill the output buffer even for zero rows (Oracle), so
+            # neither the count nor the presence of a row is trusted on its own:
+            # the returned row must identify this record.
+            identity = self._snapshot_identity()
+            matches = []
+            for row in (result.data or []):
+                if not isinstance(row, dict):
+                    continue
+                returned = self.__class__._snapshot_identity_of(row)
+                if returned == identity and all(value is not None for value in returned):
+                    matches.append(row)
+            if result.affected_rows == 0:
+                # An engine that says zero rows were affected did not delete
+                # one, whatever a stale output buffer contains.
+                matches = []
+            affected_rows = len(matches)
+            if matches:
+                self._deleted_snapshot = self._build_deleted_snapshot(
+                    matches[0],
+                    deleted_at=datetime.now(timezone.utc),
+                )
+        elif keep_snapshot:
+            async with self._snapshot_transaction():
+                snapshot_row = await self._read_snapshot_row(
+                    lock=snapshot_lock is FollowUpLock.ROW
+                )
+                result = await _run_delete()
+                affected_rows = result.affected_rows
+                if affected_rows > 0 and snapshot_row is not None:
+                    self._deleted_snapshot = self._build_deleted_snapshot(
+                        snapshot_row,
+                        deleted_at=datetime.now(timezone.utc),
+                    )
+        else:
+            result = await _run_delete()
+            affected_rows = result.affected_rows
+
         if affected_rows > 0:
             if not is_soft_delete:
                 for pk_field in self.__class__.primary_key_fields():
@@ -2076,5 +2441,3 @@ class AsyncBaseActiveRecord(AsyncBulkOperationsMixin, LoggingMixin, IAsyncActive
         if cls.backend() is None:
             raise DatabaseError("No backend configured")
         return cls.backend().transaction()
-
-

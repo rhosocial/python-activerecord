@@ -9,23 +9,23 @@ that are not part of the standard SQL dialect protocols.
 from typing import Any, Dict, List, Optional, Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .expression.attach import SQLiteAttachStatement, SQLiteDetachStatement
-    from .expression.fts5 import (
+    from .expression.statements.attach import SQLiteAttachStatement, SQLiteDetachStatement
+    from .expression.statements.fts5 import (
         SQLiteFTS5CreateVirtualTable,
         SQLiteFTS5HighlightExpression,
         SQLiteFTS5MatchPredicate,
         SQLiteFTS5RankExpression,
         SQLiteFTS5SnippetExpression,
     )
-    from .expression.geopoly import (
+    from .expression.statements.geopoly import (
         SQLiteGeopolyAreaExpression,
         SQLiteGeopolyContainsExpression,
         SQLiteGeopolyCreateVirtualTable,
     )
-    from .expression.reindex import SQLiteReindexStatement
-    from .expression.rtree import SQLiteRTreeCreateVirtualTable, SQLiteRTreeRangeQuery
-    from .expression.vacuum import SQLiteAnalyzeStatement, SQLiteVacuumStatement
-    from .expression.virtual_table import CreateVirtualTableStatement, DropVirtualTableStatement
+    from .expression.statements.reindex import SQLiteReindexStatement
+    from .expression.statements.rtree import SQLiteRTreeCreateVirtualTable, SQLiteRTreeRangeQuery
+    from .expression.statements.vacuum import SQLiteAnalyzeStatement, SQLiteVacuumStatement
+    from .expression.statements.virtual_table import SQLiteCreateVirtualTableStatement, SQLiteDropVirtualTableStatement
 
 
 @runtime_checkable
@@ -224,12 +224,12 @@ class SQLiteVirtualTableSupport(Protocol):
 
     def format_create_virtual_table_statement(
         self,
-        expr: "CreateVirtualTableStatement",
+        expr: "SQLiteCreateVirtualTableStatement",
     ) -> Tuple[str, tuple]:
         """Format CREATE VIRTUAL TABLE statement.
 
         Args:
-            expr: CreateVirtualTableStatement instance
+            expr: SQLiteCreateVirtualTableStatement instance
 
         Returns:
             Tuple of (SQL string, parameters tuple)
@@ -238,12 +238,12 @@ class SQLiteVirtualTableSupport(Protocol):
 
     def format_drop_virtual_table_statement(
         self,
-        expr: "DropVirtualTableStatement",
+        expr: "SQLiteDropVirtualTableStatement",
     ) -> Tuple[str, tuple]:
         """Format DROP TABLE statement for virtual table.
 
         Args:
-            expr: DropVirtualTableStatement instance
+            expr: SQLiteDropVirtualTableStatement instance
 
         Returns:
             Tuple of (SQL string, parameters tuple)

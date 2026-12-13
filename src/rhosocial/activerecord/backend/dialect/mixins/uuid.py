@@ -15,7 +15,7 @@ from typing import Any, Dict, Tuple, TYPE_CHECKING
 from ..exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.uuid import (
+    from ...expression.functions.uuid import (
         UUIDCastFunction,
         UUIDConstantExpression,
         UUIDGenerationExpression,
@@ -29,6 +29,9 @@ class UUIDMixin:
     claimed, and rendering raises with a suggestion pointing at the field
     mixin, which generates UUIDs in Python and needs no database function.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     #: SQL text for each operation. ``generation`` and ``cast`` map to a
     #: format string (``{inner}`` is the operand for a cast); ``constant``
@@ -110,18 +113,39 @@ class UUIDMixin:
     def format_uuid_constant_expression(self, expr: "UUIDConstantExpression") -> Tuple[str, Tuple]:
         """Render the nil or max UUID constant.
 
+        The constant kind is validated here, not in the constructor: an
+        unknown word is a caller error (``TypeError``), while a constant the
+        dialect does not spell is a capability gap
+        (:class:`UnsupportedFeatureError`). The two are never conflated.
+
         Args:
             expr: The UUIDConstantExpression node.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        from ...expression.functions.uuid import UuidConstantKind
+
+        # Caller error first: a typo is a bug in the calling code, and
+        # reporting "this dialect cannot render constants" instead would hide
+        # it behind an environment limit the caller cannot change. Rendering
+        # is still the phase that judges -- the constructor collected the
+        # value untouched.
+        try:
+            which = UuidConstantKind(str(expr.which).lower())
+        except ValueError:
+            raise TypeError(
+                f"UUIDConstantExpression.which must be one of "
+                f"{', '.join(k.value for k in UuidConstantKind)}, "
+                f"got {expr.which!r}"
+            ) from None
+
         constants = self._require_uuid("constant", "UUID constants")
-        sql = constants.get(expr.which) if isinstance(constants, dict) else None
+        sql = constants.get(which) if isinstance(constants, dict) else None
         if sql is None:
             raise UnsupportedFeatureError(
                 self.name,
-                f"UUID {expr.which} constant",
+                f"UUID {which} constant",
                 self.UUID_SUGGESTIONS.get("constant", ""),
             )
         if expr.alias:

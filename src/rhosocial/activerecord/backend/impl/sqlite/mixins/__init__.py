@@ -16,7 +16,7 @@ from .datetime import SQLiteDateTimeMixin
 from .ddl_column import SQLiteDDLColumnMixin
 from .dml import SQLiteDMLMixin
 from .ddl_view import SQLiteViewMixin
-from .trigger import SQLiteTriggerMixin
+from .ddl_trigger import SQLiteTriggerMixin
 from .transaction import SQLiteTransactionMixin
 from .function import SQLiteFunctionMixin
 from .fts5 import SQLiteFTS5Mixin
@@ -25,12 +25,12 @@ from .geopoly import SQLiteGeopolyMixin
 from .types import SQLiteTypeSupportMixin
 from .literal import LiteralValueMixin
 from .column_type import SQLiteColumnTypeMixin
-from .data_type_suggestions import SQLiteDataTypeSuggestionsMixin
 from .object_name import SQLiteObjectNameMixin
-from .integer_auto_increment_column_suggestion import SQLiteIntegerAutoIncrementColumnSuggestionMixin
+from .explain import SQLiteExplainMixin
+from .database_assigned_column import SQLiteDatabaseAssignedColumnMixin
+from .transactional_d_d_l import SQLiteTransactionalDDLMixin
 
 __all__ = [
-    'SQLiteIntegerAutoIncrementColumnSuggestionMixin',
     'SQLiteExtensionMixin',
     'SQLiteVirtualTableMixin',
     'SQLitePragmaMixin',
@@ -49,7 +49,9 @@ __all__ = [
     'SQLiteGeopolyMixin',
     'SQLiteTypeSupportMixin',
     'SQLiteObjectNameMixin',
+    'SQLiteExplainMixin',
+    'SQLiteDatabaseAssignedColumnMixin',
+    'SQLiteTransactionalDDLMixin',
     'LiteralValueMixin',
     'SQLiteColumnTypeMixin',
-    'SQLiteDataTypeSuggestionsMixin',
 ]

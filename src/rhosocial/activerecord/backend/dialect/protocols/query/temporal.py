@@ -9,15 +9,22 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.datetime import TemporalOptionsExpression
+    from ....expression.functions.datetime import TemporalOptionsExpression
 
 
 @runtime_checkable
 class TemporalTableSupport(Protocol):
     """Protocol for temporal table query support (FOR SYSTEM_TIME)."""
 
+    __capability_group__ = "temporal_tables"
+    __capability_gate__ = True
+
     def supports_temporal_tables(self) -> bool:
         """Whether temporal table queries are supported."""
+        ...  # pragma: no cover
+
+    def validate_temporal_tables_gate(self, expr: "TemporalOptionsExpression") -> bool:
+        """One check: temporal table queries are supported."""
         ...  # pragma: no cover
 
     def format_temporal_options_expression(self, expr: "TemporalOptionsExpression") -> Tuple[str, tuple]:

@@ -11,8 +11,8 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.attach import SQLiteAttachStatement, SQLiteDetachStatement
-    from ..expression.vacuum import SQLiteAnalyzeStatement, SQLiteVacuumStatement
+    from ..expression.statements.attach import SQLiteAttachStatement, SQLiteDetachStatement
+    from ..expression.statements.vacuum import SQLiteAnalyzeStatement, SQLiteVacuumStatement
 
 
 class SQLiteMaintenanceMixin:
@@ -21,6 +21,10 @@ class SQLiteMaintenanceMixin:
     Implements the SQLiteMaintenanceSupport protocol, providing capability
     detection and SQL formatting methods for database-maintenance statements.
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def supports_vacuum(self) -> bool:
         """VACUUM is supported since SQLite 3.0."""

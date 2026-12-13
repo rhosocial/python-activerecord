@@ -38,6 +38,14 @@ class DropTypeSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_drop_type_supported(self, expr: "DropTypeStatement") -> bool:
+        """One check: DROP TYPE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_type_if_exists_supported(self, expr: "DropTypeStatement") -> bool:
+        """One check: DROP TYPE IF EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_drop_type_statement(self, expr: "DropTypeStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.DropTypeStatement`.
 

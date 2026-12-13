@@ -9,10 +9,15 @@ so callers can use a single import::
         SchemaSnapshot, SchemaDiff, SchemaDiffer,
         SyncSchemaSnapshotBuilder, AsyncSchemaSnapshotBuilder,
     )
+
+The diff data classes here are dialect-neutral payloads and the differ compares
+introspection snapshots. Reading *model declarations* is an ActiveRecord-layer
+concern and lives in ``rhosocial.activerecord.migration`` — backend stays
+ ignorant of AR (layer-separation.md A1/A2).
 """
 
 from .snapshot import SchemaSnapshot, SyncSchemaSnapshotBuilder, AsyncSchemaSnapshotBuilder
-from .differ import SchemaDiff, ColumnDiff, TableDiff, SchemaDiffer
+from .differ import SchemaDiff, ColumnDiff, TableDiff, SchemaDiffer, ColumnChangeKind
 
 # Legacy — StatementType classification (used by execution layer)
 from .statement_type import StatementType
@@ -25,5 +30,6 @@ __all__ = [
     "ColumnDiff",
     "TableDiff",
     "SchemaDiffer",
+    "ColumnChangeKind",
     "StatementType",
 ]

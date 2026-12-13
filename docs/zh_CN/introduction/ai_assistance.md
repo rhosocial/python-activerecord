@@ -37,6 +37,7 @@ python-activerecord/
 ├── .claude/
 │   ├── skills/                  # Claude Code: 12 个专业技能文件
 │   │   ├── user-activerecord-pattern/SKILL.md
+│   │   ├── user-avoid-raw-sql/SKILL.md
 │   │   ├── user-backend-development/SKILL.md
 │   │   ├── user-enterprise-features/SKILL.md
 │   │   ├── user-getting-started/SKILL.md
@@ -128,6 +129,7 @@ python-activerecord/
 @user-getting-started       # 快速开始指导
 @user-modeling-guide        # 模型定义模式
 @user-query-advanced        # 复杂查询构建
+@user-avoid-raw-sql         # 类型化查询，避免原始 SQL 与字符串条件
 @dev-sync-async-parity      # API 一致性规则
 @dev-expression-dialect     # 表达式系统内部实现
 ```

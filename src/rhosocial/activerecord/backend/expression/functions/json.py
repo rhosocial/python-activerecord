@@ -3,16 +3,17 @@
 
 from typing import Optional, TYPE_CHECKING
 
-from ..advanced_functions import DeclaredValueType
-from ..bases import BaseExpression
+from ..functions.advanced_functions import DeclaredValueType
+from ..bases.bases import BaseExpression
 from .aggregate import AggregateFunction
-from ..core import Column, Literal
-from ..advanced_functions import JSONDocumentValue, JSONTextValue
+from ..column_types.column import Column
+from ..value_types.parameter import Parameter
+from ..functions.advanced_functions import JSONDocumentValue, JSONTextValue
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
-from ..value_types import JSONValue
+from ..value_types.value_types import JSONValue
 
 class JSONBuildObjectFunction(
     DeclaredValueType,
@@ -32,7 +33,7 @@ class JSONBuildObjectFunction(
         # whose __init__ takes the call it delegates to, and this node has no
         # call -- it renders itself. DeclaredValueType keeps that from mattering.
         BaseExpression.__init__(self, dialect)
-        self.pairs = [p if isinstance(p, BaseExpression) else Literal(dialect, p) for p in pairs]
+        self.pairs = [p if isinstance(p, BaseExpression) else Parameter(dialect, p) for p in pairs]
 
     @property
     def format_method(self) -> str:
@@ -52,7 +53,7 @@ class JSONArrayElementsFunction(
 
 
     def __init__(self, dialect: "SQLDialectBase", target):
-        from ..core import Literal
+        from ..value_types.parameter import Parameter
 
         # BaseExpression directly, not super(): the value class is a *wrapper*
         # whose __init__ takes the call it delegates to, and this node has no
@@ -60,7 +61,7 @@ class JSONArrayElementsFunction(
         BaseExpression.__init__(self, dialect)
         # A JSON document is not text and not a number, so a bare host value
         # becomes the untyped literal until the JSON value type lands.
-        self.target = target if isinstance(target, BaseExpression) else Literal(dialect, target)
+        self.target = target if isinstance(target, BaseExpression) else Parameter(dialect, target)
 
     @property
     def format_method(self) -> str:
@@ -84,7 +85,7 @@ class JSONObjectAggregateFunction(
 
 
     def __init__(self, dialect: "SQLDialectBase", operand, entry_value):
-        from ..core import Literal
+        from ..value_types.parameter import Parameter
 
         # ``operand`` and not ``key``: that is the name AggregateFunction
         # declares, and the deserializer reads the declared names, so a
@@ -92,9 +93,9 @@ class JSONObjectAggregateFunction(
         #
         # Both operands are arbitrary JSON, so neither is text or a number and a
         # bare host value becomes the untyped literal.
-        operand = operand if isinstance(operand, BaseExpression) else Literal(dialect, operand)
+        operand = operand if isinstance(operand, BaseExpression) else Parameter(dialect, operand)
         entry_value = (
-            entry_value if isinstance(entry_value, BaseExpression) else Literal(dialect, entry_value)
+            entry_value if isinstance(entry_value, BaseExpression) else Parameter(dialect, entry_value)
         )
         AggregateFunction.__init__(self, dialect, operand)
         self.entry_value = entry_value
@@ -123,7 +124,13 @@ class JSONArrayAggregateFunction(
         return "format_json_arrayagg_function"
 
 
-def json_extract(dialect: "SQLDialectBase", column: "BaseExpression", path: str) -> "JSONDocumentValue":
+def json_extract(
+    dialect: "SQLDialectBase",
+    column: "BaseExpression",
+    path: str,
+    *,
+    inline_path: bool = False,
+) -> "JSONDocumentValue":
     """
     Creates a JSON extract operation (e.g., column->path).
 
@@ -140,10 +147,18 @@ def json_extract(dialect: "SQLDialectBase", column: "BaseExpression", path: str)
         A JSONDocumentValue instance representing the JSON extract operation
     """
     target_column = column if isinstance(column, BaseExpression) else Column(dialect, column)
-    return JSONDocumentValue(dialect, target_column, path, operation="->")
+    return JSONDocumentValue(
+        dialect, target_column, path, operation="->", inline_path=inline_path
+    )
 
 
-def json_extract_text(dialect: "SQLDialectBase", column: "BaseExpression", path: str) -> "JSONTextValue":
+def json_extract_text(
+    dialect: "SQLDialectBase",
+    column: "BaseExpression",
+    path: str,
+    *,
+    inline_path: bool = False,
+) -> "JSONTextValue":
     """
     Creates a JSON extract text operation (e.g., column->>path).
 
@@ -166,7 +181,9 @@ def json_extract_text(dialect: "SQLDialectBase", column: "BaseExpression", path:
     # as a string by a tag, which meant the JSON accessors it was meant to end
     # the chain with stayed reachable -- the node class served both arrow
     # directions and could not drop them per instance.
-    return JSONTextValue(dialect, target_column, path, operation="->>")
+    return JSONTextValue(
+        dialect, target_column, path, operation="->>", inline_path=inline_path
+    )
 
 
 def json_build_object(dialect: "SQLDialectBase", *key_value_pairs: "BaseExpression") -> "BaseExpression":

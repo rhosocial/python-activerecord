@@ -3,6 +3,7 @@
 Tests to verify SQLiteDialect protocol conformance and protocol non-overlap.
 
 This test ensures:
+0. SQLiteDialect's standalone column-type mixin answers the no-extras default
 1. SQLiteDialect implements all methods defined in the protocols it claims to support
 2. All protocols have at least one member
 3. No two protocols share the same method name (no overlap)
@@ -22,9 +23,16 @@ elif sys.version_info >= (3, 12):
 
 import pytest
 from rhosocial.activerecord.backend.dialect import protocols as dialect_protocols
+from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
 from rhosocial.activerecord.backend.impl.sqlite import dialect as sqlite_dialect
 from rhosocial.activerecord.backend.impl.sqlite import mixins as sqlite_mixins
 from rhosocial.activerecord.backend.impl.sqlite import protocols as sqlite_protocols
+
+
+def test_sqlite_column_type_mixin_answers_no_extras():
+    """The standalone mixin supplies the no-extras answer the removed core mixin gave."""
+    d = sqlite_dialect.SQLiteDialect()
+    assert d.suggest_specific_column_types().table == {}
 
 
 def get_all_protocol_methods(proto: type) -> set:
@@ -49,6 +57,20 @@ def get_all_protocol_methods(proto: type) -> set:
     return members
 
 
+def _own_annotations(cls: type) -> dict:
+    """Annotations declared on cls itself, minus ones inherited from a base.
+
+    Python 3.8/3.9's typing.Protocol copies a base protocol's annotations into
+    the subclass' __annotations__; 3.10+ do not. Subtracting annotations that
+    also appear on any MRO base makes member extraction version-stable.
+    """
+    own = dict(getattr(cls, "__annotations__", {}))
+    for base in getattr(cls, "__mro__", ())[1:]:
+        for key in getattr(base, "__annotations__", {}):
+            own.pop(key, None)
+    return own
+
+
 def get_own_protocol_methods(proto: type) -> set:
     """Extract public method names declared directly on a protocol (not inherited).
 
@@ -62,18 +84,41 @@ def get_own_protocol_methods(proto: type) -> set:
         val = proto.__dict__[name]
         if callable(val) or isinstance(val, (property, classmethod, staticmethod)):
             members.add(name)
-    members.update(k for k in getattr(proto, "__annotations__", {}) if not k.startswith("_"))
+    members.update(k for k in _own_annotations(proto) if not k.startswith("_"))
     return members
 
 
 SQLITE_PROTOCOLS = [
 
+    # Introspection is four families and SQLite answers every one (some as "not
+    # supported here", which is still an answer), so all four belong in the
+    # positive list.
+    dialect_protocols.DQLSupport,
+    dialect_protocols.DMLSupport,
+    dialect_protocols.DDLColumnSupport,
+    dialect_protocols.ExpressionSupport,
+    dialect_protocols.DatabaseNameSupport,
+    dialect_protocols.PropertyGraphNameSupport,
+    dialect_protocols.SchemaNameSupport,
+    dialect_protocols.LpadSupport,
+    dialect_protocols.RepeatSupport,
+    dialect_protocols.RpadSupport,
+    dialect_protocols.TrimSupport,
 
     # A trigger names the routine it calls, so spelling a routine object is
     # required even by a dialect that cannot create one. Whether SQLite
     # *manages* routines is asked separately, by CreateRoutineSupport and
     # DropRoutineSupport in SQLITE_NOT_IMPLEMENTED.
     dialect_protocols.RoutineObjectSupport,
+    dialect_protocols.FunctionCallSupport,
+    dialect_protocols.PredicateSupport,
+    dialect_protocols.DateTimeSupport,
+    dialect_protocols.RelationSourceSupport,
+    # ILIKE is composed because the generic mixin is a portable fallback, not a
+    # refusal: with supports_ilike() False it renders LOWER(col) LIKE
+    # LOWER(pattern), which SQLite executes. The statement works rather than
+    # being left unrenderable, which is why this protocol is met here.
+    dialect_protocols.ILIKESupport,
 
     sqlite_protocols.SQLiteVirtualTableSupport,
 
@@ -108,6 +153,17 @@ SQLITE_PROTOCOLS = [
 
 
     dialect_protocols.ReturningSupport,
+    dialect_protocols.PartitionSelectionSupport,
+    dialect_protocols.PartitionSelectionOptionsSupport,
+    dialect_protocols.PartitionSelectionSelectSupport,
+    dialect_protocols.PartitionSelectionInsertSupport,
+    dialect_protocols.PartitionSelectionUpdateSupport,
+    dialect_protocols.PartitionSelectionDeleteSupport,
+    dialect_protocols.PartitionSelectionMergeSupport,
+    dialect_protocols.ReturningOptionsSupport,
+    dialect_protocols.ReturningInsertSupport,
+    dialect_protocols.ReturningUpdateSupport,
+    dialect_protocols.ReturningDeleteSupport,
 
 
     dialect_protocols.AdvancedGroupingSupport,
@@ -200,13 +256,16 @@ SQLITE_PROTOCOLS = [
     dialect_protocols.GeneratedColumnSupport,
 
 
-    dialect_protocols.IntrospectionSupport,
+    dialect_protocols.IntrospectionContainerSupport,
+    dialect_protocols.StructureIntrospectionSupport,
+    dialect_protocols.OperationalStatsIntrospectionSupport,
+    dialect_protocols.DataProfileIntrospectionSupport,
+    dialect_protocols.DdlExtractionIntrospectionSupport,
 
 
     dialect_protocols.TransactionControlSupport,
 
 
-    dialect_protocols.SQLFunctionSupport,
 
 
     dialect_protocols.AlterTableModifierSupport,
@@ -221,7 +280,6 @@ SQLITE_PROTOCOLS = [
     dialect_protocols.IdentityColumnSupport,
 
 
-    dialect_protocols.IntegerAutoIncrementColumnSuggestionSupport,
 
 
     dialect_protocols.CollationSupport,
@@ -232,10 +290,12 @@ SQLITE_PROTOCOLS = [
 
     # Column classes: which operations a value carries, where DataTypeSupport
     # answers how it is stored.
-    dialect_protocols.ColumnTypeSupport,
+    suggestion_protocols.ColumnTypeSuggestionSupport,
 
 
     dialect_protocols.PartitionSupport,
+    dialect_protocols.PartitionMaintenanceSupport,
+    dialect_protocols.SubpartitionMaintenanceSupport,
 
 
     dialect_protocols.ColumnAttributeSupport,
@@ -339,7 +399,6 @@ SQLITE_NOT_IMPLEMENTED = [
     # SQLite has no CREATE FUNCTION, but that is a different question, and
     # CreateRoutineSupport / DropRoutineSupport below are where it is asked.
     dialect_protocols.GraphTableSupport,
-    dialect_protocols.ILIKESupport,
     dialect_protocols.SQLXMLSupport,
     dialect_protocols.SQLXMLParsingSupport,
     dialect_protocols.SQLXMLSerializationSupport,
@@ -366,9 +425,8 @@ def get_all_generic_protocols() -> set:
     for name, obj in inspect.getmembers(dialect_protocols, inspect.isclass):
         if Protocol not in getattr(obj, "__mro__", []) or not name.endswith("Support"):
             continue
-        if name == "DDLTypeSupport":
-            assert obj is dialect_protocols.DataTypeSupport
-            continue
+        if name.endswith("SuggestionSupport"):
+            continue  # pure-interface suggestion protocols are exempt
         assert name == obj.__name__, f"unexpected protocol alias: {name}"
         discovered[name] = obj
     return discovered
@@ -438,6 +496,12 @@ class TestSQLiteDialectProtocolConformance:
 
 
 
+#: Compatibility aggregates that deliberately declare no members of their own.
+#: They inherit their vocabulary from the domain protocols, so the
+#: "every protocol has a member" guard has nothing to measure on them.
+AGGREGATE_PROTOCOLS = {"ReturningSupport", "PartitionSelectionSupport"}
+
+
 class TestProtocolNonOverlap:
     """Assert protocols do not have overlapping method names."""
 
@@ -445,17 +509,17 @@ class TestProtocolNonOverlap:
         """No two protocols should share the same method name."""
         # Own members only: the named-object protocols share NamespaceSupport by
         # design, and shared base members are not a collision.
-        member_map = {proto.__name__: get_own_protocol_methods(proto) for proto in SQLITE_PROTOCOLS}
+        member_map = {
+            proto.__name__: get_own_protocol_methods(proto)
+            for proto in SQLITE_PROTOCOLS
+            if proto.__name__ not in AGGREGATE_PROTOCOLS
+        }
 
         for name, members in member_map.items():
             assert len(members) > 0, f"Protocol {name} has no members defined"
 
-        excluded_overlaps = set()
-
         violations = []
         for (name_a, members_a), (name_b, members_b) in combinations(member_map.items(), 2):
-            if (name_a, name_b) in excluded_overlaps:
-                continue
             overlap = members_a & members_b
             if overlap:
                 violations.append(f"{name_a} ∩ {name_b} = {overlap}")

@@ -9,7 +9,7 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.query_parts import ForUpdateClause
+    from ....expression.query_parts.query_parts import ForUpdateClause
 
 
 @runtime_checkable
@@ -35,6 +35,14 @@ class LockingSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def supports_for_update_of(self) -> bool:
+        """Whether the FOR UPDATE ``OF`` clause takes the columns this API passes.
+
+        A dialect whose ``OF`` names are table/alias names cannot honour a
+        column list and must answer ``False`` rather than render invalid SQL.
+        """
+        ...  # pragma: no cover
+
     def supports_for_share(self) -> bool:
         """Whether the FOR SHARE lock strength is supported."""
         ...  # pragma: no cover
@@ -51,14 +59,14 @@ class LockingSupport(Protocol):
         """Whether the legacy LOCK IN SHARE MODE syntax is supported."""
         ...  # pragma: no cover
 
-    def format_for_update_clause(self, clause: "ForUpdateClause") -> Tuple[str, tuple]:
+    def format_for_update_clause(self, expr: "ForUpdateClause") -> Tuple[str, tuple]:
         """
-        Formats a FOR UPDATE clause with optional locking modifiers.
+        Formats a FOR UPDATE expr with optional locking modifiers.
 
         Args:
-            clause: ForUpdateClause object containing locking options
+            expr: ForUpdateClause object containing locking options
 
         Returns:
-            Tuple of (SQL string, parameters tuple) for the formatted clause.
+            Tuple of (SQL string, parameters tuple) for the formatted expr.
         """
         ...  # pragma: no cover

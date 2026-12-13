@@ -73,6 +73,22 @@ class CreateTriggerSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_create_trigger_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: triggers are supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_trigger_if_not_exists_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER IF NOT EXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_trigger_referencing_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER REFERENCING is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_create_trigger_when_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER WHEN is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_create_trigger_statement(self, expr: "CreateTriggerStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.CreateTriggerStatement`.
 

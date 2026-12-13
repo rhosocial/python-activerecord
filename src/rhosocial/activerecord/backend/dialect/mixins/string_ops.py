@@ -12,15 +12,19 @@ ever reach.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.advanced_functions import (
+    from ...expression.functions.advanced_functions import (
         LpadFunction,
         RepeatFunction,
         RpadFunction,
     )
 
 
-class RepeatMixin:
+class RepeatMixin():
     """Mixin rendering ``REPEAT(expr, count)`` in the common spelling."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_repeat_expression(self, expr: "RepeatFunction") -> Tuple[str, tuple]:
         """Format a repeat node as ``REPEAT(expr, count)``.
@@ -39,8 +43,12 @@ class RepeatMixin:
         return sql, tuple(expr_params) + tuple(count_params)
 
 
-class LpadMixin:
+class LpadMixin():
     """Mixin rendering ``LPAD(expr, length, pad)`` in the common spelling."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_lpad_expression(self, expr: "LpadFunction") -> Tuple[str, tuple]:
         """Format a left-pad node as ``LPAD(expr, length, pad)``.
@@ -61,8 +69,12 @@ class LpadMixin:
         return sql, tuple(expr_params) + tuple(length_params) + tuple(pad_params)
 
 
-class RpadMixin:
+class RpadMixin():
     """Mixin rendering ``RPAD(expr, length, pad)`` in the common spelling."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_rpad_expression(self, expr: "RpadFunction") -> Tuple[str, tuple]:
         """Format a right-pad node as ``RPAD(expr, length, pad)``.

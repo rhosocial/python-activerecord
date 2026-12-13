@@ -12,7 +12,7 @@
 >
 > 框架中凡是「需要字段」的行为 Mixin（时间戳、乐观锁、软删除）都拆分为**两个类**：
 >
-> * **语义基类**（如 `TimestampMixin`）：只提供**维护语义**（事件挂钩、SQL 条件、查询过滤等），**不声明任何字段**。它通过可覆写的访问器类方法（如 `created_at_field()`）指向模型自己声明的字段。适用于需要**自定义字段名/列名**的场景。
+> * **语义基类**（如 `TimestampMixin`）：只提供**维护语义**（事件挂钩、SQL 条件、查询过滤等），**不声明任何字段**。它通过可覆盖的访问器类方法（如 `created_at_field()`）指向模型自己声明的字段。适用于需要**自定义字段名/列名**的场景。
 > * **默认子类**（如 `DefaultTimestampMixin`）：在语义基类之上**补充约定俗成的字段**（`created_at`/`updated_at`、`version`、`deleted_at`），开箱即用。
 >
 > **绝大多数情况下直接使用 `Default*` 变体即可**；只有当字段名与默认约定不同（例如映射遗留数据库表）时，才使用语义基类并自行声明字段。
@@ -43,12 +43,16 @@ print(user.id)  # 数据库自动分配的整数 ID
 
 **后端兼容性**：
 
-保存新记录时，框架通过以下方式获取自增主键：
+保存新记录时，框架调用方言的插入返回建议（`suggest_dml_returning`），并按
+其答案执行：
 
-1. **优先使用 RETURNING 子句**：如果后端支持 `RETURNING`（如 SQLite 3.35+、PostgreSQL），直接从 INSERT 语句返回结果中获取
-2. **回退到 last_insert_id**：如果后端不支持 `RETURNING`，则从 `cursor.lastrowid` 获取
+1. **即时 returning**：`RETURNING` / `OUTPUT` / `RETURNING INTO` 直接从写语句
+   返回主键。
+2. **`last_insert_id`**：单列、整型、数据库生成的主键从驱动的 last-insert 值读取。
+3. **无机制**：引擎既不能返回也不能暴露生成键时，写路径明确报告，而不是让键
+   静默为 `NULL`。
 
-大多数数据库后端都支持其中一种方式，因此 `IntegerPKMixin` 可在所有主流数据库上正常工作。
+完整决策图见 [DML 写回](../backend/dml_returning.md)。
 
 > 💡 **AI提示词示例**: "IntegerPKMixin 和 UUIDMixin 有什么区别？应该如何选择主键类型？"
 
@@ -66,7 +70,10 @@ class User(UUIDMixin, ActiveRecord):
 
 **后端兼容性**：
 
-UUID 主键在保存前由 Python 生成，不依赖数据库的自增机制。但如果需要在 INSERT 后获取其他数据库生成的值，仍需后端支持 `RETURNING` 子句。
+UUID 主键在保存前由 Python 生成，不依赖数据库的自增机制。值已知，因此不需要
+returning 子句。如果还需要 INSERT 后的其他数据库生成值，由方言的
+`suggest_dml_returning` 计划决定能否返回；见
+[DML 写回](../backend/dml_returning.md)。
 
 > 💡 **AI提示词示例**: "使用 UUID 主键时需要注意什么？哪些数据库后端支持 RETURNING 子句？"
 
@@ -118,7 +125,7 @@ class Post(DefaultTimestampMixin, ActiveRecord):
 
 #### 自定义字段名：TimestampMixin
 
-当模型使用不同的字段名（例如映射遗留数据库）时，使用语义基类 `TimestampMixin`，自行声明字段，并通过覆写 `created_at_field()` / `updated_at_field()` 告知框架：
+当模型使用不同的字段名（例如映射遗留数据库）时，使用语义基类 `TimestampMixin`，自行声明字段，并通过覆盖 `created_at_field()` / `updated_at_field()` 告知框架：
 
 ```python
 from rhosocial.activerecord.field import TimestampMixin
@@ -302,8 +309,8 @@ class Article(OptimisticLockMixin, ActiveRecord):
 
 **自定义字段名时**：
 
-- `version_field()`：可覆写的类方法，用于指向模型声明的版本字段（Python 字段名）
-- `version_increment_by()`：可覆写的类方法，用于指定每次 UPDATE 的递增步长（可选，默认 1）
+- `version_field()`：可覆盖的类方法，用于指向模型声明的版本字段（Python 字段名）
+- `version_increment_by()`：可覆盖的类方法，用于指定每次 UPDATE 的递增步长（可选，默认 1）
 - 版本列的列名遵循 `UseColumn` 标准解析
 
 > 💡 **AI提示词示例**: "如何处理多人同时编辑同一篇文章的情况？乐观锁的工作原理是什么？"

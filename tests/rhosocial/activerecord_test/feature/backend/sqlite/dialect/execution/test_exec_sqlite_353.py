@@ -19,7 +19,8 @@ from rhosocial.activerecord.backend.impl.sqlite.functions import (
     json_array_insert,
     jsonb_array_insert,
 )
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
 
@@ -89,16 +90,16 @@ class TestSQLite353DialectCapabilities:
         sqlite_backend.introspect_and_adapt()
 
         dialect = sqlite_backend._dialect
-        funcs = dialect.supports_functions()
-        assert funcs.get("json_array_insert") is True
+        funcs = dialect.suggest_functions().functions
+        assert "json_array_insert" in funcs
 
     def test_jsonb_array_insert_function_available(self, sqlite_backend: SQLiteBackend):
         """Test that jsonb_array_insert function is marked as available."""
         sqlite_backend.introspect_and_adapt()
 
         dialect = sqlite_backend._dialect
-        funcs = dialect.supports_functions()
-        assert funcs.get("jsonb_array_insert") is True
+        funcs = dialect.suggest_functions().functions
+        assert "jsonb_array_insert" in funcs
 
 
 class TestSQLite353ExpressionSQLGeneration:
@@ -122,7 +123,7 @@ class TestSQLite353ExpressionSQLGeneration:
 
         dialect = sqlite_backend._dialect
         col_data = Column(dialect, "data", table="test_table")
-        json_expr = json_array_insert(dialect, col_data, Literal(dialect, "new"), position=0)
+        json_expr = json_array_insert(dialect, col_data, Parameter(dialect, "new"), position=0)
 
         sql, params = json_expr.to_sql()
         assert "JSON_ARRAY_INSERT" in sql
@@ -133,7 +134,7 @@ class TestSQLite353ExpressionSQLGeneration:
 
         dialect = sqlite_backend._dialect
         col_data = Column(dialect, "data", table="test_table")
-        json_expr = jsonb_array_insert(dialect, col_data, Literal(dialect, "new"), position=1)
+        json_expr = jsonb_array_insert(dialect, col_data, Parameter(dialect, "new"), position=1)
 
         sql, params = json_expr.to_sql()
         assert "JSONB_ARRAY_INSERT" in sql
@@ -198,7 +199,7 @@ class TestSQLite353JsonFunctionsSQL:
 
         # Test SQL generation - verify the function generates correct SQL
         col_data = Column(dialect, "data", table="test_json")
-        json_expr = json_array_insert(dialect, col_data, Literal(dialect, 0), position=0)
+        json_expr = json_array_insert(dialect, col_data, Parameter(dialect, 0), position=0)
         sql, params = json_expr.to_sql()
 
         # Verify SQL contains JSON_ARRAY_INSERT
@@ -214,7 +215,7 @@ class TestSQLite353JsonFunctionsSQL:
 
         # Test SQL generation
         col_data = Column(dialect, "data", table="test_jsonb")
-        json_expr = jsonb_array_insert(dialect, col_data, Literal(dialect, 100), position=1)
+        json_expr = jsonb_array_insert(dialect, col_data, Parameter(dialect, 100), position=1)
         sql, params = json_expr.to_sql()
 
         assert "JSONB_ARRAY_INSERT" in sql
@@ -244,7 +245,7 @@ class TestSQLite353JsonFunctionsExecution:
 
         # Use expression system to build the query
         col_data = Column(dialect, "data", table="test_json")
-        json_expr = json_array_insert(dialect, col_data, Literal(dialect, 0), position=0)
+        json_expr = json_array_insert(dialect, col_data, Parameter(dialect, 0), position=0)
 
         from rhosocial.activerecord.backend.expression import QueryStatement
         from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
@@ -285,7 +286,7 @@ class TestSQLite353JsonFunctionsExecution:
 
         # Use expression system to build the query
         col_data = Column(dialect, "data", table="test_jsonb")
-        json_expr = jsonb_array_insert(dialect, col_data, Literal(dialect, "new_value"), position=1)
+        json_expr = jsonb_array_insert(dialect, col_data, Parameter(dialect, "new_value"), position=1)
 
         from rhosocial.activerecord.backend.expression import QueryStatement
         from rhosocial.activerecord.backend.expression.sources import NamedRelationRef

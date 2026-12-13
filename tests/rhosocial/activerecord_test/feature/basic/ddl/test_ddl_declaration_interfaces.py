@@ -1,5 +1,5 @@
 # tests/rhosocial/activerecord_test/feature/basic/ddl/test_ddl_declaration_interfaces.py
-"""Tests for the dialect-free ActiveRecord DDLSource declaration contract."""
+"""Tests for the dialect-free ActiveRecord ModelDDLDeclaration declaration contract."""
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnNullableConstraint,
@@ -16,7 +16,7 @@ from rhosocial.activerecord.base import (
     ColumnOptions,
     DDLAnnotation,
     DDLFieldMetadata,
-    DDLSource,
+    ModelDDLDeclaration,
     IdentityAttribute,
     ObjectDeclaration,
     UseColumn,
@@ -34,10 +34,10 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TableConstraint,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
+    PartitionByHashClause,
     PartitionClause,
-    PartitionStrategy,
 )
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from typing import Optional
 
 import pytest
@@ -204,7 +204,7 @@ class WithForeignPartition(ActiveRecord):
     def table_partition(cls):
         return ForeignPartitionClause(
             None,
-            PartitionStrategy.HASH,
+            PartitionByHashClause.WORD,
             keys=[Column(None, "id")],
         )
 
@@ -242,7 +242,7 @@ class EveryRegisteredMarker(ActiveRecord):
 
 
 def test_activerecord_satisfies_ddl_source():
-    assert isinstance(Plain, DDLSource)
+    assert isinstance(Plain, ModelDDLDeclaration)
 
 
 def test_marker_type_contracts():
@@ -434,7 +434,7 @@ def test_batch_interfaces_cover_all_or_selected_fields():
 def test_table_partition_declaration_is_returned_unchanged():
     declaration = WithForeignPartition.table_partition()
     assert isinstance(declaration, ForeignPartitionClause)
-    assert declaration.method == PartitionStrategy.HASH.value
+    assert declaration.method == PartitionByHashClause.WORD
     assert declaration.keys[0].name == "id"
 
 

@@ -5,14 +5,14 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any, List, Optional, Sequence, TYPE_CHECKING
 
-from ..bases import BaseExpression, SQLPredicate, SQLValue
-from ..mixins import (
+from ..bases.bases import BaseExpression, SQLPredicate, SQLValue
+from ..bases.mixins import (
     ComparisonMixin,
     StringPatternPredicateMixin,
     TypeCastingMixin,
 )
-from ..objects import Domain
-from ..types import DataType
+from rhosocial.activerecord.backend.expression.objects.type_ import Domain
+from rhosocial.activerecord.backend.expression.types._base import DataType
 from .ddl_table import DefaultValueClause
 
 if TYPE_CHECKING:
@@ -157,11 +157,17 @@ class AddDomainCheckAction(DomainAlterAction):
         super().__init__(dialect)
         if isinstance(check, SQLPredicate):
             check = DomainCheckConstraint(dialect, check)
-        if not isinstance(check, DomainCheckConstraint):
-            raise TypeError(
-                f"check must be a DomainCheckConstraint instance, got {type(check).__name__}"
-            )
+        # A predicate is widened here -- that is normalisation. Whether the
+        # result is a constraint at all is judged by check_renderable(), so a
+        # node read back from an artifact always builds.
         self.check = check
+
+    def check_renderable(self) -> None:
+        if not isinstance(self.check, DomainCheckConstraint):
+            raise TypeError(
+                f"{type(self).__name__}.check must be a DomainCheckConstraint "
+                f"instance, got {type(self.check).__name__}"
+            )
 
 
 class DropDomainCheckAction(DomainAlterAction):
@@ -260,20 +266,22 @@ class CreateDomainStatement(BaseExpression):
 
 
 class AlterDomainStatement(BaseExpression):
-    """Expression for ``ALTER DOMAIN``."""
+    """One ``ALTER DOMAIN`` statement carrying exactly one action.
+
+    One expression renders one statement, and that statement carries one action;
+    a caller with several changes builds one statement per action and orders
+    them itself.
+    """
 
     def __init__(
         self,
         dialect: "SQLDialectBase",
         domain: "Domain",
-        actions: Sequence[DomainAlterAction],
+        action: DomainAlterAction,
     ) -> None:
         super().__init__(dialect)
-        action_list = list(actions or [])
-        if not action_list:
-            raise ValueError("actions must contain at least one DomainAlterAction")
         self.domain = domain
-        self.actions = action_list
+        self.action = action
 
     @property
     def name(self) -> str:

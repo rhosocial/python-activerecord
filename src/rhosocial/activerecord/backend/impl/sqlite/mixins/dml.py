@@ -9,11 +9,15 @@ from typing import Any, List, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.fts5 import SQLiteFTS5MatchPredicate
+    from ..expression.statements.fts5 import SQLiteFTS5MatchPredicate
     from rhosocial.activerecord.backend.expression.statements import InsertStatement, ReturningClause
 
 class SQLiteDMLMixin:
     """SQLite-specific INSERT and RETURNING formatting."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
         """Format INSERT statement with SQLite-specific OR REPLACE / OR IGNORE support.
@@ -79,25 +83,27 @@ class SQLiteDMLMixin:
                     "RETURNING clause in INSERT",
                     "This SQLite version does not support RETURNING in INSERT statements.",
                 )
-            returning_sql, returning_params = self.format_returning_clause(expr.returning)
+            returning_sql, returning_params = self.format_insert_returning_clause(
+                expr.returning
+            )
             sql += f" {returning_sql}"
             all_params.extend(returning_params)
 
         return sql, tuple(all_params)
 
-    def format_returning_clause(self, clause: "ReturningClause") -> Tuple[str, tuple]:
-        """Format RETURNING clause."""
+    def format_returning_clause(self, expr: "ReturningClause") -> Tuple[str, tuple]:
+        """Format RETURNING expr."""
         all_params = []
         expr_parts = []
-        for expr in clause.expressions:
-            expr_sql, expr_params = expr.to_sql()
+        for item in expr.expressions:
+            expr_sql, expr_params = item.to_sql()
             expr_parts.append(expr_sql)
             all_params.extend(expr_params)
 
         returning_sql = f"RETURNING {', '.join(expr_parts)}"
 
-        if clause.alias:
-            returning_sql += f" AS {self.format_identifier(clause.alias)}"
+        if expr.alias:
+            returning_sql += f" AS {self.format_identifier(expr.alias)}"
 
         return returning_sql, tuple(all_params)
 

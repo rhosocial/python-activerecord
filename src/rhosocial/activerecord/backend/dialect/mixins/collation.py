@@ -5,7 +5,7 @@ from typing import Tuple, TYPE_CHECKING
 from ..exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.collation import CollateFunction
+    from ...expression.functions.collation import CollateFunction
 
 
 class CollationMixin:
@@ -15,6 +15,12 @@ class CollationMixin:
     ``<expr> COLLATE <collation>`` form.
     """
 
+    #: No group-level master gate: ``format_collation_name`` is a spelling hook
+    #: that dialects override independently of whether COLLATE itself exists,
+    #: so the domain's capability is answered at the expression entry
+    #: (``validate_collate_expression``) rather than by one group switch.
+    __capability_gate__ = False
+
     def supports_collate_expression(self) -> bool:
         """Whether expression-level COLLATE is supported.
 
@@ -22,18 +28,25 @@ class CollationMixin:
         """
         return False
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate a collation expression and return its SQL representation.
+    def validate_collate_expression(self, expr: "CollateFunction") -> bool:
+        """One check: expression-level COLLATE is supported."""
+        if not self.supports_collate_expression():
+            raise UnsupportedFeatureError(self.name, "COLLATE expression")
+        return True
 
-        Args:
-            expr: CollateFunction whose collation name should be validated.
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: the collation name is acceptable.
 
-        Returns:
-            SQL string for the validated collation name.
+        The core default accepts; a stricter dialect overrides this and raises.
+        Spelling is a separate contract (:meth:`format_collation_name`).
+        """
+        return True
 
-        Raises:
-            UnsupportedFeatureError: If the dialect cannot validate collation
-                names.
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the validated collation name.
+
+        The core default uses the name as written; a dialect with a different
+        spelling (quoting, folding, prefix) overrides this method.
         """
         raise UnsupportedFeatureError(self.name, "COLLATE collation validation")
 
@@ -50,10 +63,10 @@ class CollationMixin:
             UnsupportedFeatureError: If the dialect does not support COLLATE
                 expressions, or if the collation name is invalid.
         """
-        if not self.supports_collate_expression():
-            raise UnsupportedFeatureError(self.name, "COLLATE expression")
+        self.validate_collate_expression(expr)
+        self.validate_collation_name(expr)
         expression_sql, params = expr.expression.to_sql()
-        collation_sql = self.validate_collation_name(expr)
+        collation_sql = self.format_collation_name(expr)
         sql = f"{expression_sql} COLLATE {collation_sql}"
         if expr.alias:
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"

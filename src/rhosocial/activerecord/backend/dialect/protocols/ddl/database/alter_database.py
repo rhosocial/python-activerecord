@@ -29,6 +29,10 @@ class AlterDatabaseSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_alter_database_supported(self, expr: "AlterDatabaseStatement") -> bool:
+        """One check: ALTER DATABASE is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_alter_database_statement(self, expr: "AlterDatabaseStatement") -> Tuple[str, tuple]:
         """Render a :class:`~....expression.statements.AlterDatabaseStatement`.
 

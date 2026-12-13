@@ -5,10 +5,11 @@ import decimal
 from abc import abstractmethod
 from typing import Union, Optional, TYPE_CHECKING, overload
 
-from ..advanced_functions import DeclaredValueType
-from ..bases import BaseExpression
-from ..column_types import IntegerColumn, NumericColumn
-from ..core import FunctionCall, Literal
+from ..functions.advanced_functions import DeclaredValueType
+from ..bases.bases import BaseExpression
+from ..column_types.column_types import IntegerColumn, NumericColumn
+from ..functions.function_call import FunctionCall
+from ..value_types.parameter import Parameter
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
@@ -18,7 +19,7 @@ if TYPE_CHECKING:  # pragma: no cover
 #: result depends on the input: the same call is an integer for an int column
 #: and possibly a fraction for a float one. Overloads say so in the type rather
 #: than leaving the caller to read an attribute back off the instance.
-from ..value_types import (
+from ..value_types.value_types import (
     NumericValue,
 )
 
@@ -37,15 +38,14 @@ class _MathOperands:
 
     @staticmethod
     def _number(dialect: "SQLDialectBase", value):
-        from .. import values
 
         if value is None:
             return None
         if isinstance(value, BaseExpression):
             return value
         if isinstance(value, int):
-            return Literal(dialect, value)
-        return Literal(dialect, decimal.Decimal(str(value)))
+            return Parameter(dialect, value)
+        return Parameter(dialect, decimal.Decimal(str(value)))
 
 
 class _MathFunction(
@@ -441,7 +441,7 @@ def round_(
     target_expr = expr
     args = [target_expr]
     if decimals is not None:
-        args.append(decimals if isinstance(decimals, BaseExpression) else Literal(dialect, decimals))
+        args.append(decimals if isinstance(decimals, BaseExpression) else Parameter(dialect, decimals))
     return RoundFunction.for_operand(dialect, type(expr), *args)
 
 
@@ -793,5 +793,5 @@ def truncate(
     target_expr = expr
     args = [target_expr]
     if precision is not None:
-        args.append(precision if isinstance(precision, BaseExpression) else Literal(dialect, precision))
+        args.append(precision if isinstance(precision, BaseExpression) else Parameter(dialect, precision))
     return TruncateFunction.for_operand(dialect, type(expr), *args)

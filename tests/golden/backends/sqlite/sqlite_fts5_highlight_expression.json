@@ -1,0 +1,1 @@
+{"kind":"sqlite_fts5_highlight_expression","params":{"table":{"kind":"table","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"column":"c","prefix_marker":"<b>","suffix_marker":"</b>"}}

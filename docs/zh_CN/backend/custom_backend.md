@@ -153,6 +153,24 @@ ActiveRecord.configure(SQLiteInMemoryConfig(), SQLiteBackend)
 
 方言系统严重依赖于 `src/rhosocial/activerecord/backend/dialect/protocols.py` 中定义的 **协议 (Protocols)**。这些协议（如 `WindowFunctionSupport`, `CTESupport`）定义了数据库的能力。
 
+一个协议由三类契约组成，各自回答不同的问题，不可混用：
+
+| 契约 | 形态 | 回答的问题 |
+|------|------|-----------|
+| 支持开关 (`supports_*`) | 无参数，返回 `bool` | 这个方言整体上能否构造该特性 |
+| 验证函数 (`validate_*`) | `(self, expr)`，返回 `True` 或抛验证异常 | 这个具体节点对该方言是否合法 |
+| 格式化函数 (`format_*`) | 接收节点及后端专属选项 | 这一条语句如何拼写 |
+
+验证函数有四条规则：
+
+1. 名称以 `validate_` 开头，且**全局唯一**——它回答的是整个框架层面的一个问题，不是每个后端各有一份。
+2. 签名是 `(self, expr)`；`expr` 的类型标注与调用它的 `format_*` 保持一致。成功返回 `True`，失败抛出验证异常，**不返回 `False` 让调用方自行判断**。
+3. 验证函数**一事一验**：函数体只保留一个条件，圈复杂度维持在 1；第二条规则就另立一个验证函数。
+4. 验证函数在 `format_*` 中、拼写之前调用；具体后端若规则不同，覆盖同名方法，不另起新名字。
+
+上述四条对**所有** `validate_*` 一律适用，**不设例外**。现有返回拼写字符串或 `None` 的旧方法必须迁移：
+校验只回答真假，拼写交给 `format_*`。
+
 ### Dummy 方言：一个完整的范例
 
 `DummyDialect` (`src/rhosocial/activerecord/backend/impl/dummy/dialect.py`) 是一个极好的学习资源，因为它支持 **除内省协议以外的所有协议**（内省协议需要真实数据库连接，而 Dummy 不对应真实数据库）。
@@ -260,23 +278,23 @@ class MySQLFullTextSearchSupport(Protocol):
 - **职责清晰**：通用协议覆盖标准 SQL，后端特定协议覆盖差异
 - **可维护性**：标准 SQL 的变更只需在一处进行
 
-#### 4. 通过 dialect_options 传递后端特定选项
+#### 4. 后端特定选项属于格式化接口，不属于能力开关
 
-当通用协议的格式化接口有后端特定参数时，使用 `dialect_options` 参数：
+两种契约回答两个不同的问题，不能混用：
+
+| 契约 | 形状 | 回答什么 |
+|---|---|---|
+| 能力开关（`supports_*`） | 无参数，返回 `bool` | 这个方言到底能不能构造该特性 |
+| 格式化接口（`format_*`） | 接收表达式节点，外加后端特定选项 | 这一条语句怎么拼 |
+
+带选项的能力开关等于"每次问都可能是不同的问题"，破坏了"同一方言问几次答案都一样"的规则。因此随语句变化的选项放在格式化接口上：
 
 ```python
 from typing import Any, Dict, Optional, Protocol, Tuple
 
-# 通用协议定义带 dialect_options 的接口
 class JSONSupport(Protocol):
-    def supports_json_table(
-        self, dialect_options: Optional[Dict[str, Any]] = None
-    ) -> bool:
-        """检查是否支持 JSON_TABLE。
-
-        Args:
-            dialect_options: 后端特定选项
-        """
+    def supports_json_table(self) -> bool:
+        """本方言到底能不能构造 JSON_TABLE。"""
         ...
 
     def format_json_table_expression(
@@ -288,9 +306,8 @@ class JSONSupport(Protocol):
 
         Args:
             expr: JSONTableExpression 实例
-            dialect_options: 后端特定选项，例如：
+            dialect_options: 后端特定拼写选项，例如：
                 - MySQL: {'on_error': 'IGNORE'}
-                - PostgreSQL: {...}
         """
         ...
 ```
@@ -298,9 +315,9 @@ class JSONSupport(Protocol):
 **在表达式中的用法：**
 
 ```python
-# 后端特定选项属于能力探测接口，而不属于表达式本身：
+# 后端特定选项属于格式化接口，既不属于能力开关，也不属于表达式本身：
 # JSONTableExpression 只接受通用参数
-from rhosocial.activerecord.backend.expression.query_sources import (
+from rhosocial.activerecord.backend.expression.sources.query_sources import (
     JSONTableColumn,
     JSONTableExpression,
 )
@@ -315,35 +332,48 @@ JSONTableExpression(
 ```
 
 **优势：**
-- **一致的接口**：通用协议定义签名
-- **可扩展**：每个后端可以文档化自己的选项
-- **类型安全**：类型检查器可以验证接口签名
-- **向后兼容**：添加选项不会破坏现有实现
+- **一个方言一个答案**：开关问几次都是同一个 bool
+- **每语句选项只有一处**：格式化接口，其输出恰好是一条语句
+- **接口一致**：所有开关形状相同，调用方可以枚举
+- **能力不被语句选项污染**：调用方传不同选项，能力答案也不会改变
 
 ### 关注格式化函数
 
-混入协议后，请验证相应的格式化方法。例如，如果您混入了 `WindowFunctionMixin`，请检查 Mixin/基类中的 `format_window_specification`；`OVER (...)` 子句本身由所有函数调用共用的 `format_function_call` 组装。
+混入协议后，请验证相应的格式化函数。例如，如果您混入了 `WindowFunctionMixin`，请检查 Mixin/基类中的 `format_window_specification`；`OVER (...)` 子句本身由所有函数调用共用的 `format_function_call` 组装。
 
 *   如果您的数据库遵循标准 SQL（例如 `OVER (...)`），默认实现即可工作。
 *   如果有差异，请覆盖该特定方法。
 
 ## RETURNING 子句支持（重要）
 
-当保存新记录（INSERT）时，框架需要获取数据库生成的主键值。这通过以下两种方式实现：
+保存新记录（INSERT）时，框架需要获取数据库生成的主键值。这是**能力**问题；
+方言还发布**策略**，告诉写路径该用哪种机制。完整决策流程与 Mermaid 图见
+[DML 写回](dml_returning.md)。
 
 ### 主键获取策略
 
-| 优先级 | 方式 | 要求 |
-|--------|------|------|
-| 1 | RETURNING 子句 | 后端按语句类型实现 `supports_returning_insert()` / `supports_returning_update()` / `supports_returning_delete()` |
-| 2 | last_insert_id | 后端从 `cursor.lastrowid` 提供整型主键 |
+写路径不再按优先级列表挑方法，而是调用
+`dialect.suggest_dml_returning(request)`，按返回的
+`DMLReturningSuggestion` 执行：
+
+| 机制 | 写路径动作 |
+|---|---|
+| `IMMEDIATE` + `result=ROW` | 请求主键列，读取 `result.data` |
+| `IMMEDIATE` + `result=SCALAR`、`columns=KEY_ONLY` | 读取 `result.last_insert_id`（仅单列整型键） |
+| `FOLLOW_UP` | 没有即时值；需要调用方/自然键做后续读取 |
+| `NONE` | 可写，但无法交还新记录 |
+
+下面的能力探针仍决定语句能否带该子句；后端必须同时实现能力与建议。
 
 ### 后端实现要求
 
-**如果数据库支持 RETURNING 子句**（如 PostgreSQL、SQLite 3.35+、MariaDB 10.5+）：
+**如果数据库支持 RETURNING 子句**（如 PostgreSQL、SQLite 3.35+、MariaDB 10.5+
+的 INSERT/DELETE）：
 
-`ReturningMixin` 的方法已并入通用 `DMLMixin`；后端只需为自身支持的语句类型
-覆写 `supports_returning_*()` 探测方法（并可选地覆写下列通用能力开关）。
+`ReturningMixin` 组合三个语句域（`ReturningInsertMixin`、
+`ReturningUpdateMixin`、`ReturningDeleteMixin`），通用 `DMLMixin` 继承它。后端
+只需为支持的语句覆盖 `supports_returning_*()` 探针（以及可选的通用支持开关）；
+对应的 `format_*_returning_clause()` 会按这些探针门控。
 
 ```python
 from rhosocial.activerecord.backend.dialect.mixins import DMLMixin
@@ -352,10 +382,75 @@ from rhosocial.activerecord.backend.dialect.protocols import ReturningSupport
 class MyDialect(DMLMixin, ReturningSupport):
     def supports_returning_insert(self) -> bool:
         """根据数据库版本判断 INSERT 是否支持 RETURNING"""
+        return self.version >= (x, y, z)  # 替换为实际版本
+```
+
+然后与其他建议一起实现插入返回策略：
+
+```python
+class MyDMLReturningSuggestionMixin:
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
+        if request.object_kind is ObjectKind.VIEW:
+            return DMLReturningSuggestion(writable=False, mechanism=ReturningMechanism.NONE, ...)
+        if self.supports_returning_insert():
+            return DMLReturningSuggestion(
+                writable=True,
+                mechanism=ReturningMechanism.IMMEDIATE,
+                result=ReturningResult.ROW,
+                columns=ReturningColumns.ANY,
+                scope=ReturningScope.PER_ROW if request.bulk else ReturningScope.SINGLE,
+            )
+        ...  # 即时标量标识 / FOLLOW_UP / NONE
+```
+
+建议 mixin 组合到方言 bases；普通类即可（runtime-checkable 协议按结构满足，
+继承协议会让协议占位 `__init__` 吞掉方言构造函数）。
+
+可选地覆盖通用支持开关（默认均为乐观值）：
+
+| 开关 | 默认值 | 含义 |
+|------|--------|------|
+| `supports_returning_expressions()` | `True` | 是否允许非列表达式（函数、算术、CASE 等） |
+| `supports_returning_alias()` | `True` | 是否允许子句级 `AS alias` |
+| `supports_returning_wildcard()` | `True` | 是否允许 `RETURNING *` |
+| `supports_returning_single_row()` | `False` | RETURNING 是否天然单行 |
+| `supports_returning_old_new()` | `False` | 是否允许 `OLD.<col>` / `NEW.<col>` 引用 |
+| `supports_returning_into()` | `False` | 是否允许 `RETURNING ... INTO` / `OUTPUT ... INTO` |
+
+**如果数据库不支持 RETURNING 子句**：
+
+- 仅当主键是单列、整型、数据库生成时，建议才返回 `IMMEDIATE` +
+  `result=SCALAR` + `columns=KEY_ONLY`（`cursor.lastrowid` / `last_insert_id`）。
+- 有自然键或调用方提供的键时，`FOLLOW_UP` 可以承诺后续读取；它必须携带
+  `FollowUpReadPlan`（时机、键来源、锁），ActiveRecord 在写事务内用查询
+  构建器执行 SELECT。
+- UPDATE 的 follow-up 在写后读取；DELETE 在写前读取，没有键或无法预读时返回
+  `NONE`。
+- `delete(keep_snapshot=True)` 与 `bulk_delete(records, keep_snapshot=True)` 使用
+  普通预读 SELECT 读取全部映射列，不要求 DELETE 语句本身支持 `RETURNING`。
+- 否则返回 `NONE`：行可写，但生成键读不回来；不要让键静默为 `NULL`。
+
+### 兼容性矩阵
+
+| 数据库 | RETURNING 支持 | 读回说明 |
+|--------|---------------|----------|
+| SQLite | 3.35.0+ | 否则 `lastrowid`（仅单列整型键） |
+| PostgreSQL | 8.2+ | `RETURNING`；`SERIAL` 家族由序列支撑 |
+| MySQL | 不支持 | 仅 `last_insert_id`（单列整型键） |
+| MariaDB | INSERT/DELETE 10.5+；UPDATE 13.0+ | `RETURNING` 或 `last_insert_id` |
+| SQL Server | `OUTPUT`（不是 RETURNING） | OUTPUT 结果集；无 `last_insert_id` |
+| Oracle | `RETURNING INTO` | 逐行输出绑定；无 `last_insert_id` |
+| Firebird | 3.0+ `RETURNING` | 结果集，不是 INTO；批量逐行读回（后端循环） |
+| Snowflake | 无 DML RETURNING | 只能按 key 回查；生成 identity 不可读 |
+| ClickHouse | 不支持 | 后端生成整型键，经 `last_insert_id` |
+| BigQuery | 不支持 | 后端生成整型键，经 `last_insert_id` |
+
+> bool:
+        """根据数据库版本判断 INSERT 是否支持 RETURNING"""
         return self.version >= (x, y, z)  # 替换为实际版本号
 ```
 
-可选地覆写以下通用能力开关以反映方言限制（默认均为乐观值）：
+可选地覆盖以下通用支持开关以反映方言限制（默认均为乐观值）：
 
 | 开关 | 默认值 | 含义 |
 |------|--------|------|
@@ -509,7 +604,7 @@ from typing import List, Optional
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.expression import AliasableMixin, SQLValue
-from rhosocial.activerecord.backend.expression.mixins import ComparisonMixin
+from rhosocial.activerecord.backend.expression.bases.mixins import ComparisonMixin
 
 
 class MatchAgainstExpression(AliasableMixin, ComparisonMixin, SQLValue):
@@ -596,7 +691,7 @@ def test_match_against_expression(self):
 
 1. 特性是后端特定的（非 SQL 标准）
 2. 特性需要版本检测
-3. 需要多种格式化方法（如创建索引 + 查询）
+3. 需要多种格式化函数（如创建索引 + 查询）
 4. 表达式需要与查询构建器集成
 
 ### 将协议实现分离到 Mixin
@@ -657,7 +752,7 @@ class MySQLDialect(
 
 1. **Protocol**：在对应的 Protocol 类中声明接口签名（`supports_*` + `format_*`）
 2. **Mixin**：在对应的 Mixin 类中提供默认实现（不支持的抛 `UnsupportedFeatureError`，`supports_*` 默认返回 `False`）
-3. **Dialect**：在具体方言类中混入 Protocol + Mixin，覆写需要的方法
+3. **Dialect**：在具体方言类中混入 Protocol + Mixin，覆盖需要的方法
 
 **原因**：探查工具（`devtools/inspect`）依赖 Protocol 和 Mixin 来发现能力声明和方法签名。跳过任何一步会导致探查工具遗漏该方法，使得后端能力无法被正确检测。
 
@@ -702,7 +797,7 @@ class MySQLDialect(
     MySQLModifyColumnMixin,
     MySQLModifyColumnSupport,
 ):
-    pass  # Mixin 中已有实现，无需额外覆写
+    pass  # Mixin 中已有实现，无需额外覆盖
 ```
 
 > **注意**：核心包的 `SQLDialectBase`（`base.py`）中可以提供抛 `UnsupportedFeatureError` 的默认实现，确保 `AlterTableAction.to_sql()` 等调用路径不会因方法缺失而崩溃。但这**不替代** Protocol/Mixin 步骤——默认实现只是安全兜底，真正的接口声明和能力检测仍需通过 Protocol/Mixin 完成。

@@ -1,41 +1,25 @@
+from typing import TYPE_CHECKING, Any, List, Tuple, cast
+
 from rhosocial.activerecord.backend.expression.statements import (
     TableCheckConstraint,
     TableForeignKeyConstraint,
 )
-from .ddl_table import normalize_foreign_key_match_type
-from ...expression.objects import Index, Table
-from ...expression.core import Literal
-from ...expression.bases import BaseExpression, ToSQLProtocol
-from typing import Any, List, Tuple, TYPE_CHECKING
+
+from ...expression.bases.bases import BaseExpression, ToSQLProtocol
+from ...expression.objects import Index
+from ...expression.value_types.parameter import Parameter
+
 # src/rhosocial/activerecord/backend/dialect/mixins/ddl_column.py
 """DDL column formatting: column references, definitions, constraints, and
 ALTER TABLE column/constraint actions."""
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.statements.ddl_table import (
-        ColumnCheckConstraint,
-        ColumnConstraint,
-        ColumnDefaultConstraint,
-        ColumnForeignKeyConstraint,
-        ColumnGeneratedConstraint,
-        ColumnNotNullConstraint,
-        ColumnNullableConstraint,
-        ColumnPrimaryKeyConstraint,
-        ColumnUniqueConstraint,
-        TableCheckConstraint,
-        TableConstraint,
-        TableExcludeConstraint,
-        TableForeignKeyConstraint,
-        TablePrimaryKeyConstraint,
-        TableUniqueConstraint,
-    )
-    from ...expression.core import Column
+    from ...expression.column_types.column import Column
     from ...expression.statements.ddl_alter import (
         AddColumnAction,
         AddIndexAction,
         AddTableConstraintAction,
         AlterColumnAction,
-        AlterConstraintAction,
         ChangeColumnAction,
         DropColumnAction,
         DropIndexAction,
@@ -43,42 +27,49 @@ if TYPE_CHECKING:  # pragma: no cover
         ModifyColumnAction,
         RenameColumnAction,
         RenameTableAction,
-        ValidateConstraintAction,
     )
     from ...expression.statements.ddl_table import (
         CharacterSetClause,
         CollationClause,
-        ColumnClause,
+        ColumnCheckConstraint,
         ColumnCommentClause,
+        ColumnConstraint,
+        ColumnDefaultConstraint,
         ColumnDefinition,
+        ColumnGeneratedConstraint,
+        ColumnNotNullConstraint,
+        ColumnNullableConstraint,
+        ColumnPrimaryKeyConstraint,
+        ColumnUniqueConstraint,
         DefaultValueClause,
         IndexDefinition,
-        ReferencesClause,
         StorageOptionsExpression,
+        TableCheckConstraint,
+        TableConstraint,
+        TableExcludeConstraint,
+        TableForeignKeyConstraint,
+        TablePrimaryKeyConstraint,
+        TableUniqueConstraint,
     )
 
 
 class DDLColumnMixin:
     """Mixin for DDL column definition and ALTER TABLE action formatting."""
 
-    def supports_foreign_key_on_delete(self) -> bool:
-        """Whether FOREIGN KEY ON DELETE is supported (defaults to True)."""
+    __capability_kind__ = "container"
+
+    def validate_column_comment(self, expr: "ColumnCommentClause") -> bool:
+        """One check: inline COLUMN COMMENT is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_column_comment():
+            raise UnsupportedFeatureError(
+                self.name, "COLUMN COMMENT", f"{self.name} does not support COLUMN COMMENT."
+            )
         return True
 
-    def supports_foreign_key_on_update(self) -> bool:
-        """Whether FOREIGN KEY ON UPDATE is supported (defaults to True)."""
-        return True
-
-    def supports_fk_match(self) -> bool:
-        """Whether FOREIGN KEY MATCH is supported (defaults to False)."""
-        return False
-
-    def supports_column_comment(self) -> bool:
-        """Whether COLUMN COMMENT is supported (defaults to False)."""
-        return False
-
-    def format_column_comment_clause(self, clause: "ColumnCommentClause") -> Tuple[str, tuple]:
-        """Render the inline ``COMMENT '<text>'`` column clause.
+    def format_column_comment_clause(self, expr: "ColumnCommentClause") -> "Tuple[str, tuple]":
+        """Render the inline ``COMMENT '<text>'`` column expr.
 
         Generic reusable implementation: ``COMMENT '<escaped>'`` with a
         leading space, so it composes directly after the column definition
@@ -87,7 +78,7 @@ class DDLColumnMixin:
         (BigQuery's ``OPTIONS(description='<text>')``) override the method.
 
         Args:
-            clause: The :class:`ColumnCommentClause` carrying the text.
+            expr: The :class:`ColumnCommentClause` carrying the text.
 
         Returns:
             Tuple of (SQL fragment with leading space, parameters tuple).
@@ -96,138 +87,12 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If :meth:`supports_column_comment` is
                 False for the dialect.
         """
-        from ..exceptions import UnsupportedFeatureError
-
-        if not self.supports_column_comment():
-            raise UnsupportedFeatureError(
-                self.name, "COLUMN COMMENT",
-                f"{self.name} does not support COLUMN COMMENT."
-            )
-        escaped = self.escape_sql_string(clause.comment)
+        self.validate_column_comment(expr)
+        escaped = self.escape_sql_string(expr.comment)
         return f" COMMENT '{escaped}'", ()
 
-    def supports_column_collation(self) -> bool:
-        """Whether a column-level ``COLLATE <name>`` attribute is supported.
-
-        Defaults to True — the SQL-standard form is valid on every backend
-        that renders column definitions; backends whose column COLLATE is
-        meaningless override this to return False.
-        """
-        return True
-
-    def supports_column_character_set(self) -> bool:
-        """Whether a column-level ``CHARACTER SET <name>`` attribute is
-        supported.
-
-        Defaults to False — character sets are a MySQL/MariaDB concept, not
-        part of the generic dialect; those backends override this to return
-        True.
-        """
-        return False
-
-    def format_column_attribute(self, attr: "ColumnClause") -> Tuple[str, Tuple]:
-        """Render one selected column clause as a definition fragment.
-
-        The subject is an expression-layer node: :class:`CollationClause`,
-        :class:`CharacterSetClause`, :class:`IdentityClause` or
-        :class:`AutoIncrementClause`. Each names its own formatter through
-        ``format_method``, so this method only has to dispatch.
-
-        An AR-layer ``ColumnAttribute`` is accepted at the entrance and
-        translated before dispatch, because no deriver turns a model's
-        declarations into clauses yet -- that layer does not exist, so this is
-        currently the only route from ``UseColumnAttributes`` to SQL. The
-        translation lives in its own method so it can be deleted whole when a
-        deriver lands. It has to be here rather than in
-        :meth:`format_column_attributes` because backend
-        ``format_column_definition`` overrides call this method directly.
-        """
-        from ..exceptions import UnsupportedFeatureError
-        from ...expression.statements.ddl_table import (
-            CharacterSetClause,
-            CollationClause,
-        )
-
-        if not isinstance(attr, BaseExpression):
-            # An AR-layer ColumnAttribute, not an expression. The test is the
-            # type, not `hasattr(attr, "format_method")`: that probed a field
-            # every expression declares, and it also answered False for an
-            # expression whose base property raises -- which is a different
-            # question than "is this one of ours". §11.2: asserting to a known
-            # base is the way to ask what an argument is.
-            original = attr
-            attr = self.translate_ar_attribute(original)
-            if attr is None:
-                raise UnsupportedFeatureError(
-                    self.name,
-                    f"COLUMN CLAUSE {type(original).__name__}",
-                    f"{self.name} cannot render this column clause; declare it "
-                    f"only on backends that support it.",
-                )
-        if isinstance(attr, CollationClause):
-            if not self.supports_column_collation():
-                raise UnsupportedFeatureError(self.name, "column-level COLLATE")
-            return self.format_collation_clause(attr)
-        if isinstance(attr, CharacterSetClause):
-            if not self.supports_column_character_set():
-                raise UnsupportedFeatureError(self.name, "column-level CHARACTER SET")
-            return self.format_character_set_clause(attr)
-        formatter = getattr(self, attr.format_method, None)
-        if formatter is None:
-            raise UnsupportedFeatureError(
-                self.name,
-                f"{type(attr).__name__} formatter",
-                f"{self.name} has no formatter for the column clause "
-                f"{type(attr).__name__}; declare it only on backends that "
-                f"support it.",
-            )
-        return formatter(attr)
-
-    def translate_ar_attribute(self, attr: Any) -> Any:
-        """Turn an AR-layer ``ColumnAttribute`` into an expression-layer clause.
-
-        Transitional, and the reason is a missing layer rather than a
-        preference: nothing in the library turns a model's ``UseColumnAttributes``
-        declaration into column clauses, so the AR-layer objects reach
-        ``ColumnDefinition.attributes`` directly and the dialect has to accept
-        them. Once that translation layer exists it belongs there, and this
-        method goes with it. Public because backend ``format_column_definition``
-        overrides call it: a protocol member that outside callers need is
-        public even when its implementation is transitional.
-        """
-        from ....base.ddl import (
-            CharacterSetAttribute,
-            CollationAttribute,
-            IdentityAttribute,
-        )
-        from ...expression.statements.ddl_table import (
-            CharacterSetClause,
-            CollationClause,
-            IdentityClause,
-        )
-
-        if isinstance(attr, IdentityAttribute):
-            # The AR-layer IdentityAttribute keeps its tri-state until the AR
-            # layer's exposure of the split is decided (out of scope for this
-            # round); translate it to the expression layer's two parameters.
-            return IdentityClause(
-                self,
-                attr.generation,
-                start=attr.start,
-                increment=attr.increment,
-                minvalue=attr.minvalue,
-                maxvalue=attr.maxvalue,
-                cycle=attr.cycle is True,
-                no_cycle=attr.cycle is False,
-            )
-        if isinstance(attr, CollationAttribute):
-            return CollationClause(self, attr.name)
-        if isinstance(attr, CharacterSetAttribute):
-            return CharacterSetClause(self, attr.name)
-        return None
-
-    def format_column(self, expr: "Column") -> Tuple[str, Tuple]:
-        """Format a :class:`~...expression.core.Column`.
+    def format_column(self, expr: "Column") -> "Tuple[str, tuple]":
+        """Format a :class:`~...expression.column_types.column.Column`.
 
         Renders an optional ``schema.table.column`` qualifier chain followed
         by an optional alias. Each component is quoted independently according
@@ -259,31 +124,7 @@ class DDLColumnMixin:
             col_sql = f"{col_sql} AS {self.format_identifier(expr.alias, expr.alias_need_quote)}"
         return col_sql, ()
 
-    def supports_add_column_if_not_exists(self) -> bool:
-        """Whether ``ADD COLUMN IF NOT EXISTS`` is supported.
-
-        Defaults to ``False``; backends that support the vendor extension
-        override this to return ``True``.
-        """
-        return False
-
-    def supports_drop_column_if_exists(self) -> bool:
-        """Whether ``DROP COLUMN IF EXISTS`` is supported.
-
-        Defaults to ``False``; backends that support the vendor extension
-        override this to return ``True``.
-        """
-        return False
-
-    def supports_drop_constraint_if_exists(self) -> bool:
-        """Whether ``DROP CONSTRAINT IF EXISTS`` is supported.
-
-        Defaults to ``False``; backends that support the vendor extension
-        override this to return ``True``.
-        """
-        return False
-
-    def format_column_attributes(self, col_def: "ColumnDefinition") -> Tuple[str, Tuple]:
+    def format_column_attributes(self, expr: "ColumnDefinition") -> "Tuple[str, tuple]":
         """Render all of a column's clauses as one definition fragment.
 
         Shared by the generic formatter and by backend ``format_column_definition``
@@ -295,82 +136,116 @@ class DDLColumnMixin:
         """
         sql = ""
         params: List[Any] = []
-        for attr in col_def.attributes or ():
+        for attr in expr.attributes or ():
             attr_sql, attr_params = self.format_column_attribute(attr)
             sql += attr_sql
             params.extend(attr_params)
         return sql, tuple(params)
 
-    def format_collation_clause(self, clause: "CollationClause") -> Tuple[str, Tuple]:
-        """Render a column's ``COLLATE <name>`` clause.
+    def format_collation_clause(self, expr: "CollationClause") -> "Tuple[str, tuple]":
+        """Render a column's ``COLLATE <name>`` expr.
 
         Generic reusable implementation: ``COLLATE <name>`` with the name
-        spelled bare, which is what every backend emitted before the clause
+        spelled bare, which is what every backend emitted before the expr
         became an expression node. Quoting it as an identifier would be the
         more defensive choice, but it changes the SQL of seven backends and is
         not this change's business. Backends that want a quoted specification
         rather than a bare name (Snowflake, BigQuery) override this.
 
         Args:
-            clause: The clause carrying the collation name.
+            expr: The expr carrying the collation name.
 
         Returns:
             A ``(sql, params)`` tuple (params is always empty for DDL).
         """
-        return f" COLLATE {clause.name}", ()
+        return f" COLLATE {expr.name}", ()
 
-    def format_character_set_clause(
-        self, clause: "CharacterSetClause"
-    ) -> Tuple[str, Tuple]:
-        """Render a column's ``CHARACTER SET <name>`` clause.
+    def format_character_set_clause(self, expr: "CharacterSetClause") -> "Tuple[str, tuple]":
+        """Render a column's ``CHARACTER SET <name>`` expr.
 
         Generic reusable implementation: ``CHARACTER SET <name>`` with the name
         spelled bare, for the same reason as :meth:`format_collation_clause`.
 
         Args:
-            clause: The clause carrying the character set name.
+            expr: The expr carrying the character set name.
 
         Returns:
             A ``(sql, params)`` tuple (params is always empty for DDL).
         """
-        return f" CHARACTER SET {clause.name}", ()
+        return f" CHARACTER SET {expr.name}", ()
 
-    def format_column_definition(self, col_def: "ColumnDefinition") -> Tuple[str, Tuple]:
+    def format_column_definition(self, expr: "ColumnDefinition") -> "Tuple[str, tuple]":
         """Format a column definition clause (name, type, constraints, comment).
 
         Args:
-            col_def: The column definition expression to render.
+            expr: The column definition expression to render.
 
         Returns:
             A ``(sql, params)`` tuple. DDL accepts no bind parameters, so
             ``params`` is always empty.
         """
         all_params: List[Any] = []
-        type_sql, _ = col_def.data_type.to_sql()
-        col_sql = f"{self.format_identifier(col_def.name)} {type_sql}"
+        type_sql, _ = expr.data_type.to_sql()
+        col_sql = f"{self.format_identifier(expr.name)} {type_sql}"
 
-        attr_sql, attr_params = self.format_column_attributes(col_def)
+        attr_sql, attr_params = self.format_column_attributes(expr)
         col_sql += attr_sql
         all_params.extend(attr_params)
-        for constraint in col_def.constraints:
+        for constraint in expr.constraints:
             suffix, params = self.format_column_constraint(constraint)
             col_sql += suffix
             all_params.extend(params)
 
-        if col_def.generated_expression is not None:
-            gen_sql, gen_params = col_def.generated_expression.to_sql()
+        if expr.generated_expression is not None:
+            gen_sql, gen_params = expr.generated_expression.to_sql()
             col_sql += gen_sql
             all_params.extend(gen_params)
 
-        if col_def.comment is not None:
-            comment_sql, comment_params = self.format_column_comment_clause(col_def.comment)
+        if expr.comment is not None:
+            comment_sql, comment_params = self.format_column_comment_clause(expr.comment)
             col_sql += comment_sql
             all_params.extend(comment_params)
         return col_sql, tuple(all_params)
 
+    def validate_generated_columns(self, expr: "ColumnGeneratedConstraint") -> bool:
+        """One check: generated columns are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_generated_columns():
+            raise UnsupportedFeatureError(
+                self.name,
+                "Generated columns",
+                f"{self.name} does not support generated (computed) columns.",
+            )
+        return True
+
+    def validate_stored_generated_columns(self, expr: "ColumnGeneratedConstraint") -> bool:
+        """One check: STORED generated columns are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_stored_generated_columns():
+            raise UnsupportedFeatureError(
+                self.name,
+                "STORED generated columns",
+                f"{self.name} does not support STORED generated columns.",
+            )
+        return True
+
+    def validate_virtual_generated_columns(self, expr: "ColumnGeneratedConstraint") -> bool:
+        """One check: VIRTUAL generated columns are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_virtual_generated_columns():
+            raise UnsupportedFeatureError(
+                self.name,
+                "VIRTUAL generated columns",
+                f"{self.name} does not support VIRTUAL generated columns.",
+            )
+        return True
+
     def format_column_generated_constraint(
-        self, constraint: "ColumnGeneratedConstraint"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "ColumnGeneratedConstraint"
+    ) -> "Tuple[str, tuple]":
         """Format a column-level ``GENERATED ALWAYS AS`` branch.
 
         Renders ``GENERATED ALWAYS AS (<expr>) STORED|VIRTUAL`` and delegates
@@ -382,7 +257,7 @@ class DDLColumnMixin:
         should override this method.
 
         Args:
-            constraint: The branch carrying the generating expression and the
+            expr: The branch carrying the generating expression and the
                 storage type.
 
         Returns:
@@ -393,59 +268,51 @@ class DDLColumnMixin:
                 storage type) are not supported by this dialect.
         """
         from ...expression.statements.ddl_table import GeneratedColumnType
-        from ..exceptions import UnsupportedFeatureError
 
-        if not self.supports_generated_columns():
-            raise UnsupportedFeatureError(
-                self.name,
-                "Generated columns",
-                f"{self.name} does not support generated (computed) columns.",
-            )
+        self.validate_generated_columns(expr)
 
-        inner_sql, inner_params = constraint.expression.to_sql()
+        inner_sql, inner_params = expr.expression.to_sql()
 
-        if constraint.storage_type == GeneratedColumnType.STORED:
-            if not self.supports_stored_generated_columns():
-                raise UnsupportedFeatureError(
-                    self.name,
-                    "STORED generated columns",
-                    f"{self.name} does not support STORED generated columns.",
-                )
+        if expr.storage_type == GeneratedColumnType.STORED:
+            self.validate_stored_generated_columns(expr)
             storage = " STORED"
         else:
-            if not self.supports_virtual_generated_columns():
-                raise UnsupportedFeatureError(
-                    self.name,
-                    "VIRTUAL generated columns",
-                    f"{self.name} does not support VIRTUAL generated columns.",
-                )
+            self.validate_virtual_generated_columns(expr)
             storage = " VIRTUAL"
 
         return f" GENERATED ALWAYS AS ({inner_sql}){storage}", ()
 
-    def format_constraint_enforcement(self, constraint: "ColumnConstraint") -> str:
-        """Render the ``[NOT] ENFORCED`` trait a constraint asked for.
+    def validate_constraint_enforced(self, expr: "ColumnConstraint") -> bool:
+        """One check: ENFORCED / NOT ENFORCED is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_constraint_enforced():
+            raise UnsupportedFeatureError(self.name, "ENFORCED/NOT ENFORCED expr")
+        return True
+
+    def format_constraint_enforcement(self, expr: "ColumnConstraint") -> str:
+        """Render the ``[NOT] ENFORCED`` trait a expr asked for.
 
         The kinds that may carry the trait come from the standard-derived
         whitelist (SQL:2016 fixes them to PRIMARY KEY, UNIQUE, FOREIGN KEY,
-        and CHECK); a dialect narrows that set inside its own constraint
+        and CHECK); a dialect narrows that set inside its own expr
         formatter and may not widen it.
 
         Returns:
-            ``""`` when the constraint asked for neither spelling, else the
+            ``""`` when the expr asked for neither spelling, else the
             ``ENFORCED`` / ``NOT ENFORCED`` fragment.
 
         Raises:
             TypeError: The flags are not bools.
-            ValueError: The constraint asked for both spellings at once.
+            ValueError: The expr asked for both spellings at once.
             UnsupportedFeatureError: The dialect does not support the trait.
         """
-        enforced = constraint.enforced
-        not_enforced = constraint.not_enforced
+        enforced = expr.enforced
+        not_enforced = expr.not_enforced
         if not enforced and not not_enforced:
             return ""
         if not isinstance(enforced, bool) or not isinstance(not_enforced, bool):
-            raise TypeError("constraint enforced/not_enforced must be bools")
+            raise TypeError("expr enforced/not_enforced must be bools")
         # The clause refuses both spellings at construction, but an attribute
         # assigned afterwards bypasses __init__, so the pair is re-checked
         # here as the last line of defence.
@@ -454,21 +321,26 @@ class DDLColumnMixin:
         # Which kinds may carry the trait is settled by the node now:
         # ``ColumnConstraint``/``TableConstraint`` refuse a branch that cannot,
         # at construction. Nothing here has to guess which kind this is.
-        if not self.supports_constraint_enforced():
-            from ..exceptions import UnsupportedFeatureError
-
-            raise UnsupportedFeatureError(self.name, "ENFORCED/NOT ENFORCED constraint")
+        self.validate_constraint_enforced(expr)
         return "ENFORCED" if enforced else "NOT ENFORCED"
 
-    def format_constraint_validation(self, constraint: "TableConstraint") -> str:
-        """Render the ``NOT VALID`` trait a table constraint asked for.
+    def validate_constraint_novalidate(self, expr: "TableConstraint") -> bool:
+        """One check: NOT VALID is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_constraint_novalidate():
+            raise UnsupportedFeatureError(self.name, "NOT VALID expr")
+        return True
+
+    def format_constraint_validation(self, expr: "TableConstraint") -> str:
+        """Render the ``NOT VALID`` trait a table expr asked for.
 
         Serves ``ALTER TABLE ADD CONSTRAINT``; PostgreSQL accepts the trait on
         CHECK and FOREIGN KEY only, and that restriction lives here -- asked of
         the branch, which is what names the kind.
 
         Returns:
-            ``""`` when the constraint asked for no validation state or the
+            ``""`` when the expr asked for no validation state or the
             default VALIDATE, else ``" NOT VALID"``.
 
         Raises:
@@ -481,26 +353,32 @@ class DDLColumnMixin:
             TableCheckConstraint,
             TableForeignKeyConstraint,
         )
-        from ..exceptions import UnsupportedFeatureError
 
-        validation = constraint.validation
+        validation = expr.validation
         if validation is None:
             return ""
         if not isinstance(validation, ConstraintValidation):
             raise TypeError(
-                "constraint validation must be a ConstraintValidation, got "
+                "expr validation must be a ConstraintValidation, got "
                 f"{type(validation).__name__}"
             )
         if validation is ConstraintValidation.VALIDATE:
             return ""
-        if not isinstance(constraint.branch, (TableCheckConstraint, TableForeignKeyConstraint)):
+        if not isinstance(expr.branch, (TableCheckConstraint, TableForeignKeyConstraint)):
             raise ValueError("NOT VALID is only valid for CHECK and FOREIGN KEY constraints")
-        if not self.supports_constraint_novalidate():
-            raise UnsupportedFeatureError(self.name, "NOT VALID constraint")
+        self.validate_constraint_novalidate(expr)
         return " NOT VALID"
 
-    def format_column_constraint(self, constraint: "ColumnConstraint") -> Tuple[str, Tuple]:
-        """Format one column-level constraint clause.
+    def validate_column_constraint_naming(self, expr: "ColumnConstraint") -> bool:
+        """One check: a column constraint may be named. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if expr.name and not self.supports_constraint_naming():
+            raise UnsupportedFeatureError(self.name, "CONSTRAINT name on a column expr")
+        return True
+
+    def format_column_constraint(self, expr: "ColumnConstraint") -> "Tuple[str, tuple]":
+        """Format one column-level expr clause.
 
         Renders what the grammar hangs on the **production** -- the
         ``CONSTRAINT <name>`` prefix, then the branch's own body, then the
@@ -511,7 +389,7 @@ class DDLColumnMixin:
         kind cannot carry (the clause refuses it at construction).
 
         Args:
-            constraint: The column constraint clause to render.
+            expr: The column expr clause to render.
 
         Returns:
             A ``(sql, params)`` tuple. The ``sql`` value is prefixed with a
@@ -523,44 +401,51 @@ class DDLColumnMixin:
                 trait, or the branch's own construct.
         """
         prefix = ""
-        if constraint.name:
-            if not self.supports_constraint_naming():
-                from ..exceptions import UnsupportedFeatureError
+        if expr.name:
+            self.validate_column_constraint_naming(expr)
+            prefix = f" CONSTRAINT {self.format_identifier(expr.name)}"
+        branch_sql, branch_params = self.format_constraint_branch(expr.branch)
+        return f"{prefix}{branch_sql}{self.format_constraint_traits(expr)}", tuple(branch_params)
 
-                raise UnsupportedFeatureError(
-                    self.name, "CONSTRAINT name on a column constraint"
-                )
-            prefix = f" CONSTRAINT {self.format_identifier(constraint.name)}"
-        branch_sql, branch_params = self.format_constraint_branch(constraint.branch)
-        return f"{prefix}{branch_sql}{self.format_constraint_traits(constraint)}", tuple(
-            branch_params
-        )
+    def format_constraint_branch(self, expr: "BaseExpression") -> "Tuple[str, tuple]":
+        """Render a constraint expr through its own formatter.
 
-    def format_constraint_branch(self, branch: "BaseExpression") -> Tuple[str, tuple]:
-        """Render a constraint branch through its own formatter.
-
-        The branch declares which formatter spells it (``format_method``),
+        The expr declares which formatter spells it (``format_method``),
         so a dialect that spells one kind differently overrides that one
         formatter and nothing else.
 
         Args:
-            branch: The branch node to render.
+            expr: The expr node to render.
 
         Returns:
             A ``(sql, params)`` tuple, with a leading space for the
             column-level branches.
         """
-        formatter = getattr(self, branch.format_method, None)
+        formatter = getattr(self, expr.format_method, None)
         if formatter is None:
             raise NotImplementedError(
-                f"{self.name} has no {branch.format_method}() for "
-                f"{type(branch).__name__}; declare the constraint on backends "
+                f"{self.name} has no {expr.format_method}() for "
+                f"{type(expr).__name__}; declare the constraint on backends "
                 f"that support it."
             )
-        return formatter(branch)
+        return formatter(expr)
 
-    def format_constraint_traits(self, constraint: "ColumnConstraint") -> Tuple[str, str]:
-        """Render the production-level traits of a column constraint.
+    def validate_column_deferral(self, expr: "ColumnConstraint") -> bool:
+        """One check: a column constraint may be deferrable. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        wants_deferral = (
+            expr.deferrable
+            or expr.not_deferrable
+            or expr.initially_deferred
+            or expr.initially_immediate
+        )
+        if wants_deferral and not self.supports_deferrable_constraint():
+            raise UnsupportedFeatureError(self.name, "DEFERRABLE / INITIALLY expr trait")
+        return True
+
+    def format_constraint_traits(self, expr: "ColumnConstraint") -> Tuple[str, str]:
+        """Render the production-level traits of a column expr.
 
         Both halves of one trait: the deferral half (``DEFERRABLE`` /
         ``NOT DEFERRABLE``), which PostgreSQL's grammar puts on PRIMARY KEY,
@@ -570,7 +455,7 @@ class DDLColumnMixin:
         here is what the production level is for.
 
         Args:
-            constraint: The clause whose traits are rendered.
+            expr: The clause whose traits are rendered.
 
         Returns:
             The fragment to append, including its leading space, or ``""``.
@@ -581,41 +466,42 @@ class DDLColumnMixin:
         """
         parts = []
         wants_deferral = (
-            constraint.deferrable
-            or constraint.not_deferrable
-            or constraint.initially_deferred
-            or constraint.initially_immediate
+            expr.deferrable
+            or expr.not_deferrable
+            or expr.initially_deferred
+            or expr.initially_immediate
         )
         if wants_deferral:
-            from ..exceptions import UnsupportedFeatureError
-
-            if not self.supports_deferrable_constraint():
-                raise UnsupportedFeatureError(
-                    self.name, "DEFERRABLE / INITIALLY constraint trait"
-                )
-            if constraint.deferrable or constraint.not_deferrable:
-                parts.append("DEFERRABLE" if constraint.deferrable else "NOT DEFERRABLE")
-            if constraint.initially_deferred or constraint.initially_immediate:
+            self.validate_column_deferral(expr)
+            if expr.deferrable or expr.not_deferrable:
+                parts.append("DEFERRABLE" if expr.deferrable else "NOT DEFERRABLE")
+            if expr.initially_deferred or expr.initially_immediate:
                 parts.append(
-                    "INITIALLY DEFERRED"
-                    if constraint.initially_deferred
-                    else "INITIALLY IMMEDIATE"
+                    "INITIALLY DEFERRED" if expr.initially_deferred else "INITIALLY IMMEDIATE"
                 )
-        enforcement = self.format_constraint_enforcement(constraint)
+        enforcement = self.format_constraint_enforcement(expr)
         if enforcement:
             parts.append(enforcement)
         return f" {' '.join(parts)}" if parts else ""
 
+    def validate_column_primary_key_constraint(self, expr: "ColumnPrimaryKeyConstraint") -> bool:
+        """One check: column PRIMARY KEY is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_primary_key_constraint():
+            raise UnsupportedFeatureError(self.name, "PRIMARY KEY column expr")
+        return True
+
     def format_column_primary_key_constraint(
-        self, constraint: "ColumnPrimaryKeyConstraint"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "ColumnPrimaryKeyConstraint"
+    ) -> "Tuple[str, tuple]":
         """Format a column-level ``PRIMARY KEY`` branch.
 
         Split out because a dialect may add to the clause itself: SQLite
         spells ``AUTOINCREMENT`` as part of this grammar and nowhere else.
 
         Args:
-            constraint: The branch to render.
+            expr: The branch to render.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
@@ -623,38 +509,45 @@ class DDLColumnMixin:
         Raises:
             UnsupportedFeatureError: The dialect has no primary keys.
         """
-        from ..exceptions import UnsupportedFeatureError
-
-        if not self.supports_primary_key_constraint():
-            raise UnsupportedFeatureError(self.name, "PRIMARY KEY column constraint")
+        self.validate_column_primary_key_constraint(expr)
         # The flag is not rendered here: AUTOINCREMENT is part of SQLite's
         # grammar, so the dialect that spells it says so in an override of
-        # this formatter. Core renders the constraint the standard defines.
+        # this formatter. Core renders the expr the standard defines.
         return " PRIMARY KEY", ()
 
-    def format_column_unique_constraint(
-        self, constraint: "ColumnUniqueConstraint"
-    ) -> Tuple[str, Tuple]:
-        """Format a column-level ``UNIQUE`` branch."""
+    def validate_column_unique_constraint(self, expr: "ColumnUniqueConstraint") -> bool:
+        """One check: column UNIQUE is supported. Returns True or raises."""
         from ..exceptions import UnsupportedFeatureError
 
         if not self.supports_unique_constraint():
-            raise UnsupportedFeatureError(self.name, "UNIQUE column constraint")
+            raise UnsupportedFeatureError(self.name, "UNIQUE column expr")
+        return True
+
+    def format_column_unique_constraint(
+        self, expr: "ColumnUniqueConstraint"
+    ) -> "Tuple[str, tuple]":
+        """Format a column-level ``UNIQUE`` branch."""
+        self.validate_column_unique_constraint(expr)
         return " UNIQUE", ()
 
-    def format_column_not_null_constraint(
-        self, constraint: "ColumnNotNullConstraint"
-    ) -> Tuple[str, Tuple]:
-        """Format a column-level ``NOT NULL`` branch."""
+    def validate_column_not_null_constraint(self, expr: "ColumnNotNullConstraint") -> bool:
+        """One check: column NOT NULL is supported. Returns True or raises."""
         from ..exceptions import UnsupportedFeatureError
 
         if not self.supports_not_null_constraint():
-            raise UnsupportedFeatureError(self.name, "NOT NULL column constraint")
+            raise UnsupportedFeatureError(self.name, "NOT NULL column expr")
+        return True
+
+    def format_column_not_null_constraint(
+        self, expr: "ColumnNotNullConstraint"
+    ) -> "Tuple[str, tuple]":
+        """Format a column-level ``NOT NULL`` branch."""
+        self.validate_column_not_null_constraint(expr)
         return " NOT NULL", ()
 
     def format_column_nullable_constraint(
-        self, constraint: "ColumnNullableConstraint"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "ColumnNullableConstraint"
+    ) -> "Tuple[str, tuple]":
         """Format a column-level ``NULL`` branch.
 
         An explicitly nullable column is part of every SQL grammar rather
@@ -662,13 +555,19 @@ class DDLColumnMixin:
         """
         return " NULL", ()
 
-    def format_column_check_constraint(
-        self, constraint: "ColumnCheckConstraint"
-    ) -> Tuple[str, Tuple]:
+    def validate_column_check_constraint(self, expr: "ColumnCheckConstraint") -> bool:
+        """One check: column CHECK is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_check_constraint():
+            raise UnsupportedFeatureError(self.name, "CHECK column expr")
+        return True
+
+    def format_column_check_constraint(self, expr: "ColumnCheckConstraint") -> "Tuple[str, tuple]":
         """Format a column-level ``CHECK`` branch.
 
         Args:
-            constraint: The branch whose ``condition`` is rendered.
+            expr: The branch whose ``condition`` is rendered.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
@@ -676,18 +575,22 @@ class DDLColumnMixin:
         Raises:
             UnsupportedFeatureError: The dialect has no CHECK constraints.
         """
-        from ..exceptions import UnsupportedFeatureError
-
-        if not self.supports_check_constraint():
-            raise UnsupportedFeatureError(self.name, "CHECK column constraint")
-        check_sql, check_params = constraint.condition.to_sql()
+        self.validate_column_check_constraint(expr)
+        check_sql, check_params = expr.condition.to_sql()
         return f" CHECK ({check_sql})", tuple(check_params)
 
-    def format_default_value_clause(self, expr: "DefaultValueClause") -> Tuple[str, Tuple]:
+    def validate_default_has_no_bind_params(self, expr: "DefaultValueClause") -> bool:
+        """One check: the DEFAULT value renders without bind parameters. Returns True or raises."""
+        _, value_params = expr.value.to_sql()
+        if value_params:
+            raise ValueError("DEFAULT value must render without bind parameters")
+        return True
+
+    def format_default_value_clause(self, expr: "DefaultValueClause") -> "Tuple[str, tuple]":
         """Format the value clause of a ``DEFAULT`` constraint.
 
         The clause normalised its value at construction: a ``DEFAULT`` position
-        carries no bind parameters, so whatever arrives is a ``Literal`` with
+        carries no bind parameters, so whatever arrives is a ``Parameter`` with
         ``inline`` set. Rendering it is therefore the literal's own rendering,
         and anything that still produces a bind value is a value the caller
         marked as binding in a position that cannot bind -- a refusal, not a
@@ -701,17 +604,16 @@ class DDLColumnMixin:
 
         Raises:
             ValueError: The expression value still carries bind parameters
-                (e.g. a ``RawSQL`` with bound values), which a DEFAULT
-                position cannot accept.
+                (for example a composite expression containing ``Parameter``),
+                which a DEFAULT position cannot accept.
         """
-        value_sql, value_params = expr.value.to_sql()
-        if value_params:
-            raise ValueError("DEFAULT value must render without bind parameters")
+        self.validate_default_has_no_bind_params(expr)
+        value_sql, _ = expr.value.to_sql()
         return value_sql, ()
 
     def format_column_default_constraint(
-        self, constraint: "ColumnDefaultConstraint"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "ColumnDefaultConstraint"
+    ) -> "Tuple[str, tuple]":
         """Format a column-level ``DEFAULT`` branch.
 
         The value is always rendered inline (DDL carries no bind parameters;
@@ -719,108 +621,20 @@ class DDLColumnMixin:
         value rendering is delegated to :meth:`format_default_value_clause`.
 
         Args:
-            constraint: The branch whose ``value`` is rendered.
+            expr: The branch whose ``value`` is rendered.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
         """
         from ...expression.statements.ddl_table import DefaultValueClause
 
-        value = constraint.value
+        value = expr.value
         if isinstance(value, DefaultValueClause):
             value_clause = value
         else:
             value_clause = DefaultValueClause(self, value)
         value_sql, _ = self.format_default_value_clause(value_clause)
         return f" DEFAULT {value_sql}", ()
-
-    def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, Tuple]:
-        """Format a ``REFERENCES`` clause (shared by column/table foreign keys).
-
-        Renders ``REFERENCES <table>(<cols>)`` plus the referential actions and
-        deferrability. Backends with different syntax override this.
-
-        Args:
-            expr: The ``ReferencesClause`` carrying the referenced table/columns
-                and optional actions.
-
-        Returns:
-            A ``(sql, params)`` tuple (params is always empty for DDL).
-
-        Raises:
-            TypeError: ``ReferencesClause.referenced_table`` is not a Table. Another
-            object kind would have had its own name rendered as the referenced
-            relation.
-            ValueError: If the referenced table has no columns.
-        """
-        from ..exceptions import UnsupportedFeatureError
-        from ...expression.statements import ReferentialAction
-
-        if not isinstance(expr.referenced_table, Table):
-            raise TypeError(
-                f"ReferencesClause.referenced_table must be a Table, "
-                f"got {type(expr.referenced_table).__name__}"
-            )
-        if not expr.referenced_columns:
-            raise ValueError("REFERENCES clause requires at least one referenced column.")
-        ref_cols_str = ", ".join(self.format_identifier(col) for col in expr.referenced_columns)
-        result = f"REFERENCES {expr.referenced_table.to_sql()[0]}({ref_cols_str})"
-        if expr.match_type is not None:
-            match_type = normalize_foreign_key_match_type(expr.match_type)
-            if not self.supports_fk_match():
-                raise UnsupportedFeatureError(
-                    self.name, "FOREIGN KEY MATCH",
-                    f"{self.name} does not support MATCH for foreign keys."
-                )
-            result += f" MATCH {match_type.value}"
-        on_delete = (
-            self._referential_action_value(expr.on_delete)
-            if expr.on_delete is not None
-            else None
-        )
-        if on_delete is not None and on_delete != ReferentialAction.NO_ACTION.value:
-            if not self.supports_foreign_key_on_delete():
-                raise UnsupportedFeatureError(
-                    self.name, "FOREIGN KEY ON DELETE",
-                    f"{self.name} does not support ON DELETE for foreign keys."
-                )
-            result += f" ON DELETE {on_delete}"
-        on_update = (
-            self._referential_action_value(expr.on_update)
-            if expr.on_update is not None
-            else None
-        )
-        if on_update is not None and on_update != ReferentialAction.NO_ACTION.value:
-            if not self.supports_foreign_key_on_update():
-                raise UnsupportedFeatureError(
-                    self.name, "FOREIGN KEY ON UPDATE",
-                    f"{self.name} does not support ON UPDATE for foreign keys."
-                )
-            result += f" ON UPDATE {on_update}"
-        # INITIALLY ... is an independent constraint attribute in the SQL
-        # grammar (PostgreSQL accepts it alone), so it is rendered whenever it
-        # was requested rather than dropped when DEFERRABLE is absent. Both
-        # spellings are authorised by the same capability.
-        has_deferral = (
-            expr.deferrable
-            or expr.not_deferrable
-            or expr.initially_deferred
-            or expr.initially_immediate
-        )
-        if has_deferral and not self.supports_deferrable_constraint():
-
-            raise UnsupportedFeatureError(
-                self.name, "DEFERRABLE / INITIALLY clause on a foreign key"
-            )
-        if expr.deferrable or expr.not_deferrable:
-            result += " DEFERRABLE" if expr.deferrable else " NOT DEFERRABLE"
-        if expr.initially_deferred or expr.initially_immediate:
-            result += (
-                " INITIALLY DEFERRED"
-                if expr.initially_deferred
-                else " INITIALLY IMMEDIATE"
-            )
-        return result, ()
 
     @staticmethod
     def _referential_action_value(action: Any) -> str:
@@ -842,54 +656,19 @@ class DDLColumnMixin:
             f"{', '.join(member.value for member in ReferentialAction)}"
         )
 
-    def format_column_fk_constraint(
-        self, constraint: "ColumnForeignKeyConstraint"
-    ) -> Tuple[str, Tuple]:
-        """Format a column-level ``REFERENCES`` branch.
-
-        Delegates the reference body to :meth:`format_references_clause`. The
-        deferral traits are the production's to render (see
-        :meth:`format_constraint_traits`), so they are not passed down here.
-
-        Args:
-            constraint: The branch whose ``references`` are rendered.
-
-        Returns:
-            A ``(sql, params)`` tuple with a leading space.
-
-        Raises:
-            UnsupportedFeatureError: The dialect has no foreign keys.
-        """
-        from ..exceptions import UnsupportedFeatureError
-        from ...expression.statements.ddl_table import ReferencesClause
-
-        # Known coupling: this is the table-level probe reused for the
-        # column-level grammar. A dialect whose *column* REFERENCES clause is
-        # unusable while its table-level FOREIGN KEY works (SQL Server) cannot
-        # be expressed until the two levels get separate probes.
-        if not self.supports_foreign_key_constraint():
-            raise UnsupportedFeatureError(self.name, "REFERENCES column constraint")
-
-        referenced_table, referenced_columns = constraint.references
-
-        references = ReferencesClause(
-            self,
-            referenced_table,
-            referenced_columns,
-            on_delete=constraint.on_delete,
-            on_update=constraint.on_update,
-            match_type=constraint.match_type,
-        )
-        ref_sql, ref_params = self.format_references_clause(references)
-        return f" {ref_sql}", tuple(ref_params)
+    def validate_pk_has_columns(self, expr: "TablePrimaryKeyConstraint") -> bool:
+        """One check: a table PRIMARY KEY names at least one column. Returns True or raises."""
+        if not expr.columns:
+            raise ValueError("PRIMARY KEY expr must have at least one column specified.")
+        return True
 
     def format_table_primary_key_constraint(
-        self, constraint: "TablePrimaryKeyConstraint"
-    ) -> Tuple[str, tuple]:
-        """Format the body of a ``PRIMARY KEY`` table constraint.
+        self, expr: "TablePrimaryKeyConstraint"
+    ) -> "Tuple[str, tuple]":
+        """Format the body of a ``PRIMARY KEY`` table expr.
 
         Args:
-            t_const: The constraint whose ``columns`` are rendered.
+            t_const: The expr whose ``columns`` are rendered.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
@@ -897,18 +676,21 @@ class DDLColumnMixin:
         Raises:
             ValueError: If no columns are specified.
         """
-        if not constraint.columns:
-            raise ValueError("PRIMARY KEY constraint must have at least one column specified.")
-        cols_str = ", ".join(self.format_identifier(col) for col in constraint.columns)
+        self.validate_pk_has_columns(expr)
+        cols_str = ", ".join(self.format_identifier(col) for col in expr.columns)
         return f"PRIMARY KEY ({cols_str})", ()
 
-    def format_table_unique_constraint(
-        self, constraint: "TableUniqueConstraint"
-    ) -> Tuple[str, tuple]:
-        """Format the body of a ``UNIQUE`` table constraint.
+    def validate_unique_has_columns(self, expr: "TableUniqueConstraint") -> bool:
+        """One check: a table UNIQUE names at least one column. Returns True or raises."""
+        if not expr.columns:
+            raise ValueError("UNIQUE expr must have at least one column specified.")
+        return True
+
+    def format_table_unique_constraint(self, expr: "TableUniqueConstraint") -> "Tuple[str, tuple]":
+        """Format the body of a ``UNIQUE`` table expr.
 
         Args:
-            t_const: The constraint whose ``columns`` are rendered.
+            t_const: The expr whose ``columns`` are rendered.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
@@ -916,18 +698,21 @@ class DDLColumnMixin:
         Raises:
             ValueError: If no columns are specified.
         """
-        if not constraint.columns:
-            raise ValueError("UNIQUE constraint must have at least one column specified.")
-        cols_str = ", ".join(self.format_identifier(col) for col in constraint.columns)
+        self.validate_unique_has_columns(expr)
+        cols_str = ", ".join(self.format_identifier(col) for col in expr.columns)
         return f"UNIQUE ({cols_str})", ()
 
-    def format_table_check_constraint(
-        self, constraint: "TableCheckConstraint"
-    ) -> Tuple[str, Tuple]:
-        """Format a table-level ``CHECK`` constraint body.
+    def validate_check_has_condition(self, expr: "TableCheckConstraint") -> bool:
+        """One check: a table CHECK carries a condition. Returns True or raises."""
+        if expr.condition is None:
+            raise ValueError("CHECK expr must have a check condition specified.")
+        return True
+
+    def format_table_check_constraint(self, expr: "TableCheckConstraint") -> "Tuple[str, tuple]":
+        """Format a table-level ``CHECK`` expr body.
 
         Args:
-            t_const: The constraint whose ``check_condition`` is rendered.
+            t_const: The expr whose ``check_condition`` is rendered.
 
         Returns:
             A ``(sql, params)`` tuple.
@@ -935,18 +720,39 @@ class DDLColumnMixin:
         Raises:
             ValueError: If ``check_condition`` is ``None``.
         """
-        if constraint.condition is None:
-            raise ValueError("CHECK constraint must have a check condition specified.")
-        check_sql, check_params = constraint.condition.to_sql()
+        self.validate_check_has_condition(expr)
+        check_sql, check_params = expr.condition.to_sql()
         return f"CHECK ({check_sql})", tuple(check_params)
 
+    def validate_fk_has_local_columns(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY names at least one local column. Returns True or raises."""
+        if not expr.columns:
+            raise ValueError("FOREIGN KEY expr must have at least one local column specified.")
+        return True
+
+    def validate_fk_has_referenced_columns(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY references at least one column. Returns True or raises."""
+        _, referenced_columns = expr.references
+        if not referenced_columns:
+            raise ValueError(
+                "FOREIGN KEY expr must have at least one foreign key column specified."
+            )
+        return True
+
+    def validate_fk_has_referenced_table(self, expr: "TableForeignKeyConstraint") -> bool:
+        """One check: a table FOREIGN KEY references a table. Returns True or raises."""
+        referenced_table, _ = expr.references
+        if not referenced_table:
+            raise ValueError("FOREIGN KEY expr must have a foreign key table specified.")
+        return True
+
     def format_table_foreign_key_constraint(
-        self, constraint: "TableForeignKeyConstraint"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "TableForeignKeyConstraint"
+    ) -> "Tuple[str, tuple]":
         """Format a table-level ``FOREIGN KEY`` branch.
 
         Args:
-            constraint: The branch carrying the local columns, the referenced
+            expr: The branch carrying the local columns, the referenced
                 table and columns, and the referential actions.
 
         Returns:
@@ -956,41 +762,46 @@ class DDLColumnMixin:
             ValueError: The local columns, the referenced columns or the
                 referenced table are missing.
         """
-        if not constraint.columns:
-            raise ValueError("FOREIGN KEY constraint must have at least one local column specified.")
-        referenced_table, referenced_columns = constraint.references
-        if not referenced_columns:
-            raise ValueError("FOREIGN KEY constraint must have at least one foreign key column specified.")
-        if not referenced_table:
-            raise ValueError("FOREIGN KEY constraint must have a foreign key table specified.")
+        self.validate_fk_has_local_columns(expr)
+        referenced_table, referenced_columns = expr.references
+        self.validate_fk_has_referenced_columns(expr)
+        self.validate_fk_has_referenced_table(expr)
         from ...expression.statements.ddl_table import ReferencesClause
 
-        cols_str = ", ".join(self.format_identifier(col) for col in constraint.columns)
+        cols_str = ", ".join(self.format_identifier(col) for col in expr.columns)
 
         references = ReferencesClause(
             self,
             referenced_table,
             list(referenced_columns),
-            on_delete=constraint.on_delete,
-            on_update=constraint.on_update,
-            match_type=constraint.match_type,
+            on_delete=expr.on_delete,
+            on_update=expr.on_update,
+            match_type=expr.match_type,
         )
         ref_sql, ref_params = self.format_references_clause(references)
         return f"FOREIGN KEY ({cols_str}) {ref_sql}", tuple(ref_params)
 
+    def validate_exclude_constraint(self, expr: "TableExcludeConstraint") -> bool:
+        """One check: EXCLUDE constraints are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_exclude_constraint():
+            raise UnsupportedFeatureError(self.name, "EXCLUDE expr")
+        return True
+
     def format_table_exclude_constraint(
-        self, constraint: "TableExcludeConstraint"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "TableExcludeConstraint"
+    ) -> "Tuple[str, tuple]":
         """Format a table-level ``EXCLUDE`` branch.
 
         Core has no EXCLUDE grammar to fall back on, so the default refuses
         by name rather than rendering SQL a server would reject. The branch
-        exists because the constraint is enumerable (规范 4.9's table
-        constraint kinds), and a dialect whose server can spell it overrides
+        exists because the expr is enumerable (规范 4.9's table
+        expr kinds), and a dialect whose server can spell it overrides
         this formatter.
 
         Args:
-            constraint: The branch carrying the columns, the operator and the
+            expr: The branch carrying the columns, the operator and the
                 optional index method.
 
         Returns:
@@ -1001,11 +812,32 @@ class DDLColumnMixin:
         """
         from ..exceptions import UnsupportedFeatureError
 
-        if not self.supports_exclude_constraint():
-            raise UnsupportedFeatureError(self.name, "EXCLUDE constraint")
-        raise UnsupportedFeatureError(self.name, "EXCLUDE constraint formatter")
+        self.validate_exclude_constraint(expr)
+        raise UnsupportedFeatureError(self.name, "EXCLUDE expr formatter")
 
-    def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, Tuple]:
+    def validate_table_constraint_naming(self, expr: "TableConstraint") -> bool:
+        """One check: a table constraint may be named. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if expr.name and not self.supports_constraint_naming():
+            raise UnsupportedFeatureError(self.name, "CONSTRAINT name on a table constraint")
+        return True
+
+    def validate_table_deferral(self, expr: "TableConstraint") -> bool:
+        """One check: a table constraint may be deferrable. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        wants_deferral = (
+            expr.deferrable
+            or expr.not_deferrable
+            or expr.initially_deferred
+            or expr.initially_immediate
+        )
+        if wants_deferral and not self.supports_deferrable_constraint():
+            raise UnsupportedFeatureError(self.name, "DEFERRABLE / INITIALLY constraint trait")
+        return True
+
+    def format_table_constraint(self, expr: "TableConstraint") -> "Tuple[str, tuple]":
         """Format a table-level constraint clause.
 
         The table counterpart of :meth:`format_column_constraint`: the
@@ -1025,14 +857,9 @@ class DDLColumnMixin:
             UnsupportedFeatureError: The dialect refuses the named prefix, the
                 trait, or the branch's construct.
         """
-        from ..exceptions import UnsupportedFeatureError
-
         parts = []
         if expr.name:
-            if not self.supports_constraint_naming():
-                raise UnsupportedFeatureError(
-                    self.name, "CONSTRAINT name on a table constraint"
-                )
+            self.validate_table_constraint_naming(expr)
             parts.append(f"CONSTRAINT {self.format_identifier(expr.name)}")
         branch_sql, branch_params = self.format_constraint_branch(expr.branch)
         if branch_sql:
@@ -1044,24 +871,21 @@ class DDLColumnMixin:
             or expr.initially_immediate
         )
         if wants_deferral:
-            if not self.supports_deferrable_constraint():
-                raise UnsupportedFeatureError(
-                    self.name, "DEFERRABLE / INITIALLY constraint trait"
-                )
+            self.validate_table_deferral(expr)
             if expr.deferrable or expr.not_deferrable:
                 parts.append("DEFERRABLE" if expr.deferrable else "NOT DEFERRABLE")
             if expr.initially_deferred or expr.initially_immediate:
                 parts.append(
-                    "INITIALLY DEFERRED"
-                    if expr.initially_deferred
-                    else "INITIALLY IMMEDIATE"
+                    "INITIALLY DEFERRED" if expr.initially_deferred else "INITIALLY IMMEDIATE"
                 )
         enforcement = self.format_constraint_enforcement(expr)
         if enforcement:
             parts.append(enforcement)
         return " ".join(parts), tuple(branch_params)
 
-    def format_storage_options_expression(self, expr: "StorageOptionsExpression") -> Tuple[str, tuple]:
+    def format_storage_options_expression(
+        self, expr: "StorageOptionsExpression"
+    ) -> "Tuple[str, tuple]":
         """Format a ``WITH (...)`` storage-options clause.
 
         Each option value is rendered as an inline SQL literal via
@@ -1083,11 +907,23 @@ class DDLColumnMixin:
             return " WITH (" + ", ".join(storage_parts) + ")", ()
         return "", ()
 
-    def format_add_column_action(self, action: "AddColumnAction") -> Tuple[str, Tuple]:
-        """Format an ``ADD COLUMN`` ALTER TABLE action.
+    def validate_add_column_if_not_exists(self, expr: "AddColumnAction") -> bool:
+        """One check: ADD COLUMN IF NOT EXISTS is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if expr.if_not_exists and not self.supports_add_column_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ADD COLUMN IF NOT EXISTS",
+                f"{self.name} does not support ADD COLUMN IF NOT EXISTS.",
+            )
+        return True
+
+    def format_add_column_action(self, expr: "AddColumnAction") -> "Tuple[str, tuple]":
+        """Format an ``ADD COLUMN`` ALTER TABLE expr.
 
         Args:
-            action: The action carrying the column definition to add.
+            expr: The expr carrying the column definition to add.
 
         Returns:
             A ``(sql, params)`` tuple.
@@ -1096,24 +932,43 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If IF NOT EXISTS is requested but not
                 supported by the dialect.
         """
-        from ..exceptions import UnsupportedFeatureError
-        column_sql, column_params = self.format_column_definition(action.column)
-        if action.if_not_exists:
-            if not self.supports_add_column_if_not_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "ADD COLUMN IF NOT EXISTS",
-                    f"{self.name} does not support ADD COLUMN IF NOT EXISTS."
-                )
+        column_sql, column_params = self.format_column_definition(expr.column)
+        self.validate_add_column_if_not_exists(expr)
+        if expr.if_not_exists:
             return f"ADD COLUMN IF NOT EXISTS {column_sql}", column_params
         return f"ADD COLUMN {column_sql}", column_params
 
-    def format_drop_column_action(self, action: "DropColumnAction") -> Tuple[str, Tuple]:
-        """Format a ``DROP COLUMN`` ALTER TABLE action.
+    def validate_drop_column(self, expr: "DropColumnAction") -> bool:
+        """One check: DROP COLUMN is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
 
-        Emits ``DROP COLUMN IF EXISTS`` when the action requests it.
+        if not self.supports_drop_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE DROP COLUMN",
+                f"{self.name} does not support DROP COLUMN.",
+            )
+        return True
+
+    def validate_drop_column_if_exists(self, expr: "DropColumnAction") -> bool:
+        """One check: DROP COLUMN IF EXISTS is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if expr.if_exists and not self.supports_drop_column_if_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "DROP COLUMN IF EXISTS",
+                f"{self.name} does not support DROP COLUMN IF EXISTS.",
+            )
+        return True
+
+    def format_drop_column_action(self, expr: "DropColumnAction") -> "Tuple[str, tuple]":
+        """Format a ``DROP COLUMN`` ALTER TABLE expr.
+
+        Emits ``DROP COLUMN IF EXISTS`` when the expr requests it.
 
         Args:
-            action: The action carrying the column name to drop.
+            expr: The expr carrying the column name to drop.
 
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
@@ -1123,23 +978,68 @@ class DDLColumnMixin:
                 ``DROP COLUMN``, or if IF EXISTS is requested but not
                 supported by the dialect.
         """
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_drop_column():
-            raise UnsupportedFeatureError(
-                self.name, "ALTER TABLE DROP COLUMN",
-                f"{self.name} does not support DROP COLUMN.",
-            )
-        if action.if_exists:
-            if not self.supports_drop_column_if_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP COLUMN IF EXISTS",
-                    f"{self.name} does not support DROP COLUMN IF EXISTS."
-                )
-            return f"DROP COLUMN IF EXISTS {self.format_identifier(action.column_name)}", ()
-        return f"DROP COLUMN {self.format_identifier(action.column_name)}", ()
+        self.validate_drop_column(expr)
+        self.validate_drop_column_if_exists(expr)
+        if expr.if_exists:
+            return f"DROP COLUMN IF EXISTS {self.format_identifier(expr.column_name)}", ()
+        return f"DROP COLUMN {self.format_identifier(expr.column_name)}", ()
 
-    def format_alter_column_action(self, action: "AlterColumnAction") -> Tuple[str, Tuple]:
-        """Format an ``ALTER COLUMN`` ALTER TABLE action.
+    def validate_alter_column_type(self, expr: "AlterColumnAction") -> bool:
+        """One check: ALTER COLUMN SET DATA TYPE is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_alter_column_type():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER COLUMN SET DATA TYPE",
+                f"{self.name} does not support changing a column data type.",
+            )
+        return True
+
+    def validate_alter_column_default(self, expr: "AlterColumnAction") -> bool:
+        """One check: ALTER COLUMN SET/DROP DEFAULT is supported. Returns True or raises."""
+        from ...expression.statements.ddl_alter import operation_spelling
+        from ..exceptions import UnsupportedFeatureError
+
+        operation_str = operation_spelling(expr.operation)
+        if not self.supports_alter_column_default():
+            raise UnsupportedFeatureError(
+                self.name,
+                f"ALTER COLUMN {operation_str}",
+                f"{self.name} does not support ALTER COLUMN SET/DROP DEFAULT.",
+            )
+        return True
+
+    def validate_alter_column_nullability(self, expr: "AlterColumnAction") -> bool:
+        """One check: ALTER COLUMN nullability changes are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_alter_column_nullability():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER COLUMN",
+                f"{self.name} does not support ALTER COLUMN SET/DROP NOT NULL.",
+            )
+        return True
+
+    def validate_alter_column_value_has_no_bind_params(self, expr: "AlterColumnAction") -> bool:
+        """One check: an expression ALTER COLUMN value renders without bind params.
+
+        Returns True or raises. A ``Parameter`` already carries the inline
+        decision, so only a plain ``ToSQLProtocol`` value can leak a bind.
+        """
+        from ...expression.bases.bases import ToSQLProtocol
+        from ...expression.value_types.parameter import Parameter
+
+        new_value = expr.new_value
+        if isinstance(new_value, ToSQLProtocol) and not isinstance(new_value, Parameter):
+            _, value_params = new_value.to_sql()
+            if value_params:
+                raise ValueError("ALTER COLUMN value must render without bind parameters")
+        return True
+
+    def format_alter_column_action(self, expr: "AlterColumnAction") -> "Tuple[str, tuple]":
+        """Format an ``ALTER COLUMN`` ALTER TABLE expr.
 
         Handles ``SET DATA TYPE`` (a type, rendered through the dialect),
         string values (escaped and inlined), expression values rendered
@@ -1147,7 +1047,7 @@ class DDLColumnMixin:
         ``inline_sql_literal``.
 
         Args:
-            action: The action carrying the column name, operation, and
+            expr: The expr carrying the column name, operation, and
                 optional new value.
 
         Returns:
@@ -1156,64 +1056,60 @@ class DDLColumnMixin:
         Raises:
             UnsupportedFeatureError: If the dialect does not support the
                 requested alteration (data-type changes and column-property
-                changes are gated by separate capability switches).
+                changes are gated by separate support switches).
         """
-        from ..exceptions import UnsupportedFeatureError
         all_params: List[Any] = []
-        
+
         from ...expression.statements.ddl_alter import operation_spelling
 
-        operation_str = operation_spelling(action.operation)
+        operation_str = operation_spelling(expr.operation)
         if operation_str == "SET DATA TYPE":
-            if not self.supports_alter_column_type():
-                raise UnsupportedFeatureError(
-                    self.name, "ALTER COLUMN SET DATA TYPE",
-                    f"{self.name} does not support changing a column data type.",
-                )
-        elif not self.supports_alter_column_properties():
-            raise UnsupportedFeatureError(
-                self.name, "ALTER COLUMN",
-                f"{self.name} does not support altering column properties "
-                "(SET/DROP DEFAULT, SET/DROP NOT NULL).",
-            )
-        column_part = f"ALTER COLUMN {self.format_identifier(action.column_name)} {operation_str}"
-        if action.new_value is not None:
+            self.validate_alter_column_type(expr)
+        elif operation_str in ("SET DEFAULT", "DROP DEFAULT"):
+            self.validate_alter_column_default(expr)
+        else:
+            self.validate_alter_column_nullability(expr)
+        column_part = f"ALTER COLUMN {self.format_identifier(expr.column_name)} {operation_str}"
+        if expr.new_value is not None:
             if operation_str == "SET DATA TYPE":
-                type_sql, _ = action.new_value.to_sql()
+                type_sql, _ = expr.new_value.to_sql()
                 column_part += f" {type_sql}"
-            elif isinstance(action.new_value, str):
+            elif isinstance(expr.new_value, str):
                 # DDL accepts no bind parameters, so the value is written into
                 # the SQL text. The literal is the controlled path: it escapes
                 # and quotes exactly as DEFAULT does.
-                value_sql, value_params = Literal(
-                    self, action.new_value, inline=True
-                ).to_sql()
+                value_sql, value_params = Parameter(self, expr.new_value, inline=True).to_sql()
                 column_part += f" {value_sql}"
-            elif isinstance(action.new_value, ToSQLProtocol):
-                if isinstance(action.new_value, Literal):
+            elif isinstance(expr.new_value, ToSQLProtocol):
+                if isinstance(expr.new_value, Parameter):
                     # The value carries its own DDL decision; the controlled
                     # path escapes and quotes it exactly as DEFAULT does.
-                    value_sql, value_params = Literal(
-                        self, action.new_value.value, inline=True
-                    ).to_sql()
+                    value_sql, _ = Parameter(self, expr.new_value.value, inline=True).to_sql()
                 else:
-                    value_sql, value_params = action.new_value.to_sql()
-                    if value_params:
-                        raise ValueError(
-                            "ALTER COLUMN value must render without bind parameters"
-                        )
+                    self.validate_alter_column_value_has_no_bind_params(expr)
+                    value_sql, _ = expr.new_value.to_sql()
                 column_part += f" {value_sql}"
             else:
-                column_part += f" {self.inline_sql_literal(action.new_value)}"
-        if action.cascade:
+                column_part += f" {self.inline_sql_literal(expr.new_value)}"
+        if expr.cascade:
             column_part += " CASCADE"
         return column_part, tuple(all_params)
 
-    def format_add_table_constraint_action(self, action: "AddTableConstraintAction") -> Tuple[str, Tuple]:
-        """Format an ``ADD CONSTRAINT`` ALTER TABLE action.
+    def validate_add_constraint(self, expr: "AddTableConstraintAction") -> bool:
+        """One check: ALTER TABLE ADD CONSTRAINT is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_add_constraint():
+            raise UnsupportedFeatureError(self.name, "ALTER TABLE ADD CONSTRAINT")
+        return True
+
+    def format_add_table_constraint_action(
+        self, expr: "AddTableConstraintAction"
+    ) -> "Tuple[str, tuple]":
+        """Format an ``ADD CONSTRAINT`` ALTER TABLE expr.
 
         Args:
-            action: The action carrying the table constraint to add.
+            expr: The expr carrying the table constraint to add.
 
         Returns:
             A ``(sql, params)`` tuple prefixed with ``ADD``.
@@ -1222,90 +1118,98 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If the dialect does not support
                 ``ALTER TABLE ADD CONSTRAINT``.
         """
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_add_constraint():
-            raise UnsupportedFeatureError(self.name, "ALTER TABLE ADD CONSTRAINT")
-        constraint_sql, params = self.format_table_constraint(action.constraint)
+        self.validate_add_constraint(expr)
+        constraint_sql, params = self.format_table_constraint(expr.constraint)
         if not constraint_sql:
             return "ADD UNKNOWN CONSTRAINT", ()
-        validation_sql = self.format_constraint_validation(action.constraint)
+        validation_sql = self.format_constraint_validation(expr.constraint)
         return f"ADD {constraint_sql}{validation_sql}", tuple(params)
 
-    def format_alter_constraint_action(self, action: "AlterConstraintAction") -> Tuple[str, Tuple]:
-        """Format an ``ALTER CONSTRAINT`` enforcement action.
+    def validate_drop_constraint(self, expr: "DropTableConstraintAction") -> bool:
+        """One check: ALTER TABLE DROP CONSTRAINT is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
 
-        The kind restriction — CHECK and FOREIGN KEY only — is this
-        operation's own narrowing of the ENFORCABLE kinds and lives in the
-        formatter, not in the capability probe.
+        if not self.supports_drop_constraint():
+            raise UnsupportedFeatureError(self.name, "ALTER TABLE DROP CONSTRAINT")
+        return True
 
-        Raises:
-            TypeError: ``constraint_branch`` is not a CHECK or FOREIGN KEY branch.
-            ValueError: The kind cannot carry the ALTER CONSTRAINT trait.
-            UnsupportedFeatureError: The dialect has no ALTER CONSTRAINT
-                enforcement control.
-        """
+    def validate_drop_constraint_if_exists(self, expr: "DropTableConstraintAction") -> bool:
+        """One check: DROP CONSTRAINT IF EXISTS is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
 
-        branch = action.constraint_branch
-        if branch not in (TableCheckConstraint, TableForeignKeyConstraint):
-            raise TypeError(
-                "constraint_branch must be TableCheckConstraint or "
-                f"TableForeignKeyConstraint, got {type(branch).__name__}"
-            )
-        if branch not in (TableCheckConstraint, TableForeignKeyConstraint):
-            raise ValueError(
-                "ALTER CONSTRAINT enforcement is only valid for CHECK and FOREIGN KEY constraints"
-            )
-        if not self.supports_alter_constraint_enforced():
-            from ..exceptions import UnsupportedFeatureError
-
+        if expr.if_exists and not self.supports_drop_constraint_if_exists():
             raise UnsupportedFeatureError(
                 self.name,
-                "ALTER CONSTRAINT ENFORCED/NOT ENFORCED",
+                "DROP CONSTRAINT IF EXISTS",
+                f"{self.name} does not support DROP CONSTRAINT IF EXISTS.",
             )
-        if not isinstance(action.enforced, bool):
-            raise TypeError("enforced must be a bool")
-        keyword = "ENFORCED" if action.enforced else "NOT ENFORCED"
-        return (
-            f"ALTER CONSTRAINT {self.format_identifier(action.constraint_name)} {keyword}",
-            (),
-        )
+        return True
 
-    def format_validate_constraint_action(self, action: "ValidateConstraintAction") -> Tuple[str, Tuple]:
-        if not self.supports_validate_constraint():
-            from ..exceptions import UnsupportedFeatureError
+    def format_drop_table_constraint_action(
+        self, expr: "DropTableConstraintAction"
+    ) -> "Tuple[str, tuple]":
+        """Format a ``DROP CONSTRAINT`` ALTER TABLE expr.
 
-            raise UnsupportedFeatureError(self.name, "VALIDATE CONSTRAINT")
-        return f"VALIDATE CONSTRAINT {self.format_identifier(action.constraint_name)}", ()
-
-    def format_drop_table_constraint_action(self, action: "DropTableConstraintAction") -> Tuple[str, Tuple]:
-        """Format a ``DROP CONSTRAINT`` ALTER TABLE action.
+        The address is decided first by
+        :meth:`_resolve_drop_constraint_address`: the **name** form when a
+        name is given (a declaration only confirms it when it carries the same
+        name), the **kind** form otherwise.  This generic formatter spells the
+        name only, so a kind address (declaration-only on a dialect that
+        advertises ``supports_drop_constraint_by_kind()``) has nothing to
+        spell here: it raises ``NotImplementedError`` telling the dialect to
+        override this method with a kind form.  An ambiguous address -- both
+        given and not agreeing -- is refused by the resolver before any
+        spelling is attempted.
 
         Args:
-            action: The action carrying the constraint name and optional
-                cascade flag.
+            expr: The expr carrying the constraint name or declaration, and
+                the optional ``if_exists`` / ``cascade`` flags.
 
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
 
         Raises:
+            TypeError: ``expr.constraint`` is not a ``TableConstraint``.
             UnsupportedFeatureError: If the dialect does not support
-                ``ALTER TABLE DROP CONSTRAINT``.
+                ``ALTER TABLE DROP CONSTRAINT``, if a declaration-only action
+                reaches a dialect that cannot spell kinds, if the name and
+                declaration disagree (an ambiguous address), or if ``IF EXISTS``
+                is requested but not supported.
+            ValueError: If neither ``constraint_name`` nor ``constraint`` is
+                given.
+            NotImplementedError: If the address is the declaration's kind
+                (the dialect advertises kind-based drops) but this name-only
+                formatter was not overridden.
         """
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_drop_constraint():
-            raise UnsupportedFeatureError(self.name, "ALTER TABLE DROP CONSTRAINT")
-        if action.if_exists and not self.supports_drop_constraint_if_exists():
-            raise UnsupportedFeatureError(
-                self.name, "DROP CONSTRAINT IF EXISTS",
-                f"{self.name} does not support DROP CONSTRAINT IF EXISTS."
+        address = self._resolve_drop_constraint_address(expr)
+        if address == "kind":
+            raise NotImplementedError(
+                f"{self.name} advertises supports_drop_constraint_by_kind() but "
+                f"does not override format_drop_table_constraint_action; a "
+                f"declaration-only drop has no name to render."
             )
-        if_exists = "IF EXISTS " if action.if_exists else ""
-        result = f"DROP CONSTRAINT {if_exists}{self.format_identifier(action.constraint_name)}"
-        if action.cascade:
+        constraint_name = cast(str, expr.constraint_name)
+        self.validate_drop_constraint(expr)
+        self.validate_drop_constraint_if_exists(expr)
+        if_exists = "IF EXISTS " if expr.if_exists else ""
+        result = f"DROP CONSTRAINT {if_exists}{self.format_identifier(constraint_name)}"
+        if expr.cascade:
             result += " CASCADE"
         return result, ()
 
-    def format_index_definition(self, expr: "IndexDefinition") -> Tuple[str, Tuple]:
+    def validate_index_type(self, expr: "IndexDefinition") -> bool:
+        """One check: index types (USING) are supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if expr.type and not self.supports_index_type():
+            raise UnsupportedFeatureError(
+                self.name,
+                "index type (USING)",
+                f"{self.name} does not support index types.",
+            )
+        return True
+
+    def format_index_definition(self, expr: "IndexDefinition") -> "Tuple[str, tuple]":
         """Format an :class:`~...expression.statements.IndexDefinition` clause.
 
         Args:
@@ -1315,12 +1219,8 @@ class DDLColumnMixin:
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
         """
-        if expr.type and not self.supports_index_type():
-            from ..exceptions import UnsupportedFeatureError
-            raise UnsupportedFeatureError(
-                self.name, "index type (USING)",
-                f"{self.name} does not support index types.",
-            )
+        if expr.type:
+            self.validate_index_type(expr)
         all_params: List[Any] = []
         col_parts = []
         for col in expr.columns:
@@ -1338,11 +1238,23 @@ class DDLColumnMixin:
             tuple(all_params),
         )
 
-    def format_add_index_action(self, action: "AddIndexAction") -> Tuple[str, Tuple]:
-        """Format an ``ADD INDEX`` ALTER TABLE action.
+    def validate_add_index_action(self, expr: "AddIndexAction") -> bool:
+        """One check: ALTER TABLE ADD INDEX is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_alter_table_index_actions():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE ADD INDEX",
+                f"{self.name} does not support ALTER TABLE ADD INDEX.",
+            )
+        return True
+
+    def format_add_index_action(self, expr: "AddIndexAction") -> "Tuple[str, tuple]":
+        """Format an ``ADD INDEX`` ALTER TABLE expr.
 
         Args:
-            action: The action carrying the index definition to add.
+            expr: The expr carrying the index definition to add.
 
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
@@ -1351,27 +1263,32 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If the dialect does not support
                 ``ALTER TABLE ADD INDEX``.
         """
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_alter_table_index_actions():
-            raise UnsupportedFeatureError(
-                self.name, "ALTER TABLE ADD INDEX",
-                f"{self.name} does not support ALTER TABLE ADD INDEX.",
-            )
-        columns = ", ".join(
-            self.format_identifier(col) for col in action.index.columns
-        )
+        self.validate_add_index_action(expr)
+        columns = ", ".join(self.format_identifier(col) for col in expr.index.columns)
         return (
-            f"ADD INDEX {self.format_identifier(action.index.name)} ({columns})",
+            f"ADD INDEX {self.format_identifier(expr.index.name)} ({columns})",
             (),
         )
 
-    def format_drop_index_action(self, action: "DropIndexAction") -> Tuple[str, Tuple]:
-        """Format a ``DROP INDEX`` ALTER TABLE action.
+    def validate_drop_index_action(self, expr: "DropIndexAction") -> bool:
+        """One check: ALTER TABLE DROP INDEX is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
 
-        Emits ``DROP INDEX IF EXISTS`` when the action requests it.
+        if not self.supports_alter_table_index_actions():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE DROP INDEX",
+                f"{self.name} does not support ALTER TABLE DROP INDEX.",
+            )
+        return True
+
+    def format_drop_index_action(self, expr: "DropIndexAction") -> "Tuple[str, tuple]":
+        """Format a ``DROP INDEX`` ALTER TABLE expr.
+
+        Emits ``DROP INDEX IF EXISTS`` when the expr requests it.
 
         Args:
-            action: The action carrying the index to drop.
+            expr: The expr carrying the index to drop.
 
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
@@ -1382,26 +1299,32 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If the dialect does not support
                 ``ALTER TABLE DROP INDEX``.
         """
-        if not isinstance(action.index, Index):
+        if not isinstance(expr.index, Index):
             raise TypeError(
-                f"DropIndexAction.index must be an Index, "
-                f"got {type(action.index).__name__}"
+                f"DropIndexAction.index must be an Index, " f"got {type(expr.index).__name__}"
             )
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_alter_table_index_actions():
-            raise UnsupportedFeatureError(
-                self.name, "ALTER TABLE DROP INDEX",
-                f"{self.name} does not support ALTER TABLE DROP INDEX.",
-            )
-        index_sql, index_params = action.index.to_sql()
-        head = "DROP INDEX IF EXISTS" if action.if_exists else "DROP INDEX"
+        self.validate_drop_index_action(expr)
+        index_sql, index_params = expr.index.to_sql()
+        head = "DROP INDEX IF EXISTS" if expr.if_exists else "DROP INDEX"
         return f"{head} {index_sql}", index_params
 
-    def format_rename_column_action(self, action: "RenameColumnAction") -> Tuple[str, Tuple]:
-        """Format a ``RENAME COLUMN`` ALTER TABLE action.
+    def validate_rename_column(self, expr: "RenameColumnAction") -> bool:
+        """One check: ALTER TABLE RENAME COLUMN is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_rename_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE RENAME COLUMN",
+                f"{self.name} does not support RENAME COLUMN.",
+            )
+        return True
+
+    def format_rename_column_action(self, expr: "RenameColumnAction") -> "Tuple[str, tuple]":
+        """Format a ``RENAME COLUMN`` ALTER TABLE expr.
 
         Args:
-            action: The action carrying the old and new column names.
+            expr: The expr carrying the old and new column names.
 
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
@@ -1410,22 +1333,29 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If the dialect does not support
                 ``ALTER TABLE RENAME COLUMN``.
         """
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_rename_column():
-            raise UnsupportedFeatureError(
-                self.name, "ALTER TABLE RENAME COLUMN",
-                f"{self.name} does not support RENAME COLUMN.",
-            )
+        self.validate_rename_column(expr)
         return (
-            f"RENAME COLUMN {self.format_identifier(action.old_name)} TO {self.format_identifier(action.new_name)}",
+            f"RENAME COLUMN {self.format_identifier(expr.old_name)} TO {self.format_identifier(expr.new_name)}",
             (),
         )
 
-    def format_rename_table_action(self, action: "RenameTableAction") -> Tuple[str, Tuple]:
-        """Format a ``RENAME TO`` ALTER TABLE action.
+    def validate_rename_table(self, expr: "RenameTableAction") -> bool:
+        """One check: ALTER TABLE RENAME TO is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_rename_table():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE RENAME TO",
+                f"{self.name} does not support RENAME TABLE.",
+            )
+        return True
+
+    def format_rename_table_action(self, expr: "RenameTableAction") -> "Tuple[str, tuple]":
+        """Format a ``RENAME TO`` ALTER TABLE expr.
 
         Args:
-            action: The action carrying the new table name.
+            expr: The expr carrying the new table name.
 
         Returns:
             A ``(sql, params)`` tuple with empty parameters.
@@ -1434,40 +1364,37 @@ class DDLColumnMixin:
             UnsupportedFeatureError: If the dialect does not support
                 ``ALTER TABLE RENAME TO``.
         """
-        from ..exceptions import UnsupportedFeatureError
-        if not self.supports_rename_table():
-            raise UnsupportedFeatureError(
-                self.name, "ALTER TABLE RENAME TO",
-                f"{self.name} does not support RENAME TABLE.",
-            )
-        return f"RENAME TO {self.format_identifier(action.new_name)}", ()
+        self.validate_rename_table(expr)
+        return f"RENAME TO {self.format_identifier(expr.new_name)}", ()
 
-    def format_modify_column_action(self, action: "ModifyColumnAction") -> Tuple[str, Tuple]:
-        """Format a ``MODIFY COLUMN`` ALTER TABLE action.
+    def format_modify_column_action(self, expr: "ModifyColumnAction") -> "Tuple[str, tuple]":
+        """Format a ``MODIFY COLUMN`` ALTER TABLE expr.
 
         The core implementation always raises, since ``MODIFY COLUMN`` is
         MySQL/MariaDB-specific; those backends override this method.
 
         Args:
-            action: The action carrying the column definition to apply.
+            expr: The expr carrying the column definition to apply.
 
         Raises:
             UnsupportedFeatureError: Always, at the core layer.
         """
         from ..exceptions import UnsupportedFeatureError
+
         raise UnsupportedFeatureError(self.name, "MODIFY COLUMN")
 
-    def format_change_column_action(self, action: "ChangeColumnAction") -> Tuple[str, Tuple]:
-        """Format a ``CHANGE COLUMN`` ALTER TABLE action.
+    def format_change_column_action(self, expr: "ChangeColumnAction") -> "Tuple[str, tuple]":
+        """Format a ``CHANGE COLUMN`` ALTER TABLE expr.
 
         The core implementation always raises, since ``CHANGE COLUMN`` is
         MySQL/MariaDB-specific; those backends override this method.
 
         Args:
-            action: The action carrying the old name and new column definition.
+            expr: The expr carrying the old name and new column definition.
 
         Raises:
             UnsupportedFeatureError: Always, at the core layer.
         """
         from ..exceptions import UnsupportedFeatureError
+
         raise UnsupportedFeatureError(self.name, "CHANGE COLUMN")

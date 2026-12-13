@@ -6,10 +6,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.expression import (
     QueryStatement,
-    Literal,
+    Parameter,
     ExplainStatement,
     DeleteStatement,
 )
@@ -409,7 +411,7 @@ class TestHandleNamedExpressionExecute:
         module = types.ModuleType("test_queries")
 
         def active_users(dialect, limit: int = 100):
-            return QueryStatement(dialect, [Literal(dialect, 1)])
+            return QueryStatement(dialect, [Parameter(dialect, 1)])
 
         module.active_users = active_users
 
@@ -441,7 +443,7 @@ class TestHandleNamedExpressionExecute:
         module = types.ModuleType("test_queries")
 
         def active_users(dialect, limit: int = 100):
-            return QueryStatement(dialect, [Literal(dialect, 1)])
+            return QueryStatement(dialect, [Parameter(dialect, 1)])
 
         module.active_users = active_users
 
@@ -937,12 +939,12 @@ class TestExecuteExpression:
             rich_ascii=False,
         )
         with pytest.raises(SystemExit):
-            _execute_expression(Literal(_DIALECT, 1), args, lambda s, p, st: None, _PROVIDER)
+            _execute_expression(Parameter(_DIALECT, 1), args, lambda s, p, st: None, _PROVIDER)
 
     def test_explain_without_flag_exits(self):
         from rhosocial.activerecord.backend.named_expression.cli import _execute_expression
 
-        inner = QueryStatement(_DIALECT, [Literal(_DIALECT, 1)])
+        inner = QueryStatement(_DIALECT, [Parameter(_DIALECT, 1)])
         expr = ExplainStatement(_DIALECT, inner)
         args = Namespace(
             dry_run=False,
@@ -969,7 +971,7 @@ class TestExecuteExpression:
     def test_execute_success(self):
         from rhosocial.activerecord.backend.named_expression.cli import _execute_expression
 
-        expr = QueryStatement(_DIALECT, [Literal(_DIALECT, 1)])
+        expr = QueryStatement(_DIALECT, [Parameter(_DIALECT, 1)])
         args = Namespace(
             dry_run=False,
             force=False,
@@ -993,13 +995,13 @@ class TestClassifyExpression:
     def test_classify_clause(self):
         from rhosocial.activerecord.backend.named_expression.cli import _classify_expression
 
-        result = _classify_expression(Literal(_DIALECT, 1))
+        result = _classify_expression(Parameter(_DIALECT, 1))
         assert result == "CLAUSE"
 
     def test_classify_dql(self):
         from rhosocial.activerecord.backend.named_expression.cli import _classify_expression
 
-        result = _classify_expression(QueryStatement(_DIALECT, [Literal(_DIALECT, 1)]))
+        result = _classify_expression(QueryStatement(_DIALECT, [Parameter(_DIALECT, 1)]))
         assert result == "DQL"
 
     def test_classify_dml(self):
@@ -1007,3 +1009,10 @@ class TestClassifyExpression:
 
         result = _classify_expression(DeleteStatement(_DIALECT, Table(_DIALECT, 't')))
         assert result == "DML"
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

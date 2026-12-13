@@ -39,18 +39,12 @@ class AlterTypeSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def supports_type_alter_action(self) -> bool:
-        """Whether the engine accepts the form ``type_alter_action``.
-
-        Defaults to ``False``; a dialect that accepts it returns ``True``.
-        """
+    def validate_alter_type_supported(self, expr: "AlterTypeStatement") -> bool:
+        """One check: ALTER TYPE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
-    def supports_multiple_type_alter_actions(self) -> bool:
-        """Whether the engine accepts the form ``multiple_type_alter_actions``.
-
-        Defaults to ``False``; a dialect that accepts it returns ``True``.
-        """
+    def validate_alter_type_if_exists_supported(self, expr: "AlterTypeStatement") -> bool:
+        """One check: ALTER TYPE IF EXISTS is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_alter_type_statement(self, expr: "AlterTypeStatement") -> Tuple[str, tuple]:

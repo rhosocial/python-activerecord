@@ -7,7 +7,7 @@ SET TRANSACTION statements.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...expression.transaction import (
+    from ...expression.statements.transaction import (
         BeginTransactionStatement,
         CommitStatement,
         ReleaseSavepointStatement,
@@ -19,6 +19,43 @@ if TYPE_CHECKING:
 
 class TransactionControlMixin:
     """Mixin providing transaction control statement formatting."""
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
+
+    def supports_transaction_mode(self) -> bool:
+        return False  # default: not supported
+
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        return True
+
+    def supports_isolation_level_read_committed(self) -> bool:
+        return True
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        return True
+
+    def supports_isolation_level_serializable(self) -> bool:
+        return True
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        return False
+
+    def supports_isolation_level_in_begin(self) -> bool:
+        return False  # default: not supported
+
+    def supports_read_only_transaction(self) -> bool:
+        return False  # default: not supported
+
+    def supports_deferrable_transaction(self) -> bool:
+        return False  # default: not supported
+
+    def supports_transaction_wait(self) -> bool:
+        return False  # default: not supported
+        raise NotImplementedError(f"{self.name} dialect does not support SET TRANSACTION statement")
+
+    def supports_savepoint(self) -> bool:
+        return False  # default: not supported
 
     def format_begin_transaction_statement(self, expr: "BeginTransactionStatement") -> Tuple[str, tuple]:
         """Format a BEGIN transaction statement.

@@ -54,12 +54,16 @@ class JoinSupport(Protocol):
         """Whether NATURAL JOIN is supported."""
         ...  # pragma: no cover
 
-    def format_join_clause(self, join_expr: "JoinClause") -> Tuple[str, Tuple]:
+    def validate_join_has_condition(self, expr: "JoinClause") -> bool:
+        """One check: a non-CROSS join carries ON or USING. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def format_join_clause(self, expr: "JoinClause") -> Tuple[str, Tuple]:
         """
         Formats a JOIN expression.
 
         Args:
-            join_expr: JoinClause object.
+            expr: JoinClause object.
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the formatted expression.

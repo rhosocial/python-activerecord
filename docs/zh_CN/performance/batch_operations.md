@@ -17,7 +17,7 @@
 
 ```python
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
-from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource, Literal
+from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 
 backend = SQLiteBackend(database=":memory:")
@@ -30,8 +30,8 @@ backend.execute(
 expressions = []
 for i in range(100):
     source = ValuesSource(backend.dialect, values_list=[
-        [Literal(backend.dialect, f"user{i}"),
-         Literal(backend.dialect, f"user{i}@example.com")]
+        [Parameter(backend.dialect, f"user{i}"),
+         Parameter(backend.dialect, f"user{i}@example.com")]
     ])
     expr = InsertStatement(
         backend.dialect,
@@ -97,20 +97,19 @@ for batch in backend.execute_batch_dml(
 
 ### RETURNING 子句支持
 
-对于支持 RETURNING 子句的后端（PostgreSQL、SQLite 3.35+），可以获取受影响行的数据：
+批量 DML 时，方言通过 `suggest_dml_returning(request)` 回答，答案的 `scope`
+决定结果如何读取：
 
-```python
-# 获取插入的 ID 和名称
-for batch in backend.execute_batch_dml(
-    expressions,
-    batch_size=10,
-    returning_columns=["id", "name"]
-):
-    for result in batch.results:
-        print(f"已插入: id={result.data[0]['id']}, name={result.data[0]['name']}")
-```
+- `PER_ROW`：机制对每个受影响行返回一行（即时行答案：PostgreSQL/SQLite
+  `RETURNING`、SQL Server `OUTPUT`、Oracle 逐行 `RETURNING INTO` 循环）。
+- `BATCH_SCALAR`：机制只报告整批的一个值；其余键如何由它推导由 `BatchKeyLayout`
+  （`FROM_FIRST`、`FROM_LAST`、`NONE`）表达，不是通用保证。
+- `SINGLE`：机制只对单行定义，不适用于批量。
+- `NONE`：没有逐行回填。
 
-**注意：** 使用 `returning_columns` 会将执行路径从高效的 `executemany()` 切换为逐行 `execute()` 调用。请谨慎在大型批次中使用此功能。
+完整流程见 [DML 写回](../backend/dml_returning.md)。机制返回行时，
+`returning_columns` 可能把执行路径从 `executemany()` 切换为逐行 `execute()`；
+只在确实需要行数据时使用，不要仅为设置单个整型键而请求它。
 
 ### 表达式要求
 
@@ -121,7 +120,7 @@ for batch in backend.execute_batch_dml(
 
 ```python
 # 有效：所有 INSERT 表达式针对同一张表
-from rhosocial.activerecord.backend.expression import IntegerColumn, Literal
+from rhosocial.activerecord.backend.expression import IntegerColumn, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     InsertStatement,
@@ -137,7 +136,7 @@ def make_insert(name, email):
         columns=["name", "email"],
         source=ValuesSource(
             backend.dialect,
-            values_list=[[Literal(backend.dialect, name), Literal(backend.dialect, email)]],
+            values_list=[[Parameter(backend.dialect, name), Parameter(backend.dialect, email)]],
         ),
     )
 
@@ -146,7 +145,7 @@ def make_update(user_id, name):
     return UpdateStatement(
         backend.dialect,
         Table(backend.dialect, "users"),
-        assignments={"name": Literal(backend.dialect, name)},
+        assignments={"name": Parameter(backend.dialect, name)},
         where=(IntegerColumn(backend.dialect, "id") == user_id),
     )
 
@@ -230,8 +229,8 @@ from rhosocial.activerecord.backend.expression import (
     StringColumn,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.query_parts import WhereClause
-from rhosocial.activerecord.backend.expression.query_sources import CTEClause, WithStatement
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.sources.query_sources import CTEClause, WithStatement
 from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 backend.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)")
@@ -275,7 +274,7 @@ import asyncio
 from rhosocial.activerecord.backend.expression import (
     AllColumnsWildcard,
     InsertStatement,
-    Literal,
+    Parameter,
     NamedRelationRef,
     ValuesSource,
 )
@@ -300,8 +299,8 @@ async def run_async_batches():
             source=ValuesSource(
                 async_dialect,
                 values_list=[[
-                    Literal(async_dialect, f"async{i}"),
-                    Literal(async_dialect, f"async{i}@example.com"),
+                    Parameter(async_dialect, f"async{i}"),
+                    Parameter(async_dialect, f"async{i}@example.com"),
                 ]],
             ),
         )
@@ -369,7 +368,7 @@ except IntegrityError as exc:
 2. **RETURNING 子句权衡**：
    - 不使用 RETURNING：使用高效的 `executemany()`
    - 使用 RETURNING：逐行使用 `execute()`
-   - 如需 RETURNING 数据，考虑单独查询
+   - 如需 RETURNING 数据，考虑单独查询；不要仅为了设置标识键而请求它
 
 3. **内存效率**：
    - DQL 分页在每页后释放内存
@@ -378,8 +377,15 @@ except IntegrityError as exc:
 
 ## 后端支持
 
-| 后端 | 批量 DML | 批量 DQL | RETURNING |
-|------|----------|----------|-----------|
-| SQLite | 支持 | 支持 | 3.35+ |
-| MySQL | 支持 | 支持 | 不支持 |
-| PostgreSQL | 支持 | 支持 | 支持 |
+| 后端 | 批量 DML | 批量 DQL | RETURNING / 批量 scope |
+|------|----------|----------|-------------------------|
+| SQLite | 支持 | 支持 | 3.35+ 即时行 / `PER_ROW`；更早为即时标量标识 / `BATCH_SCALAR` |
+| MySQL | 支持 | 支持 | 不支持即时行 / `BATCH_SCALAR`（`last_insert_id`） |
+| MariaDB | 支持 | 支持 | INSERT/DELETE 10.5+ 即时行 / `PER_ROW`；否则 `BATCH_SCALAR` |
+| PostgreSQL | 支持 | 支持 | 即时行 / `PER_ROW` |
+| SQL Server | 支持 | 支持 | 即时行（`OUTPUT`）/ `PER_ROW` |
+| Oracle | 支持 | 支持 | 即时行（`RETURNING INTO`）/ `PER_ROW`（后端逐行循环） |
+| Firebird | 支持 | 支持 | 3.0+ 即时行 / `PER_ROW`（后端逐行循环） |
+| Snowflake | 支持 | 支持 | 不支持即时行 / `SINGLE` 回查或 `NONE` |
+| ClickHouse | 支持 | 支持 | 不支持即时行 / `BATCH_SCALAR`（后端生成 id） |
+| BigQuery | 支持 | 支持 | 不支持即时行 / `BATCH_SCALAR`（后端生成 id） |

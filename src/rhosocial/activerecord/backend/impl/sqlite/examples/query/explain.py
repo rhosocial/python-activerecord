@@ -1,17 +1,18 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
-from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
+from rhosocial.activerecord.backend.expression.predicates.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements.explain import ExplainType, ExplainOptions
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnDefinition,
     ColumnConstraint,
 )
-from rhosocial.activerecord.backend.expression.core import Literal, Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
     CreateTableStatement,
@@ -23,6 +24,7 @@ from rhosocial.activerecord.backend.expression import (
 )
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 EXPLAIN and Query Plan analysis - SQLite.
 
@@ -46,15 +48,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -86,9 +93,9 @@ users = [
 for name, email in users:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'users'),
+        into=Table(dialect, "users"),
         columns=["name", "email"],
-        source=ValuesSource(dialect, [[Literal(dialect, name), Literal(dialect, email)]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, name), Parameter(dialect, email)]]),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)
@@ -105,7 +112,7 @@ query1 = QueryStatement(
     where=ComparisonPredicate(
         "=",
         Column(dialect, "name"),
-        Literal(dialect, "Alice"),
+        Parameter(dialect, "Alice"),
     ),
 )
 explain_scan = ExplainStatement(
@@ -128,7 +135,7 @@ query2 = QueryStatement(
     where=ComparisonPredicate(
         "=",
         Column(dialect, "email"),
-        Literal(dialect, "alice@example.com"),
+        Parameter(dialect, "alice@example.com"),
     ),
 )
 explain_search = ExplainStatement(

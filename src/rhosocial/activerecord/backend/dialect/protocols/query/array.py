@@ -9,12 +9,16 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.advanced_functions import ArrayValue
+    from ....expression.functions.advanced_functions import ArrayValue
 
 
 @runtime_checkable
 class ArraySupport(Protocol):
     """Protocol for array type support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_array_type(self) -> bool:
         """Whether array types are supported."""

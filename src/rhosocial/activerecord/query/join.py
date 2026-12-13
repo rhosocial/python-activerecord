@@ -1,13 +1,13 @@
 # src/rhosocial/activerecord/query/join.py
 """JoinQueryMixin implementation for building JOIN clauses using a chained expression model."""
 
-from typing import List, Union, Type, Optional, Iterable
+from typing import Iterable, List, Optional, Type, Union
 
-from ..interface import IQuery, IActiveRecord
-from ..backend.expression import SQLPredicate, RawSQLPredicate, JoinExpression
+from ..backend.expression import JoinClause, RawSQLPredicate, SQLPredicate
 from ..backend.expression.objects import Table
-from ..backend.expression.query_parts import DEFAULT_JOIN_TYPE
+from ..backend.expression.query_parts import DEFAULT_JOIN_TYPE, JoinType
 from ..backend.expression.sources import NamedRelationRef
+from ..interface import IActiveRecord, IQuery
 from .utils import convert_qmark_placeholder
 
 
@@ -23,14 +23,14 @@ class JoinQueryMixin:
     Always consult your specific database's documentation for full compatibility details.
     """
 
-    # The `join_clause` stores the constructed JoinExpression tree (or None if no joins).
-    join_clause: Optional[JoinExpression]
+    # The `join_clause` stores the constructed JoinClause tree (or None if no joins).
+    join_clause: Optional[JoinClause]
 
     def _resolve_right_table(
         self,
         right: Union[str, Type["IActiveRecord"], Table, NamedRelationRef],
         alias: Optional[str],
-    ) -> Union[NamedRelationRef, JoinExpression]:
+    ) -> Union[NamedRelationRef, JoinClause]:
         """Resolve the right-hand side of a join into a row source.
 
         A name becomes a source over a plain table object; a model class becomes
@@ -56,7 +56,7 @@ class JoinQueryMixin:
             )
         if isinstance(right, Table):
             return NamedRelationRef(dialect, right, alias=alias)
-        if isinstance(right, (NamedRelationRef, JoinExpression)):
+        if isinstance(right, (NamedRelationRef, JoinClause)):
             # If an alias is provided, apply it to the expression
             if alias:
                 return right.as_(alias)
@@ -68,7 +68,13 @@ class JoinQueryMixin:
         on: Optional[Union[str, SQLPredicate]],
         on_params: Optional[Iterable] = None,
     ) -> Optional[SQLPredicate]:
-        """Helper method to resolve the ON condition into a predicate."""
+        """Resolve the ON condition into a predicate.
+
+        The string form exists only for backward compatibility with string
+        parameters. It embeds caller-vouched SQL text verbatim, is unsafe, and
+        must be used with caution -- prefer a typed predicate such as
+        ``Order.c.user_id == User.c.id``.
+        """
         if on is None:
             return None
         dialect = self.backend().dialect
@@ -106,7 +112,7 @@ class JoinQueryMixin:
                     schema_name=self.model_class.schema_name(),
                 ),
             )
-            self.join_clause = JoinExpression(
+            self.join_clause = JoinClause(
                 dialect=dialect,
                 left_table=left_table,  # Use the model's table as the left table
                 right_table=right_table,
@@ -116,10 +122,13 @@ class JoinQueryMixin:
                 natural=natural,
             )
         else:
-            # Subsequent join. Chain onto the existing JoinExpression.
+            # Subsequent join. Chain onto the existing JoinClause.
             self.join_clause = self.join_clause.join(
-                right_table=right_table, join_type=join_type, condition=condition,
-                using=using, natural=natural,
+                right_table=right_table,
+                join_type=join_type,
+                condition=condition,
+                using=using,
+                natural=natural,
             )
         return self
 
@@ -213,10 +222,12 @@ class JoinQueryMixin:
         ``supports_straight_join()``; gate tests with
         ``requires_protocol("JoinSupport", "supports_straight_join")``.
         """
-        return self._perform_join("STRAIGHT_JOIN", right, on, alias, on_params=on_params)
+        return self._perform_join(JoinType.STRAIGHT, right, on, alias, on_params=on_params)
 
     def cross_join(
-        self, right: Union[str, Type["IActiveRecord"], NamedRelationRef], alias: Optional[str] = None
+        self,
+        right: Union[str, Type["IActiveRecord"], NamedRelationRef],
+        alias: Optional[str] = None,
     ) -> "IQuery[IActiveRecord]":
         """
         Adds a CROSS JOIN clause to the query.

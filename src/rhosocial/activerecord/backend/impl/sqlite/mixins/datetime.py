@@ -5,20 +5,22 @@ SQLite-specific Datetime implementation.
 This module provides the SQLiteDateTimeMixin class.
 """
 
-import re
 from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.mixins import AliasableMixin
+from rhosocial.activerecord.backend.expression.bases import AliasableMixin
+from rhosocial.activerecord.backend.textscan import is_identifier
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
-    from rhosocial.activerecord.backend.expression.collation import CollateFunction
-
-_COLLATION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    from rhosocial.activerecord.backend.expression.functions import CollateFunction
 
 
 class SQLiteDateTimeMixin:
     """SQLite-specific date/time expression formatting."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     _DATETIME_EXTRACT_FORMATS = {
         "year": "%Y",
@@ -138,12 +140,16 @@ class SQLiteDateTimeMixin:
         """SQLite supports expression-level COLLATE."""
         return True
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate SQLite collation names and return their SQL representation."""
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: SQLite rejects schema-qualified and non-identifier names."""
         if expr.schema is not None:
             raise UnsupportedFeatureError(self.name, "schema-qualified COLLATE")
-        if not _COLLATION_NAME_RE.fullmatch(expr.collation_name):
+        if not is_identifier(expr.collation_name):
             raise ValueError(f"Unsupported SQLite collation: {expr.collation_name!r}")
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the SQLite collation name as written."""
         return expr.collation_name
 
 

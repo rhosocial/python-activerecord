@@ -30,6 +30,16 @@ from .types import (
     IntrospectionViewInfo,
     IntrospectionTriggerInfo,
     SequenceInfo,
+    ConstraintState,
+    DerivedObjectState,
+    IndexState,
+    ItemKind,
+    PartitionBound,
+    PartitionScheme,
+    PartitionState,
+    SequenceState,
+    StorageOptionsState,
+    TableState,
 )
 from .errors import (
     IntrospectionError,
@@ -50,6 +60,7 @@ from .base import (
     AsyncAbstractIntrospector,
 )
 from .backend_mixin import IntrospectorBackendMixin
+from .catalogue import SCOPE_PROBE, introspection_scopes
 
 __all__ = [
     # Enumerations
@@ -68,6 +79,17 @@ __all__ = [
     "IntrospectionViewInfo",
     "IntrospectionTriggerInfo",
     "SequenceInfo",
+    # Neutral object state
+    "TableState",
+    "StorageOptionsState",
+    "PartitionState",
+    "PartitionBound",
+    "PartitionScheme",
+    "IndexState",
+    "ConstraintState",
+    "SequenceState",
+    "DerivedObjectState",
+    "ItemKind",
     # Exceptions
     "IntrospectionError",
     "IntrospectionNotSupportedError",
@@ -86,4 +108,7 @@ __all__ = [
     "AbstractIntrospector",
     "AsyncAbstractIntrospector",
     "IntrospectorBackendMixin",
+    # Scope catalogue, derived from the capability switches
+    "SCOPE_PROBE",
+    "introspection_scopes",
 ]

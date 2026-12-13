@@ -4,11 +4,14 @@
 from typing import Tuple
 
 from ...expression import bases
-from ...expression.mixins import AliasableMixin
+from ...expression.bases.mixins import AliasableMixin
 
 
-class DateTimeMixin:
+class DateTimeMixin():
     """Mixin for date/time expression formatting."""
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def apply_alias(self, sql: str, params: tuple, expr) -> Tuple[str, tuple]:
         """Append ``AS alias`` when the expression carries an alias.

@@ -1,13 +1,13 @@
 # 查询子句 (Query Clauses)
 
-本文档详细介绍了 `rhosocial.activerecord.backend.expression.query_parts` 中表示特定 SQL 查询子句的类。这些类收集参数并将 SQL 生成委托给后端方言。
+本文档详细介绍了 `rhosocial.activerecord.backend.expression.query_parts.query_parts` 中表示特定 SQL 查询子句的类。这些类收集参数并将 SQL 生成委托给后端方言。
 
 ## JoinType (连接类型)
 
 SQL 连接类型的枚举。存储值是裸词（`inner`、`left` 等），JOIN 关键字由方言拼出。
 
 ```python
-from rhosocial.activerecord.backend.expression.query_parts import JoinType
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinType
 
 # 成员值是裸词，JOIN 关键字由方言拼出
 for member in JoinType:
@@ -20,7 +20,7 @@ for member in JoinType:
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
 
 # 库实际声明的构造函数与 and_()
 print(inspect.signature(WhereClause.__init__))
@@ -31,12 +31,12 @@ print(inspect.signature(WhereClause.and_))
 
 ```python
 from rhosocial.activerecord.backend.expression import (
-    Column, ComparisonOperator, ComparisonPredicate, IntegerColumn, Literal,
+    Column, ComparisonOperator, ComparisonPredicate, IntegerColumn, Parameter,
     StringColumn,
 )
-from rhosocial.activerecord.backend.expression.query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
 
-# WHERE status = 'active' —— 带类型的列会把普通值自动包成 Literal
+# WHERE status = 'active' —— 带类型的列会把普通值自动包成 Parameter
 where_clause = WhereClause(
     dialect,
     condition=StringColumn(dialect, "status") == "active"
@@ -52,7 +52,7 @@ where_clause = WhereClause(
         dialect,
         ComparisonOperator.EQ,
         Column(dialect, "status"),
-        Literal(dialect, "active"),
+        Parameter(dialect, "active"),
     )
 )
 
@@ -69,7 +69,7 @@ sql, params = where_clause.to_sql()
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import GroupByHavingClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupByHavingClause
 
 print(inspect.signature(GroupByHavingClause.__init__))
 ```
@@ -78,7 +78,7 @@ print(inspect.signature(GroupByHavingClause.__init__))
 
 ```python
 from rhosocial.activerecord.backend.expression import Column, FunctionCall
-from rhosocial.activerecord.backend.expression.query_parts import GroupByHavingClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupByHavingClause
 
 # GROUP BY category HAVING COUNT(id) > 5
 group_clause = GroupByHavingClause(
@@ -97,7 +97,7 @@ sql, params = group_clause.to_sql()
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import OrderByClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import OrderByClause
 
 print(inspect.signature(OrderByClause.__init__))
 ```
@@ -106,7 +106,7 @@ print(inspect.signature(OrderByClause.__init__))
 
 ```python
 from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.query_parts import OrderByClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import OrderByClause
 
 # ORDER BY created_at DESC, name ASC
 order_by = OrderByClause(
@@ -127,7 +127,7 @@ sql, params = order_by.to_sql()
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import LimitOffsetClause
 
 print(inspect.signature(LimitOffsetClause.__init__))
 ```
@@ -135,7 +135,7 @@ print(inspect.signature(LimitOffsetClause.__init__))
 ### 用法
 
 ```python
-from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import LimitOffsetClause
 
 # LIMIT 10 OFFSET 20
 limit_clause = LimitOffsetClause(dialect, limit=10, offset=20)
@@ -150,7 +150,7 @@ sql, params = limit_clause.to_sql()
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import QualifyClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import QualifyClause
 
 print(inspect.signature(QualifyClause.__init__))
 ```
@@ -159,7 +159,7 @@ print(inspect.signature(QualifyClause.__init__))
 
 ```python
 from rhosocial.activerecord.backend.expression import FunctionCall
-from rhosocial.activerecord.backend.expression.query_parts import QualifyClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import QualifyClause
 
 # QUALIFY ROW_NUMBER() <= 3
 row_number_func = FunctionCall(dialect, "ROW_NUMBER")
@@ -178,7 +178,7 @@ sql, params = qualify_clause.to_sql()
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import ForUpdateClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import ForUpdateClause
 
 print(inspect.signature(ForUpdateClause.__init__))
 ```
@@ -187,7 +187,7 @@ print(inspect.signature(ForUpdateClause.__init__))
 
 ```python
 from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.query_parts import ForUpdateClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import ForUpdateClause
 
 # FOR UPDATE OF "users" NOWAIT
 lock_clause = ForUpdateClause(
@@ -200,13 +200,98 @@ sql, params = lock_clause.to_sql()
 # params: ()
 ```
 
+## PartitionSelection (分区选择)
+
+在 DQL/DML 语句的表引用上指定一个分区（或子分区）。节点只记录请求；
+方言能否拼写它是能力开关的答案，不支持的形式会抛出
+`UnsupportedFeatureError`，而不是把子句悄悄丢掉。
+
+```python
+import inspect
+from rhosocial.activerecord.backend.expression.query_parts import PartitionSelection
+
+print(inspect.signature(PartitionSelection.__init__))
+```
+
+### 用法
+
+```python
+from rhosocial.activerecord.backend.expression import (
+    DeleteStatement,
+    InsertStatement,
+    NumericColumn,
+    Parameter,
+    QueryStatement,
+    UpdateStatement,
+    ValuesSource,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.query_parts import PartitionSelection
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+
+table = Table(dialect, "orders")
+
+# SELECT ... FROM "orders" PARTITION ("p0", "p1")
+source = NamedRelationRef(
+    dialect, table, partition=PartitionSelection(dialect, names=("p0", "p1"))
+)
+sql, params = QueryStatement(
+    dialect, select=[NumericColumn(dialect, "id")], from_=source
+).to_sql()
+
+# INSERT INTO "orders" PARTITION ("p0") ...
+insert = InsertStatement(
+    dialect,
+    into=table,
+    source=ValuesSource(dialect, values_list=[[Parameter(dialect, 1)]]),
+    partition=PartitionSelection(dialect, names=("p0",)),
+)
+
+# UPDATE "orders" PARTITION ("p0") SET ... / DELETE FROM "orders" PARTITION ("p0") ...
+update = UpdateStatement(
+    dialect,
+    table=table,
+    assignments={"payload": Parameter(dialect, "x")},
+    partition=PartitionSelection(dialect, names=("p0",)),
+)
+delete = DeleteStatement(
+    dialect, tables=table, partition=PartitionSelection(dialect, names=("p0",))
+)
+
+# Oracle 的按键形式：PARTITION FOR (?) 选中包含该键值的分区
+for_key = PartitionSelection(dialect, for_key=(Parameter(dialect, "2026-01-15"),))
+
+# 子分区形式：SUBPARTITION ("sp0")
+sub = PartitionSelection(dialect, names=("sp0",), subpartition=True)
+```
+
+目标形式二选一：`names` 或 `for_key`，不能同时给。每个语句域都是独立的功能组，
+各自有门控开关（`supports_partition_selection_select` / `_insert` / `_update` /
+`_delete` / `_merge`）；共享容器回答形状开关
+（`supports_partition_for_selection`、`supports_subpartition_selection`）。
+方言不能拼写该子句时抛出 `UnsupportedFeatureError`，不会把它丢掉。
+
+### 引擎说明
+
+- Oracle 在执行前解析 `PARTITION FOR (...)`，所以键值必须渲染成字面常量
+  （绑定参数会被拒绝）；组合分区表要按声明顺序给出全部分区键列。
+- ClickHouse 只在 `UPDATE` / `DELETE` 上拼写 `IN PARTITION ID '...'`，
+  `UPDATE` 时位于 `SET` 列表之后。SELECT 与 INSERT 没有分区子句；
+  读取用 `WHERE _partition_id = ...` 收窄。
+
+### 矛盾条件
+
+语句中指定的分区只是缩小该语句能看到的数据范围，并不校验 `WHERE`。
+因此矛盾的条件会静默地返回 0 行 / 影响 0 行；而 `INSERT` 的行若不属于
+指定分区，引擎会直接报错。
+
 ## JoinClause (JOIN 子句)
 
 表示 `JOIN` 子句。支持链式调用。
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import JoinClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinClause
 
 print(inspect.signature(JoinClause.__init__))
 for name in ("join", "inner_join", "left_join", "right_join", "full_join", "cross_join"):
@@ -220,7 +305,7 @@ from rhosocial.activerecord.backend.expression import (
     Column, ComparisonOperator, ComparisonPredicate, NamedRelationRef,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.query_parts import JoinClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinClause
 
 # users JOIN orders ON users.id = orders.user_id
 join_expr = JoinClause(
@@ -261,7 +346,7 @@ sql, params = complex_join.to_sql()
 
 ```python
 import inspect
-from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupingClause
 
 print(inspect.signature(GroupingClause.__init__))
 ```
@@ -270,7 +355,7 @@ print(inspect.signature(GroupingClause.__init__))
 
 ```python
 from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupingClause
 
 # ROLLUP("year", "month")
 rollup = GroupingClause(

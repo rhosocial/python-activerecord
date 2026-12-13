@@ -54,6 +54,30 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """Whether ``READ UNCOMMITTED`` can be requested. Defaults to the SQL standard set (True)."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_read_committed(self) -> bool:
+        """Whether ``READ COMMITTED`` can be requested. Defaults True."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """Whether ``REPEATABLE READ`` can be requested. Defaults True."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """Whether ``SERIALIZABLE`` can be requested. Defaults True."""
+        ...  # pragma: no cover
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """Whether ``SNAPSHOT`` can be requested.
+
+        Not part of the SQL standard, so the generic answer is False; a backend
+        whose engine has it (Firebird, SQL Server, BigQuery) overrides this.
+        """
+        ...  # pragma: no cover
+
     def supports_isolation_level_in_begin(self) -> bool:
         """Whether isolation level can be specified in BEGIN statement.
 
@@ -84,8 +108,8 @@ class TransactionControlSupport(Protocol):
 
         Firebird-specific: ``SET TRANSACTION ... [WAIT | NO WAIT]``.  The probe
         answers the capability question; ``wait`` / ``no_wait`` on
-        :class:`~....expression.transaction.BeginTransactionStatement` and
-        :class:`~....expression.transaction.SetTransactionStatement` select
+        :class:`~....expression.statements.transaction.BeginTransactionStatement` and
+        :class:`~....expression.statements.transaction.SetTransactionStatement` select
         the spelling.  Defaults to False for dialects whose grammar has no
         such clause.
         """
@@ -100,7 +124,9 @@ class TransactionControlSupport(Protocol):
 
     # ========== SQL Formatting ==========
 
-    def format_begin_transaction_statement(self, expr: "BeginTransactionStatement") -> Tuple[str, tuple]:
+    def format_begin_transaction_statement(
+        self, expr: "BeginTransactionStatement"
+    ) -> Tuple[str, tuple]:
         """
         Format BEGIN TRANSACTION statement.
 
@@ -162,7 +188,9 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_release_savepoint_statement(self, expr: "ReleaseSavepointStatement") -> Tuple[str, tuple]:
+    def format_release_savepoint_statement(
+        self, expr: "ReleaseSavepointStatement"
+    ) -> Tuple[str, tuple]:
         """
         Format RELEASE SAVEPOINT statement.
 
@@ -174,7 +202,9 @@ class TransactionControlSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_set_transaction_statement(self, expr: "SetTransactionStatement") -> Tuple[str, tuple]:
+    def format_set_transaction_statement(
+        self, expr: "SetTransactionStatement"
+    ) -> Tuple[str, tuple]:
         """
         Format SET TRANSACTION statement.
 

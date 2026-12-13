@@ -10,35 +10,17 @@ Covers:
   introspection to_sql() and ``date_diff`` must raise.
 """
 
-
-from rhosocial.activerecord.backend.expression.functions import cast
 import pytest
 
-from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
-    Column,
-    Literal,
-    RawSQL,
-    QualifiedIdentifier,
     AllColumnsWildcard,
+    Column,
+    Parameter,
+    QualifiedIdentifier,
 )
-from rhosocial.activerecord.backend.expression.types import (
-    ArrayType,
-    CharType,
-    CustomType,
-    DateTimeType,
-    DecimalType,
-    FloatType,
-    IntegerType,
-    IntervalType,
-    TimeType,
-    TimeTzType,
-    TimestampType,
-    TimestampTzType,
-    VarCharType,
-)
-from rhosocial.activerecord.backend.expression.introspection import (
+from rhosocial.activerecord.backend.expression.functions import cast, now
+from rhosocial.activerecord.backend.expression.functions.string import trim
+from rhosocial.activerecord.backend.expression.introspection.introspection import (
     ColumnInfoQueryStatement,
     DatabaseInfoQueryStatement,
     ForeignKeyQueryStatement,
@@ -50,13 +32,29 @@ from rhosocial.activerecord.backend.expression.introspection import (
     ViewInfoQueryStatement,
     ViewListQueryStatement,
 )
-from rhosocial.activerecord.backend.expression.operators import ArithmeticOperation
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.operators.operators import ArithmeticOperation
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.statements import (
     OnConflictClause,
+    PartitionByHashClause,
     PartitionClause,
-    PartitionStrategy,
 )
-from rhosocial.activerecord.backend.expression.functions.string import trim
+from rhosocial.activerecord.backend.expression.types import (
+    ArrayType,
+    CharType,
+    CustomType,
+    DateTimeType,
+    DecimalType,
+    FloatType,
+    IntegerType,
+    IntervalType,
+    TimestampType,
+    TimestampTzType,
+    TimeType,
+    TimeTzType,
+    VarCharType,
+)
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
@@ -69,7 +67,7 @@ class TestCoreExpressionBranches:
     """Branch coverage for core/operator expressions."""
 
     def test_literal_cast_and_alias(self, dialect):
-        expr = cast(dialect, Literal(dialect, 42), DecimalType(dialect)).as_("n")
+        expr = cast(dialect, Parameter(dialect, 42), DecimalType(dialect)).as_("n")
         sql, params = expr.to_sql()
         assert "CAST" in sql or "DECIMAL" in sql
         assert "AS" in sql
@@ -94,21 +92,23 @@ class TestCoreExpressionBranches:
         assert params == ()
 
     def test_wildcard_expression_qualified(self, dialect):
-        expr = AllColumnsWildcard(dialect, relation=NamedRelationRef(dialect, Table(dialect, "users")))
+        expr = AllColumnsWildcard(
+            dialect, relation=NamedRelationRef(dialect, Table(dialect, "users"))
+        )
         sql, params = expr.to_sql()
         assert "*" in sql
         assert params == ()
 
     def test_arithmetic_operation_with_cast(self, dialect):
-        expr = ArithmeticOperation(dialect, "add", Column(dialect, "price"), Literal(dialect, 10))
+        expr = ArithmeticOperation(dialect, "add", Column(dialect, "price"), Parameter(dialect, 10))
         casted = expr.cast(DecimalType(dialect))
         aliased = casted.as_("total")
         sql, params = aliased.to_sql()
         assert "CAST" in sql or "DECIMAL" in sql
         assert "total" in sql
 
-    def test_raw_sql_expression(self, dialect):
-        expr = RawSQL(dialect, "NOW()")
+    def test_now_function_expression(self, dialect):
+        expr = now(dialect)
         sql, params = expr.to_sql()
         assert sql == "NOW()"
         assert params == ()
@@ -120,7 +120,7 @@ class TestGetParamsFallback:
     def test_var_positional_params(self, dialect):
         # An expression subclass whose __init__ uses *args: get_params collects
         # them as a list.
-        from rhosocial.activerecord.backend.expression.bases import SQLValue
+        from rhosocial.activerecord.backend.expression.bases.bases import SQLValue
 
         class ArgsExpr(SQLValue):
             def __init__(self, dialect, *values, **kwargs):
@@ -146,7 +146,7 @@ class TestGetParamsFallback:
         different tree. Reading the parameter's own name has no fallback to
         reach for, so the AttributeError names the class and the parameter.
         """
-        from rhosocial.activerecord.backend.expression.bases import SQLValue
+        from rhosocial.activerecord.backend.expression.bases.bases import SQLValue
 
         class MissingAttrExpr(SQLValue):
             def __init__(self, dialect, some_param):
@@ -176,27 +176,30 @@ class TestTrimDirectionValidation:
 
 
 class TestPartitionClauseValidation:
-    """PartitionClause validation branches."""
+    """PartitionClause validation branches, all judged at render time."""
 
     def test_invalid_method_type(self, dialect):
-        with pytest.raises(TypeError):
-            PartitionClause(dialect, "bad", [Column(dialect, "id")])
+        clause = PartitionClause(dialect, 123, [Column(dialect, "id")])
+        with pytest.raises(TypeError, match="non-empty strategy word"):
+            clause.to_sql()
 
     def test_missing_keys(self, dialect):
-        with pytest.raises(ValueError):
-            PartitionClause(dialect, PartitionStrategy.HASH, [])
+        clause = PartitionClause(dialect, "HASH", [])
+        with pytest.raises(TypeError, match="keys is empty"):
+            clause.to_sql()
 
     def test_non_expression_key(self, dialect):
-        with pytest.raises(TypeError):
-            PartitionClause(dialect, PartitionStrategy.HASH, ["id"])
+        clause = PartitionClause(dialect, "HASH", ["id"])
+        with pytest.raises(TypeError, match="BaseExpression"):
+            clause.to_sql()
 
     def test_invalid_dialect_options(self, dialect):
         with pytest.raises(TypeError):
-            PartitionClause(dialect, PartitionStrategy.HASH, [Column(dialect, "id")], dialect_options="bad")
+            PartitionClause(dialect, "HASH", [Column(dialect, "id")], dialect_options="bad")
 
     def test_constructs_with_valid_args(self, dialect):
-        clause = PartitionClause(dialect, PartitionStrategy.HASH, [Column(dialect, "id")])
-        assert clause.method == PartitionStrategy.HASH.value
+        clause = PartitionByHashClause(dialect, [Column(dialect, "id")])
+        assert clause.method == PartitionByHashClause.WORD
         assert len(clause.keys) == 1
 
     def test_non_string_enum_value(self, dialect):
@@ -208,11 +211,12 @@ class TestPartitionClauseValidation:
         class MyPartition(PartitionClause):
             strategy_type = Weird
 
-        with pytest.raises(TypeError):
-            MyPartition(dialect, Weird.X, [Column(dialect, "id")])
+        clause = MyPartition(dialect, Weird.X, [Column(dialect, "id")])
+        with pytest.raises(TypeError, match="non-empty strategy word"):
+            clause.to_sql()
 
     def test_to_sql_unsupported(self, dialect):
-        clause = PartitionClause(dialect, PartitionStrategy.HASH, [Column(dialect, "id")])
+        clause = PartitionByHashClause(dialect, [Column(dialect, "id")])
         with pytest.raises(Exception) as exc_info:
             clause.to_sql()
         assert "partition" in str(exc_info.value).lower()
@@ -224,7 +228,7 @@ class TestPartitionClauseValidation:
             name = "minimal"
 
         with pytest.raises(TypeError, match="SQLDialectBase instance"):
-            PartitionClause(MinimalDialect(), PartitionStrategy.HASH, [Column(dialect, "id")])
+            PartitionClause(MinimalDialect(), "HASH", [Column(dialect, "id")])
 
     def test_to_sql_protocol_partition_unsupported(self, dialect):
         # A SQLDialectBase subclass that lacks format_partition_clause raises
@@ -232,11 +236,12 @@ class TestPartitionClauseValidation:
         class MinimalDialect(DummyDialect):
             pass
 
-        clause = PartitionClause(MinimalDialect(), PartitionStrategy.HASH, [Column(dialect, "id")])
+        clause = PartitionClause(MinimalDialect(), "HASH", [Column(dialect, "id")])
         with pytest.raises(Exception) as exc_info:
             clause.to_sql()
-        assert ("ProtocolNotImplementedError" in type(exc_info.value).__name__
-                or "PartitionSupport" in str(exc_info.value))
+        assert "ProtocolNotImplementedError" in type(
+            exc_info.value
+        ).__name__ or "PartitionSupport" in str(exc_info.value)
 
 
 class TestOnConflictValidation:
@@ -248,9 +253,9 @@ class TestOnConflictValidation:
             ValuesSource,
         )
 
-        source = ValuesSource(dialect, [[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         with pytest.raises(TypeError):
-            InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict="bad")
+            InsertStatement(dialect, into=Table(dialect, "users"), source=source, on_conflict="bad")
 
     def test_non_onconflict_clause_item(self, dialect):
         from rhosocial.activerecord.backend.expression.statements import (
@@ -258,9 +263,11 @@ class TestOnConflictValidation:
             ValuesSource,
         )
 
-        source = ValuesSource(dialect, [[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         with pytest.raises(TypeError):
-            InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=["bad", "worse"])
+            InsertStatement(
+                dialect, into=Table(dialect, "users"), source=source, on_conflict=["bad", "worse"]
+            )
 
     def test_valid_on_conflict(self, dialect):
         from rhosocial.activerecord.backend.expression.statements import (
@@ -268,9 +275,11 @@ class TestOnConflictValidation:
             ValuesSource,
         )
 
-        source = ValuesSource(dialect, [[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         conflict = OnConflictClause(dialect, ["id"], do_nothing=True)
-        expr = InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=[conflict])
+        expr = InsertStatement(
+            dialect, into=Table(dialect, "users"), source=source, on_conflict=[conflict]
+        )
         assert expr is not None
         assert expr.on_conflict == [conflict]
 
@@ -280,9 +289,11 @@ class TestOnConflictValidation:
             ValuesSource,
         )
 
-        source = ValuesSource(dialect, [[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         conflict = OnConflictClause(dialect, ["id"], do_nothing=True)
-        expr = InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=[conflict])
+        expr = InsertStatement(
+            dialect, into=Table(dialect, "users"), source=source, on_conflict=[conflict]
+        )
         expr.validate()
 
     def test_validate_on_conflict_bad_item(self, dialect):
@@ -291,9 +302,11 @@ class TestOnConflictValidation:
             ValuesSource,
         )
 
-        source = ValuesSource(dialect, [[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, [[Parameter(dialect, 1)]])
         conflict = OnConflictClause(dialect, ["id"], do_nothing=True)
-        expr = InsertStatement(dialect, into=Table(dialect, 'users'), source=source, on_conflict=[conflict])
+        expr = InsertStatement(
+            dialect, into=Table(dialect, "users"), source=source, on_conflict=[conflict]
+        )
         expr.on_conflict = [conflict, "bad"]
         with pytest.raises(TypeError):
             expr.validate()
@@ -373,7 +386,9 @@ class TestCrossTypeDataTypes:
         assert FloatType(None, 24) != IntegerType()
 
     def test_array_and_custom_inequality(self):
-        assert ArrayType(None, element_type=IntegerType()) != ArrayType(None, element_type=CharType(None, 10))
+        assert ArrayType(None, element_type=IntegerType()) != ArrayType(
+            None, element_type=CharType(None, 10)
+        )
         assert ArrayType(None, element_type=IntegerType()) != CharType(None, 10)
         assert ArrayType(None, element_type=IntegerType()) != CharType(None, 10)
         assert CustomType(None, raw="geometry") != IntegerType()

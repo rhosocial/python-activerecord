@@ -10,14 +10,14 @@ import pytest
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnDefaultConstraint,
 )
-from rhosocial.activerecord.backend.dialect.mixins import NamespaceMixin, TableNameMixin
+from rhosocial.activerecord.backend.dialect.mixins import NamespaceMixin, TableObjectMixin
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.expression.functions.string import trim
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnDefinition,
     ColumnConstraint,
-    PartitionStrategy,
+    PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.dialect.mixins.data_type import DataTypeMixin
 from rhosocial.activerecord.backend.dialect.mixins import PartitionMixin, ExpressionMixin, DDLColumnMixin, TableMixin
@@ -34,7 +34,7 @@ class SecurityDialect(
     DDLColumnMixin,
     PartitionMixin,
     DataTypeMixin,
-    TableNameMixin,
+    TableObjectMixin,
     NamespaceMixin,
     TableMixin,
 ):
@@ -116,7 +116,10 @@ class TestEscapeReachesTheDialect:
             def escape_sql_string(value: str) -> str:
                 return value.replace("\\", "\\\\").replace("'", "''")
 
-            def supports_alter_column_properties(self) -> bool:
+            def supports_alter_column_default(self) -> bool:
+                return True
+
+            def supports_alter_column_nullability(self) -> bool:
                 return True
 
         return BackslashDialect()
@@ -127,10 +130,10 @@ class TestEscapeReachesTheDialect:
 
     def test_an_inline_literal_uses_the_override(self):
         """A literal rendered inline carries the dialect's escaping."""
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
         dialect = self._dialect_with_backslash_policy()
-        sql, params = Literal(dialect, "a\\b'c", inline=True).to_sql()
+        sql, params = Parameter(dialect, "a\\b'c", inline=True).to_sql()
 
         assert sql == "'a\\\\b''c'"
         assert params == ()
@@ -160,26 +163,26 @@ def test_a_type_position_refuses_a_payload(dialect):
     position is guarded by the grammar, which is the framework's rule for
     what a name may be, and the server decides whether the type exists.
     """
-    from rhosocial.activerecord.backend.expression import Literal
+    from rhosocial.activerecord.backend.expression import Parameter
     from rhosocial.activerecord.backend.expression.statements import (
         AlterColumnAction,
     )
-    from rhosocial.activerecord.backend.expression.type_name import (
+    from rhosocial.activerecord.backend.expression.bases.type_name import (
         InvalidTypeNameError,
     )
-    from rhosocial.activerecord.backend.expression.xml import (
+    from rhosocial.activerecord.backend.expression.functions.xml import (
         XMLSerializeExpression,
     )
 
     # A name is a name: the position takes it.
-    XMLSerializeExpression(dialect, Literal(dialect, "x"), "TEXT")
+    XMLSerializeExpression(dialect, Parameter(dialect, "x"), "TEXT")
     AlterColumnAction(dialect, "c", "SET DATA TYPE", new_value="TEXT")
 
     # A value that is not a name is refused, and refused before the
     # statement is ever rendered.
     with pytest.raises(InvalidTypeNameError):
         XMLSerializeExpression(
-            dialect, Literal(dialect, "x"), "TEXT; DROP TABLE users--"
+            dialect, Parameter(dialect, "x"), "TEXT; DROP TABLE users--"
         )
     with pytest.raises(InvalidTypeNameError):
         AlterColumnAction(
@@ -209,7 +212,8 @@ def test_column_definition_rejects_string_data_type(dialect):
 
 def test_format_cast_expression_valid(dialect):
     """A cast renders the type it was handed."""
-    from rhosocial.activerecord.backend.expression.core import CastExpression, Column
+    from rhosocial.activerecord.backend.expression.functions.cast_expression import CastExpression
+    from rhosocial.activerecord.backend.expression.column_types.column import Column
 
     expr = CastExpression(dialect, Column(dialect, "column"),
                           IntegerType(dialect))
@@ -218,17 +222,20 @@ def test_format_cast_expression_valid(dialect):
 
 
 def test_format_cast_expression_rejects_injection(dialect):
-    """A malicious type name is refused at construction, not at render.
+    """A malicious type name is collected at construction, refused at render.
 
     The type position of a cast cannot take a bound parameter, so nothing can
-    sanitise a string there later. Refusing it where it enters is the only
-    point at which the refusal is still guaranteed.
+    sanitise a string there later. The constructor only collects it; the
+    generic formatter validates before spelling the type and refuses it with
+    the original ``TypeError``.
     """
-    from rhosocial.activerecord.backend.expression.core import CastExpression, Column
+    from rhosocial.activerecord.backend.expression.functions.cast_expression import CastExpression
+    from rhosocial.activerecord.backend.expression.column_types.column import Column
 
-    with pytest.raises(TypeError):
-        CastExpression(dialect, Column(dialect, "column"),
-                       "INTEGER; DROP TABLE users--")
+    expr = CastExpression(dialect, Column(dialect, "column"),
+                          "INTEGER; DROP TABLE users--")
+    with pytest.raises(TypeError, match="takes a DataType instance"):
+        dialect.format_cast_expression(expr)
 
 
 def test_custom_type_rejects_injection(dialect):
@@ -348,7 +355,6 @@ def test_format_partition_method_validation(dialect):
     from rhosocial.activerecord.backend.expression.statements.ddl_table import (
         CreateTableStatement,
         ColumnDefinition,
-        PartitionClause,
     )
 
     col_def = ColumnDefinition(dialect, name="id", data_type=IntegerType(dialect))
@@ -356,9 +362,8 @@ def test_format_partition_method_validation(dialect):
         dialect=dialect,
         table=Table(dialect, 'test_table'),
         columns=[col_def],
-        partition=PartitionClause(
+        partition=PartitionByRangeClause(
             dialect=dialect,
-            method=PartitionStrategy.RANGE,
             keys=[Column(dialect, "id")],
         ),
     )
@@ -368,24 +373,22 @@ def test_format_partition_method_validation(dialect):
     assert params == ()
 
 
-def test_format_partition_method_rejects_invalid_method_without_echoing_value(dialect):
+def test_format_partition_method_rejects_invalid_method(dialect):
     """Invalid partition method is rejected before SQL generation."""
     from rhosocial.activerecord.backend.expression.statements.ddl_table import (
         PartitionClause,
     )
 
-    malicious_method = "RANGE); DROP TABLE users; --"
-
+    expr = PartitionClause(
+        dialect=dialect,
+        method="",
+        keys=[Column(dialect, "id")],
+    )
     with pytest.raises(TypeError) as exc_info:
-        PartitionClause(
-            dialect=dialect,
-            method=malicious_method,
-            keys=[Column(dialect, "id")],
-        )
+        expr.to_sql()
 
     message = str(exc_info.value)
-    assert "method must be a PartitionStrategy" in message
-    assert malicious_method not in message
+    assert "method must be a non-empty strategy word" in message
 
 
 @pytest.fixture

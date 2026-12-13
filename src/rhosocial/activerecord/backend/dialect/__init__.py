@@ -40,6 +40,7 @@ from .exceptions import (
     ProtocolNotImplementedError,
     DialectNotAdaptedException,
 )
+from .partition_capability import PartitionCapability
 from .protocols import (
     # Named objects -- naming one, not creating or dropping it
     NamespaceSupport,
@@ -57,7 +58,11 @@ from .protocols import (
     WindowFunctionSupport,
     CTESupport,
     AdvancedGroupingSupport,
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
     ReturningSupport,
+    ReturningUpdateSupport,
     UpsertSupport,
     LateralJoinSupport,
     ArraySupport,
@@ -76,9 +81,7 @@ from .protocols import (
     JoinSupport,
     SetOperationSupport,
     ILIKESupport,
-    SQLFunctionSupport,
     DataTypeSupport,
-    DDLTypeSupport,
     CollationSupport,
     SQLXMLSupport,
     SQLXMLParsingSupport,
@@ -103,7 +106,11 @@ from .protocols import (
     ColumnAttributeSupport,
     AlterTableModifierSupport,
     # Introspection and sessions
-    IntrospectionSupport,
+    IntrospectionContainerSupport,
+    StructureIntrospectionSupport,
+    OperationalStatsIntrospectionSupport,
+    DataProfileIntrospectionSupport,
+    DdlExtractionIntrospectionSupport,
     TransactionControlSupport,
 )
 from .mixins import (
@@ -129,7 +136,7 @@ from .mixins import (
     TableMixin,
     PartitionMixin,
     ConstraintMixin,
-    CommentOnMixin,
+    CommentMixin,
     ViewMixin,
     TruncateMixin,
     SchemaMixin,
@@ -139,22 +146,45 @@ from .mixins import (
     FunctionMixin,
     ILIKEMixin,
     GeneratedColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     IdentityColumnMixin,
     DataTypeMixin,
-    ColumnTypeMixin,
-    DDLTypeMixin,
     UserDefinedTypeMixin,
     DomainMixin,
     RelationSourceMixin,
+    ReturningDeleteMixin,
+    ReturningInsertMixin,
+    ReturningMixin,
+    ReturningOptionsMixin,
+    ReturningUpdateMixin,
 )
 
 # Import Explain types from expression module to make them available in dialect module
 from ..expression import ExplainType, ExplainFormat, ExplainOptions
 
+# The capability-surface API: what a dialect answers, and where that differs from
+# the shared vocabulary. Re-exported here because it is how a caller reaches the
+# answer from the framework rather than from the test suite -- the kernel lived in
+# the testsuite only because the rules needed it first.
+from .capability_surface import (
+    CapabilitySupport,
+    CapabilityUnresolvedError,
+    GroupInfo,
+    capability_support,
+    describe_dialect,
+    diff_snapshots,
+    differences_from_generic,
+    gate_names_for_group,
+    group_for_provider,
+    group_support,
+    snapshot_dialect,
+)
+
 __all__ = [
     # Base classes
     "SQLDialectBase",
+    # Capability vocabulary
+    "PartitionCapability",
     # Exceptions
     "UnsupportedFeatureError",
     "UnsupportedDataTypeError",
@@ -164,7 +194,11 @@ __all__ = [
     "WindowFunctionSupport",
     "CTESupport",
     "AdvancedGroupingSupport",
+    "ReturningDeleteSupport",
+    "ReturningInsertSupport",
+    "ReturningOptionsSupport",
     "ReturningSupport",
+    "ReturningUpdateSupport",
     "UpsertSupport",
     "LateralJoinSupport",
     "ArraySupport",
@@ -196,10 +230,8 @@ __all__ = [
     # Query protocols
     "GraphTableSupport",
     "ILIKESupport",
-    "SQLFunctionSupport",
     "CollationSupport",
     "DataTypeSupport",
-    "DDLTypeSupport",
     "SQLXMLSupport",
     "SQLXMLParsingSupport",
     "SQLXMLSerializationSupport",
@@ -217,8 +249,17 @@ __all__ = [
     "ColumnAttributeSupport",
     "AlterTableModifierSupport",
     "CommentSupport",
+    "CreateDatabaseSupport",
+    "DropDatabaseSupport",
+    "AlterDatabaseSupport",
+    "CreateSchemaSupport",
+    "DropSchemaSupport",
     # Introspection and sessions
-    "IntrospectionSupport",
+    "IntrospectionContainerSupport",
+    "StructureIntrospectionSupport",
+    "OperationalStatsIntrospectionSupport",
+    "DataProfileIntrospectionSupport",
+    "DdlExtractionIntrospectionSupport",
     "TransactionControlSupport",
     # Mixins
     "WindowFunctionMixin",
@@ -243,7 +284,7 @@ __all__ = [
     "TableMixin",
     "PartitionMixin",
     "ConstraintMixin",
-    "CommentOnMixin",
+    "CommentMixin",
     "ViewMixin",
     "TruncateMixin",
     "SchemaMixin",
@@ -253,15 +294,31 @@ __all__ = [
     "FunctionMixin",
     "ILIKEMixin",
     "GeneratedColumnMixin",
-    "AutoIncrementMixin",
+    "AutoIncrementColumnMixin",
     "IdentityColumnMixin",
     "DataTypeMixin",
-    "ColumnTypeMixin",
-    "DDLTypeMixin",
     "UserDefinedTypeMixin",
     "DomainMixin",
+    "RelationSourceMixin",
+    "ReturningDeleteMixin",
+    "ReturningInsertMixin",
+    "ReturningMixin",
+    "ReturningOptionsMixin",
+    "ReturningUpdateMixin",
     # Re-exported types from expression module
     "ExplainType",
     "ExplainFormat",
     "ExplainOptions",
+    # Capability surface: support degree and the difference from generic
+    "CapabilitySupport",
+    "CapabilityUnresolvedError",
+    "GroupInfo",
+    "capability_support",
+    "describe_dialect",
+    "diff_snapshots",
+    "differences_from_generic",
+    "gate_names_for_group",
+    "group_for_provider",
+    "group_support",
+    "snapshot_dialect",
 ]

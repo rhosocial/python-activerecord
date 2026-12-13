@@ -5,11 +5,13 @@ Test for JSONSupport protocol implementation.
 This test creates a dialect that does not support JSON features and verifies that
 the JSON formatting methods raise appropriate errors.
 """
+from rhosocial.activerecord.backend.dialect import SQLDialectBase, JSONMixin, JSONSupport, UnsupportedFeatureError
+
 
 import pytest
 
 from rhosocial.activerecord.backend.dialect import SQLDialectBase, JSONMixin, JSONSupport, UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.query_sources import JSONTableExpression, JSONTableColumn
+from rhosocial.activerecord.backend.expression.sources.query_sources import JSONTableExpression, JSONTableColumn
 
 
 class NoJSONDialect(SQLDialectBase, JSONMixin, JSONSupport):
@@ -17,9 +19,6 @@ class NoJSONDialect(SQLDialectBase, JSONMixin, JSONSupport):
 
     def supports_json_type(self) -> bool:
         return False
-
-    def get_json_access_operator(self) -> str:
-        return "->"
 
     def supports_json_table(self) -> bool:
         return False  # Disable JSON_TABLE support for this dialect
@@ -32,7 +31,6 @@ def test_no_json_dialect_does_not_support_json_features():
     # Verify protocol implementation
     assert isinstance(dialect, JSONSupport)
     assert not dialect.supports_json_type()
-    assert dialect.get_json_access_operator() == "->"
     assert not dialect.supports_json_table()
 
 
@@ -42,7 +40,7 @@ def test_format_json_expression_works_but_other_features_raise_error():
 
     # format_json_expression should work since it doesn't check supports_json_type
     # but JSON table expression should raise an error
-    from rhosocial.activerecord.backend.expression.query_sources import JSONTableExpression, JSONTableColumn
+    from rhosocial.activerecord.backend.expression.sources.query_sources import JSONTableExpression, JSONTableColumn
 
     json_table = JSONTableExpression(
         dialect,

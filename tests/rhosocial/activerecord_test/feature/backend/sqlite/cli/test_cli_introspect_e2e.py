@@ -20,6 +20,8 @@ import sqlite3
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.sqlite import cli as sqlite_cli
 from rhosocial.activerecord.backend.impl.sqlite.__main__ import main
 
@@ -191,3 +193,10 @@ def test_a_schema_change_between_runs_is_visible(db_file):
         "a table created between two runs in the same process was not "
         "reported -- the second run answered from the first run's metadata"
     )
+
+
+# The content assertions here are about what the command reports, which
+# is what the CLI emits without rich. The rendering side is
+# test_cli_rich_smoke.py, so this module is skipped where rich is installed
+# rather than asserting against a table.
+pytestmark = no_rich

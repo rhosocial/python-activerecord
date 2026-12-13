@@ -15,8 +15,65 @@ on:
   workflow_dispatch:
 
 jobs:
-  test-with-coverage:
-    name: Run tests with Python 3.14 and coverage
+  formal-rules:
+    name: Formal rules contracts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Check out the repository
+      uses: actions/checkout@v6
+
+    - name: Set up Python 3.14
+      uses: actions/setup-python@v6
+      with:
+        python-version: "3.14"
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements.txt
+          requirements-dev.txt
+          requirements-3.8.txt
+          requirements-dev-3.8.txt
+
+    - name: Install dependencies
+      run: |
+        pip install -r requirements.txt
+        pip install -r requirements-dev.txt
+
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
+
+    - name: Formal rules contracts
+      # Pure source and signature audits: no database, no service, no shard.
+      # Every other job needs this one, so a structural break is reported in
+      # about a minute instead of after a full database suite.
+      #
+      # ACTIVERECORD_CORE_TESTS names the tree the rule registry may point into.
+      # An entry written ``core-not-mirrored::<file>`` says the enforcing module
+      # lives in this repository, which the installed testsuite cannot see on its
+      # own: the annotation check scans the testsuite package plus whatever tree
+      # this variable offers, so without it every rule enforced here reads as
+      # unbacked while the file is right beside the test.
+      run: |
+        export PYTHONPATH=src:tests
+        export ACTIVERECORD_CORE_TESTS="$PWD/tests/rhosocial/activerecord_test"
+        python -m pytest tests/rhosocial/activerecord_test/feature/rules -q -p no:warnings
+
+    - name: Rich rendering smoke
+      # rich is optional, and requirements-dev deliberately does not install it:
+      # the main suite therefore exercises the JSON fallback, which is the
+      # deliverable every user has. That leaves the rich path unexecuted anywhere,
+      # so this one step installs it and runs the smoke set that asserts a table
+      # reached the console. The content assertions stay on the no-rich side, so
+      # the two runs divide the coverage instead of repeating it.
+      run: |
+        python -m pip install rich
+        export PYTHONPATH=src:tests
+        python -m pytest tests/rhosocial/activerecord_test/feature/backend/sqlite/cli/test_cli_rich_smoke.py -q -p no:warnings
+
+  test-python-314:
+    name: Run tests with Python 3.14
+    needs: formal-rules
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,7 +112,7 @@ jobs:
         pip install -r requirements-dev.txt
         pip install codecov build
 
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
     - name: Run tests with coverage
       env:
@@ -101,6 +158,7 @@ jobs:
 
   benchmark-python-315:
     name: Run benchmarks with Python 3.15
+    needs: formal-rules
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -136,7 +194,7 @@ jobs:
         pip install -r requirements.txt
         pip install -r requirements-dev.txt
 
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
     - name: Run benchmark suite
       env:
@@ -253,6 +311,7 @@ jobs:
 
   test-other-versions:
     name: Run tests with Python ${{ matrix.python-version }}
+    needs: formal-rules
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -315,7 +374,7 @@ jobs:
           pip install -r requirements-dev.txt
         fi
 
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
     - name: Run tests
       env:
@@ -324,10 +383,20 @@ jobs:
         REDIS_DB: 0
       run: |
         export PYTHONPATH=src:tests
-        python -m pytest tests/ -n 8 --dist=loadgroup --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+        python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml
+        flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        name: codecov-core-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        fail_ci_if_error: false
 
   test-free-threaded:
     name: Run tests with Python ${{ matrix.python-version }} free-threaded
+    needs: formal-rules
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -376,7 +445,7 @@ jobs:
           pip install -r requirements-dev.txt
         fi
 
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
     - name: Run tests
       env:
@@ -385,10 +454,20 @@ jobs:
         REDIS_DB: 0
       run: |
         export PYTHONPATH=src:tests
-        python -m pytest tests/ -n 8 --dist=loadgroup --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+        python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml
+        flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        name: codecov-core-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        fail_ci_if_error: false
 
   test-python-315:
     name: Run tests with Python ${{ matrix.python-version }}${{ matrix.freethreaded && 't free-threaded' || '' }}
+    needs: formal-rules
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -433,7 +512,7 @@ jobs:
       run: |
         pip install -r requirements.txt
         pip install -r requirements-dev.txt
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
     - name: Run tests
       env:
@@ -442,4 +521,13 @@ jobs:
         REDIS_DB: 0
       run: |
         export PYTHONPATH=src:tests
-        python -m pytest tests/ -n 8 --dist=loadgroup --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+        python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml --ignore=tests/rhosocial/activerecord_test/logging_module --ignore=tests/rhosocial/activerecord_test/feature/rules --ignore=tests/benchmark
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}.xml
+        flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        name: codecov-core-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}
+        fail_ci_if_error: false

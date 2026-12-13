@@ -93,6 +93,19 @@ class ConnectionError(InfrastructureError):
     pass
 
 
+class ConnectionLostError(ConnectionError):
+    """The connection died while an active transaction owned it.
+
+    Replacing the connection would open a new session whose statements run
+    outside the caller's transaction -- the old session's work is rolled back
+    by the server, while the new one is in autocommit. A backend must therefore
+    refuse to reconnect silently and let the caller decide: roll back or abort
+    the transaction first, then reconnect explicitly.
+    """
+
+    pass
+
+
 class TransactionError(DatabaseError):
     """Transaction error"""
 

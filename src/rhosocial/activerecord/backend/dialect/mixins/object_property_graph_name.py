@@ -18,7 +18,7 @@ __all__ = ["PropertyGraphNameMixin"]
 class PropertyGraphNameMixin(NamespaceMixin):
     """Renders a property graph as its name."""
 
-    def format_property_graph_object(self, expr: "PropertyGraph") -> Tuple[str, tuple]:
+    def format_property_graph_object(self, expr: "PropertyGraph") -> "Tuple[str, tuple]":
         """Render *expr* as a property graph name.
 
         Args:

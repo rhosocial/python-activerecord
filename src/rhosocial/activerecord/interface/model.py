@@ -6,14 +6,16 @@ Core ActiveRecord model interface definition.
 import logging
 from abc import ABC, abstractmethod
 from copy import deepcopy
-from pydantic import BaseModel
-from typing import Any, Dict, ClassVar, Optional, Type, Set, Union, List, Callable, Tuple
+from datetime import datetime, timezone
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Tuple, Type, Union
 
-from .base import ModelEvent
-from ..backend.base import StorageBackend, AsyncStorageBackend
+from pydantic import BaseModel
+
+from ..backend.base import AsyncStorageBackend, StorageBackend
 from ..backend.config import ConnectionConfig
 from ..backend.errors import DatabaseError, ReadOnlyError, RecordNotFound, UnaddressableRecordError
-from ..types import PrimaryKeyDef
+from ..types import PrimaryKeyDef, WriteOperation
+from .base import ModelEvent
 
 
 class ActiveRecordBase(BaseModel, ABC):
@@ -377,9 +379,7 @@ class ActiveRecordBase(BaseModel, ABC):
         field name against it would under-report, and a query that does
         constrain the key would be warned about for no reason.
         """
-        return tuple(
-            cls.column_name(field) for field in cls.required_pk_fields()
-        )
+        return tuple(cls.column_name(field) for field in cls.required_pk_fields())
 
     @classmethod
     def _unconstrained_key_columns(cls, referenced: Set[str]) -> Tuple[str, ...]:
@@ -573,7 +573,14 @@ class ActiveRecordBase(BaseModel, ABC):
             self._event_handlers[event].remove(handler)
 
     def _trigger_event(self, event: ModelEvent, **kwargs) -> None:
-        """Trigger event (instance level)"""
+        """Trigger event (instance level).
+
+        A write event carries one ``now`` for the whole event: every handler and
+        every timestamp field stamped by this event reads the same value, so
+        fields written by one event can never drift by microseconds.
+        """
+        if ModelEvent.is_write_event(event) and "now" not in kwargs:
+            kwargs["now"] = datetime.now(timezone.utc)
         if hasattr(self, "_event_handlers"):
             for handler in self._event_handlers[event]:
                 handler(self, **kwargs)
@@ -783,7 +790,9 @@ class IActiveRecord(ActiveRecordBase):
 
         if is_new:
             # INSERT operation for new records
-            self._trigger_event(ModelEvent.BEFORE_INSERT, data=data)
+            self._trigger_event(
+                ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
+            )
             result = self._insert_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
@@ -792,13 +801,20 @@ class IActiveRecord(ActiveRecordBase):
         else:
             # UPDATE operation for existing records
             dirty_fields = self.dirty_fields.copy()
-            self._trigger_event(ModelEvent.BEFORE_UPDATE, data=data, dirty_fields=dirty_fields)
+            self._trigger_event(
+                ModelEvent.BEFORE_UPDATE,
+                data=data,
+                dirty_fields=dirty_fields,
+                operation=WriteOperation.UPDATE,
+            )
             result = self._update_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             # Always trigger AFTER_UPDATE to allow mixins to check result
-            self._trigger_event(ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result)
+            self._trigger_event(
+                ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result
+            )
 
         return result.affected_rows if result else 0
 
@@ -857,7 +873,9 @@ class IActiveRecord(ActiveRecordBase):
 
     @classmethod
     @abstractmethod
-    def find_one(cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]) -> Optional["IActiveRecord"]:
+    def find_one(
+        cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]
+    ) -> Optional["IActiveRecord"]:
         """
         Find a single record that matches the specified condition.
 
@@ -913,7 +931,9 @@ class IActiveRecord(ActiveRecordBase):
 
     @classmethod
     @abstractmethod
-    def find_one_or_fail(cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]) -> "IActiveRecord":
+    def find_one_or_fail(
+        cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]
+    ) -> "IActiveRecord":
         """
         Find a single record that matches the specified condition or raise an exception.
 
@@ -1015,7 +1035,9 @@ class IAsyncActiveRecord(ActiveRecordBase):
 
         if is_new:
             # INSERT operation for new records
-            await self._trigger_event(ModelEvent.BEFORE_INSERT, data=data)
+            await self._trigger_event(
+                ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
+            )
             result = await self._insert_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
@@ -1024,13 +1046,20 @@ class IAsyncActiveRecord(ActiveRecordBase):
         else:
             # UPDATE operation for existing records
             dirty_fields = self.dirty_fields.copy()
-            await self._trigger_event(ModelEvent.BEFORE_UPDATE, data=data, dirty_fields=dirty_fields)
+            await self._trigger_event(
+                ModelEvent.BEFORE_UPDATE,
+                data=data,
+                dirty_fields=dirty_fields,
+                operation=WriteOperation.UPDATE,
+            )
             result = await self._update_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             # Always trigger AFTER_UPDATE to allow mixins to check result
-            await self._trigger_event(ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result)
+            await self._trigger_event(
+                ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result
+            )
 
         return result.affected_rows if result else 0
 
@@ -1115,7 +1144,8 @@ class IAsyncActiveRecord(ActiveRecordBase):
     @classmethod
     @abstractmethod
     async def find_all(
-        cls: Type["IAsyncActiveRecord"], condition: Optional[Union[List[Any], Dict[str, Any]]] = None
+        cls: Type["IAsyncActiveRecord"],
+        condition: Optional[Union[List[Any], Dict[str, Any]]] = None,
     ) -> List["IAsyncActiveRecord"]:
         """
         Find all records that match the specified condition asynchronously.

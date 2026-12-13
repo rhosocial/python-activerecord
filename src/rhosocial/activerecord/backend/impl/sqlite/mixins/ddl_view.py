@@ -5,15 +5,16 @@ SQLite-specific View implementation.
 This module provides the SQLiteViewMixin class.
 """
 
-from typing import Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Tuple
+
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (
-        CreateViewStatement,
-        DropViewStatement,
         CreateMaterializedViewStatement,
+        CreateViewStatement,
         DropMaterializedViewStatement,
+        DropViewStatement,
         RefreshMaterializedViewStatement,
     )
 
@@ -22,6 +23,10 @@ _SUGGESTION_MATERIALIZED_VIEW = "SQLite does not support materialized views."
 
 class SQLiteViewMixin:
     """SQLite view DDL formatting (basic views, no materialized views)."""
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def supports_create_view(self) -> bool:
         """SQLite supports CREATE VIEW."""
@@ -131,10 +136,11 @@ class SQLiteViewMixin:
 
         if query_params:
             import warnings
+
             warnings.warn(
                 "SQLite does not allow parameters in VIEW definitions. "
                 "The query contains parameters which will cause a runtime error. "
-                "Use RawSQLPredicate to inline literal values instead.",
+                "Use typed predicates with literal values instead.",
                 UserWarning,
                 stacklevel=3,
             )
@@ -149,12 +155,14 @@ class SQLiteViewMixin:
         """
         if expr.cascade:
             raise UnsupportedFeatureError(
-                self.name, "DROP VIEW CASCADE",
+                self.name,
+                "DROP VIEW CASCADE",
                 "SQLite does not support DROP VIEW CASCADE.",
             )
         if expr.restrict:
             raise UnsupportedFeatureError(
-                self.name, "DROP VIEW RESTRICT",
+                self.name,
+                "DROP VIEW RESTRICT",
                 "SQLite does not support DROP VIEW RESTRICT.",
             )
         parts = ["DROP VIEW"]
@@ -163,7 +171,9 @@ class SQLiteViewMixin:
         parts.append(expr.view.to_sql()[0])
         return " ".join(parts), ()
 
-    def format_create_materialized_view_statement(self, expr: "CreateMaterializedViewStatement") -> Tuple[str, tuple]:
+    def format_create_materialized_view_statement(
+        self, expr: "CreateMaterializedViewStatement"
+    ) -> Tuple[str, tuple]:
         """Format CREATE MATERIALIZED VIEW statement - not supported by SQLite."""
         raise UnsupportedFeatureError(
             self.name,
@@ -172,18 +182,23 @@ class SQLiteViewMixin:
             "views or creating tables to store precomputed results.",
         )
 
-    def format_drop_materialized_view_statement(self, expr: "DropMaterializedViewStatement") -> Tuple[str, tuple]:
+    def format_drop_materialized_view_statement(
+        self, expr: "DropMaterializedViewStatement"
+    ) -> Tuple[str, tuple]:
         """Format DROP MATERIALIZED VIEW statement - not supported by SQLite."""
-        raise UnsupportedFeatureError(self.name, "DROP MATERIALIZED VIEW", _SUGGESTION_MATERIALIZED_VIEW)
+        raise UnsupportedFeatureError(
+            self.name, "DROP MATERIALIZED VIEW", _SUGGESTION_MATERIALIZED_VIEW
+        )
 
     def format_refresh_materialized_view_statement(
         self, expr: "RefreshMaterializedViewStatement"
     ) -> Tuple[str, tuple]:
         """Format REFRESH MATERIALIZED VIEW statement - not supported by SQLite."""
-        raise UnsupportedFeatureError(self.name, "REFRESH MATERIALIZED VIEW", _SUGGESTION_MATERIALIZED_VIEW)
+        raise UnsupportedFeatureError(
+            self.name, "REFRESH MATERIALIZED VIEW", _SUGGESTION_MATERIALIZED_VIEW
+        )
 
 
 # =============================================================================
 # SQLiteTriggerMixin — Trigger DDL support
 # =============================================================================
-

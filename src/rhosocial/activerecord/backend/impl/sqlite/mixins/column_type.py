@@ -62,7 +62,7 @@ The evidence, per entry group (all measured on SQLite 3.50.4)
   length, element access via ``$[n]``, containment via ``json_each`` all work.
   ``ArrayColumn`` here would offer ``array_length()`` / ``unnest()`` as if a
   native array existed.
-* **Geometry / Vector / BitString / Range / Multirange / MacAddress** -> their
+* **Geometry / Vector / BitString / Range / Multirange / MacAddress / IPAddress** -> their
   core column classes. SQLite has no spatial, vector, range or bit operation,
   but those classes promise none: they carry only alias, null tests, casting
   and collation, which SQLite does execute on a value it stores as text or
@@ -85,10 +85,11 @@ import enum
 import uuid
 from typing import Any, Dict, Optional, Type
 
-from rhosocial.activerecord.backend.dialect.mixins.column_type import ColumnTypeMixin
 from rhosocial.activerecord.backend.adapters import (
+    AwareDatetime,
     BitString,
     Geometry,
+    IPAddress,
     MacAddress,
     Multirange,
     Range,
@@ -102,6 +103,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
     GeometryColumn,
     IntegerColumn,
     IntervalColumn,
+    IPAddressColumn,
     JSONColumn,
     MacAddressColumn,
     MultirangeColumn,
@@ -134,6 +136,7 @@ SQLITE_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     bytearray: BinaryColumn,
     datetime.date: TimestampColumn,
     datetime.time: TimestampColumn,
+    AwareDatetime: TimestampColumn,
     datetime.datetime: TimestampColumn,
     # A duration is a duration even when the storage is a number of units: the
     # class names the value, and ``IntervalColumn`` promises no arithmetic.
@@ -154,14 +157,14 @@ SQLITE_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     Range: RangeColumn,
     Multirange: MultirangeColumn,
     MacAddress: MacAddressColumn,
+    IPAddress: IPAddressColumn,
 }
 
 
-class SQLiteColumnTypeMixin(ColumnTypeMixin):
-    """SQLite's answer to "which column class does this annotation mean here"."""
-
-    def suggested_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        return dict(SQLITE_COLUMN_TYPES)
-
+# The suggestion answer moved to the fixed suggestion namespace
+# (``.suggestion.column_type_suggestion``); the alias keeps existing imports.
+from ..suggestion.column_type_suggestion import (  # noqa: E402
+    SQLiteColumnTypeSuggestionMixin as SQLiteColumnTypeMixin,
+)
 
 __all__ = ["SQLITE_COLUMN_TYPES", "SQLiteColumnTypeMixin"]

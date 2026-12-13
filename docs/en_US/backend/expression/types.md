@@ -13,7 +13,7 @@ Data types follow the same **generic / backend-specific** layering as the expres
 A data type therefore has a **declare → bind → render** lifecycle:
 
 1. **declare**: a type may be constructed without a dialect — for model field declarations, migrations, and `UseSqlType` annotations. When the dialect is omitted, the remaining arguments must be passed **by keyword** (e.g. `VarCharType(length=255)`); a positional value would land in the dialect slot and be rejected by construction-time validation
-2. **bind**: a dialect is attached per node — either at construction (`VarCharType(dialect, length=255)`) or later via the `dialect` property setter; a dialect's `parse_type()` factory (introspection) also returns bound instances
+2. **bind**: a dialect is attached per node — either at construction (`VarCharType(dialect, length=255)`) or later via the `dialect` property setter; a backend's introspection type parser (e.g. `SQLiteTypeParser`) also returns bound instances
 3. **render**: `to_sql()` takes **no arguments**; it reads the node's own bound dialect and delegates to its `format_data_type()`. Rendering a type with no bound dialect raises `ValueError` ("... has no dialect bound ...") — a deliberate fail-fast guard
 
 ```python
@@ -36,7 +36,7 @@ Ordinary query expressions (e.g. `Column`, `ComparisonPredicate`) are constructe
 ```python
 # Ordinary expression: the first argument is the dialect instance
 Column(dialect, "name")          # ✅
-Literal(dialect, 18)             # ✅
+Parameter(dialect, 18)             # ✅
 ```
 
 Data types, by contrast, are often created at a moment when **the dialect is not yet determined**. The most typical scenario is **`ActiveRecord` model field declaration**:
@@ -159,37 +159,77 @@ Generic auto-increment is a typical example: declaring a generic auto-increment 
 
 ### Capability Detection
 
-Dialects expose their type surface through the same naming family plus two mapping queries:
+A dialect's supported-type surface **is** its `format_data_type_*` / `supports_data_type_*` naming family; there is no aggregate supported-type map. Probe a single type with the naming family:
 
 ```python
 # Single-type check: supports_data_type_<name>() naming family
 if dialect.supports_data_type_text():
     ...
-
-# Full map: {<generic name>: concrete DataType class} of every supported type
-for name, dt_cls in dialect.supports_data_types().items():
-    print(name, dt_cls.__name__)
 ```
 
-`supports_data_types()` is discovered from the dialect's own naming-family members (and backend dialects merge their namespaced entries into the inherited map). Its keys are exactly the dispatch keys of the `format_data_type_*` family.
+The formatters are the declaration of support: a dialect implements `format_data_type_<name>` for exactly the names it renders (backend dialects add their namespaced entries on top of the inherited family). A `supports_data_type_<name>() -> bool` probe is a version/feature gate that may opt a rendered name out. Unsupported names are simply **absent**, and dispatching one raises `TypeError`. The type-suggestion side below is the only place that answers "what should I store instead".
 
-### Cross-Backend Suggestions (substitute_data_types)
+### Cross-Backend Suggestions (suggest_substitute_types)
 
-`substitute_data_types() -> Dict[str, type]` is the counterpart for **cross-backend type consistency**: for generic types the dialect does **not** natively support, it may suggest a replacement `DataType` class.
+The suggestion protocols live in `rhosocial.activerecord.backend.suggestion.protocols`, and their return values are frozen dataclasses in `rhosocial.activerecord.backend.suggestion.definitions`. `DataTypeSuggestionSupport.suggest_substitute_types()` is the counterpart for **cross-backend type consistency**: for generic types the dialect does **not** natively support, it suggests replacement classes, returned as `SubstituteTypeSuggestion(mapping={...})`.
 
-Do not confuse it with `suggested_data_types()`, which maps the 24 Python types in
+Do not confuse it with `suggest_data_types()`, which returns `DataTypeSuggestion(table=...)` mapping the 26 Python types in
 `FRAMEWORK_PYTHON_TYPES` to `DataType` instances used as the default DDL declaration for bare fields.
 
-- Keys use the same generic-name namespace (`"uuid"`, `"enum"`, ...) and are **disjoint** from the keys of `supports_data_types()` — a type the dialect renders needs no suggestion
+- Keys use the same generic-name namespace (`"uuid"`, `"enum"`, ...) and are **disjoint** from the names the dialect renders — a type the dialect renders needs no substitute
 - Values are concrete `DataType` classes (e.g. SQLite suggests `uuid`/`enum` → `SQLiteTextType`, `binary`/`varbinary` → `SQLiteBlobType`)
-- Suggestions only — how (and whether) the user layer adopts them is up to ActiveRecord/application code
-- Empty dict by default; honesty principle applies here too: never fake a suggestion
+- These are suggestions only — how (and whether) the user layer adopts them is up to ActiveRecord/application code
+- An empty mapping by default; the honesty principle applies here too: never fake a suggestion
+
+### Framework-Committed Types (FRAMEWORK_PYTHON_TYPES)
+
+`FRAMEWORK_PYTHON_TYPES` is the closed set of Python types the framework promises a declaration for: every
+backend's `suggest_data_types()` and `suggest_column_types()` tables must answer every key. It has 26 members —
+18 built-in/stdlib types plus 8 framework value classes (`Geometry`, `Vector`, `BitString`, `Range`,
+`Multirange`, `MacAddress`, `IPAddress` and the datetime marker `AwareDatetime`). Two members deserve a note:
+
+- **`AwareDatetime`** (`rhosocial.activerecord.backend.adapters.temporal`) is a `datetime.datetime` subclass for
+  fields that store an **instant** rather than a wall-clock reading. A bare `datetime` cannot encode awareness
+  (`tzinfo` is an instance attribute, not a type), so its suggestion is a naive timestamp. Annotate a field with
+  `AwareDatetime` to opt into a timezone-aware declaration (`TIMESTAMPTZ` on PostgreSQL, `DATETIMEOFFSET` on SQL
+  Server, etc.); Pydantic validation attaches UTC to naive values while preserving an incoming offset. On a
+  backend with no timezone type (e.g. ClickHouse) the suggestion honestly degrades to the renderable naive
+  declaration — the value is then kept in UTC by the application.
+- **`IPAddress`** (`rhosocial.activerecord.backend.adapters.network`) is a frozen wrapper around the stdlib
+  `ipaddress` object, covering both IPv4 and IPv6. It is stored as the backend's native network type where one
+  exists (PostgreSQL `INET`), otherwise as canonical text (`VARCHAR(45)` / `String`).
+  Like the other frozen value classes (e.g. `MacAddress`), construct it with `IPAddress.parse(...)` —
+  the adapter handles the str↔IPAddress conversion at the database boundary.
+
+```python
+from datetime import datetime, timezone
+from rhosocial.activerecord.model import ActiveRecord
+from rhosocial.activerecord.backend.adapters import AwareDatetime, IPAddress
+
+class Event(ActiveRecord):
+    occurred_at: AwareDatetime          # DDL: TIMESTAMPTZ (an instant)
+    source_ip: IPAddress                # DDL: INET / VARCHAR(45)
+    label: str                          # bare -> suggest_data_types()[str]
+
+e = Event(occurred_at=datetime(2026, 1, 1, 8, 0), source_ip=IPAddress.parse("192.0.2.1"), label="x")
+assert e.occurred_at.tzinfo is timezone.utc   # naive input normalized to UTC
+assert str(e.source_ip) == "192.0.2.1"
+```
+
+The two suggestion tables have different promises: `suggest_data_types()` is keyed by these framework-committed
+types (core pins the keys, backends answer them); `suggest_specific_data_types()` is keyed by each backend's *own*
+value classes (e.g. PostgreSQL's `PostgresMacaddr`), which are outside the cross-backend promise. A value class
+may appear in both tables under different keys — `MacAddress` as a framework type and `PostgresMacaddr` as a
+backend type — but only the former is guaranteed on every backend. `test_data_type_suggestion_contract.py`
+enforces the disjointness and the "every framework key is answered" rule.
+
+The three tables together — column class, DDL declaration, and value adapter —
+are exercised end to end by the shared `feature/suggestions` scenarios; see
+[Backend Suggestions](../suggestions.md).
 
 ### Integration with Model Fields
 
-### Integration with Model Fields
-
-A plain Python annotation is not converted into a `DataType` by `DDLSourceMixin`. Without `UseSqlType`, `column_data_type()` returns `None`. Use `UseSqlType` for an explicit declaration; it preserves candidates in declaration order:
+Declaration is two-stage: an explicit `UseSqlType` on the field wins; a bare field has no declaration at the source level (`column_data_type()` returns `None`) and the DDL consumer falls back to the dialect's `suggest_data_types().table` (then `suggest_specific_data_types().table`) for the field's Python type. Use `UseSqlType` to override that default; it preserves candidates in declaration order:
 
 ```python
 from typing import Annotated
@@ -203,11 +243,11 @@ class Product(ActiveRecord):
 
 `DDLSourceMixin` does not select candidates or perform backend fallback; those steps belong to the later dialect consumer.
 
-### Introspection and Sync (parse_type)
+### Introspection and Type Parsing
 
-When a dialect implements `parse_type(raw)` (the `DataTypeSupport` protocol), it can parse a raw type string returned by the database back into a `DataType` object for schema introspection and comparison. Dialects without this interface fall back to `CustomType(raw=raw)`. The former names `DDLTypeSupport` and `DDLTypeMixin` remain deprecated compatibility aliases for `DataTypeSupport` and `DataTypeMixin`.
+Parsing a database-reported type string is a **backend-local, introspection-only** concern, not a dialect construction capability — the former `parse_type()` protocol method on the dialect has been removed. A backend supplies its own parser (e.g. `SQLiteTypeParser` in the SQLite backend's `introspection` package), which returns bound `DataType` instances for schema introspection and comparison. `DataType.parse_data_type_str(dialect, raw)` is now a fallback only: it returns `CustomType(dialect, raw=raw)`, preserving the raw spelling when no backend parser exists.
 
-A `parse_type` answer has to be **canonical**, and both halves of that are enforced by `tests/.../dummy/types/test_type_spelling_parse.py`:
+A parser's answer has to be **canonical**, and both halves of that are enforced by `tests/.../dummy/types/test_type_spelling_parse.py`:
 
 - **Coverage** — every entry of every core `SPELLINGS` tuple reaches a type. `CustomType` is the honest answer only for a name the framework has no concept for; used on `INT1`, `CHARACTER`, `DEC` or `BOOL` it would report a type the framework itself declares as a vendor-specific one, and write the raw text back.
 - **One concept in, one class out** — all spellings of one concept reach the same class, and `character varying` (variable length) never reaches the fixed-length `CharType`. Two classes per synonym is what the `spelling` parameter exists to prevent, and a parser that conflated the two would report a schema change that is not there.

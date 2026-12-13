@@ -17,7 +17,7 @@
         ↓
 3. derivation (build_*_statement)     — 把声明转换为通用语句表达式
         ↓
-4. migration (MigrationMixin / @migration / Runner) — 执行或预览这些语句
+4. migration (migrator() 管理器 / @migration / Runner) — 执行或预览这些语句
 ```
 
 **核心准则：** 声明只回答*「模型声明了什么？」*。它从不构建 SQL、从不绑定方言、从不执行任何操作。方言绑定与能力门控属于第 3、4 层的消费者。
@@ -117,7 +117,7 @@
 
 - `DDLSource` **读取**声明并呈现它们（与方言无关）。
 - `base/derivation.py` 中的 `build_*` 函数**推导**通用语句表达式；推导器从不导入后端，也从不决定策略（例如内联索引与独立索引由显式的 `include_indexes` 参数决定，列顺序由调用方掌握并完全指定）。
-- `MigrationMixin` 通过后端**执行**语句；函数式迁移（`@migration` + `MigrationContext.apply`）负责**编排**它们，处理依赖/版本/记录，并提供 `--dry-run` 预览。
+- `TableMigrationManager` 通过后端**执行**语句；函数式迁移（`@migration` + `MigrationContext.apply`）负责**编排**它们，处理依赖/版本/记录，并提供 `--dry-run` 预览。
 
 > **后端集成边界**：这里推导出的通用语句是与方言无关的，但当后端在第 3、4 层消费它们时，方言绑定与能力门控就会生效。本文档示例使用内置的 SQLite 后端；其他后端以各自文档为准。
 >
@@ -142,7 +142,7 @@
 - **字段枚举范围（`UseEnumRange`）尚未实现。** 它已调研并列入计划；当前对取值集合的强制仅限于 Pydantic 对 `Enum` 注解字段的原生构造时检查，以及可选的 DDL `CHECK` 约束。
 - **`object_type()` 在核心库中没有消费者。** 协议、mixin 和再导出都存在，但推导器只构建表语句，从不对 `VIEW` / `MATERIALIZED_VIEW` 做分支处理。
   应将其视为 SQLite 的限制，而非 ActiveRecord 声明入口的缺失：本文示例所使用的 SQLite 后端不会通过这条路径渲染此类语句，而其他后端提供了这类能力——其他后端以各自文档为准。
-- **`schema_name()` 不是由 `DDLSourceMixin` 提供的**（它来自模型接口），而 `build_create_table_statement()` 构建的是未限定 schema 的 `Table(dialect, table_name())`。
+- **`schema_name()` 不是由 `DDLSourceMixin` 提供的**（它来自模型接口），而 `Model.migrator(dialect=dialect).create_statement()` 构建的是未限定 schema 的 `Table(dialect, table_name())`。
 - **`table_partition()` 与 `partition_key_columns()` 是两条独立的通道**；通用推导器从不会根据分区键合成 `PartitionClause`，并且一致性也未受检查。
 
 ---

@@ -77,3 +77,6 @@
 - [docs/examples/chapter_03_modeling/ddl_relationships.py](../../examples/chapter_03_modeling/ddl_relationships.py) — 带外键的表
 - [docs/examples/chapter_03_modeling/ddl_indexes.py](../../examples/chapter_03_modeling/ddl_indexes.py) — 索引管理
 - [docs/examples/chapter_03_modeling/ddl_views.py](../../examples/chapter_03_modeling/ddl_views.py) — 视图创建和管理
+
+建议解析示例：
+- [docs/examples/chapter_03_modeling/suggestion_resolution.py](../../examples/chapter_03_modeling/suggestion_resolution.py) — 类型三表、生成键、拼接建议，以及一次显式覆盖

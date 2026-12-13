@@ -14,7 +14,7 @@ from .async_relational import AsyncRelationalQueryMixin
 from .set_operation import SetOperationQuery
 from ..backend.base import StorageBackend, AsyncStorageBackend
 from ..backend.expression import AllColumnsWildcard, statements, LimitOffsetClause, bases
-from ..backend.expression.collect_columns import referenced_columns
+from ..backend.expression.bases import referenced_columns
 from ..backend.expression.objects import Table
 from ..backend.expression.sources import NamedRelationRef
 from ..interface.model import IActiveRecord, IAsyncActiveRecord
@@ -121,7 +121,7 @@ class ActiveQuery(
     - Supports relationship queries with model instantiation and association management
 
     When constructing queries that include wildcards (SELECT *), the system
-    automatically uses AllColumnsWildcard instead of Literal("*") to avoid
+    automatically uses AllColumnsWildcard instead of Parameter("*") to avoid
     treating the wildcard as a parameter value. This ensures correct SQL generation.
     """
 
@@ -517,7 +517,7 @@ class AsyncActiveQuery(
     - Supports relationship queries with model instantiation and association management
 
     When constructing queries that include wildcards (SELECT *), the system
-    automatically uses AllColumnsWildcard instead of Literal("*") to avoid
+    automatically uses AllColumnsWildcard instead of Parameter("*") to avoid
     treating the wildcard as a parameter value. This ensures correct SQL generation.
     """
 
@@ -694,19 +694,15 @@ class AsyncActiveQuery(
         """
         _warn_partial_key_scope(self)
 
-    def to_sql(self) -> "bases.SQLQueryAndParams":
-        """Generate the SQL query string and parameters for AsyncActiveQuery.
+    def to_query_expression(self) -> "statements.QueryStatement":
+        """Build the underlying QueryStatement for this async query.
 
-        This method overrides the base implementation to use the model's table name
-        instead of a placeholder.
-
-        Returns:
-            Tuple of (SQL string, parameters tuple)
+        Public so CTE and set-operation builders can embed the query as a typed
+        expression without rendering it to SQL text first. Mirrors the sync
+        :meth:`ActiveQuery.to_query_expression`.
         """
-        # Get dialect from backend
         dialect = self.backend().dialect
 
-        # Use the model's actual table name
         from_clause = NamedRelationRef(
             dialect,
             Table(
@@ -716,8 +712,7 @@ class AsyncActiveQuery(
             ),
         )
 
-        # Create QueryStatement with all components
-        query_expr = statements.QueryStatement(
+        return statements.QueryStatement(
             dialect,
             select=self.select_columns,
             from_=self.join_clause if self.join_clause else from_clause,
@@ -728,9 +723,17 @@ class AsyncActiveQuery(
             for_update=self._for_update_clause,
         )
 
-        # Generate SQL using the QueryStatement
+    def to_sql(self) -> "bases.SQLQueryAndParams":
+        """Generate the SQL query string and parameters for AsyncActiveQuery.
+
+        This method overrides the base implementation to use the model's table name
+        instead of a placeholder.
+
+        Returns:
+            Tuple of (SQL string, parameters tuple)
+        """
         self._warn_partial_key_scope()
-        return query_expr.to_sql()
+        return self.to_query_expression().to_sql()
 
     def union(self, other: "IAsyncQuery") -> "IAsyncSetOperationQuery":
         """Perform a UNION operation with another query.

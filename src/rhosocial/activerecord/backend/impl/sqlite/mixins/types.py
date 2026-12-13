@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import re
 from typing import Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -15,7 +14,6 @@ from rhosocial.activerecord.backend.expression.types import (
     BooleanType,
     CharType,
     CustomType,
-    DataType,
     DateType,
     DateTimeType,
     DecimalType,
@@ -36,7 +34,7 @@ from rhosocial.activerecord.backend.expression.types import (
     VarCharType,
 )
 
-from ..expression.types import (
+from ..expression.types.types import (
     SQLiteBlobType,
     SQLiteIntegerType,
     SQLiteNumericType,
@@ -56,6 +54,10 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     NUMERIC, INTEGER, REAL, BLOB).  This mixin maps the standard SQL types
     to their SQLite representation.
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def _refuse_unsigned_integer(self, data_type, word: str) -> None:
         """Refuse ``unsigned=True``, because SQLite has no unsigned integer.
@@ -169,7 +171,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
             ),
         )
 
-    def format_data_type_sqlite_integer(self, data_type: SQLiteIntegerType) -> Tuple[str, tuple]:
+    def format_data_type_sqlite_integer(self, expr: SQLiteIntegerType) -> Tuple[str, tuple]:
         """The INTEGER affinity class, so ``INTEGER`` whatever width was asked
         for -- SQLite's documented storage model, not a claim about range.
 
@@ -177,40 +179,40 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         :meth:`_refuse_unsigned_integer`. The affinity collapse cannot stand in
         for it: signedness is not a width, so there is no narrower column for a
         wider range to collapse into."""
-        self._refuse_unsigned_integer(data_type, "INTEGER")
+        self._refuse_unsigned_integer(expr, "INTEGER")
         return "INTEGER", ()
 
-    def format_data_type_sqlite_text(self, data_type: SQLiteTextType) -> Tuple[str, tuple]:
-        length = data_type.length
+    def format_data_type_sqlite_text(self, expr: SQLiteTextType) -> Tuple[str, tuple]:
+        length = expr.length
         return (f"TEXT({length})" if length is not None else "TEXT"), ()
 
-    def format_data_type_sqlite_real(self, data_type: SQLiteRealType) -> Tuple[str, tuple]:
+    def format_data_type_sqlite_real(self, expr: SQLiteRealType) -> Tuple[str, tuple]:
         return "REAL", ()
 
-    def format_data_type_sqlite_numeric(self, data_type: SQLiteNumericType) -> Tuple[str, tuple]:
+    def format_data_type_sqlite_numeric(self, expr: SQLiteNumericType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_sqlite_blob(self, data_type: SQLiteBlobType) -> Tuple[str, tuple]:
+    def format_data_type_sqlite_blob(self, expr: SQLiteBlobType) -> Tuple[str, tuple]:
         return "BLOB", ()
 
     # --- Core types (pure names) rendered per SQLite affinity ---
 
-    def format_data_type_integer(self, data_type: IntegerType) -> Tuple[str, tuple]:
+    def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """SQLite accepts both spellings of this one type (its affinity regex
         matches ``INT`` and ``INTEGER`` alike), so the spelling is honoured."""
-        if data_type.spelling not in IntegerType.SPELLINGS:
+        if expr.spelling not in IntegerType.SPELLINGS:
             raise TypeError(
                 f"{type(self).__name__} cannot render "
-                f"{data_type.spelling!r}; it accepts "
+                f"{expr.spelling!r}; it accepts "
                 f"{', '.join(IntegerType.SPELLINGS)}."
             )
-        self._refuse_unsigned_integer(data_type, data_type.spelling.upper())
-        return ("INT" if data_type.spelling == "int" else "INTEGER"), ()
+        self._refuse_unsigned_integer(expr, expr.spelling.upper())
+        return ("INT" if expr.spelling == "int" else "INTEGER"), ()
 
-    def format_data_type_text(self, data_type: TextType) -> Tuple[str, tuple]:
+    def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
         return "TEXT", ()
 
-    def format_data_type_real(self, data_type: RealType) -> Tuple[str, tuple]:
+    def format_data_type_real(self, expr: RealType) -> Tuple[str, tuple]:
         """``REAL``, and refuses ``unsigned``; see
         :meth:`_refuse_unsigned_numeric`.
 
@@ -227,103 +229,103 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         column that stores the negatives the caller declared it would not.
         https://sqlite.org/datatype3.html
         """
-        self._refuse_unsigned_numeric(data_type, "REAL")
+        self._refuse_unsigned_numeric(expr, "REAL")
         return "REAL", ()
 
-    def format_data_type_blob(self, data_type: CoreBlobType) -> Tuple[str, tuple]:
+    def format_data_type_blob(self, expr: CoreBlobType) -> Tuple[str, tuple]:
         return "BLOB", ()
 
-    def format_data_type_bigint(self, data_type: BigIntType) -> Tuple[str, tuple]:
+    def format_data_type_bigint(self, expr: BigIntType) -> Tuple[str, tuple]:
         """Every integer width collapses to ``INTEGER``, which is SQLite's
         documented storage model rather than a claim about width.
 
         ``unsigned`` is refused rather than ignored; see
         :meth:`_refuse_unsigned_integer`."""
-        self._refuse_unsigned_integer(data_type, "INTEGER")
+        self._refuse_unsigned_integer(expr, "INTEGER")
         return "INTEGER", ()
 
-    def format_data_type_smallint(self, data_type: SmallIntType) -> Tuple[str, tuple]:
+    def format_data_type_smallint(self, expr: SmallIntType) -> Tuple[str, tuple]:
         """Collapses to ``INTEGER`` like every other integer width, and refuses
         ``unsigned``; see :meth:`_refuse_unsigned_integer`."""
-        self._refuse_unsigned_integer(data_type, "INTEGER")
+        self._refuse_unsigned_integer(expr, "INTEGER")
         return "INTEGER", ()
 
-    def format_data_type_varchar(self, data_type: VarCharType) -> Tuple[str, tuple]:
-        if data_type.spelling not in VarCharType.SPELLINGS:
+    def format_data_type_varchar(self, expr: VarCharType) -> Tuple[str, tuple]:
+        if expr.spelling not in VarCharType.SPELLINGS:
             raise TypeError(
-                f"{type(self).__name__} cannot render {data_type.spelling!r}; "
+                f"{type(self).__name__} cannot render {expr.spelling!r}; "
                 f"it accepts {', '.join(VarCharType.SPELLINGS)}."
             )
         return "TEXT", ()
 
-    def format_data_type_char(self, data_type: CharType) -> Tuple[str, tuple]:
+    def format_data_type_char(self, expr: CharType) -> Tuple[str, tuple]:
         return "TEXT", ()
 
-    def format_data_type_float(self, data_type: FloatType) -> Tuple[str, tuple]:
+    def format_data_type_float(self, expr: FloatType) -> Tuple[str, tuple]:
         """``FLOAT(p)`` collapses to ``REAL``, which is SQLite's documented
         storage class for approximate numerics, and refuses ``unsigned``; see
         :meth:`_refuse_unsigned_numeric`."""
-        self._refuse_unsigned_numeric(data_type, "REAL")
+        self._refuse_unsigned_numeric(expr, "REAL")
         return "REAL", ()
 
-    def format_data_type_decimal(self, data_type: DecimalType) -> Tuple[str, tuple]:
+    def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
         """``DECIMAL`` collapses to ``NUMERIC``, which is SQLite's documented
         storage class for fixed-point values, and refuses ``unsigned``; see
         :meth:`_refuse_unsigned_numeric`."""
-        if data_type.spelling not in DecimalType.SPELLINGS:
+        if expr.spelling not in DecimalType.SPELLINGS:
             raise TypeError(
-                f"{type(self).__name__} cannot render {data_type.spelling!r}; "
+                f"{type(self).__name__} cannot render {expr.spelling!r}; "
                 f"it accepts {', '.join(DecimalType.SPELLINGS)}."
             )
-        self._refuse_unsigned_numeric(data_type, "NUMERIC")
+        self._refuse_unsigned_numeric(expr, "NUMERIC")
         return "NUMERIC", ()
 
-    def format_data_type_boolean(self, data_type: BooleanType) -> Tuple[str, tuple]:
+    def format_data_type_boolean(self, expr: BooleanType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_date(self, data_type: DateType) -> Tuple[str, tuple]:
+    def format_data_type_date(self, expr: DateType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_datetime(self, data_type: DateTimeType) -> Tuple[str, tuple]:
+    def format_data_type_datetime(self, expr: DateTimeType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_timestamp(self, data_type: TimestampType) -> Tuple[str, tuple]:
+    def format_data_type_timestamp(self, expr: TimestampType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_time(self, data_type: TimeType) -> Tuple[str, tuple]:
+    def format_data_type_time(self, expr: TimeType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_tinyint(self, data_type: TinyIntType) -> Tuple[str, tuple]:
+    def format_data_type_tinyint(self, expr: TinyIntType) -> Tuple[str, tuple]:
 
         """Collapses to ``INTEGER`` like every other integer width, and
         refuses ``unsigned``; see :meth:`_refuse_unsigned_integer`."""
-        self._refuse_unsigned_integer(data_type, "INTEGER")
+        self._refuse_unsigned_integer(expr, "INTEGER")
         return "INTEGER", ()
 
-    def format_data_type_double(self, data_type: DoubleType) -> Tuple[str, tuple]:
+    def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
         """``DOUBLE PRECISION`` collapses to ``REAL``, which is SQLite's
         documented storage class for approximate numerics, and refuses
         ``unsigned``; see :meth:`_refuse_unsigned_numeric`."""
-        self._refuse_unsigned_numeric(data_type, "REAL")
+        self._refuse_unsigned_numeric(expr, "REAL")
         return "REAL", ()
 
-    def format_data_type_timetz(self, data_type: TimeTzType) -> Tuple[str, tuple]:
+    def format_data_type_timetz(self, expr: TimeTzType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_timestamptz(self, data_type: TimestampTzType) -> Tuple[str, tuple]:
+    def format_data_type_timestamptz(self, expr: TimestampTzType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_interval(self, data_type: IntervalType) -> Tuple[str, tuple]:
+    def format_data_type_interval(self, expr: IntervalType) -> Tuple[str, tuple]:
         return "NUMERIC", ()
 
-    def format_data_type_json(self, data_type: JsonType) -> Tuple[str, tuple]:
+    def format_data_type_json(self, expr: JsonType) -> Tuple[str, tuple]:
         return "TEXT", ()
 
-    def format_data_type_jsonb(self, data_type: JsonBType) -> Tuple[str, tuple]:
+    def format_data_type_jsonb(self, expr: JsonBType) -> Tuple[str, tuple]:
         return "TEXT", ()
 
-    def format_data_type_custom(self, data_type: CustomType) -> Tuple[str, tuple]:
-        return data_type.raw, ()
+    def format_data_type_custom(self, expr: CustomType) -> Tuple[str, tuple]:
+        return expr.raw, ()
 
     # ------------------------------------------------------------------
     #
@@ -332,131 +334,6 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     # above is the whole support declaration — the formatter *is* the
     # "supported" answer. Anything this mixin does not render (e.g. enum,
     # uuid, binary) is honestly absent, and covered by
-    # ``substitute_data_types()`` instead.
+    # ``suggest_substitute_types()`` instead.
     # ------------------------------------------------------------------
 
-
-    # SQLite type affinity groups for parsing.
-    #
-    # These are SQLite's own affinity rules (https://sqlite.org/datatype3.html)
-    # widened by the spellings the core type classes declare in ``SPELLINGS``.
-    # A type the framework models must never fall through to ``CustomType``
-    # merely because this backend spells its types differently, so every entry of
-    # every core ``SPELLINGS`` tuple appears in exactly one group:
-    #
-    #   ``INT1``   INTEGER affinity — SQLite's rule is "the declared type
-    #              *contains* INT", so ``INT1`` was always an INTEGER column and
-    #              only this alternation list was missing it.
-    #   ``CHARACTER``  TEXT affinity — same rule, "contains CHAR".
-    #   ``DEC``    NUMERIC affinity — the unrecognised-type fallback, which is
-    #   ``BOOL``   what SQLite has always done with ``DEC`` and ``BOOL``.
-    #
-    # Nothing else moves: the ``\b`` anchors keep ``CHAR`` from swallowing
-    # ``CHARACTER`` and ``DEC`` from swallowing ``DECIMAL``, and the group each
-    # spelling lands in is unchanged, so no affinity assignment is revised.
-    _INTEGER_TYPES = re.compile(
-        r"^(?:INT|INTEGER|BIGINT|SMALLINT|TINYINT|MEDIUMINT"
-        r"|INT1|INT2|INT4|INT8)\b",
-        re.IGNORECASE,
-    )
-    _TEXT_TYPES = re.compile(
-        r"^(?:TEXT|CHAR|CHARACTER|CHARACTER\s+VARYING"
-        r"|VARCHAR|NVARCHAR|NCHAR|CLOB)\b",
-        re.IGNORECASE,
-    )
-    _REAL_TYPES = re.compile(
-        r"^(?:REAL|FLOAT|DOUBLE)\b",
-        re.IGNORECASE,
-    )
-    _NUMERIC_TYPES = re.compile(
-        r"^(?:NUMERIC|DECIMAL|DEC|BOOLEAN|BOOL|DATE|DATETIME|TIMESTAMP|TIME)\b",
-        re.IGNORECASE,
-    )
-    _BLOB_TYPES = re.compile(
-        r"^(?:BLOB|BYTEA|BINARY|VARBINARY)\b",
-        re.IGNORECASE,
-    )
-
-    def parse_type(self, raw: str) -> DataType:
-        """Parse a raw SQL type string according to SQLite type affinity.
-
-        SQLite uses five type affinities:
-        - INTEGER: INT, INTEGER, BIGINT, SMALLINT, TINYINT, etc.
-        - TEXT: TEXT, CHAR, VARCHAR, CLOB, etc.
-        - REAL: REAL, FLOAT, DOUBLE, etc.
-        - NUMERIC: NUMERIC, DECIMAL, BOOLEAN, DATE, DATETIME, etc.
-        - BLOB: BLOB, BYTEA, etc.
-
-        Returns the corresponding ``SQLite*Type`` for the matched affinity.
-        Unknown type strings return ``CustomType``.
-
-        Two properties of the answer are contractual.
-
-        **Every spelling the framework models is recognised.**  Each entry of
-        every core ``SPELLINGS`` tuple lands in one of the five groups above, so
-        ``INT1``, ``CHARACTER``, ``DEC`` and ``BOOL`` reach a type instead of
-        falling off the end into ``CustomType``.  A ``CustomType`` is the
-        honest answer only for a name the framework has no concept for.
-
-        **One concept in, one class out.**  All spellings of one concept reach
-        the same class, so ``parse_type("INTEGER")`` and ``parse_type("INT")``
-        cannot disagree about what a column is.  Which class is the affinity's,
-        not the spelling's: SQLite stores ``TINYINT``, ``BIGINT`` and ``INT1``
-        in the very same INTEGER-affinity cell and ``CHAR`` in the very same
-        TEXT-affinity cell, and reporting them apart would be reporting a
-        distinction the database does not make.  So the answer is the affinity
-        class, and it is the *concept* class where the affinity names exactly
-        one — ``SQLiteIntegerType`` **is** an ``IntegerType``,
-        ``SQLiteTextType`` **is** a ``TextType``, ``SQLiteBlobType`` **is** a
-        ``BlobType``.  ``SQLiteNumericType`` deliberately derives from no core
-        type, because that affinity spans the numeric, boolean and temporal
-        families at once; see ``impl/sqlite/expression/types.py``.
-        """
-        from ..expression.types import (
-            SQLiteBlobType,
-            SQLiteIntegerType,
-            SQLiteNumericType,
-            SQLiteRealType,
-            SQLiteTextType,
-        )
-
-        stripped = raw.strip()
-        # Strip UNSIGNED prefix for broader matching (SQLite ignores unsigned)
-        if stripped.upper().startswith("UNSIGNED "):
-            stripped = stripped[len("UNSIGNED "):].strip()
-        upper = stripped.upper()
-
-        # INTEGER affinity
-        if self._INTEGER_TYPES.match(upper):
-            return SQLiteIntegerType(self)
-
-        # TEXT affinity — try to extract length parameter
-        if self._TEXT_TYPES.match(upper):
-            length = None
-            m = re.search(r"\((\d+)\)", stripped)
-            if m:
-                length = int(m.group(1))
-            return SQLiteTextType(self, length)
-
-        # REAL affinity
-        if self._REAL_TYPES.match(upper):
-            precision = None
-            m = re.search(r"\((\d+)\)", stripped)
-            if m:
-                precision = int(m.group(1))
-            return SQLiteRealType(self, precision)
-
-        # NUMERIC affinity — try to extract precision/scale
-        if self._NUMERIC_TYPES.match(upper):
-            nums = re.findall(r"\d+", stripped)
-            if len(nums) >= 2:
-                return SQLiteNumericType(self, int(nums[0]), int(nums[1]))
-            if len(nums) == 1:
-                return SQLiteNumericType(self, int(nums[0]))
-            return SQLiteNumericType(self)
-
-        # BLOB affinity
-        if self._BLOB_TYPES.match(upper):
-            return SQLiteBlobType(self)
-
-        return CustomType(self, raw=stripped)

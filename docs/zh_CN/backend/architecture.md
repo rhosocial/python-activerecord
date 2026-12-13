@@ -32,7 +32,7 @@ flowchart TB
     end
 
     subgraph EX["表达式系统"]
-        E["表达式 AST<br/>(Column / Literal / Comparison / …)"]
+        E["表达式 AST<br/>(Column / Parameter / Comparison / …)"]
     end
 
     Model --> Query
@@ -122,9 +122,10 @@ classDiagram
         +inline_sql_literal()
         +get_isolation_level_name()
         +supports_*()
+        +validate_*()
     }
-    class Generic_Mixins["约 40 个通用 Mixin<br/>(format_* 方法)"]
-    class BackendSpecific_Mixins["约 16 个 SQLite* Mixin<br/>(SQLite 专属 format_*)"]
+    class Generic_Mixins["约 40 个通用 Mixin<br/>(validate_* + format_* 方法)"]
+    class BackendSpecific_Mixins["约 16 个 SQLite* Mixin<br/>(SQLite 专属 validate_* + format_*)"]
 
     SQLDialectBase <|-- SQLiteDialect
     Generic_Mixins <|-- SQLiteDialect
@@ -136,6 +137,17 @@ classDiagram
 - **后端专属 Mixin** 增加只有该数据库才理解的能力，且一律以前端名字命名
   （`SQLitePragmaMixin`、`SQLiteFTS5Mixin`……），因此不同后端之间永不相撞。
 
+哪一层为某问题作答，有两条规则，动手新增 mixin 之前值得先知道：
+
+- **域住在以自己命名的模块里。** 成员所属的能力组由**声明类所在的模块**推导，于是
+  `mixins/cte.py` 答 `generic:cte`，`impl.sqlite.mixins.explain` 答 `sqlite:explain`。
+  把类搬个模块，组名随之改变。
+- **答案属于提问所指的那个域。** 声明在方言类自身上的成员会归到 `sqlite:dialect`
+  —— 即组合骨架；而声明在非能力域基类上的成员会**整条从解析面消失**，尽管调用时答案正确。
+
+完整模型——有选择地组合、四种来由状态、以及怎样询问一个方言它答什么——见
+**[通用层与具体层](capability-surface.md)**。
+
 ## 数据流：从表达式到结果
 
 ```mermaid
@@ -146,7 +158,7 @@ sequenceDiagram
     participant B as Backend
     participant DB as 数据库
 
-    M->>E: 构建查询（Column、Literal、Comparison、…）
+    M->>E: 构建查询（Column、Parameter、Comparison、…）
     E->>D: to_sql() → dialect.format_*(self)
     D-->>E: (SQL 字符串, 参数元组)
     E->>B: 交出 SQL + 参数

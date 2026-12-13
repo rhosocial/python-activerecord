@@ -16,7 +16,17 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class TransactionalDDLSupport(Protocol):
     """Whether the engine's DDL statements are transactional."""
+    
+    #: The group is addressed by the capability the probe names, not by the module spelling.
+    __capability_group__ = "transactional_ddl"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_transactional_ddl(self) -> bool:
         """``True`` when DDL inside a transaction commits or rolls back with it."""
+        ...  # pragma: no cover
+
+    def validate_transactional_ddl_gate(self, expr: object) -> bool:
+        """One check: the engine's DDL participates in a transaction."""
         ...  # pragma: no cover

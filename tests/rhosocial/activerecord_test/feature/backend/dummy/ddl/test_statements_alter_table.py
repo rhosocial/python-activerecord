@@ -16,7 +16,7 @@ from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import DecimalType, IntegerType, TextType, TimestampType, VarCharType
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
+from rhosocial.activerecord.backend.expression.bases.bases import ToSQLProtocol
 from rhosocial.activerecord.backend.expression.statements import (
     AlterColumnAction,
     AddTableConstraintAction,
@@ -31,7 +31,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     FunctionCall,
     ComparisonPredicate,  # Import ALTER TABLE related classes
     AlterTableStatement,
@@ -52,7 +52,7 @@ class TestAlterTableStatements:
         column_def = ColumnDefinition(dummy_dialect, "email", VarCharType(dummy_dialect, 100), comment=ColumnCommentClause(dummy_dialect, "User's email address"))
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -64,7 +64,7 @@ class TestAlterTableStatements:
         """Tests ALTER TABLE with DROP COLUMN action."""
         drop_action = DropColumnAction(dummy_dialect, column_name="old_column")
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "legacy_table"), actions=[drop_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "legacy_table"), action=drop_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -82,7 +82,7 @@ class TestAlterTableStatements:
             new_value="DECIMAL(10,2)",
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "products"), actions=[alter_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "products"), action=alter_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -101,7 +101,7 @@ class TestAlterTableStatements:
             new_value="active"
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[alter_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=alter_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "users"' in sql
@@ -113,14 +113,14 @@ class TestAlterTableStatements:
         assert params == ()
 
     def test_alter_column_modify_default_given_a_literal(self, dummy_dialect: DummyDialect):
-        """A Literal value renders the same as the bare string it wraps.
+        """A Parameter value renders the same as the bare string it wraps.
 
         The two spell the same value, so the statement they produce must be
         the same. A value that arrives already wrapped is still a value the
         position has to write out: ``SET DEFAULT`` with nothing after it
         would set the column's default to nothing at all.
         """
-        for new_value in ("active", Literal(dummy_dialect, "active", inline=True)):
+        for new_value in ("active", Parameter(dummy_dialect, "active", inline=True)):
             alter_action = AlterColumnAction(
                 dummy_dialect,
                 column_name="status",
@@ -129,7 +129,7 @@ class TestAlterTableStatements:
             )
 
             alter_expr = AlterTableStatement(
-                dummy_dialect, table=Table(dummy_dialect, "users"), actions=[alter_action]
+                dummy_dialect, table=Table(dummy_dialect, "users"), action=alter_action
             )
             sql, params = alter_expr.to_sql()
 
@@ -139,11 +139,11 @@ class TestAlterTableStatements:
     def test_add_constraint_action(self, dummy_dialect: DummyDialect):
         """Tests ALTER TABLE with ADD CONSTRAINT action."""
         check_condition = NumericColumn(dummy_dialect,
-                                       "age") > Literal(dummy_dialect, 0, inline=True)  # Using operator overload
+                                       "age") > Parameter(dummy_dialect, 0, inline=True)  # Using operator overload
         constraint = TableConstraint(dummy_dialect, branch=TableCheckConstraint(dummy_dialect, check_condition), name="chk_positive_age")
         add_constraint_action = AddTableConstraintAction(dummy_dialect, constraint=constraint)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "employees"), actions=[add_constraint_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "employees"), action=add_constraint_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -162,7 +162,7 @@ class TestAlterTableStatements:
             cascade=False
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), actions=[drop_constraint_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), action=drop_constraint_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -175,33 +175,18 @@ class TestAlterTableStatements:
         """Tests ALTER TABLE with RENAME COLUMN action."""
         rename_action = RenameColumnAction(dummy_dialect, old_name="user_name", new_name="username")
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[rename_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=rename_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
         assert 'ALTER TABLE "users"' in sql
         assert params == ()
 
-    def test_multiple_actions(self, dummy_dialect: DummyDialect):
-        """Tests ALTER TABLE with multiple actions in a single statement."""
-        column_def = ColumnDefinition(dummy_dialect, name="age", data_type=IntegerType(dummy_dialect))
-        add_action = AddColumnAction(dummy_dialect, column=column_def)
-        drop_action = DropColumnAction(dummy_dialect, column_name="old_field")
-
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "profiles"), actions=[add_action, drop_action])
-        sql, params = alter_expr.to_sql()
-
-        # Verify basic structure
-        assert 'ALTER TABLE "profiles"' in sql
-        assert "ADD COLUMN" in sql
-        assert "DROP COLUMN" in sql
-        assert params == ()
-
     def test_alter_column_cascade_option(self, dummy_dialect: DummyDialect):
         """Tests ALTER COLUMN with CASCADE option."""
         alter_action = AlterColumnAction(dummy_dialect, column_name="category", operation="DROP NOT NULL", cascade=True)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "products"), actions=[alter_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "products"), action=alter_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "products"' in sql
@@ -213,7 +198,7 @@ class TestAlterTableStatements:
         index_def = IndexDefinition(dummy_dialect, name="idx_users_email", columns=["email"], unique=True)
         add_index_action = AddIndexAction(dummy_dialect, index=index_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[add_index_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=add_index_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "users"' in sql
@@ -227,7 +212,7 @@ class TestAlterTableStatements:
         dummy_dialect, Index(dummy_dialect, "old_idx"), if_exists=True
     )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "legacy_table"), actions=[drop_index_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "legacy_table"), action=drop_index_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "legacy_table"' in sql
@@ -241,7 +226,7 @@ class TestAlterTableStatements:
             cascade=True
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), actions=[drop_constraint_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), action=drop_constraint_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "orders"' in sql
@@ -251,7 +236,12 @@ class TestAlterTableStatements:
         assert params == ()
 
     def test_alter_table_complex_scenario(self, dummy_dialect: DummyDialect):
-        """Tests ALTER TABLE with complex scenario involving multiple action types."""
+        """Three changes are three statements, ordered by the caller.
+
+        One expression renders one action; a statement carrying several would
+        hide the others from the plan. Each change here is therefore its own
+        ``AlterTableStatement``, which is what the planner emits.
+        """
         # Add new column
         new_col_def = ColumnDefinition(dummy_dialect, name="created_by", data_type=IntegerType(dummy_dialect))
         add_action = AddColumnAction(dummy_dialect, column=new_col_def)
@@ -271,22 +261,22 @@ class TestAlterTableStatements:
         constraint = TableConstraint(dummy_dialect, branch=TableForeignKeyConstraint(dummy_dialect, ["created_by"], (Table(dummy_dialect, "users"), ["id"])), name="fk_created_by")
         add_constraint_action = AddTableConstraintAction(dummy_dialect, constraint=constraint)
 
-        alter_expr = AlterTableStatement(
-            dummy_dialect, table=Table(dummy_dialect, "posts"), actions=[add_action, alter_action, add_constraint_action]
-        )
-        sql, params = alter_expr.to_sql()
+        for action in (add_action, alter_action, add_constraint_action):
+            statement = AlterTableStatement(
+                dummy_dialect, table=Table(dummy_dialect, "posts"), action=action
+            )
+            sql, params = statement.to_sql()
 
-        assert 'ALTER TABLE "posts"' in sql
-        # Actions may appear in different order depending on implementation
-        # DDL clauses accept no bind parameters: DEFAULT values are inline.
-        assert params == ()
+            assert 'ALTER TABLE "posts"' in sql
+            # DDL clauses accept no bind parameters: DEFAULT values are inline.
+            assert params == ()
 
     def test_alter_table_simple_types(self, dummy_dialect: DummyDialect):
         """Tests ALTER TABLE with simple data types."""
         column_def = ColumnDefinition(dummy_dialect, name="timestamp", data_type=TimestampType(dummy_dialect))
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "events"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "events"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "events"' in sql
@@ -298,7 +288,7 @@ class TestAlterTableStatements:
         column_def = ColumnDefinition(dummy_dialect, name="amount", data_type=DecimalType(dummy_dialect, precision=10, scale=2))
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "transactions"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "transactions"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "transactions"' in sql
@@ -314,7 +304,7 @@ class TestAlterTableStatements:
             new_value=FunctionCall(dummy_dialect, "NOW"),  # Use function call as default
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "entities"), actions=[alter_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "entities"), action=alter_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "entities"' in sql
@@ -360,7 +350,7 @@ class TestAlterTableStatements:
 
     def test_add_constraint_action_direct(self, dummy_dialect: DummyDialect):
         """Tests direct ADD CONSTRAINT action creation and formatting."""
-        check_condition = NumericColumn(dummy_dialect, "balance") >= Literal(dummy_dialect, 0, inline=True)
+        check_condition = NumericColumn(dummy_dialect, "balance") >= Parameter(dummy_dialect, 0, inline=True)
         constraint = TableConstraint(dummy_dialect, branch=TableCheckConstraint(dummy_dialect, check_condition), name="chk_balance_positive")
         add_constraint_action = AddTableConstraintAction(dummy_dialect, constraint=constraint)
         # Action now has dialect bound at construction time
@@ -458,10 +448,10 @@ class TestAlterTableStatements:
         of another kind. So the refusal happens at render time.
         """
         expr = AlterTableStatement(
-            dummy_dialect, table=Table(dummy_dialect, "test"), actions=["not_an_action"]
+            dummy_dialect, table=Table(dummy_dialect, "test"), action="not_an_action"
         )
         with pytest.raises(
-            TypeError, match=r"actions must hold AlterTableAction implementations, got str at position 0"
+            TypeError, match=r"action must be an AlterTableAction implementation, got str"
         ):
             expr.to_sql()
 
@@ -469,7 +459,7 @@ class TestAlterTableStatements:
         """Tests ALTER TABLE with RENAME COLUMN action per SQL standard."""
         rename_action = RenameColumnAction(dummy_dialect, old_name="user_name", new_name="username")
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[rename_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=rename_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -481,7 +471,7 @@ class TestAlterTableStatements:
         """Tests ALTER TABLE with RENAME TABLE action per SQL standard."""
         rename_action = RenameTableAction(dummy_dialect, old_name="old_table_name", new_name="new_table_name")
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "old_table_name"), actions=[rename_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "old_table_name"), action=rename_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -495,7 +485,7 @@ class TestAlterTableStatements:
             dummy_dialect, column_name="status", operation=ColumnAlterOperation.SET_DEFAULT, new_value="active"
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[alter_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=alter_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "users"' in sql
@@ -510,7 +500,7 @@ class TestAlterTableStatements:
             operation=ColumnAlterOperation.DROP_DEFAULT
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[alter_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=alter_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "users"' in sql
@@ -519,11 +509,11 @@ class TestAlterTableStatements:
 
     def test_add_table_constraint_standard(self, dummy_dialect: DummyDialect):
         """Tests ALTER TABLE with ADD CONSTRAINT action per SQL standard."""
-        check_condition = NumericColumn(dummy_dialect, "age") > Literal(dummy_dialect, 0, inline=True)
+        check_condition = NumericColumn(dummy_dialect, "age") > Parameter(dummy_dialect, 0, inline=True)
         constraint = TableConstraint(dummy_dialect, branch=TableCheckConstraint(dummy_dialect, check_condition), name="chk_positive_age")
         add_constraint_action = AddTableConstraintAction(dummy_dialect, constraint=constraint)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "employees"), actions=[add_constraint_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "employees"), action=add_constraint_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -539,7 +529,7 @@ class TestAlterTableStatements:
             cascade=False
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), actions=[drop_constraint_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), action=drop_constraint_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -555,7 +545,7 @@ class TestAlterTableStatements:
             cascade=True
         )
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), actions=[drop_constraint_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), action=drop_constraint_action)
         sql, params = alter_expr.to_sql()
 
         assert 'ALTER TABLE "orders"' in sql
@@ -566,7 +556,7 @@ class TestAlterTableStatements:
         """Tests ALTER TABLE with DROP COLUMN IF EXISTS per SQL standard."""
         drop_action = DropColumnAction(dummy_dialect, column_name="old_column", if_exists=True)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "legacy_table"), actions=[drop_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "legacy_table"), action=drop_action)
         sql, params = alter_expr.to_sql()
 
         # Verify basic structure
@@ -607,10 +597,9 @@ class TestAlterTableStatements:
                     ColumnAlterOperation.SET_DEFAULT,
                     new_value="active",
                 ),
-                "supports_alter_column_properties",
-                "ALTER COLUMN",
-                "Dummy does not support altering column properties "
-                "(SET/DROP DEFAULT, SET/DROP NOT NULL).",
+                "supports_alter_column_default",
+                "ALTER COLUMN SET DEFAULT",
+                "Dummy does not support ALTER COLUMN SET/DROP DEFAULT.",
             ),
             (
                 lambda dialect: AlterColumnAction(
@@ -618,10 +607,9 @@ class TestAlterTableStatements:
                     "value",
                     ColumnAlterOperation.DROP_DEFAULT,
                 ),
-                "supports_alter_column_properties",
-                "ALTER COLUMN",
-                "Dummy does not support altering column properties "
-                "(SET/DROP DEFAULT, SET/DROP NOT NULL).",
+                "supports_alter_column_default",
+                "ALTER COLUMN DROP DEFAULT",
+                "Dummy does not support ALTER COLUMN SET/DROP DEFAULT.",
             ),
             (
                 lambda dialect: AlterColumnAction(
@@ -629,10 +617,9 @@ class TestAlterTableStatements:
                     "value",
                     ColumnAlterOperation.SET_NOT_NULL,
                 ),
-                "supports_alter_column_properties",
+                "supports_alter_column_nullability",
                 "ALTER COLUMN",
-                "Dummy does not support altering column properties "
-                "(SET/DROP DEFAULT, SET/DROP NOT NULL).",
+                "Dummy does not support ALTER COLUMN SET/DROP NOT NULL.",
             ),
             (
                 lambda dialect: AlterColumnAction(
@@ -640,10 +627,9 @@ class TestAlterTableStatements:
                     "value",
                     ColumnAlterOperation.DROP_NOT_NULL,
                 ),
-                "supports_alter_column_properties",
+                "supports_alter_column_nullability",
                 "ALTER COLUMN",
-                "Dummy does not support altering column properties "
-                "(SET/DROP DEFAULT, SET/DROP NOT NULL).",
+                "Dummy does not support ALTER COLUMN SET/DROP NOT NULL.",
             ),
             (
                 lambda dialect: AddIndexAction(
@@ -701,7 +687,7 @@ class TestAlterTableStatements:
         expression = AlterTableStatement(
             dummy_dialect,
             table=Table(dummy_dialect, "records"),
-            actions=[action_factory(dummy_dialect)],
+            action=action_factory(dummy_dialect),
         )
 
         with pytest.raises(UnsupportedFeatureError) as exc_info:
@@ -732,7 +718,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -757,7 +743,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "products"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "products"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -782,7 +768,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -813,7 +799,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "logs"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "logs"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -835,7 +821,7 @@ class TestAlterTableStatements:
 
         # Create a check condition: age > 0
         check_condition = ComparisonPredicate(
-            dummy_dialect, ">", ExprColumn(dummy_dialect, "age"), Literal(dummy_dialect, 0, inline=True)
+            dummy_dialect, ">", ExprColumn(dummy_dialect, "age"), Parameter(dummy_dialect, 0, inline=True)
         )
 
         column_def = ColumnDefinition(dummy_dialect, 
@@ -848,7 +834,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "people"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "people"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -874,7 +860,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "new_table"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "new_table"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -899,7 +885,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "users"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -926,7 +912,7 @@ class TestAlterTableStatements:
         )
         add_action = AddColumnAction(dummy_dialect, column=column_def)
 
-        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), actions=[add_action])
+        alter_expr = AlterTableStatement(dummy_dialect, table=Table(dummy_dialect, "orders"), action=add_action)
         sql, params = alter_expr.to_sql()
 
         # The exact format depends on the dialect's implementation of format_column_definition
@@ -947,3 +933,31 @@ class TestAlterTableStatements:
         
         with pytest.raises(ValueError, match="needs references"):
             ColumnForeignKeyConstraint(dummy_dialect, None)
+
+
+def test_drop_constraint_generic_roundtrip_constructor_still_builds():
+    """The round-trip harness's introspective constructor must still build.
+
+    That harness passes a placeholder only for a parameter without a default.
+    ``constraint_name`` is now optional (a declaration can address the
+    constraint instead), so the generic path constructs the action with no
+    address and the formatter is the layer that refuses it.  Construction is
+    parameter collection, not validation.
+    """
+    import inspect
+
+    parameters = inspect.signature(DropTableConstraintAction.__init__).parameters
+    required = [
+        name for name, parameter in parameters.items()
+        if name not in ("self", "dialect")
+        and parameter.default is inspect.Parameter.empty
+        and parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        )
+    ]
+    dummy_dialect = DummyDialect()
+    action = DropTableConstraintAction(dummy_dialect, *["placeholder"] * len(required))
+
+    assert isinstance(action, DropTableConstraintAction)
+    assert action.constraint_name is None or action.constraint_name == "placeholder"

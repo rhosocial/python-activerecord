@@ -1,0 +1,127 @@
+name: New Backend Request
+description: Propose support for a database backend that is not currently supported.
+title: "[BACKEND] "
+labels: ["new-backend", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This form is for a new backend that has been accepted for evaluation.**
+
+        If you want to suggest a database backend, start an [Ideas & Feedback discussion](https://github.com/rhosocial/python-activerecord/discussions/new?category=ideas-feedback) instead.
+  - type: input
+    id: discussion
+    attributes:
+      label: Discussion link
+      description: Link to the discussion where this item was confirmed. If a maintainer asked you to file this directly, write `maintainer-created`.
+      placeholder: "https://github.com/rhosocial/python-activerecord/discussions/123"
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        New backend requests are accepted **only in this repository**.
+
+        Adding a backend is a multi-release project. A request is an evaluation
+        input, not a commitment to implement it. We do not accept external
+        backend code; if a backend is built, it is built and maintained by the
+        rhosocial team.
+
+        The implementation surface is documented in
+        [`.claude/backend_development.md`](https://github.com/rhosocial/python-activerecord/blob/main/.claude/backend_development.md).
+        It includes connection handling, transactions, DDL, expressions, type
+        adapters, named expressions, migration, and the CLI.
+
+  - type: input
+    id: database
+    attributes:
+      label: Database name and version
+      placeholder: "ExampleDB 12.3"
+    validations:
+      required: true
+
+  - type: input
+    id: driver
+    attributes:
+      label: Python driver
+      description: Package name and version, plus a note on maturity and maintenance status.
+      placeholder: "exampledb-python 2.x (actively maintained)"
+    validations:
+      required: true
+
+  - type: input
+    id: license
+    attributes:
+      label: Database and driver license
+      placeholder: "Apache-2.0 / commercial with a free tier"
+    validations:
+      required: true
+
+  - type: textarea
+    id: dialect
+    attributes:
+      label: SQL and dialect documentation
+      description: Link to the database's SQL reference and note the main dialect differences.
+    validations:
+      required: true
+
+  - type: textarea
+    id: test-environment
+    attributes:
+      label: Test environment
+      description: |
+        How can the backend be tested? Include a Docker image or CI service,
+        credential requirements, cost, and whether maintainers can obtain access.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: User demand and use cases
+      description: Who needs this backend, and what workloads would it unlock?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Intended scope
+      options:
+        - Full backend protocol
+        - Core subset (specify in Additional context)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: maintenance
+    attributes:
+      label: Maintenance and sponsorship
+      description: Who will maintain or sponsor the backend? Is there a long-term commitment?
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Prior attempts, community demand, related drivers, or constraints.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I searched existing issues and did not find a duplicate request.
+          required: true
+        - label: I understand that this request may be declined or deferred.
+          required: true
+        - label: I understand that external backend code is not accepted.
+          required: true
+        - label: I can help provide a test environment or credentials if needed.
+          required: false
+        - label: I removed credentials, tokens, and other secrets from this request.
+          required: true

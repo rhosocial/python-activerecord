@@ -1,141 +1,96 @@
-# Contributing to Python ActiveRecord
+# Contributing to rhosocial-activerecord
 
-First off, thank you for considering contributing to `rhosocial-activerecord`! It's people like you that make it such a great tool.
+`rhosocial-activerecord` is maintained by the rhosocial team. We welcome
+well-scoped reports and design discussions, but **we do not accept external pull
+requests** — neither code nor documentation. The codebase is maintained
+internally so that the core library, the nine official backends, and the shared
+testsuite can evolve as one controlled system.
 
-## Where to get Help or Report an Issue
+Pull request creation is restricted by GitHub to repository collaborators
+(`pull_request_creation_policy: collaborators_only`). Forking remains allowed
+under the Apache License 2.0.
 
-* [TBD]Help: Start with our [documentation](https://github.com/rhosocial/python-activerecord/wiki/)
-* Issue: Search through [GitHub Issues](https://github.com/rhosocial/python-activerecord/issues) to see if your issue has already been reported
+## Discussions first
 
-## Issue Guidelines
+Most reports start in
+[GitHub Discussions](https://github.com/rhosocial/python-activerecord/discussions),
+not in the issue tracker. Use Discussions to:
 
-If you find a bug or have a feature request, please create an issue:
+- ask whether a behavior is a defect, and get help reproducing it;
+- propose a feature, a new database backend, or a shared test case;
+- ask a usage question.
 
-1. Go to [GitHub Issues](https://github.com/rhosocial/python-activerecord/issues)
-2. Create a new issue using the appropriate template
-3. Include the following information:
-   - For bugs:
-     * A clear description of what happened and what you expected to happen
-     * Steps to reproduce the issue
-     * Python version
-     * Python ActiveRecord version
-     * Database type and version
-     * Any relevant code snippets or error messages
-   - For feature requests:
-     * A clear description of the feature
-     * Use cases that demonstrate why this feature would be valuable
-     * Any implementation ideas you have
+A maintainer moves a discussion into an issue when the item is confirmed and
+actionable, or asks you to open an issue. Issues are working items, not a
+general-purpose inbox. If an issue is opened too early, it may be converted back
+to a discussion.
 
-## Contributing Code
+## Where to go
 
-1. Fork the [repository](https://github.com/rhosocial/python-activerecord)
-2. Clone your fork:
-   ```bash
-   git clone https://github.com/YOUR-USERNAME/python-activerecord.git
-   ```
-3. Create a new branch:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-4. Make your changes and write tests if applicable
-5. Run the test suite:
-   ```bash
-   python -m pytest
-   ```
-6. Commit your changes:
-   ```bash
-   git commit -m "Add some feature"
-   ```
-7. Push to your fork:
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-8. Create a Pull Request from your fork to our main branch
+| You want to... | Where |
+|---|---|
+| Report a suspected defect, or get help confirming one | Start a **Help Debugging** discussion. |
+| Report a confirmed, reproducible defect | Open a **Bug Report** in the repository that owns the component. See [ISSUES.md](ISSUES.md). |
+| Propose a feature | Start an **Ideas & Feedback** discussion. |
+| Request support for a new database backend | Start an **Ideas & Feedback** discussion. |
+| Propose a new or adjusted test case | Start a discussion in [`python-activerecord-testsuite`](https://github.com/rhosocial/python-activerecord-testsuite/discussions). |
+| Report a security vulnerability | Follow [SECURITY.md](SECURITY.md). Do **not** open a public issue or discussion. |
+| Ask a usage question | Use the matching **Help** discussion category. |
 
-## Development Setup
+The full scope, routing rules, and out-of-scope list are in
+[ISSUES.md](ISSUES.md). Please read it before opening an issue.
 
-1. Create a virtual environment:
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-2. Install development dependencies:
-   ```bash
-   pip install -r requirements-dev.txt
-   ```
+All participation in this project is governed by the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Code Style
+## Pull requests
 
-* Follow PEP 8 guidelines
-* Use meaningful variable and function names
-* Write docstrings for functions and classes
-* Include type hints where appropriate
-* Keep functions focused and concise
+- External pull requests are not accepted. GitHub will not let an account
+  without write access create one.
+- We do not review, merge, or endorse third-party forks. You are free to fork
+  and modify the code under the Apache License 2.0, but a fork is an independent
+  project.
+- Do not publish a fork under the `rhosocial-activerecord*` package names, and
+  do not use the rhosocial name or logo in a way that suggests endorsement.
+- Code or patches pasted into an issue or discussion are treated as suggestions,
+  not as contributions intended for inclusion.
+- Members of the rhosocial organization with write access to the repository
+  follow the normal internal branch/PR workflow. See
+  [`.claude/version_control.md`](.claude/version_control.md) and
+  [`.claude/testing.md`](.claude/testing.md).
 
-## Testing
+## Before you open an issue
 
-* Write tests for any new functionality
-* Ensure all existing tests pass
-* Use pytest for testing
-* Aim for good test coverage
+1. Confirm the item is actionable: a reproducible defect, an accepted feature,
+   an accepted test case, or an accepted backend evaluation.
+2. Search existing issues and discussions first.
+3. Reproduce on the latest release or the current release branch.
+4. Provide a minimal, self-contained reproduction.
+5. Include the versions listed in the template.
+6. Link the discussion where the item was confirmed, or write
+   `maintainer-created` if a maintainer asked you to file it directly.
+7. Remove credentials, tokens, and other secrets.
+8. Use English, or include an English translation.
 
-## Documentation
+## What happens after you file
 
-If you're adding new features or changing existing ones:
+Issues are triaged on a best-effort basis. We may ask for more information,
+transfer the issue to the correct repository, convert it back to a discussion,
+or close it as out of scope. We do not commit to a response time, and opening an
+issue does not guarantee that a change will be made.
 
-1. Update the docstrings
-2. Update the [README.md](README.md) if needed
-3. Add or update wiki pages for significant changes
+## Security
 
-## Share Your Ideas
+Please report security vulnerabilities privately through the repository's
+**Security** tab. See [SECURITY.md](SECURITY.md) for details. Never include
+exploit details in a public issue or discussion.
 
-Have ideas for improvements? You can:
+## Supporting the project
 
-1. Create an issue with the "enhancement" label
-2. Start a discussion in the GitHub Discussions section
-3. Share your thoughts in our community channels
+- Star the repository and share it with others.
+- Report reproducible defects and well-scoped feature requests.
+- Sponsor the project through
+  [GitHub Sponsors](https://github.com/sponsors/rhosocial) or
+  [Open Collective](https://opencollective.com/rhosocial-activerecord).
 
-## Support the Project
-
-If you find `rhosocial-activerecord` useful, you can:
-
-* Star the repository
-* Share it with others
-* Contribute code or documentation
-* Report bugs and provide feedback
-
-## Donations
-
-We deeply appreciate any financial support that helps us maintain and improve `rhosocial-activerecord`.
-Your donations directly contribute to:
-
-* Maintaining the project
-* Developing new features
-* Improving documentation
-* Supporting community engagement
-
-### Donation Channels
-
-You can support us through the following channels:
-
-1. GitHub Sponsors (Preferred)
-   * Visit our [GitHub Sponsors page](https://github.com/sponsors/rhosocial)
-   * Monthly or one-time donations
-   * Directly integrated with GitHub
-
-2. Open Collective
-   * Support us on [Open Collective](https://opencollective.com/rhosocial-activerecord)
-   * Transparent fund management
-   * Available for both individuals and organizations
-
-All donors will be acknowledged in our SPONSORS.md file (unless you prefer to remain anonymous).
-
-## Questions?
-
-If you have any questions about contributing, feel free to:
-
-1. Check our [documentation](https://github.com/rhosocial/python-activerecord/wiki)
-2. Open an issue
-3. Start a discussion
-
-Thank you for contributing to Python ActiveRecord!
+Thank you for respecting the project's contribution model.

@@ -40,7 +40,6 @@ from .ddl.alter_table_modifier import AlterTableModifierSupport
 from .ddl.auto_increment import AutoIncrementColumnSupport
 from .ddl.database_assigned_column import DatabaseAssignedColumnSupport
 from .ddl.identity_column import IdentityColumnSupport
-from .ddl.integer_auto_increment_column_suggestion import IntegerAutoIncrementColumnSuggestionSupport
 from .ddl.column_attribute import ColumnAttributeSupport
 from .ddl.comment import CommentSupport
 from .ddl.constraint import ConstraintSupport
@@ -55,6 +54,8 @@ from .ddl.index.create_index import CreateIndexSupport
 from .ddl.index.drop_index import DropIndexSupport
 from .ddl.index.fulltext import FulltextIndexSupport
 from .ddl.partition import PartitionSupport
+from .ddl.partition_maintenance import PartitionMaintenanceSupport
+from .ddl.subpartition_maintenance import SubpartitionMaintenanceSupport
 from .ddl.transactional_ddl import TransactionalDDLSupport
 from .ddl.routine.create_function import CreateRoutineSupport
 from .ddl.routine.drop_function import DropRoutineSupport
@@ -87,7 +88,6 @@ from .query.dql_order import DqlOrderSupport
 from .query.advanced_grouping import AdvancedGroupingSupport
 from .query.array import ArraySupport
 from .query.collation import CollationSupport
-from .query.column_type import ColumnTypeSupport
 from .query.cte import CTESupport
 from .query.data_type import DataTypeSupport
 from .query.explain import ExplainSupport
@@ -101,10 +101,24 @@ from .query.lateral_join import LateralJoinSupport
 from .query.locking import LockingSupport
 from .query.merge import MergeSupport
 from .query.ordered_set_aggregation import OrderedSetAggregationSupport
+from .query.partition_selection import (
+    PartitionSelectionDeleteSupport,
+    PartitionSelectionInsertSupport,
+    PartitionSelectionMergeSupport,
+    PartitionSelectionOptionsSupport,
+    PartitionSelectionSelectSupport,
+    PartitionSelectionSupport,
+    PartitionSelectionUpdateSupport,
+)
 from .query.qualify import QualifyClauseSupport
-from .query.returning import ReturningSupport
+from .query.returning import (
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
+    ReturningSupport,
+    ReturningUpdateSupport,
+)
 from .query.set_operation import SetOperationSupport
-from .query.sql_function import SQLFunctionSupport
 from .query.temporal import TemporalTableSupport
 from .query.upsert import UpsertSupport
 from .query.uuid import UUIDSupport
@@ -112,7 +126,16 @@ from .query.wildcard import WildcardSupport
 from .query.window import WindowFunctionSupport
 
 # --- Introspection and sessions ---
-from .introspect.introspection import IntrospectionSupport
+# Four families, each with an async twin: structure (declarations),
+# operational statistics (measured behaviour), data profile (row contents),
+# and DDL extraction (retained object text).
+from .introspect.container import IntrospectionContainerSupport
+from .introspect.structure import StructureIntrospectionSupport
+from .introspect.operational_stats import (
+    OperationalStatsIntrospectionSupport,
+)
+from .introspect.data_profile import DataProfileIntrospectionSupport
+from .introspect.ddl_extraction import DdlExtractionIntrospectionSupport
 from .introspect.transaction import TransactionControlSupport
 
 # --- SQL/XML ---
@@ -123,11 +146,19 @@ from .sqlxml.xml_querying import SQLXMLQueryingSupport
 from .sqlxml.xml_querying import SQLXMLSupport
 from .sqlxml.xml_serialization import SQLXMLSerializationSupport
 
-# DDLTypeSupport was the former name of DataTypeSupport. It is kept as an
-# alias because backends referenced it; a dialect is typed by its data types,
-# not by whether it declares DDL for them.
-DDLTypeSupport = DataTypeSupport
+from .family import FunctionCallSupport, PredicateSupport, DateTimeSupport, RelationSourceSupport
 
+from .query.expression_support import ExpressionSupport
+from .query.dql_support import DQLSupport
+from .object.database_name_support import DatabaseNameSupport
+from .object.property_graph_name_support import PropertyGraphNameSupport
+from .object.schema_name_support import SchemaNameSupport
+from .query.lpad_support import LpadSupport
+from .query.repeat_support import RepeatSupport
+from .query.rpad_support import RpadSupport
+from .query.trim_support import TrimSupport
+from .query.dml_support import DMLSupport
+from .ddl.ddl_column_support import DDLColumnSupport
 __all__ = [
     "AdvancedGroupingSupport",
     "AlterDatabaseSupport",
@@ -158,8 +189,6 @@ __all__ = [
     "CreateTypeSupport",
     "CreateViewSupport",
     "DatabaseAssignedColumnSupport",
-    "DDLTypeSupport",
-    "ColumnTypeSupport",
     "DataTypeSupport",
     "TimestampSupport",
     "DqlOrderSupport",
@@ -182,9 +211,12 @@ __all__ = [
     "GraphTableSupport",
     "ILIKESupport",
     "IdentityColumnSupport",
-    "IntegerAutoIncrementColumnSuggestionSupport",
     "IndexObjectSupport",
-    "IntrospectionSupport",
+    "IntrospectionContainerSupport",
+    "StructureIntrospectionSupport",
+    "OperationalStatsIntrospectionSupport",
+    "DataProfileIntrospectionSupport",
+    "DdlExtractionIntrospectionSupport",
     "JSONSupport",
     "JoinSupport",
     "LateralJoinSupport",
@@ -192,14 +224,26 @@ __all__ = [
     "MaterializedViewObjectSupport",
     "MaterializedViewSupport",
     "MergeSupport",
+    "PartitionSelectionDeleteSupport",
+    "PartitionSelectionInsertSupport",
+    "PartitionSelectionMergeSupport",
+    "PartitionSelectionOptionsSupport",
+    "PartitionSelectionSelectSupport",
+    "PartitionSelectionSupport",
+    "PartitionSelectionUpdateSupport",
     "NamespaceSupport",
     "OrderedSetAggregationSupport",
     "PartitionSupport",
+    "PartitionMaintenanceSupport",
+    "SubpartitionMaintenanceSupport",
     "PivotSupport",
     "QualifyClauseSupport",
+    "ReturningDeleteSupport",
+    "ReturningInsertSupport",
+    "ReturningOptionsSupport",
     "ReturningSupport",
+    "ReturningUpdateSupport",
     "RoutineObjectSupport",
-    "SQLFunctionSupport",
     "SQLXMLAggregationSupport",
     "SQLXMLConstructionSupport",
     "SQLXMLParsingSupport",
@@ -221,4 +265,19 @@ __all__ = [
     "ViewObjectSupport",
     "WildcardSupport",
     "WindowFunctionSupport",
+    "RelationSourceSupport",
+    "DateTimeSupport",
+    "PredicateSupport",
+    "FunctionCallSupport",
+    "ExpressionSupport",
+    "DQLSupport",
+    "DatabaseNameSupport",
+    "PropertyGraphNameSupport",
+    "SchemaNameSupport",
+    "LpadSupport",
+    "RepeatSupport",
+    "RpadSupport",
+    "TrimSupport",
+    "DMLSupport",
+    "DDLColumnSupport",
 ]
