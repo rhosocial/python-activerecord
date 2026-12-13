@@ -1,70 +1,112 @@
 # tests/support/partition_requests.py
 """Build a partition-maintenance request from a legacy plan-shaped test object.
 
-The suggestion protocol takes one explicit ``PartitionRequest``. Tests that
-already carry a small plan double can keep it and let this adapter copy the
-known fields into the request. Only fields the chosen operation's constructor
-accepts are copied, so a shared plan double is safe.
+The suggestion protocol takes one explicit ``Partition<Operation>Request``.
+Tests that already carry a small plan double can keep it and let this adapter
+copy the known fields into the request. Only fields the chosen operation's
+request class declares are copied, so a shared plan double is safe.
 """
 
 from typing import Any, Dict, Tuple
 
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddRequest,
+    PartitionAnalyzeRequest,
+    PartitionAttachRequest,
+    PartitionBuildRequest,
+    PartitionCheckRequest,
+    PartitionCoalesceRequest,
+    PartitionDetachRequest,
+    PartitionDropRequest,
+    PartitionExchangeRequest,
+    PartitionMergeRequest,
+    PartitionMoveRequest,
+    PartitionOptimizeRequest,
+    PartitionRebuildRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRepairRequest,
+    PartitionRequestBase,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
+    PartitionSubAddRequest,
+    PartitionSubCoalesceRequest,
+    PartitionSubDropRequest,
+    PartitionSubExchangeRequest,
+    PartitionSubMergeRequest,
+    PartitionSubMoveRequest,
+    PartitionSubSplitRequest,
+    PartitionTableDropRequest,
+    PartitionTruncateRequest,
+)
 
 _FIELDS: Dict[str, Tuple[str, ...]] = {
     "build": (
         "keys",
         "definitions",
         "count",
-        "subpartition",
         "interval",
         "cluster_keys",
+        "subpartition",
         "source",
     ),
-    "add": ("table", "names", "definitions", "source", "subpartition"),
-    "drop": ("table", "names"),
-    "truncate": ("table", "names"),
-    "detach": ("table", "names", "target", "concurrently", "finalize"),
-    "attach": ("table", "names", "definitions", "target", "source"),
-    "exchange": ("table", "names", "target", "validation", "including_indexes"),
-    "split": ("table", "source", "target", "definitions"),
-    "merge": ("table", "source", "target", "names", "count"),
-    "coalesce": ("table", "count"),
-    "remove_partitioning": ("table",),
-    "move": ("table", "names", "destination", "destination_kind"),
-    "analyze": ("table", "names"),
-    "check": ("table", "names"),
-    "optimize": ("table", "names"),
-    "rebuild": ("table", "names"),
-    "repair": ("table", "names"),
-    "retention": ("table", "definitions", "names", "cutoff"),
-    "table_drop": ("table",),
+    "add": ("names", "definitions", "source", "target", "subpartition"),
+    "drop": ("names",),
+    "truncate": ("names",),
+    "detach": ("names", "target", "concurrently", "finalize"),
+    "attach": ("names", "definitions", "target", "source"),
+    "exchange": ("names", "target", "validation", "including_indexes"),
+    "split": ("source", "target", "definitions"),
+    "merge": ("source", "target", "names"),
+    "coalesce": ("count",),
+    "remove_partitioning": (),
+    "move": ("names", "destination", "destination_kind"),
+    "analyze": ("names",),
+    "check": ("names",),
+    "optimize": ("names",),
+    "rebuild": ("names",),
+    "repair": ("names",),
+    "retention": ("definitions", "names", "cutoff"),
+    "table_drop": (),
+    "sub_add": ("names", "definitions"),
+    "sub_drop": ("names",),
+    "sub_split": ("source", "target", "definitions"),
+    "sub_merge": ("names", "target"),
+    "sub_move": ("names", "destination", "destination_kind"),
+    "sub_exchange": ("names", "target", "validation"),
+    "sub_coalesce": ("count",),
 }
 
-_FACTORIES = {
-    "build": PartitionRequest.for_build,
-    "add": PartitionRequest.for_add,
-    "drop": PartitionRequest.for_drop,
-    "truncate": PartitionRequest.for_truncate,
-    "detach": PartitionRequest.for_detach,
-    "attach": PartitionRequest.for_attach,
-    "exchange": PartitionRequest.for_exchange,
-    "split": PartitionRequest.for_split,
-    "merge": PartitionRequest.for_merge,
-    "coalesce": PartitionRequest.for_coalesce,
-    "remove_partitioning": PartitionRequest.for_remove_partitioning,
-    "move": PartitionRequest.for_move,
-    "analyze": PartitionRequest.for_analyze,
-    "check": PartitionRequest.for_check,
-    "optimize": PartitionRequest.for_optimize,
-    "rebuild": PartitionRequest.for_rebuild,
-    "repair": PartitionRequest.for_repair,
-    "retention": PartitionRequest.for_retention,
-    "table_drop": PartitionRequest.for_table_drop,
+_CLASSES = {
+    "build": PartitionBuildRequest,
+    "add": PartitionAddRequest,
+    "drop": PartitionDropRequest,
+    "truncate": PartitionTruncateRequest,
+    "detach": PartitionDetachRequest,
+    "attach": PartitionAttachRequest,
+    "exchange": PartitionExchangeRequest,
+    "split": PartitionSplitRequest,
+    "merge": PartitionMergeRequest,
+    "coalesce": PartitionCoalesceRequest,
+    "remove_partitioning": PartitionRemovePartitioningRequest,
+    "move": PartitionMoveRequest,
+    "analyze": PartitionAnalyzeRequest,
+    "check": PartitionCheckRequest,
+    "optimize": PartitionOptimizeRequest,
+    "rebuild": PartitionRebuildRequest,
+    "repair": PartitionRepairRequest,
+    "retention": PartitionRetentionRequest,
+    "table_drop": PartitionTableDropRequest,
+    "sub_add": PartitionSubAddRequest,
+    "sub_drop": PartitionSubDropRequest,
+    "sub_split": PartitionSubSplitRequest,
+    "sub_merge": PartitionSubMergeRequest,
+    "sub_move": PartitionSubMoveRequest,
+    "sub_exchange": PartitionSubExchangeRequest,
+    "sub_coalesce": PartitionSubCoalesceRequest,
 }
 
 
-def request_for(intent: str, strategy: Any, plan: Any = None) -> PartitionRequest:
+def request_for(intent: str, strategy: Any, plan: Any = None) -> PartitionRequestBase:
     """Build the request for ``intent`` from ``strategy`` and ``plan``."""
     fields: Dict[str, Any] = {}
     if plan is not None:
@@ -78,4 +120,4 @@ def request_for(intent: str, strategy: Any, plan: Any = None) -> PartitionReques
                 value = getattr(plan, name, None)
                 if value is not None:
                     fields[name] = value
-    return _FACTORIES[intent](strategy, **fields)
+    return _CLASSES[intent](strategy=strategy, **fields)

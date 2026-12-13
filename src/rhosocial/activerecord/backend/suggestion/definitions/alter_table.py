@@ -9,7 +9,7 @@ partition declaration and table options.
 
 The vocabulary deliberately mirrors the CREATE/DROP pair: the same shapes
 (``ColumnShape``, ``IndexShape``, ``ConstraintShape``, ``CommentShape``,
-``GeneratedKeyRequest``, ``PartitionRequest``) describe the same objects, and
+``GeneratedKeyRequest``, ``PartitionRequestBase``) describe the same objects, and
 :class:`AlterStepRole` mirrors ``TableStepRole`` so a caller can report which
 step failed.  No renderer and no SQL live here: a backend answers with
 *existing* expression instances, or with a refusal that names the route it

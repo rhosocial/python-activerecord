@@ -1,8 +1,9 @@
 # tests/rhosocial/activerecord_test/feature/backend/core/test_partition_vocabulary.py
-"""The partition request and value vocabularies are enums, not free strings.
+"""The partition request and value vocabularies are typed, not free strings.
 
-There is no ``PartitionFallback`` anywhere: a refusal names its alternative with
-``PartitionOperation`` members, so the ActiveRecord layer can decide on them.
+One operation, one request class: there is no generic ``PartitionRequest`` and
+no ``PartitionFallback``. ``operation`` is the class's identity, not a field a
+caller can rewrite.
 """
 
 import dataclasses
@@ -10,30 +11,95 @@ import dataclasses
 import pytest
 
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddRequest,
+    PartitionAnalyzeRequest,
+    PartitionAttachRequest,
+    PartitionBuildRequest,
+    PartitionCheckRequest,
+    PartitionCoalesceRequest,
+    PartitionDetachRequest,
+    PartitionDropRequest,
+    PartitionExchangeRequest,
+    PartitionMergeRequest,
+    PartitionMoveRequest,
     PartitionOperation,
+    PartitionOptimizeRequest,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRebuildRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRepairRequest,
+    PartitionRequestBase,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionSubAddRequest,
+    PartitionSubCoalesceRequest,
+    PartitionSubDropRequest,
+    PartitionSubExchangeRequest,
+    PartitionSubMergeRequest,
+    PartitionSubMoveRequest,
     PartitionSubpartition,
+    PartitionSubSplitRequest,
+    PartitionTableDropRequest,
+    PartitionTruncateRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
+
+_REQUESTS = {
+    PartitionOperation.BUILD: PartitionBuildRequest,
+    PartitionOperation.ADD: PartitionAddRequest,
+    PartitionOperation.DROP: PartitionDropRequest,
+    PartitionOperation.TRUNCATE: PartitionTruncateRequest,
+    PartitionOperation.DETACH: PartitionDetachRequest,
+    PartitionOperation.ATTACH: PartitionAttachRequest,
+    PartitionOperation.EXCHANGE: PartitionExchangeRequest,
+    PartitionOperation.SPLIT: PartitionSplitRequest,
+    PartitionOperation.MERGE: PartitionMergeRequest,
+    PartitionOperation.COALESCE: PartitionCoalesceRequest,
+    PartitionOperation.REMOVE_PARTITIONING: PartitionRemovePartitioningRequest,
+    PartitionOperation.MOVE: PartitionMoveRequest,
+    PartitionOperation.ANALYZE: PartitionAnalyzeRequest,
+    PartitionOperation.CHECK: PartitionCheckRequest,
+    PartitionOperation.OPTIMIZE: PartitionOptimizeRequest,
+    PartitionOperation.REBUILD: PartitionRebuildRequest,
+    PartitionOperation.REPAIR: PartitionRepairRequest,
+    PartitionOperation.RETENTION: PartitionRetentionRequest,
+    PartitionOperation.TABLE_DROP: PartitionTableDropRequest,
+    PartitionOperation.SUB_ADD: PartitionSubAddRequest,
+    PartitionOperation.SUB_DROP: PartitionSubDropRequest,
+    PartitionOperation.SUB_SPLIT: PartitionSubSplitRequest,
+    PartitionOperation.SUB_MERGE: PartitionSubMergeRequest,
+    PartitionOperation.SUB_MOVE: PartitionSubMoveRequest,
+    PartitionOperation.SUB_EXCHANGE: PartitionSubExchangeRequest,
+    PartitionOperation.SUB_COALESCE: PartitionSubCoalesceRequest,
+}
 
 
 def test_twenty_six_operations_are_enumerated():
     """Nineteen parent-partition operations plus seven subpartition ones."""
     assert len(PartitionOperation) == 26
-    for name in (
-        "BUILD", "ADD", "DROP", "TRUNCATE", "DETACH", "ATTACH", "EXCHANGE",
-        "SPLIT", "MERGE", "COALESCE", "REMOVE_PARTITIONING", "MOVE", "ANALYZE",
-        "CHECK", "OPTIMIZE", "REBUILD", "REPAIR", "RETENTION", "TABLE_DROP",
-    ):
-        assert hasattr(PartitionOperation, name)
-    for name in (
-        "SUB_ADD", "SUB_DROP", "SUB_SPLIT", "SUB_MERGE", "SUB_MOVE",
-        "SUB_EXCHANGE", "SUB_COALESCE",
-    ):
-        assert hasattr(PartitionOperation, name)
+
+
+def test_twenty_six_operations_have_twenty_six_request_classes():
+    assert set(_REQUESTS) == set(PartitionOperation)
+    assert len(set(_REQUESTS.values())) == 26
+    for operation, request_class in _REQUESTS.items():
+        assert request_class.OPERATION is operation, request_class.__name__
+        request = request_class(PartitionStrategy.RANGE)
+        assert request.operation is operation
+        assert request.requested
+        assert set(request.requested) <= set(PartitionRequestBase.PROPERTIES)
+
+
+def test_there_is_no_generic_partition_request():
+    import rhosocial.activerecord.backend.suggestion as suggestion
+    import rhosocial.activerecord.backend.suggestion.definitions as definitions
+    from rhosocial.activerecord.backend.suggestion.definitions import partition
+
+    assert "PartitionRequest" not in vars(suggestion)
+    assert "PartitionRequest" not in vars(definitions)
+    assert "PartitionRequest" not in vars(partition)
 
 
 def test_the_shared_value_and_answer_states_are_the_canonical_three_and_two():
@@ -52,71 +118,55 @@ def test_no_fallback_vocabulary_exists():
     """There is no ``PartitionFallback`` class or module anywhere."""
     import rhosocial.activerecord.backend.suggestion as suggestion
 
-    assert not hasattr(suggestion, "PartitionFallback")
+    assert "PartitionFallback" not in vars(suggestion)
 
 
-def test_every_parent_operation_has_a_request_constructor():
-    factories = {
-        "build": PartitionRequest.for_build,
-        "add": PartitionRequest.for_add,
-        "drop": PartitionRequest.for_drop,
-        "truncate": PartitionRequest.for_truncate,
-        "detach": PartitionRequest.for_detach,
-        "attach": PartitionRequest.for_attach,
-        "exchange": PartitionRequest.for_exchange,
-        "split": PartitionRequest.for_split,
-        "merge": PartitionRequest.for_merge,
-        "coalesce": PartitionRequest.for_coalesce,
-        "remove_partitioning": PartitionRequest.for_remove_partitioning,
-        "move": PartitionRequest.for_move,
-        "analyze": PartitionRequest.for_analyze,
-        "check": PartitionRequest.for_check,
-        "optimize": PartitionRequest.for_optimize,
-        "rebuild": PartitionRequest.for_rebuild,
-        "repair": PartitionRequest.for_repair,
-        "retention": PartitionRequest.for_retention,
-        "table_drop": PartitionRequest.for_table_drop,
-    }
-    assert len(factories) == 19
-    for name, factory in factories.items():
-        request = factory(PartitionStrategy.RANGE)
-        assert request.operation.value == name
-        assert request.requested
-        assert set(request.requested) <= set(PartitionRequest.PROPERTIES)
+def test_operation_is_the_class_identity_not_a_request_field():
+    request = PartitionAddRequest(PartitionStrategy.RANGE)
+    payload = dataclasses.asdict(request)
+    assert "operation" not in payload
+    assert [field.name for field in dataclasses.fields(PartitionRequestBase)] == [
+        "strategy",
+        "requested",
+        "table",
+    ]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        request.table = object()
 
 
-def test_every_sub_operation_has_a_request_constructor():
-    factories = {
-        "sub_add": PartitionRequest.for_sub_add,
-        "sub_drop": PartitionRequest.for_sub_drop,
-        "sub_split": PartitionRequest.for_sub_split,
-        "sub_merge": PartitionRequest.for_sub_merge,
-        "sub_move": PartitionRequest.for_sub_move,
-        "sub_exchange": PartitionRequest.for_sub_exchange,
-        "sub_coalesce": PartitionRequest.for_sub_coalesce,
-    }
-    assert len(factories) == 7
-    for name, factory in factories.items():
-        request = factory(PartitionStrategy.RANGE)
-        assert request.operation.value == name
-        assert request.requested
+def test_requested_defaults_to_the_operation_set_and_can_only_narrow():
+    request = PartitionDropRequest(PartitionStrategy.RANGE)
+    assert PartitionProperty.NAMES in request.requested
+    narrowed = PartitionDropRequest(PartitionStrategy.RANGE, requested=(PartitionProperty.NAMES,))
+    assert narrowed.requested == (PartitionProperty.NAMES,)
+    with pytest.raises(ValueError, match="not a valid PartitionProperty"):
+        PartitionDropRequest(PartitionStrategy.RANGE, table="events", requested=("not_a_property",))
+
+
+def test_a_request_declares_only_its_operation_fields():
+    assert "count" in {field.name for field in dataclasses.fields(PartitionBuildRequest)}
+    assert "count" not in {field.name for field in dataclasses.fields(PartitionDropRequest)}
+    with pytest.raises(TypeError):
+        PartitionDropRequest(PartitionStrategy.RANGE, count=1)
 
 
 def test_a_request_carries_a_subpartition_declaration():
     sub = PartitionSubpartition(strategy=PartitionStrategy.HASH, count=2)
-    request = PartitionRequest.for_build(
-        PartitionStrategy.RANGE, subpartition=sub
-    )
+    request = PartitionBuildRequest(PartitionStrategy.RANGE, subpartition=sub)
     assert request.subpartition is sub
+    added = PartitionAddRequest(PartitionStrategy.RANGE, subpartition=sub)
+    assert added.subpartition is sub
+    with pytest.raises(TypeError):
+        PartitionDropRequest(PartitionStrategy.RANGE, subpartition=sub)
 
 
-def test_an_unknown_property_word_is_rejected():
-    with pytest.raises(ValueError, match="not a valid PartitionProperty"):
-        PartitionRequest.for_drop(
-            PartitionStrategy.RANGE,
-            table="events",
-            requested=("not_a_property",),
-        )
+def test_a_strategy_word_normalises_to_the_member():
+    assert PartitionDropRequest("RANGE").strategy is PartitionStrategy.RANGE
+
+
+def test_table_drop_requires_an_expression_table():
+    with pytest.raises(TypeError, match="Table reference"):
+        PartitionTableDropRequest(PartitionStrategy.RANGE, table="orders")
 
 
 def test_enum_members_remain_string_compatible():
@@ -127,9 +177,9 @@ def test_enum_members_remain_string_compatible():
 
 
 def test_serialized_request_has_no_ad_hoc_vocabulary_strings():
-    request = PartitionRequest.for_sub_add(PartitionStrategy.RANGE, table="orders")
+    request = PartitionSubAddRequest(PartitionStrategy.RANGE, table="orders")
     payload = dataclasses.asdict(request)
     assert payload["strategy"] is PartitionStrategy.RANGE
-    assert payload["operation"] is PartitionOperation.SUB_ADD
+    assert type(request).OPERATION is PartitionOperation.SUB_ADD
     assert all(isinstance(p, PartitionProperty) for p in payload["requested"])
     assert payload["table"] == "orders"

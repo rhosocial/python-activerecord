@@ -18,15 +18,41 @@ vocabulary.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
-from typing import Any, Optional, Protocol, TextIO
+from typing import Any, Dict, Optional, Protocol, TextIO
 
 from ..suggestion import (
+    PartitionAddRequest,
+    PartitionAnalyzeRequest,
+    PartitionAttachRequest,
+    PartitionBuildRequest,
+    PartitionCheckRequest,
+    PartitionCoalesceRequest,
+    PartitionDetachRequest,
+    PartitionDropRequest,
+    PartitionExchangeRequest,
+    PartitionMergeRequest,
+    PartitionMoveRequest,
     PartitionOperation,
+    PartitionOptimizeRequest,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRebuildRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRepairRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionSubAddRequest,
+    PartitionSubCoalesceRequest,
+    PartitionSubDropRequest,
+    PartitionSubExchangeRequest,
+    PartitionSubMergeRequest,
+    PartitionSubMoveRequest,
+    PartitionSubSplitRequest,
+    PartitionTableDropRequest,
+    PartitionTruncateRequest,
     SuggestionValueState,
 )
 from ..suggestion import protocols as suggestion_protocols
@@ -71,6 +97,36 @@ OPERATION_PROBES = {
     "sub_move": "supports_move_subpartition",
     "sub_exchange": "supports_exchange_subpartition",
     "sub_coalesce": "supports_coalesce_subpartition",
+}
+
+#: operation -> the request class that declares exactly that operation's fields.
+REQUEST_CLASSES: Dict[PartitionOperation, type] = {
+    PartitionOperation.BUILD: PartitionBuildRequest,
+    PartitionOperation.ADD: PartitionAddRequest,
+    PartitionOperation.DROP: PartitionDropRequest,
+    PartitionOperation.TRUNCATE: PartitionTruncateRequest,
+    PartitionOperation.DETACH: PartitionDetachRequest,
+    PartitionOperation.ATTACH: PartitionAttachRequest,
+    PartitionOperation.EXCHANGE: PartitionExchangeRequest,
+    PartitionOperation.SPLIT: PartitionSplitRequest,
+    PartitionOperation.MERGE: PartitionMergeRequest,
+    PartitionOperation.COALESCE: PartitionCoalesceRequest,
+    PartitionOperation.REMOVE_PARTITIONING: PartitionRemovePartitioningRequest,
+    PartitionOperation.MOVE: PartitionMoveRequest,
+    PartitionOperation.ANALYZE: PartitionAnalyzeRequest,
+    PartitionOperation.CHECK: PartitionCheckRequest,
+    PartitionOperation.OPTIMIZE: PartitionOptimizeRequest,
+    PartitionOperation.REBUILD: PartitionRebuildRequest,
+    PartitionOperation.REPAIR: PartitionRepairRequest,
+    PartitionOperation.RETENTION: PartitionRetentionRequest,
+    PartitionOperation.TABLE_DROP: PartitionTableDropRequest,
+    PartitionOperation.SUB_ADD: PartitionSubAddRequest,
+    PartitionOperation.SUB_DROP: PartitionSubDropRequest,
+    PartitionOperation.SUB_SPLIT: PartitionSubSplitRequest,
+    PartitionOperation.SUB_MERGE: PartitionSubMergeRequest,
+    PartitionOperation.SUB_MOVE: PartitionSubMoveRequest,
+    PartitionOperation.SUB_EXCHANGE: PartitionSubExchangeRequest,
+    PartitionOperation.SUB_COALESCE: PartitionSubCoalesceRequest,
 }
 
 
@@ -187,7 +243,7 @@ def _request(
             strategy = PartitionStrategy.RANGE
         else:
             return None
-    table = getattr(args, "_table", None)
+    table = args._table
     make_plan = getattr(adapter, "make_plan", None)
     if args.plan_field and make_plan is not None:
         # Some backends carry a layout (function, scheme, boundaries) that a
@@ -204,31 +260,36 @@ def _request(
                 catalog_name=args.catalog,
             ),
         )
-    return PartitionRequest(
-        operation=PartitionOperation(args.op),
-        strategy=strategy,
-        requested=tuple(PartitionProperty(item) for item in args.requested),
-        table=table,
-        names=tuple(args.name),
-        source=args.source,
-        target=target,
-        definitions=tuple(adapter.make_definition(dialect, item) for item in args.definition),
-        keys=tuple(Column(dialect, key) for key in args.key),
-        count=args.count,
-        interval=args.interval,
-        subpartition=(
+    operation = PartitionOperation(args.op)
+    values = {
+        "table": table,
+        "names": tuple(args.name),
+        "source": args.source,
+        "target": target,
+        "definitions": tuple(adapter.make_definition(dialect, item) for item in args.definition),
+        "keys": tuple(Column(dialect, key) for key in args.key),
+        "count": args.count,
+        "interval": args.interval,
+        "subpartition": (
             adapter.make_subpartition(dialect, args.subpartition) if args.subpartition else None
         ),
-        cluster_keys=tuple(args.cluster_key),
-        cutoff=args.cutoff,
-        destination=args.destination,
-        destination_kind=(
+        "cluster_keys": tuple(args.cluster_key),
+        "cutoff": args.cutoff,
+        "destination": args.destination,
+        "destination_kind": (
             PartitionMoveTarget(args.destination_kind) if args.destination_kind else None
         ),
-        validation=args.validation,
-        including_indexes=args.including_indexes,
-        concurrently=args.concurrently,
-        finalize=args.finalize,
+        "validation": args.validation,
+        "including_indexes": args.including_indexes,
+        "concurrently": args.concurrently,
+        "finalize": args.finalize,
+    }
+    request_class = REQUEST_CLASSES[operation]
+    accepted = {field.name for field in dataclasses.fields(request_class)}
+    return request_class(
+        strategy=strategy,
+        requested=tuple(PartitionProperty(item) for item in args.requested),
+        **{name: value for name, value in values.items() if name in accepted},
     )
 
 

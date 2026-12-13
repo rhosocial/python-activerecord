@@ -25,7 +25,7 @@ from rhosocial.activerecord.backend.suggestion import (
     DropTableRequest,
     DropTableSuggestion,
     PartitionOperation,
-    PartitionRequest,
+    PartitionTableDropRequest,
     PartitionStrategy,
     PartitionTableDropSuggestion,
     SuggestionAnswerStatus,
@@ -146,7 +146,7 @@ def test_inline_create_and_drop_answers_are_capability_derived(dialect):
     assert drop.transactional_ddl is dialect.supports_transactional_ddl()
     assert drop.statements[0].to_sql()[0]
 
-    request = PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table=table)
+    request = PartitionTableDropRequest(PartitionStrategy.RANGE, table=table)
     partition_drop = dialect.suggest_partition_table_drop(request)
     assert type(partition_drop) is PartitionTableDropSuggestion
     assert partition_drop.state is SuggestionValueState.VALUED
@@ -157,7 +157,7 @@ def test_inline_create_and_drop_answers_are_capability_derived(dialect):
 
 def test_drop_without_a_table_is_an_explicit_refusal():
     dialect = SQLiteDialect()
-    request = PartitionRequest.for_table_drop(PartitionStrategy.RANGE)
+    request = PartitionTableDropRequest(PartitionStrategy.RANGE)
     answer = dialect.suggest_partition_table_drop(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
@@ -168,7 +168,7 @@ def test_drop_without_a_table_is_an_explicit_refusal():
 def test_sqlite_drop_adapter_returns_real_sqlite_sql():
     dialect = SQLiteDialect()
     table = Table(dialect, "orders")
-    request = PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table=table)
+    request = PartitionTableDropRequest(PartitionStrategy.RANGE, table=table)
     answer = dialect.suggest_partition_table_drop(request)
     assert answer.operations[0].to_sql() == ('DROP TABLE "orders"', ())
 
@@ -179,7 +179,7 @@ def test_lifecycle_requests_reject_bare_table_names():
     with pytest.raises(TypeError, match="Table reference"):
         DropTableRequest(table="orders")
     with pytest.raises(TypeError, match="Table reference"):
-        PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table="orders")
+        PartitionTableDropRequest(PartitionStrategy.RANGE, table="orders")
 
 
 def test_drop_preserves_the_supplied_namespaced_table_reference():

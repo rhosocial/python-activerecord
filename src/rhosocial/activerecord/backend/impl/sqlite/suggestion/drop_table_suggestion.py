@@ -30,8 +30,8 @@ class SQLiteDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, which declares none of the DROP TABLE flags; the
-        # default request supplies their declared defaults.
+        # PartitionTableDropRequest, which declares none of the DROP TABLE
+        # flags; the default request supplies their declared defaults.
         table = request.table
         facts = request if isinstance(request, DropTableRequest) else DropTableRequest()
         if_exists = facts.if_exists

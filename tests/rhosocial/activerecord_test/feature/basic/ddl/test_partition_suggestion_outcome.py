@@ -13,14 +13,15 @@ from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionDetachRequest,
     PartitionDetachSuggestion,
     PartitionOperation,
-    PartitionRequest,
     PartitionStrategy,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
 from rhosocial.activerecord.base.derivation import _TableDeriver
+from support.partition_requests import request_for
 
 
 class _ActionsDialect(DummyDialect):
@@ -46,7 +47,7 @@ class _RefusingDialect(DummyDialect):
 
 
 def test_a_valued_answer_is_actionable():
-    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
+    request = PartitionDetachRequest(PartitionStrategy.RANGE)
     resolution = _TableDeriver.partition_suggestion_outcome(_ActionsDialect(), request)
     assert resolution.implemented is True
     assert resolution.answer.is_actionable is True
@@ -56,7 +57,7 @@ def test_a_valued_answer_is_actionable():
 
 
 def test_a_refusal_is_absent_with_alternatives():
-    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
+    request = PartitionDetachRequest(PartitionStrategy.RANGE)
     resolution = _TableDeriver.partition_suggestion_outcome(_RefusingDialect(), request)
     answer = resolution.answer
     assert answer.status is SuggestionAnswerStatus.REFUSED
@@ -70,7 +71,7 @@ def test_a_refusal_is_absent_with_alternatives():
 
 def test_an_unimplemented_protocol_is_a_structural_skip():
     """SQLite implements no partition protocol, so the point does not exist."""
-    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
+    request = PartitionDetachRequest(PartitionStrategy.RANGE)
     resolution = _TableDeriver.partition_suggestion_outcome(SQLiteDialect(), request)
     assert resolution.implemented is False
     assert resolution.answer is None
@@ -119,11 +120,7 @@ def test_every_operation_dispatches_to_its_own_protocol():
             "".join(part.capitalize() for part in operation.value.split("_"))
         )
         offered = isinstance(dialect, getattr(suggestion_protocols, protocol_name))
-        request = PartitionRequest(
-            operation=operation,
-            strategy=PartitionStrategy.RANGE,
-            requested=(),
-        )
+        request = request_for(operation.value, PartitionStrategy.RANGE)
         resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
         assert resolution.implemented is offered, operation
         if offered:

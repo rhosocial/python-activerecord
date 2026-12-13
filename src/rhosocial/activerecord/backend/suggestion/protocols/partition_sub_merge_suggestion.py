@@ -6,15 +6,18 @@ partition operation. A backend either implements it or it does not -- there is
 no third state, and "this backend does not support this operation" is answered
 by the protocol being absent, not by a value.
 """
+
 from typing import Protocol, runtime_checkable
 
-from ..definitions import PartitionSubMergeSuggestion, PartitionRequest
+from ..definitions import PartitionSubMergeRequest, PartitionSubMergeSuggestion
 
 
 @runtime_checkable
 class PartitionSubMergeSuggestionSupport(Protocol):
     """Answers how to merge several subpartitions."""
 
-    def suggest_partition_sub_merge(self, request: "PartitionRequest") -> PartitionSubMergeSuggestion:
+    def suggest_partition_sub_merge(
+        self, request: PartitionSubMergeRequest
+    ) -> PartitionSubMergeSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""
         ...  # pragma: no cover

@@ -18,7 +18,7 @@ import copy
 from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..backend.suggestion.definitions import PartitionRequest
+    from ..backend.suggestion.definitions import PartitionRequestBase
     from .ddl_execution import TableDDLPlan
 
 from ..backend.dialect.exceptions import (
@@ -550,8 +550,8 @@ def _create_table_request(
     from ..backend.suggestion.definitions import (
         ColumnShape,
         CreateTableRequest,
+        PartitionBuildRequest,
         PartitionProperty,
-        PartitionRequest,
         TableKind,
     )
 
@@ -568,9 +568,9 @@ def _create_table_request(
     partition = _table_partition(source)
     partition_request = None
     if partition is not None:
-        partition_request = PartitionRequest.for_build(
-            strategy=getattr(partition, "method", "RANGE"),
-            keys=tuple(getattr(partition, "keys", ())),
+        partition_request = PartitionBuildRequest(
+            strategy=partition.method,
+            keys=tuple(partition.keys),
             requested=(PartitionProperty.TABLE,),
         )
     return CreateTableRequest(
@@ -1377,7 +1377,7 @@ def _bind(node: Any, dialect: Any) -> Any:
 
 
 def _partition_suggestion_operations(
-    dialect: Any, request: "PartitionRequest"
+    dialect: Any, request: "PartitionRequestBase"
 ) -> Optional[List[Any]]:
     """The ordered expression chain a backend suggests for a partition request.
 

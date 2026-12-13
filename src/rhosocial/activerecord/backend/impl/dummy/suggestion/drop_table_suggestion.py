@@ -29,7 +29,7 @@ class DummyDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so every fact beyond ``table`` is read defensively.
+        # PartitionTableDropRequest, so every fact beyond ``table`` is read defensively.
         table = request.table
         if_exists = getattr(request, "if_exists", False)
         cascade = getattr(request, "cascade", False)

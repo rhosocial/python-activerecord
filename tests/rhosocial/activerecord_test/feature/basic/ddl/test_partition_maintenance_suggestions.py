@@ -15,9 +15,10 @@ from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import (
+    PartitionDetachRequest,
     PartitionOperation,
-    PartitionRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
@@ -41,7 +42,7 @@ def test_each_protocol_has_exactly_one_method():
 
 
 def test_no_core_default_mixin_exists():
-    assert not hasattr(core_mixins, "PartitionMaintenanceSuggestionMixin")
+    assert "PartitionMaintenanceSuggestionMixin" not in vars(core_mixins)
 
 
 def test_a_value_is_frozen_and_uses_the_canonical_vocabulary():
@@ -63,7 +64,7 @@ def test_builtin_backends_offer_the_drop_lifecycle_point():
     """DROP TABLE is real on both built-ins even though partition DDL is absent."""
     for dialect in (DummyDialect(), SQLiteDialect()):
         assert isinstance(dialect, PartitionTableDropSuggestionSupport)
-        request = PartitionRequest.for_table_drop(
+        request = PartitionTableDropRequest(
             PartitionStrategy.RANGE,
             table=Table(dialect, "orders"),
         )
@@ -74,6 +75,6 @@ def test_builtin_backends_offer_the_drop_lifecycle_point():
 
 
 def test_helper_returns_none_for_a_structural_skip():
-    request = PartitionRequest.for_detach(PartitionStrategy.RANGE)
+    request = PartitionDetachRequest(PartitionStrategy.RANGE)
     assert _TableDeriver.partition_suggestion_operations(DummyDialect(), request) is None
     assert _TableDeriver.partition_suggestion_operations(SQLiteDialect(), request) is None

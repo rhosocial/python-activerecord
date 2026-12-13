@@ -6,15 +6,18 @@ partition operation. A backend either implements it or it does not -- there is
 no third state, and "this backend does not support this operation" is answered
 by the protocol being absent, not by a value.
 """
+
 from typing import Protocol, runtime_checkable
 
-from ..definitions import PartitionDetachSuggestion, PartitionRequest
+from ..definitions import PartitionDetachRequest, PartitionDetachSuggestion
 
 
 @runtime_checkable
 class PartitionDetachSuggestionSupport(Protocol):
     """Answers how to detach a partition as a standalone table."""
 
-    def suggest_partition_detach(self, request: "PartitionRequest") -> PartitionDetachSuggestion:
+    def suggest_partition_detach(
+        self, request: PartitionDetachRequest
+    ) -> PartitionDetachSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""
         ...  # pragma: no cover

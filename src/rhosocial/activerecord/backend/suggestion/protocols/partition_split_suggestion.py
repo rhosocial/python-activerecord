@@ -6,15 +6,16 @@ partition operation. A backend either implements it or it does not -- there is
 no third state, and "this backend does not support this operation" is answered
 by the protocol being absent, not by a value.
 """
+
 from typing import Protocol, runtime_checkable
 
-from ..definitions import PartitionSplitSuggestion, PartitionRequest
+from ..definitions import PartitionSplitRequest, PartitionSplitSuggestion
 
 
 @runtime_checkable
 class PartitionSplitSuggestionSupport(Protocol):
     """Answers how to split one partition into several."""
 
-    def suggest_partition_split(self, request: "PartitionRequest") -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionSplitRequest) -> PartitionSplitSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""
         ...  # pragma: no cover

@@ -25,6 +25,7 @@ from .property import (
 )
 from .state import SuggestionAnswerStatus, SuggestionValueState
 
+
 class PartitionStrategy(str, Enum):
     """The layout choice a partition declaration can make."""
 
@@ -144,7 +145,7 @@ class PartitionSubpartition:
 
 #: Every operation's default report set. A caller may narrow ``requested``; a
 #: property is never reported unless it is declared in
-#: :attr:`PartitionRequest.PROPERTIES`.
+#: :attr:`PartitionRequestBase.PROPERTIES`.
 _DEFAULT_REQUESTED = {
     PartitionOperation.BUILD: (
         PartitionProperty.STRATEGY,
@@ -245,9 +246,9 @@ def _normalise_strategy(strategy: Any) -> Any:
     """Keep a member, accept a word, and keep a clause node as it arrived.
 
     A member and a word normalise to the member. A ``PARTITION BY`` clause node
-    carries its word on ``.word``/``.method``, and an artifact that reads one
-    back presents exactly that node -- so it is kept unchanged rather than
-    rejected, and a backend reads the word off it the way it always has.
+    carries its word on ``.method``; an artifact that reads one back presents
+    exactly that node, so it is kept unchanged rather than rejected, and a
+    backend reads the word off it the way it always has.
     """
     if isinstance(strategy, PartitionStrategy):
         return strategy
@@ -259,50 +260,28 @@ def _normalise_strategy(strategy: Any) -> Any:
             # so the backend can refuse it by name instead of crashing the
             # request construction.
             return strategy
-    if hasattr(strategy, "word") or hasattr(strategy, "method"):
-        return strategy
-    try:
-        return PartitionStrategy(strategy)
-    except ValueError as error:
-        raise ValueError(
-            f"{strategy!r} is not a partition strategy or a partition clause"
-        ) from error
+    return strategy
 
 
 @dataclass(frozen=True)
-class PartitionRequest:
-    """An explicit partition-maintenance request.
+class PartitionRequestBase:
+    """The common shape of one partition operation's request.
 
-    Every input the suggestion may read is a named field, and ``requested`` lists
-    the properties the caller wants reported. ``PROPERTIES`` is the complete
-    legal set; a caller may narrow ``requested`` but cannot report an
-    undeclared property.
+    ``operation`` is the class's identity, not a writable field: every concrete
+    request declares ``OPERATION`` and inherits the read-only projection. A
+    concrete request declares only the fields its operation actually reads.
+    ``requested`` names the properties the caller wants reported; an empty
+    tuple means the operation's default report set. ``PROPERTIES`` is the
+    complete legal vocabulary, so a caller may narrow ``requested`` but cannot
+    report an undeclared property.
     """
 
-    operation: PartitionOperation
     strategy: PartitionStrategy
-    requested: Tuple[PartitionProperty, ...]
-    #: Identity and target.
+    requested: Tuple[PartitionProperty, ...] = ()
     table: Any = None
-    names: Tuple[str, ...] = ()
-    source: Optional[str] = None
-    target: Tuple[Any, ...] = ()
-    #: Declaration payload for build/add/split/merge/retention.
-    keys: Tuple[Any, ...] = ()
-    definitions: Tuple[Any, ...] = ()
-    count: Optional[int] = None
-    interval: Any = None
-    subpartition: Optional[PartitionSubpartition] = None
-    cluster_keys: Tuple[Any, ...] = ()
-    cutoff: Any = None
-    #: Mechanism options; all optional and default to engine behaviour.
-    destination: Optional[str] = None
-    destination_kind: Optional[PartitionMoveTarget] = None
-    validation: Optional[bool] = None
-    including_indexes: Optional[bool] = None
-    concurrently: bool = False
-    finalize: bool = False
 
+    #: The operation this request class asks about; set by every subclass.
+    OPERATION: ClassVar[PartitionOperation]
     #: The complete legal property vocabulary, in report order.
     PROPERTIES: ClassVar[Tuple[PartitionProperty, ...]] = (
         PartitionProperty.STRATEGY,
@@ -326,9 +305,10 @@ class PartitionRequest:
 
     def __post_init__(self) -> None:
         """Normalise the closed vocabularies and reject undeclared properties."""
-        object.__setattr__(self, "operation", PartitionOperation(self.operation))
         object.__setattr__(self, "strategy", _normalise_strategy(self.strategy))
         requested = tuple(PartitionProperty(item) for item in self.requested)
+        if not requested:
+            requested = _DEFAULT_REQUESTED[self.operation]
         undeclared = [item for item in requested if item not in self.PROPERTIES]
         if undeclared:
             raise ValueError(
@@ -336,587 +316,280 @@ class PartitionRequest:
                 + ", ".join(str(item) for item in undeclared)
             )
         object.__setattr__(self, "requested", requested)
-        for name in ("names", "target", "keys", "definitions", "cluster_keys"):
-            value = getattr(self, name)
-            if value is None:
-                object.__setattr__(self, name, ())
-            elif isinstance(value, tuple):
-                continue
-            elif isinstance(value, str):
-                # A bare word is one item, not a sequence of characters: a
-                # table name or a partition name must not explode.
-                object.__setattr__(self, name, (value,))
-            elif isinstance(value, (list, set, frozenset)):
-                object.__setattr__(self, name, tuple(value))
-            else:
-                object.__setattr__(self, name, (value,))
+
+    @property
+    def operation(self) -> PartitionOperation:
+        """The operation this request is for, read from the class."""
+        return type(self).OPERATION
+
+
+@dataclass(frozen=True)
+class PartitionBuildRequest(PartitionRequestBase):
+    """A request to declare a partitioned table at CREATE time."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.BUILD
+    keys: Tuple[Any, ...] = ()
+    definitions: Tuple[Any, ...] = ()
+    count: Optional[int] = None
+    interval: Any = None
+    cluster_keys: Tuple[Any, ...] = ()
+    subpartition: Optional[PartitionSubpartition] = None
+    #: A referenced constraint for REFERENCE partitioning.
+    source: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class PartitionAddRequest(PartitionRequestBase):
+    """A request to add one partition to an existing table.
+
+    ``target`` names the replacement definitions for the in-place
+    (reorganization) variant of the add; ``source`` names the partition being
+    reorganized.
+    """
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.ADD
+    names: Tuple[str, ...] = ()
+    definitions: Tuple[Any, ...] = ()
+    source: Optional[str] = None
+    target: Tuple[Any, ...] = ()
+    subpartition: Optional[PartitionSubpartition] = None
+
+
+@dataclass(frozen=True)
+class PartitionDropRequest(PartitionRequestBase):
+    """A request to drop partitions and their data."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.DROP
+    names: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PartitionTruncateRequest(PartitionRequestBase):
+    """A request to empty partitions while keeping their definitions."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.TRUNCATE
+    names: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PartitionDetachRequest(PartitionRequestBase):
+    """A request to detach a partition into a standalone table."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.DETACH
+    names: Tuple[str, ...] = ()
+    target: Tuple[Any, ...] = ()
+    concurrently: bool = False
+    finalize: bool = False
+
+
+@dataclass(frozen=True)
+class PartitionAttachRequest(PartitionRequestBase):
+    """A request to attach a standalone table as a partition."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.ATTACH
+    names: Tuple[str, ...] = ()
+    definitions: Tuple[Any, ...] = ()
+    target: Tuple[Any, ...] = ()
+    source: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class PartitionExchangeRequest(PartitionRequestBase):
+    """A request to exchange a partition's data with a standalone table."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.EXCHANGE
+    names: Tuple[str, ...] = ()
+    target: Tuple[Any, ...] = ()
+    validation: Optional[bool] = None
+    including_indexes: Optional[bool] = None
+
+
+@dataclass(frozen=True)
+class PartitionSplitRequest(PartitionRequestBase):
+    """A request to split one partition into replacements."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SPLIT
+    source: Optional[str] = None
+    target: Tuple[Any, ...] = ()
+    definitions: Tuple[Any, ...] = ()
+
+
+@dataclass(frozen=True)
+class PartitionMergeRequest(PartitionRequestBase):
+    """A request to merge adjacent partitions into one."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.MERGE
+    source: Optional[str] = None
+    target: Tuple[Any, ...] = ()
+    names: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PartitionCoalesceRequest(PartitionRequestBase):
+    """A request to reduce the number of HASH/KEY partitions."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.COALESCE
+    count: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class PartitionRemovePartitioningRequest(PartitionRequestBase):
+    """A request to remove partitioning in place, keeping the table."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.REMOVE_PARTITIONING
+
+
+@dataclass(frozen=True)
+class PartitionMoveRequest(PartitionRequestBase):
+    """A request to move a partition's storage to another destination."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.MOVE
+    names: Tuple[str, ...] = ()
+    destination: Optional[str] = None
+    destination_kind: Optional[PartitionMoveTarget] = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
         if self.destination_kind is not None:
-            object.__setattr__(
-                self, "destination_kind", PartitionMoveTarget(self.destination_kind)
-            )
+            object.__setattr__(self, "destination_kind", PartitionMoveTarget(self.destination_kind))
 
-    @classmethod
-    def _make(
-        cls,
-        operation: PartitionOperation,
-        strategy: PartitionStrategy,
-        requested: Optional[Tuple[PartitionProperty, ...]],
-        **fields: Any,
-    ) -> "PartitionRequest":
-        return cls(
-            operation=operation,
-            strategy=strategy,
-            requested=requested or _DEFAULT_REQUESTED[operation],
-            **fields,
-        )
 
-    @classmethod
-    def for_build(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        keys: Any = (),
-        definitions: Any = (),
-        count: Optional[int] = None,
-        subpartition: Optional[PartitionSubpartition] = None,
-        interval: Any = None,
-        cluster_keys: Any = (),
-        source: Optional[str] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to declare a partitioned table at CREATE time."""
-        return cls._make(
-            PartitionOperation.BUILD,
-            strategy,
-            requested,
-            keys=keys,
-            definitions=definitions,
-            count=count,
-            subpartition=subpartition,
-            interval=interval,
-            cluster_keys=cluster_keys,
-            source=source,
-        )
+@dataclass(frozen=True)
+class PartitionAnalyzeRequest(PartitionRequestBase):
+    """A request to refresh statistics for partitions."""
 
-    @classmethod
-    def for_add(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        definitions: Any = (),
-        source: Optional[str] = None,
-        target: Any = (),
-        subpartition: Optional[PartitionSubpartition] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to add one partition to an existing table.
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.ANALYZE
+    names: Tuple[str, ...] = ()
 
-        ``target`` names the replacement definitions for the in-place
-        (reorganization) variant of the add; ``source`` names the partition
-        being reorganized.
-        """
-        return cls._make(
-            PartitionOperation.ADD,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            definitions=definitions,
-            source=source,
-            target=target,
-            subpartition=subpartition,
-        )
 
-    @classmethod
-    def for_drop(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to drop partitions and their data."""
-        return cls._make(
-            PartitionOperation.DROP,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
+@dataclass(frozen=True)
+class PartitionCheckRequest(PartitionRequestBase):
+    """A request to check partition data/index consistency."""
 
-    @classmethod
-    def for_truncate(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to empty partitions while keeping their definitions."""
-        return cls._make(
-            PartitionOperation.TRUNCATE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.CHECK
+    names: Tuple[str, ...] = ()
 
-    @classmethod
-    def for_detach(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        target: Any = (),
-        concurrently: bool = False,
-        finalize: bool = False,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to detach a partition into a standalone table."""
-        return cls._make(
-            PartitionOperation.DETACH,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            target=target,
-            concurrently=concurrently,
-            finalize=finalize,
-        )
 
-    @classmethod
-    def for_attach(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        definitions: Any = (),
-        target: Any = (),
-        source: Optional[str] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to attach a standalone table as a partition."""
-        return cls._make(
-            PartitionOperation.ATTACH,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            definitions=definitions,
-            target=target,
-            source=source,
-        )
+@dataclass(frozen=True)
+class PartitionOptimizeRequest(PartitionRequestBase):
+    """A request to reclaim or compact partition storage."""
 
-    @classmethod
-    def for_exchange(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        target: Any = (),
-        validation: Optional[bool] = None,
-        including_indexes: Optional[bool] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to exchange a partition's data with a standalone table."""
-        return cls._make(
-            PartitionOperation.EXCHANGE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            target=target,
-            validation=validation,
-            including_indexes=including_indexes,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.OPTIMIZE
+    names: Tuple[str, ...] = ()
 
-    @classmethod
-    def for_split(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        source: Optional[str] = None,
-        target: Any = (),
-        definitions: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to split one partition into replacements."""
-        return cls._make(
-            PartitionOperation.SPLIT,
-            strategy,
-            requested,
-            table=table,
-            source=source,
-            target=target,
-            definitions=definitions,
-        )
 
-    @classmethod
-    def for_merge(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        source: Optional[str] = None,
-        target: Any = (),
-        names: Any = (),
-        count: Optional[int] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to merge adjacent partitions into one."""
-        return cls._make(
-            PartitionOperation.MERGE,
-            strategy,
-            requested,
-            table=table,
-            source=source,
-            target=target,
-            names=names,
-            count=count,
-        )
+@dataclass(frozen=True)
+class PartitionRebuildRequest(PartitionRequestBase):
+    """A request to rebuild partition storage."""
 
-    @classmethod
-    def for_coalesce(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        count: Optional[int] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to reduce the number of HASH/KEY partitions."""
-        return cls._make(
-            PartitionOperation.COALESCE,
-            strategy,
-            requested,
-            table=table,
-            count=count,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.REBUILD
+    names: Tuple[str, ...] = ()
 
-    @classmethod
-    def for_remove_partitioning(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to remove partitioning in place, keeping the table."""
-        return cls._make(
-            PartitionOperation.REMOVE_PARTITIONING,
-            strategy,
-            requested,
-            table=table,
-        )
 
-    @classmethod
-    def for_move(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        destination: Optional[str] = None,
-        destination_kind: Optional[PartitionMoveTarget] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to move a partition's storage to another destination."""
-        return cls._make(
-            PartitionOperation.MOVE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            destination=destination,
-            destination_kind=destination_kind,
-        )
+@dataclass(frozen=True)
+class PartitionRepairRequest(PartitionRequestBase):
+    """A request to repair a partition."""
 
-    @classmethod
-    def for_analyze(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to refresh statistics for partitions."""
-        return cls._make(
-            PartitionOperation.ANALYZE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.REPAIR
+    names: Tuple[str, ...] = ()
 
-    @classmethod
-    def for_check(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to check partition data/index consistency."""
-        return cls._make(
-            PartitionOperation.CHECK,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
 
-    @classmethod
-    def for_optimize(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to reclaim or compact partition storage."""
-        return cls._make(
-            PartitionOperation.OPTIMIZE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
+@dataclass(frozen=True)
+class PartitionRetentionRequest(PartitionRequestBase):
+    """A request to retire partitions older than a cutoff."""
 
-    @classmethod
-    def for_rebuild(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to rebuild partition storage."""
-        return cls._make(
-            PartitionOperation.REBUILD,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.RETENTION
+    definitions: Tuple[Any, ...] = ()
+    names: Tuple[str, ...] = ()
+    cutoff: Any = None
 
-    @classmethod
-    def for_repair(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to repair a partition."""
-        return cls._make(
-            PartitionOperation.REPAIR,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
 
-    @classmethod
-    def for_retention(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        definitions: Any = (),
-        names: Any = (),
-        cutoff: Any = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to retire partitions older than a cutoff."""
-        return cls._make(
-            PartitionOperation.RETENTION,
-            strategy,
-            requested,
-            table=table,
-            definitions=definitions,
-            names=names,
-            cutoff=cutoff,
-        )
+@dataclass(frozen=True)
+class PartitionTableDropRequest(PartitionRequestBase):
+    """A request to drop the whole partitioned table.
 
-    @classmethod
-    def for_table_drop(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to drop the whole partitioned table.
+    ``table`` is an expression :class:`Table` reference, never a bare name;
+    this preserves the catalog/schema identity through the DROP suggestion.
+    """
 
-        ``table`` is an expression :class:`Table` reference, never a bare name;
-        this preserves the catalog/schema identity through the DROP suggestion.
-        """
-        if table is not None:
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.TABLE_DROP
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.table is not None:
             from ...expression.objects import Table
 
-            if not isinstance(table, Table):
+            if not isinstance(self.table, Table):
                 raise TypeError("table must be an expression Table reference, not a string")
-        return cls._make(
-            PartitionOperation.TABLE_DROP,
-            strategy,
-            requested,
-            table=table,
-        )
 
-    @classmethod
-    def for_sub_add(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        definitions: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to add a subpartition."""
-        return cls._make(
-            PartitionOperation.SUB_ADD,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            definitions=definitions,
-        )
 
-    @classmethod
-    def for_sub_drop(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to drop a subpartition."""
-        return cls._make(
-            PartitionOperation.SUB_DROP,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-        )
+@dataclass(frozen=True)
+class PartitionSubAddRequest(PartitionRequestBase):
+    """A request to add a subpartition."""
 
-    @classmethod
-    def for_sub_split(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        source: Optional[str] = None,
-        target: Any = (),
-        definitions: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to split a subpartition."""
-        return cls._make(
-            PartitionOperation.SUB_SPLIT,
-            strategy,
-            requested,
-            table=table,
-            source=source,
-            target=target,
-            definitions=definitions,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_ADD
+    names: Tuple[str, ...] = ()
+    definitions: Tuple[Any, ...] = ()
 
-    @classmethod
-    def for_sub_merge(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        target: Any = (),
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to merge subpartitions."""
-        return cls._make(
-            PartitionOperation.SUB_MERGE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            target=target,
-        )
 
-    @classmethod
-    def for_sub_move(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        destination: Optional[str] = None,
-        destination_kind: Optional[PartitionMoveTarget] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to move a subpartition's storage."""
-        return cls._make(
-            PartitionOperation.SUB_MOVE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            destination=destination,
-            destination_kind=destination_kind,
-        )
+@dataclass(frozen=True)
+class PartitionSubDropRequest(PartitionRequestBase):
+    """A request to drop a subpartition."""
 
-    @classmethod
-    def for_sub_exchange(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        names: Any = (),
-        target: Any = (),
-        validation: Optional[bool] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to exchange a subpartition with a table."""
-        return cls._make(
-            PartitionOperation.SUB_EXCHANGE,
-            strategy,
-            requested,
-            table=table,
-            names=names,
-            target=target,
-            validation=validation,
-        )
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_DROP
+    names: Tuple[str, ...] = ()
 
-    @classmethod
-    def for_sub_coalesce(
-        cls,
-        strategy: PartitionStrategy,
-        *,
-        table: Any = None,
-        count: Optional[int] = None,
-        requested: Optional[Tuple[PartitionProperty, ...]] = None,
-    ) -> "PartitionRequest":
-        """A request to coalesce subpartitions."""
-        return cls._make(
-            PartitionOperation.SUB_COALESCE,
-            strategy,
-            requested,
-            table=table,
-            count=count,
-        )
+
+@dataclass(frozen=True)
+class PartitionSubSplitRequest(PartitionRequestBase):
+    """A request to split a subpartition."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_SPLIT
+    source: Optional[str] = None
+    target: Tuple[Any, ...] = ()
+    definitions: Tuple[Any, ...] = ()
+
+
+@dataclass(frozen=True)
+class PartitionSubMergeRequest(PartitionRequestBase):
+    """A request to merge subpartitions."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_MERGE
+    names: Tuple[str, ...] = ()
+    target: Tuple[Any, ...] = ()
+
+
+@dataclass(frozen=True)
+class PartitionSubMoveRequest(PartitionRequestBase):
+    """A request to move a subpartition's storage."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_MOVE
+    names: Tuple[str, ...] = ()
+    destination: Optional[str] = None
+    destination_kind: Optional[PartitionMoveTarget] = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.destination_kind is not None:
+            object.__setattr__(self, "destination_kind", PartitionMoveTarget(self.destination_kind))
+
+
+@dataclass(frozen=True)
+class PartitionSubExchangeRequest(PartitionRequestBase):
+    """A request to exchange a subpartition with a table."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_EXCHANGE
+    names: Tuple[str, ...] = ()
+    target: Tuple[Any, ...] = ()
+    validation: Optional[bool] = None
+
+
+@dataclass(frozen=True)
+class PartitionSubCoalesceRequest(PartitionRequestBase):
+    """A request to coalesce subpartitions."""
+
+    OPERATION: ClassVar[PartitionOperation] = PartitionOperation.SUB_COALESCE
+    count: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -938,7 +611,6 @@ class PartitionSuggestionResolution:
             raise ValueError("an unimplemented resolution must not carry an answer")
 
 
-
 __all__ = [
     "PartitionStrategy",
     "PartitionKeyForm",
@@ -948,7 +620,33 @@ __all__ = [
     "SuggestionValueState",
     "SuggestionAnswerStatus",
     "PartitionSubpartition",
-    "PartitionRequest",
+    "PartitionRequestBase",
+    "PartitionBuildRequest",
+    "PartitionAddRequest",
+    "PartitionDropRequest",
+    "PartitionTruncateRequest",
+    "PartitionDetachRequest",
+    "PartitionAttachRequest",
+    "PartitionExchangeRequest",
+    "PartitionSplitRequest",
+    "PartitionMergeRequest",
+    "PartitionCoalesceRequest",
+    "PartitionRemovePartitioningRequest",
+    "PartitionMoveRequest",
+    "PartitionAnalyzeRequest",
+    "PartitionCheckRequest",
+    "PartitionOptimizeRequest",
+    "PartitionRebuildRequest",
+    "PartitionRepairRequest",
+    "PartitionRetentionRequest",
+    "PartitionTableDropRequest",
+    "PartitionSubAddRequest",
+    "PartitionSubDropRequest",
+    "PartitionSubSplitRequest",
+    "PartitionSubMergeRequest",
+    "PartitionSubMoveRequest",
+    "PartitionSubExchangeRequest",
+    "PartitionSubCoalesceRequest",
     "PartitionPropertyReport",
     "partition_property_reports",
     "PartitionSuggestionResolution",
