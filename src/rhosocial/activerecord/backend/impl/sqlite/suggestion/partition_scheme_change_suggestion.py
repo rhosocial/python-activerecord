@@ -3,8 +3,8 @@
 
 SQLite has no table partitioning, so a change between two partition
 declarations has no DDL statement to suggest. The answer is the explicit
-"unsupported" state (``False``), not a missing protocol: ``plan_schema_change``
-can report it as unavailable instead of falling back to ``missing-protocol``.
+"unsupported" state (``False``), not a missing protocol: a consumer can report
+it as unavailable instead of falling back to ``missing-protocol``.
 Unconditional, consults no probe.
 """
 

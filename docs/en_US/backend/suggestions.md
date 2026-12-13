@@ -392,14 +392,14 @@ partition *scheme change* point belongs to this family (its `alternatives` is
 `ChangePointFallback`); the eight partition *lifecycle* verbs stay on
 `PartitionFallback`, one section above.
 
-The user-facing entry point is `ctx.plan_schema_change(old_model, new_model)`,
-which asks the backend's `suggest_alter_table` and returns a
-`SchemaChangeOutcome`. `statements` is the materialised executable chain;
-`unresolved` holds every step or whole-request refusal the plan could not spell
-safely, so an explicit refusal is never silently dropped. `ctx.apply_change(
-outcome, ...)` executes only the chain the outcome carries; the destructive
-part of a plan additionally requires `authorized_destructive=True`. The
-`report()` methods return text only.
+The user-facing entry point is `_TableDeriver`, which binds one model
+declaration to the dialect that answers it: `create_plan` / `drop_plan` ask the
+backend for its suggestions and return the ordered `TableDDLPlan`, whose `statements`
+are the materialised executable chain and whose `reason`, `alternatives` and
+`property_reports` carry the backend's answer instead of dropping it.
+`TableDDLExecutor.execute(plan, ...)` applies exactly that chain under the
+plan's `failure_policy`; `dry_run=True` renders it without touching the
+database.
 
 ## Efficiency advice
 

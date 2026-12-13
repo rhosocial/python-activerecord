@@ -634,10 +634,7 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
         because the version belongs to the connected server, not to the
         ``sqlite3`` module the process happens to import.
         """
-        probe = getattr(self.dialect, "supports_table_list_pragma", None)
-        if probe is None:
-            return False
-        return bool(probe())
+        return bool(self.dialect.supports_table_list_pragma())
 
     @staticmethod
     def ordered_schema_names(
@@ -1588,7 +1585,7 @@ class SQLiteIntrospector(SQLiteIntrospectorMixin, AbstractIntrospector):
         target = self._state_schema(table_name, schema)
         if target is None:
             return []
-        if getattr(self.dialect, "supports_table_xinfo_pragma", lambda: False)():
+        if self.dialect.supports_table_xinfo_pragma():
             column_rows = self.pragma.table_xinfo(table_name, target)
         else:
             column_rows = self.pragma.table_info(table_name, target)
@@ -1598,9 +1595,7 @@ class SQLiteIntrospector(SQLiteIntrospectorMixin, AbstractIntrospector):
             name = row.get("name")
             if not name:
                 continue
-            if getattr(
-                self.dialect, "supports_index_xinfo_pragma", lambda: False
-            )():
+            if self.dialect.supports_index_xinfo_pragma():
                 xinfo = self.pragma.index_xinfo(name, target)
             else:
                 xinfo = self.pragma.index_info(name, target)
@@ -2112,7 +2107,7 @@ class AsyncSQLiteIntrospector(SQLiteIntrospectorMixin, AsyncAbstractIntrospector
         target = await self._state_schema(table_name, schema)
         if target is None:
             return []
-        if getattr(self.dialect, "supports_table_xinfo_pragma", lambda: False)():
+        if self.dialect.supports_table_xinfo_pragma():
             column_rows = await self.pragma.table_xinfo(table_name, target)
         else:
             column_rows = await self.pragma.table_info(table_name, target)
@@ -2122,9 +2117,7 @@ class AsyncSQLiteIntrospector(SQLiteIntrospectorMixin, AsyncAbstractIntrospector
             name = row.get("name")
             if not name:
                 continue
-            if getattr(
-                self.dialect, "supports_index_xinfo_pragma", lambda: False
-            )():
+            if self.dialect.supports_index_xinfo_pragma():
                 xinfo = await self.pragma.index_xinfo(name, target)
             else:
                 xinfo = await self.pragma.index_info(name, target)

@@ -16,30 +16,44 @@ import asyncio
 import sys
 from dataclasses import asdict, is_dataclass
 from enum import Enum
+from typing import Callable, Dict, Protocol, runtime_checkable
+
+from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 from .connection import add_connection_args, create_async_backend, create_backend
-from .output import OUTPUT_CHOICES, create_provider
+from .output import OUTPUT_CHOICES, ModelDump, create_provider
 
 #: The single place a type name maps to the dialect capability that decides
 #: whether this backend can answer it. ``INTROSPECT_TYPES`` is derived from it,
 #: so a family cannot be offered without a switch saying it may be, and the
 #: order below is the order the parser and ``--help`` print.
-_TYPE_CAPABILITIES = {
-    "tables": "supports_table_introspection",
-    "views": "supports_view_introspection",
-    "columns": "supports_column_introspection",
-    "indexes": "supports_index_introspection",
-    "foreign-keys": "supports_foreign_key_introspection",
-    "triggers": "supports_trigger_introspection",
-    "database": "supports_database_info",
+_TYPE_CAPABILITIES: Dict[str, Callable[[SQLiteDialect], bool]] = {
+    "tables": lambda dialect: dialect.supports_table_introspection(),
+    "views": lambda dialect: dialect.supports_view_introspection(),
+    "columns": lambda dialect: dialect.supports_column_introspection(),
+    "indexes": lambda dialect: dialect.supports_index_introspection(),
+    "foreign-keys": lambda dialect: dialect.supports_foreign_key_introspection(),
+    "triggers": lambda dialect: dialect.supports_trigger_introspection(),
+    "database": lambda dialect: dialect.supports_database_info(),
     # The three data families SQLite answers by aggregating its own rows:
     # there is no statistics catalogue to read, so every figure is an exact
     # count bought with a scan. Each one names the switch that says the
     # engine can measure its own rows at all.
-    "column-profiles": "supports_column_data_profile",
-    "value-samples": "supports_column_value_sample",
-    "join-coverage": "supports_join_coverage",
+    "column-profiles": lambda dialect: dialect.supports_column_data_profile(),
+    "value-samples": lambda dialect: dialect.supports_column_value_sample(),
+    "join-coverage": lambda dialect: dialect.supports_join_coverage(),
 }
+
+
+@runtime_checkable
+class _DialectBackend(Protocol):
+    """A backend that exposes the dialect it runs.
+
+    A stub standing in for a connected backend (the offline CLI tests) may
+    carry no dialect at all; nothing can be refused on its behalf.
+    """
+
+    dialect: SQLiteDialect
 
 INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
 
@@ -182,7 +196,7 @@ def handle(args):
     # support switch below answers for the SQLite in front of us.
     _validate_name(args)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         asyncio.run(_handle_introspect_async(args, provider))
     else:
         _handle_introspect_sync(args, provider)
@@ -494,11 +508,9 @@ def _require_capability(args, backend) -> None:
     switch = _TYPE_CAPABILITIES.get(args.type)
     if switch is None:
         return
-    dialect = getattr(backend, "dialect", None)
-    if dialect is None:
+    if not isinstance(backend, _DialectBackend):
         return
-    supported = getattr(dialect, switch, None)
-    if supported is None or supported():
+    if switch(backend.dialect):
         return
     print(
         f"Error: {args.type} introspection is not supported by this server",
@@ -515,13 +527,12 @@ def _refuse_unused_arguments(args) -> None:
     if the column had been part of the question. Only the families whose probe
     takes a column read the flag, so only they may be given it.
 
-    The flags are read with ``getattr`` because the handler is also driven with
-    hand-built namespaces (the offline tests), which carry no flags at all --
-    an absent attribute is "not given", not an error.
+    The flags are declared by the introspect parser, so the handler reads
+    them as members of the namespace it is handed.
     """
-    column = getattr(args, "column", None)
-    right_table = getattr(args, "right_table", None)
-    right_column = getattr(args, "right_column", None)
+    column = args.column
+    right_table = args.right_table
+    right_column = args.right_column
 
     if column is not None and args.type not in ("value-samples", "join-coverage"):
         print(
@@ -543,7 +554,7 @@ def _serialize_for_output(obj):
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, ModelDump):
         try:
             result = obj.model_dump(mode="json")
             return _serialize_for_output(result)

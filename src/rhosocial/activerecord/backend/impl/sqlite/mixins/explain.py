@@ -93,6 +93,6 @@ class SQLiteExplainMixin:
 
         statement_sql, statement_params = expr.statement.to_sql()
         options = expr.options
-        if options is not None and hasattr(options, "type") and options.type == ExplainType.QUERY_PLAN:
+        if options is not None and options.type == ExplainType.QUERY_PLAN:
             return f"EXPLAIN QUERY PLAN {statement_sql}", statement_params
         return f"EXPLAIN {statement_sql}", statement_params

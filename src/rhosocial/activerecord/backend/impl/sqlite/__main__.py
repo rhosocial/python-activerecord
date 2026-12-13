@@ -4,15 +4,16 @@
 Provides SQL execution and database introspection capabilities.
 """
 
+import argparse
 import sys
 
 from .cli import register_commands, COMMAND_NAMES
 
 
 def main(argv=None):
-    parser = __import__("argparse").ArgumentParser(
+    parser = argparse.ArgumentParser(
         description="Execute SQL queries against a SQLite backend.",
-        formatter_class=__import__("argparse").RawTextHelpFormatter,
+        formatter_class=argparse.RawTextHelpFormatter,
     )
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 

@@ -209,7 +209,7 @@ def test_vendor_protocols_get_their_own_family(parser, capsys):
 # partition
 # ---------------------------------------------------------------------------
 def test_the_partition_section_equals_the_status_payload(parser, capsys):
-    backend = info_mod.ADAPTER.open_backend(argparse.Namespace())
+    backend = info_mod.ADAPTER.open_backend(parser.parse_args(["info"]))
     try:
         expected = info_cli._partition_status_payload(backend.dialect)
     finally:

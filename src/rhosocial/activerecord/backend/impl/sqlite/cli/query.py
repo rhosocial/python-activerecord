@@ -18,6 +18,20 @@ from rhosocial.activerecord.backend.schema import StatementType
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, RICH_AVAILABLE, create_provider
 
+#: The level names ``--log-level`` accepts, mapped to the constants they name.
+#: Explicit rather than a lookup on the ``logging`` module, so a level is a
+#: declared member and a typo is refused instead of resolving to nothing.
+_LOG_LEVELS = {
+    "CRITICAL": logging.CRITICAL,
+    "FATAL": logging.FATAL,
+    "ERROR": logging.ERROR,
+    "WARNING": logging.WARNING,
+    "WARN": logging.WARN,
+    "INFO": logging.INFO,
+    "DEBUG": logging.DEBUG,
+    "NOTSET": logging.NOTSET,
+}
+
 
 def create_parser(subparsers):
     """Create the query subcommand parser."""
@@ -94,7 +108,7 @@ def create_parser(subparsers):
 def handle(args):
     """Handle the query subcommand."""
     # Set log level (query only)
-    numeric_level = getattr(logging, args.log_level.upper(), None)
+    numeric_level = _LOG_LEVELS.get(args.log_level.upper())
     if not isinstance(numeric_level, int):
         raise ValueError(f"Invalid log level: {args.log_level}")
 
@@ -139,7 +153,7 @@ def handle(args):
 
     config = resolve_connection_config_from_args(args)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         from rhosocial.activerecord.backend.impl.sqlite.backend.async_backend import (
             AsyncSQLiteBackend,
         )

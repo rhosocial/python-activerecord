@@ -79,12 +79,11 @@ class TestTheTypeSurface:
 
     def test_every_switch_exists_on_the_dialect(self):
         dialect = SQLiteDialect(version=(3, 45, 0))
-        missing = [
-            (name, switch)
+        answers = {
+            name: switch(dialect)
             for name, switch in introspect_cli._TYPE_CAPABILITIES.items()
-            if not hasattr(dialect, switch)
-        ]
-        assert missing == []
+        }
+        assert all(isinstance(answer, bool) for answer in answers.values())
 
     def test_every_name_rule_covers_a_declared_type(self):
         assert set(introspect_cli._NAME_RULE) == set(introspect_cli.INTROSPECT_TYPES)

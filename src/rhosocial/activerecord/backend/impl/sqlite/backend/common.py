@@ -212,10 +212,10 @@ class SQLiteBackendMixin(SQLiteDataAdapterSuggestionMixin, SQLiteSpecificDataAda
 
         if data is not None:
             affected_rows = len(data) if data else 0
-            last_insert_id = getattr(cursor, "lastrowid", None)
+            last_insert_id = cursor.lastrowid
         else:
             affected_rows = cursor.rowcount
-            last_insert_id = getattr(cursor, "lastrowid", None)
+            last_insert_id = cursor.lastrowid
 
         return QueryResult(data=data, affected_rows=affected_rows, last_insert_id=last_insert_id, duration=duration)
 

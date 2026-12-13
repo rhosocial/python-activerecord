@@ -131,9 +131,9 @@ def resolve_connection_config_from_args(args) -> SQLiteConnectionConfig:
         SQLiteConnectionConfig instance
     """
     return resolve_connection_config(
-        db_file=getattr(args, "db_file", None),
-        named_connection=getattr(args, "named_connection", None),
-        connection_params=getattr(args, "connection_params", []),
+        db_file=args.db_file,
+        named_connection=args.named_connection,
+        connection_params=args.connection_params,
     )
 
 

@@ -34,7 +34,7 @@ class SQLiteFunctionSuggestionMixin:
             if self._is_sqlite_function_supported(func_name):
                 supported.add(func_name)
 
-        sqlite_funcs = getattr(sqlite_functions, "__all__", [])
+        sqlite_funcs = sqlite_functions.__all__
         for func_name in sqlite_funcs:
             if self._is_sqlite_function_supported(func_name):
                 supported.add(func_name)

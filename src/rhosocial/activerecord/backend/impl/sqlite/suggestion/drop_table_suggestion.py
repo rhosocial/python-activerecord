@@ -6,6 +6,7 @@ from __future__ import annotations
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -29,12 +30,14 @@ class SQLiteDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so every fact beyond ``table`` is read defensively.
+        # PartitionRequest, which declares none of the DROP TABLE flags; the
+        # default request supplies their declared defaults.
         table = request.table
-        if_exists = getattr(request, "if_exists", False)
-        cascade = getattr(request, "cascade", False)
-        restrict = getattr(request, "restrict", False)
-        purge = getattr(request, "purge", False)
+        facts = request if isinstance(request, DropTableRequest) else DropTableRequest()
+        if_exists = facts.if_exists
+        cascade = facts.cascade
+        restrict = facts.restrict
+        purge = facts.purge
         statement = (
             DropTableStatement(
                 self,
@@ -63,8 +66,8 @@ class SQLiteDropTableSuggestionMixin:
             },
         )
         transactional = self.supports_transactional_ddl()
-        owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
-        external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
+        owned_sequences = tuple(facts.owned_sequences or ())
+        external_sequences = tuple(facts.external_sequences or ())
         dispositions = (
             sequence_dispositions(self, owned_sequences, external_sequences)
             if supported
@@ -72,7 +75,7 @@ class SQLiteDropTableSuggestionMixin:
         )
         steps = ()
         if supported and has_plan_facts(request):
-            dependent = tuple(getattr(request, "inbound_foreign_keys", ()) or ())
+            dependent = tuple(facts.inbound_foreign_keys or ())
             sequences = tuple(
                 (name, DropSequenceStatement(self, Sequence(self, name)))
                 for name in external_sequences

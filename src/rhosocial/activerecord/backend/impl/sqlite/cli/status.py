@@ -11,7 +11,7 @@ from enum import Enum
 from rhosocial.activerecord.backend.introspection.status import StatusCategory
 
 from .connection import add_connection_args, create_async_backend, create_backend
-from .output import OUTPUT_CHOICES, RICH_AVAILABLE, create_provider
+from .output import OUTPUT_CHOICES, RICH_AVAILABLE, ModelDump, create_provider
 
 STATUS_TYPES = ["all", "config", "performance", "storage", "databases"]
 
@@ -84,7 +84,7 @@ def handle(args):
     """Handle the status subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         asyncio.run(_handle_status_async(args, provider))
     else:
         _handle_status_sync(args, provider)
@@ -187,7 +187,7 @@ def _serialize_for_output(obj):
     """Serialize object for JSON output."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, ModelDump):
         try:
             result = obj.model_dump(mode="json")
             return _serialize_for_output(result)

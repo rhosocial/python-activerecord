@@ -2,9 +2,22 @@
 """Output provider factory and rich display utilities."""
 
 import json
-from typing import Dict
+from typing import Any, Dict, Protocol, runtime_checkable
 
 from rhosocial.activerecord.backend.output import JsonOutputProvider, CsvOutputProvider, TsvOutputProvider
+
+
+@runtime_checkable
+class ModelDump(Protocol):
+    """An object that renders itself as a plain mapping.
+
+    The serializer accepts any such object -- a pydantic model today, a
+    hand-written value class in a caller -- so the contract is the method, not
+    a concrete base class.
+    """
+
+    def model_dump(self, **kwargs: Any) -> Any:
+        ...
 
 try:
     from rhosocial.activerecord.backend.output_rich import RichOutputProvider

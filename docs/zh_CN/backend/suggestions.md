@@ -304,11 +304,12 @@ answer = dialect.suggest_partition_build(request)
 依然成立。分区*方案变更*点属于本家族（其 `alternatives` 为
 `ChangePointFallback`）；上节的八个分区*生命周期*动词仍用 `PartitionFallback`。
 
-消费侧入口是 `ctx.plan_schema_change(old_model, new_model)`：询问后端的
-`suggest_alter_table`，返回 `SchemaChangeOutcome`。`statements` 是物化后的可执行链；
-`unresolved` 保存每一个无法安全拼出的步骤或整请求拒绝，显式拒绝不会被静默丢弃。
-`ctx.apply_change(outcome, ...)` 只执行 outcome 携带的那条链；计划中的破坏性部分还需
-`authorized_destructive=True`。`report()` 方法只返回文本。
+消费侧入口是 `_TableDeriver`：它把一个模型声明绑定到回答它的方言，
+`create_plan` / `drop_plan` 询问后端的建议并返回有序的 `TableDDLPlan`，
+其 `statements` 是物化后的可执行链，`reason`、`alternatives` 与
+`property_reports` 承载后端的回答而不是将其丢弃。
+`TableDDLExecutor.execute(plan, ...)` 按计划的 `failure_policy` 只执行该链；
+`dry_run=True` 只渲染、不触碰数据库。
 
 ## 效率建议
 

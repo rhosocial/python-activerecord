@@ -76,19 +76,14 @@ class SQLiteBackend(
             raise ValueError("Either connection_config or database must be provided")
 
         if not isinstance(connection_config, SQLiteConnectionConfig):
-            pragmas = {}
-            if hasattr(connection_config, "pragmas"):
-                pragmas = connection_config.pragmas
             connection_config = SQLiteConnectionConfig(
-                host=getattr(connection_config, "host", None),
-                port=getattr(connection_config, "port", None),
+                host=connection_config.host,
+                port=connection_config.port,
                 database=connection_config.database,
-                username=getattr(connection_config, "username", None),
-                password=getattr(connection_config, "password", None),
-                driver_type=getattr(connection_config, "driver_type", None),
-                pragmas=pragmas,
-                delete_on_close=getattr(connection_config, "delete_on_close", False),
-                options=getattr(connection_config, "options", {}),
+                username=connection_config.username,
+                password=connection_config.password,
+                driver_type=connection_config.driver_type,
+                options=connection_config.options,
             )
 
         super().__init__(connection_config=connection_config, logging_config=logging_config)
@@ -468,8 +463,7 @@ class SQLiteBackend(
                 self.log(logging.INFO, f"Detected SQLite version (from query): {major}.{minor}.{patch}")
             except Exception as e:
                 error_msg = f"Failed to determine SQLite version: {str(e)}"
-                if hasattr(self, "logger"):
-                    self.logger.error(error_msg)
+                self.logger.error(error_msg)
                 from rhosocial.activerecord.backend.errors import OperationalError
 
                 raise OperationalError(error_msg) from e

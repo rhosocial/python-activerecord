@@ -79,7 +79,9 @@ class _SectionAction(argparse.Action):
                     unknown[0], ", ".join(repr(choice) for choice in SECTION_CHOICES)
                 ),
             )
-        setattr(namespace, self.dest, list(values))
+        # This action is registered for the ``sections`` positional only, so the
+        # destination is a declared member of the namespace.
+        namespace.sections = list(values)
 
 #: Exit code for a normal answer. ``argparse`` exits 2 on an unknown section or
 #: flag, and this command has no other failure code of its own.
@@ -300,8 +302,9 @@ def group_suggestion_protocols(
 def _explanation(protocol: type) -> str:
     """The protocol's own one-line English explanation.
 
-    Read from the class body, never through ``getattr``: a protocol without a
-    docstring would otherwise inherit ``Protocol``'s and explain nothing.
+    Read from the class body, never from an inherited attribute: a protocol
+    without a docstring would otherwise inherit ``Protocol``'s and explain
+    nothing.
     """
     doc = vars(protocol).get("__doc__") or ""
     for line in str(doc).strip().splitlines():
@@ -361,7 +364,7 @@ def _version_payload(
     live probe is ``adapted``; otherwise the constructed dialect's own version
     is reported as simulated.
     """
-    requested = getattr(args, "version", None)
+    requested = args.version
     if requested:
         version: Tuple[int, ...] = _parse_version(requested)
         source = "simulated"
@@ -369,7 +372,7 @@ def _version_payload(
         version = live
         source = "adapted"
     else:
-        version = tuple(getattr(dialect, "version", ()) or ())
+        version = tuple(dialect.version or ())
         source = "simulated"
     return {"version": _version_text(version), "tuple": list(version), "source": source}
 
@@ -393,16 +396,16 @@ def _connection_payload(backend: Any) -> Dict[str, Any]:
     password and the free-form options mapping are deliberately never read, so
     no secret can reach the report through either.
     """
-    config = getattr(backend, "config", None)
-    host = getattr(config, "host", None) if config is not None else None
-    port = getattr(config, "port", None) if config is not None else None
-    database = getattr(config, "database", None) if config is not None else None
-    user = getattr(config, "username", None) if config is not None else None
-    driver = getattr(config, "driver_type", None) if config is not None else None
+    config = backend.config
+    host = config.host
+    port = config.port
+    database = config.database
+    user = config.username
+    driver = config.driver_type
 
     payload: Dict[str, Any] = {
         "target": _connection_target(host, port, database),
-        "connected": getattr(backend, "_connection", None) is not None,
+        "connected": backend._connection is not None,
     }
     for key, value in (
         ("driver", driver),
@@ -547,48 +550,119 @@ def _suggestions_payload(dialect: Any) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # partition
 # ---------------------------------------------------------------------------
-#: operation -> the capability probe that answers whether the engine has the
-#: direct statement. ``build``, ``retention`` and ``table_drop`` have no probe of
-#: their own: build is the CREATE-time clause, retention is derived from RANGE
-#: plus drop, and table_drop is the ordinary table lifecycle.
-_OPERATION_PROBES = {
-    "add": "supports_add_partition",
-    "drop": "supports_drop_partition",
-    "truncate": "supports_truncate_partition",
-    "detach": "supports_detach_partition",
-    "attach": "supports_attach_partition",
-    "exchange": "supports_exchange_partition",
-    "split": "supports_split_partition",
-    "merge": "supports_merge_partition",
-    "coalesce": "supports_coalesce_partition",
-    "remove_partitioning": "supports_remove_partitioning",
-    "move": "supports_move_partition",
-    "analyze": "supports_analyze_partition",
-    "check": "supports_check_partition",
-    "optimize": "supports_optimize_partition",
-    "rebuild": "supports_rebuild_partition",
-    "repair": "supports_repair_partition",
-    "sub_add": "supports_add_subpartition",
-    "sub_drop": "supports_drop_subpartition",
-    "sub_split": "supports_split_subpartition",
-    "sub_merge": "supports_merge_subpartition",
-    "sub_move": "supports_move_subpartition",
-    "sub_exchange": "supports_exchange_subpartition",
-    "sub_coalesce": "supports_coalesce_subpartition",
+#: operation -> (the capability probe that answers whether the engine has the
+#: direct statement, the probe itself). ``build``, ``retention`` and
+#: ``table_drop`` have no probe of their own: build is the CREATE-time clause,
+#: retention is derived from RANGE plus drop, and table_drop is the ordinary
+#: table lifecycle.
+_OPERATION_PROBES: Dict[str, Tuple[str, Callable[[Any], bool]]] = {
+    "add": ("supports_add_partition", lambda dialect: dialect.supports_add_partition()),
+    "drop": ("supports_drop_partition", lambda dialect: dialect.supports_drop_partition()),
+    "truncate": (
+        "supports_truncate_partition",
+        lambda dialect: dialect.supports_truncate_partition(),
+    ),
+    "detach": ("supports_detach_partition", lambda dialect: dialect.supports_detach_partition()),
+    "attach": ("supports_attach_partition", lambda dialect: dialect.supports_attach_partition()),
+    "exchange": (
+        "supports_exchange_partition",
+        lambda dialect: dialect.supports_exchange_partition(),
+    ),
+    "split": ("supports_split_partition", lambda dialect: dialect.supports_split_partition()),
+    "merge": ("supports_merge_partition", lambda dialect: dialect.supports_merge_partition()),
+    "coalesce": (
+        "supports_coalesce_partition",
+        lambda dialect: dialect.supports_coalesce_partition(),
+    ),
+    "remove_partitioning": (
+        "supports_remove_partitioning",
+        lambda dialect: dialect.supports_remove_partitioning(),
+    ),
+    "move": ("supports_move_partition", lambda dialect: dialect.supports_move_partition()),
+    "analyze": ("supports_analyze_partition", lambda dialect: dialect.supports_analyze_partition()),
+    "check": ("supports_check_partition", lambda dialect: dialect.supports_check_partition()),
+    "optimize": ("supports_optimize_partition", lambda dialect: dialect.supports_optimize_partition()),
+    "rebuild": ("supports_rebuild_partition", lambda dialect: dialect.supports_rebuild_partition()),
+    "repair": ("supports_repair_partition", lambda dialect: dialect.supports_repair_partition()),
+    "sub_add": (
+        "supports_add_subpartition",
+        lambda dialect: dialect.supports_add_subpartition(),
+    ),
+    "sub_drop": (
+        "supports_drop_subpartition",
+        lambda dialect: dialect.supports_drop_subpartition(),
+    ),
+    "sub_split": (
+        "supports_split_subpartition",
+        lambda dialect: dialect.supports_split_subpartition(),
+    ),
+    "sub_merge": (
+        "supports_merge_subpartition",
+        lambda dialect: dialect.supports_merge_subpartition(),
+    ),
+    "sub_move": (
+        "supports_move_subpartition",
+        lambda dialect: dialect.supports_move_subpartition(),
+    ),
+    "sub_exchange": (
+        "supports_exchange_subpartition",
+        lambda dialect: dialect.supports_exchange_subpartition(),
+    ),
+    "sub_coalesce": (
+        "supports_coalesce_subpartition",
+        lambda dialect: dialect.supports_coalesce_subpartition(),
+    ),
+}
+
+#: operation -> the suggestion protocol that declares it. Every member of
+#: :class:`PartitionOperation` is named here; a new verb is added here or the
+#: report refuses to guess.
+_PARTITION_PROTOCOLS: Dict[str, Any] = {
+    "build": suggestion_protocol_types.PartitionBuildSuggestionSupport,
+    "add": suggestion_protocol_types.PartitionAddSuggestionSupport,
+    "drop": suggestion_protocol_types.PartitionDropSuggestionSupport,
+    "truncate": suggestion_protocol_types.PartitionTruncateSuggestionSupport,
+    "detach": suggestion_protocol_types.PartitionDetachSuggestionSupport,
+    "attach": suggestion_protocol_types.PartitionAttachSuggestionSupport,
+    "exchange": suggestion_protocol_types.PartitionExchangeSuggestionSupport,
+    "split": suggestion_protocol_types.PartitionSplitSuggestionSupport,
+    "merge": suggestion_protocol_types.PartitionMergeSuggestionSupport,
+    "coalesce": suggestion_protocol_types.PartitionCoalesceSuggestionSupport,
+    "remove_partitioning": (
+        suggestion_protocol_types.PartitionRemovePartitioningSuggestionSupport
+    ),
+    "move": suggestion_protocol_types.PartitionMoveSuggestionSupport,
+    "analyze": suggestion_protocol_types.PartitionAnalyzeSuggestionSupport,
+    "check": suggestion_protocol_types.PartitionCheckSuggestionSupport,
+    "optimize": suggestion_protocol_types.PartitionOptimizeSuggestionSupport,
+    "rebuild": suggestion_protocol_types.PartitionRebuildSuggestionSupport,
+    "repair": suggestion_protocol_types.PartitionRepairSuggestionSupport,
+    "retention": suggestion_protocol_types.PartitionRetentionSuggestionSupport,
+    "table_drop": suggestion_protocol_types.PartitionTableDropSuggestionSupport,
+    "sub_add": suggestion_protocol_types.PartitionSubAddSuggestionSupport,
+    "sub_drop": suggestion_protocol_types.PartitionSubDropSuggestionSupport,
+    "sub_split": suggestion_protocol_types.PartitionSubSplitSuggestionSupport,
+    "sub_merge": suggestion_protocol_types.PartitionSubMergeSuggestionSupport,
+    "sub_move": suggestion_protocol_types.PartitionSubMoveSuggestionSupport,
+    "sub_exchange": suggestion_protocol_types.PartitionSubExchangeSuggestionSupport,
+    "sub_coalesce": suggestion_protocol_types.PartitionSubCoalesceSuggestionSupport,
 }
 
 
 def _partition_protocol(operation: Any) -> Any:
-    suffix = "".join(part.capitalize() for part in operation.value.split("_"))
-    return getattr(suggestion_protocol_types, "Partition{0}SuggestionSupport".format(suffix))
+    return _PARTITION_PROTOCOLS[operation.value]
 
 
 def _partition_probe(dialect: Any, operation: Any) -> Optional[bool]:
-    name = _OPERATION_PROBES.get(operation.value)
-    if name is None:
+    entry = _OPERATION_PROBES.get(operation.value)
+    if entry is None:
         return None
-    probe = getattr(dialect, name, None)
-    return bool(probe()) if probe is not None else False
+    return bool(entry[1](dialect))
+
+
+def _partition_probe_name(operation: Any) -> Optional[str]:
+    entry = _OPERATION_PROBES.get(operation.value)
+    return entry[0] if entry is not None else None
 
 
 def _partition_status_payload(dialect: Any) -> Dict[str, Any]:
@@ -596,7 +670,7 @@ def _partition_status_payload(dialect: Any) -> Dict[str, Any]:
     rows = [
         {
             "operation": operation.value,
-            "probe": _OPERATION_PROBES.get(operation.value),
+            "probe": _partition_probe_name(operation),
             "probe_value": _partition_probe(dialect, operation),
             "implemented": isinstance(dialect, _partition_protocol(operation)),
         }
@@ -624,8 +698,8 @@ def requested_sections(args: argparse.Namespace) -> Tuple[str, ...]:
     An empty result means the identity card. ``all`` and ``--all`` both expand
     to every section.
     """
-    selected = set(getattr(args, "sections", ()) or ())
-    if getattr(args, "all_sections", False) or ALL_SECTIONS in selected:
+    selected = set(args.sections or ())
+    if args.all_sections or ALL_SECTIONS in selected:
         selected = set(SECTIONS)
     return tuple(section for section in SECTIONS if section in selected)
 
@@ -673,15 +747,15 @@ def _build_sections(
             payload[section] = _connection_payload(backend)
         elif section == SECTION_CAPABILITIES:
             surface = describe_dialect(
-                dialect, include_member_detail=getattr(args, "verbose", 0) >= 2
+                dialect, include_member_detail=args.verbose >= 2
             )
-            payload[section] = _surface_subset(surface, getattr(args, "group", ()) or ())
+            payload[section] = _surface_subset(surface, args.group or ())
         elif section == SECTION_PROTOCOLS:
             payload[section] = _protocols_payload(
                 dialect,
                 adapter,
-                getattr(args, "family", ()) or (),
-                getattr(args, "verbose", 0),
+                args.family or (),
+                args.verbose,
             )
         elif section == SECTION_PARTITION:
             payload[section] = _partition_status_payload(dialect)
@@ -840,7 +914,7 @@ def _print_suggestions(section: Dict[str, Any], out: TextIO) -> None:
 
 
 def _print_sections(payload: Dict[str, Any], args: argparse.Namespace, out: TextIO) -> None:
-    verbose = getattr(args, "verbose", 0)
+    verbose = args.verbose
     for section, value in payload.items():
         if section == SECTION_VERSION:
             _print_version(value, out)
@@ -875,7 +949,7 @@ def run(
         live = _live_version(backend)
         unknown = [
             section
-            for section in getattr(args, "sections", ())
+            for section in args.sections
             if section not in SECTION_CHOICES
         ]
         if unknown:
@@ -903,22 +977,20 @@ def run(
                 _partition_status_payload(dialect),
                 adapter,
             )
-            if getattr(args, "format", "table") == "json":
+            if args.format == "json":
                 print(json.dumps(card, indent=2, default=str), file=out)
             else:
                 _print_card(card, out)
             return EXIT_ACTION
 
         payload = _build_sections(args, adapter, backend, dialect, live, sections)
-        if getattr(args, "format", "table") == "json":
+        if args.format == "json":
             print(json.dumps(payload, indent=2, default=str), file=out)
         else:
             _print_sections(payload, args, out)
         return EXIT_ACTION
     finally:
-        disconnect = getattr(backend, "disconnect", None)
-        if disconnect is not None:
-            disconnect()
+        backend.disconnect()
 
 
 __all__ = [

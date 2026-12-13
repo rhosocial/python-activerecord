@@ -98,8 +98,8 @@ class SQLiteTableReshapeSuggestionMixin:
             )
 
         table = request.table
-        backup = Table(self, request.backup_name, schema_name=getattr(table, "schema_name", None))
-        staging = Table(self, request.staging_name, schema_name=getattr(table, "schema_name", None))
+        backup = Table(self, request.backup_name, schema_name=table.schema_name)
+        staging = Table(self, request.staging_name, schema_name=table.schema_name)
         if request.backup_name in (request.staging_name, table.name):
             return TableSwapSuggestion(
                 status=SuggestionAnswerStatus.REFUSED,
@@ -349,15 +349,15 @@ class SQLiteTableReshapeSuggestionMixin:
         for declaration in request.target_declarations:
             key: tuple = ()
             for column in declaration.columns:
-                for constraint in getattr(column, "constraints", ()):
-                    if isinstance(getattr(constraint, "branch", None), ColumnPrimaryKeyConstraint):
+                for constraint in column.constraints or ():
+                    if isinstance(constraint.branch, ColumnPrimaryKeyConstraint):
                         key = (column.name,)
                         break
                 if key:
                     break
             if not key:
                 for constraint in declaration.table_constraints:
-                    branch = getattr(constraint, "branch", None)
+                    branch = constraint.branch
                     if isinstance(branch, TablePrimaryKeyConstraint):
                         key = tuple(branch.columns)
                         break
@@ -390,7 +390,7 @@ class SQLiteTableReshapeSuggestionMixin:
             staging = Table(
                 self,
                 request.staging_names[position],
-                schema_name=getattr(target, "schema_name", None),
+                schema_name=target.schema_name,
             )
             staging_tables.append(staging)
             declaration = request.target_declarations[position]
@@ -475,7 +475,7 @@ class SQLiteTableReshapeSuggestionMixin:
                     backup = Table(
                         self,
                         request.backup_names[0],
-                        schema_name=getattr(source, "schema_name", None),
+                        schema_name=source.schema_name,
                     )
                     forward.append(
                         AlterTableStatement(
@@ -542,7 +542,7 @@ class SQLiteTableReshapeSuggestionMixin:
                 backup = Table(
                     self,
                     request.backup_names[position],
-                    schema_name=getattr(source, "schema_name", None),
+                    schema_name=source.schema_name,
                 )
                 forward.append(
                     AlterTableStatement(
