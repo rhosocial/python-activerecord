@@ -320,6 +320,16 @@ class _TableMigrationManagerBase:
     # -- dialect-only decisions (not model-bound) --------------------------
 
     @staticmethod
+    def partition_suggestion_outcome(dialect: Any, request: Any) -> Any:
+        """One partition operation's suggestion, structure kept distinct."""
+        return _TableDeriver.partition_suggestion_outcome(dialect, request)
+
+    @staticmethod
+    def partition_suggestion_operations(dialect: Any, request: Any) -> Any:
+        """The ordered expression chain a backend suggests, or ``None``."""
+        return _TableDeriver.partition_suggestion_operations(dialect, request)
+
+    @staticmethod
     def integer_auto_increment_parts(dialect: Any, data_type: Any) -> tuple:
         return _TableDeriver.integer_auto_increment_parts(dialect, data_type)
 
