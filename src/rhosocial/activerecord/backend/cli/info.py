@@ -657,6 +657,8 @@ def _partition_probe(dialect: Any, operation: Any) -> Optional[bool]:
     entry = _OPERATION_PROBES.get(operation.value)
     if entry is None:
         return None
+    if not isinstance(dialect, _partition_protocol(operation)):
+        return None
     return bool(entry[1](dialect))
 
 
