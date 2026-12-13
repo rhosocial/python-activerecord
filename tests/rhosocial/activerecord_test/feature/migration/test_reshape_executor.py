@@ -39,9 +39,11 @@ from rhosocial.activerecord.backend.suggestion import (
     TableReshapeRequest,
 )
 from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.migration.reshape import (
+from rhosocial.activerecord.migration import (
     AsyncReshapeExecutor,
     InMemoryReshapeCheckpointStore,
+    Migration,
+    MigrationRunner,
     ReshapeExecutionError,
     ReshapeExecutor,
     ReshapePhase,
@@ -352,6 +354,33 @@ def test_phases_are_persisted_to_the_record_store():
         assert copy.staging == "t__staging"
         assert copy.backup == "t__backup"
         assert copy.target == "t"
+    finally:
+        backend.disconnect()
+
+
+def test_a_reshape_inside_a_migration_records_its_phases_under_the_version():
+    from rhosocial.activerecord.migration.record import DatabaseMigrationRecordStore
+
+    backend = _backend()
+    try:
+        store = DatabaseMigrationRecordStore(backend)
+        migration = Migration(
+            "v1",
+            up=lambda ctx: ctx.reshape(_request(backend, extra_column=True)),
+            down=lambda ctx: None,
+        )
+
+        group = MigrationRunner(backend).run([migration], store=store)
+
+        assert group.applied == ["v1"]
+        phases = store.get_phases("v1")
+        assert [entry.phase for entry in phases] == [
+            phase.value for phase in ReshapePhase
+        ]
+        assert all(entry.status in {"completed", "skipped"} for entry in phases)
+        copy = next(entry for entry in phases if entry.phase == "copy")
+        assert copy.status == "completed"
+        assert _rows(backend, "t") == [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
     finally:
         backend.disconnect()
 

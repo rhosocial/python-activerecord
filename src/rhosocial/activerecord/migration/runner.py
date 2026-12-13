@@ -23,6 +23,7 @@ from .record import (
     AsyncDatabaseMigrationRecordStore,
     AsyncMigrationRecordStore,
     DatabaseMigrationRecordStore,
+    MigrationPhaseStore,
     MigrationRecord,
     MigrationRecordStore,
 )
@@ -124,7 +125,13 @@ class MigrationRunner(_RunnerBase):
         rolled_back: List[str] = []
         for m in ordered:
             ctx = MigrationContext(
-                self.backend, direction=direction, version=m.version, dry_run=dry_run
+                self.backend,
+                direction=direction,
+                version=m.version,
+                dry_run=dry_run,
+                phase_store=(
+                    store if isinstance(store, MigrationPhaseStore) else None
+                ),
             )
             fn = m.up if direction == "up" else m.down
             fn(ctx)
@@ -175,7 +182,13 @@ class AsyncMigrationRunner(_RunnerBase):
         rolled_back: List[str] = []
         for m in ordered:
             ctx = AsyncMigrationContext(
-                self.backend, direction=direction, version=m.version, dry_run=dry_run
+                self.backend,
+                direction=direction,
+                version=m.version,
+                dry_run=dry_run,
+                phase_store=(
+                    store if isinstance(store, MigrationPhaseStore) else None
+                ),
             )
             fn = m.up if direction == "up" else m.down
             await fn(ctx)

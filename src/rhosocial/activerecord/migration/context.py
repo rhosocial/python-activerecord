@@ -103,11 +103,13 @@ class _ContextBase(_SuggestionMixin):
         direction: str = DEFAULT_DIRECTION,
         version: str = "",
         dry_run: bool = False,
+        phase_store: Optional[Any] = None,
     ):
         self.backend = backend
         self.direction = direction
         self.version = version
         self.dry_run = dry_run
+        self.phase_store = phase_store
         self.dry_run_sql: List[tuple] = []
 
     @property
@@ -397,7 +399,9 @@ class MigrationContext(_ContextBase):
         from .reshape import ReshapeExecutor
 
         effective = self.dry_run if dry_run is None else dry_run
-        result = ReshapeExecutor(self.backend).reshape(request, dry_run=effective)
+        result = ReshapeExecutor(
+            self.backend, phase_store=self.phase_store, version=self.version
+        ).reshape(request, dry_run=effective)
         if effective:
             self.dry_run_sql.extend(result.rendered())
         return result
@@ -451,9 +455,9 @@ class AsyncMigrationContext(_ContextBase):
         from .reshape import AsyncReshapeExecutor
 
         effective = self.dry_run if dry_run is None else dry_run
-        result = await AsyncReshapeExecutor(self.backend).reshape(
-            request, dry_run=effective
-        )
+        result = await AsyncReshapeExecutor(
+            self.backend, phase_store=self.phase_store, version=self.version
+        ).reshape(request, dry_run=effective)
         if effective:
             self.dry_run_sql.extend(result.rendered())
         return result
