@@ -995,7 +995,11 @@ class ReshapeExecutor:
 
             for position in range(len(plan.request.backup_names)):
                 statements.append(
-                    DropTableStatement(self.dialect, plan.backup_table(position), if_exists=True)
+                    DropTableStatement(
+                        self.dialect,
+                        plan.backup_table(position),
+                        if_exists=self.dialect.supports_if_exists_table(),
+                    )
                 )
         if not statements:
             return ReshapePhaseResult(ReshapePhase.CLEANUP, ReshapePhaseStatus.SKIPPED)
@@ -1402,7 +1406,11 @@ class AsyncReshapeExecutor(ReshapeExecutor):
 
             for position in range(len(plan.request.backup_names)):
                 statements.append(
-                    DropTableStatement(self.dialect, plan.backup_table(position), if_exists=True)
+                    DropTableStatement(
+                        self.dialect,
+                        plan.backup_table(position),
+                        if_exists=self.dialect.supports_if_exists_table(),
+                    )
                 )
         if not statements:
             return ReshapePhaseResult(ReshapePhase.CLEANUP, ReshapePhaseStatus.SKIPPED)
