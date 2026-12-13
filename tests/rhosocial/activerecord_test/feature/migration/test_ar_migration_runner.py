@@ -10,6 +10,8 @@ No backend migration runtime system is involved.
 import pytest
 from support.partition_requests import request_for
 
+from datetime import datetime, timezone
+
 from rhosocial.activerecord.backend.suggestion import PartitionStrategy
 from rhosocial.activerecord.migration import (
     AsyncMigration,
@@ -185,6 +187,69 @@ def test_a_down_that_declares_irreversibility_is_not_recorded_as_rolled_back():
         runner.run([_irreversible_migration()], direction="down", store=store)
 
     assert store.get_applied() == ["v1"]
+
+
+def test_a_chain_runs_each_adjacent_step_in_order():
+    backend = FakeBackend()
+    runner = MigrationRunner(backend)
+    store = InMemoryMigrationRecordStore()
+    chain = [
+        _migration("v1", ["UP1"], ["DOWN1"]),
+        Migration(
+            "v2",
+            lambda ctx: ctx.apply([FakeExpr("UP2")]),
+            lambda ctx: None,
+            from_version="v1",
+        ),
+        Migration(
+            "v3",
+            lambda ctx: ctx.apply([FakeExpr("UP3")]),
+            lambda ctx: None,
+            from_version="v2",
+        ),
+    ]
+
+    result = runner.run(chain, store=store)
+
+    assert result.applied == ["v1", "v2", "v3"]
+    assert [sql for sql, _, _ in backend.executed] == ["UP1", "UP2", "UP3"]
+
+
+def test_a_step_declared_from_another_state_is_refused():
+    backend = FakeBackend()
+    runner = MigrationRunner(backend)
+    store = InMemoryMigrationRecordStore()
+
+    with pytest.raises(MigrationDependencyError):
+        runner.run(
+            [
+                _migration("v1", ["UP1"], ["DOWN1"]),
+                Migration(
+                    "v3",
+                    lambda ctx: None,
+                    lambda ctx: None,
+                    from_version="v2",
+                ),
+            ],
+            store=store,
+        )
+    assert backend.executed == []
+
+
+def test_the_file_record_store_survives_a_reload(tmp_path):
+    from rhosocial.activerecord.migration import (
+        FileMigrationRecordStore,
+        MigrationRecord,
+    )
+
+    path = tmp_path / "migrations.json"
+    store = FileMigrationRecordStore(path)
+    store.record(MigrationRecord("v1", "up", datetime.now(timezone.utc)))
+    store.record(MigrationRecord("v2", "up", datetime.now(timezone.utc)))
+    store.record(MigrationRecord("v2", "down", datetime.now(timezone.utc)))
+
+    assert store.get_applied() == ["v1"]
+    assert FileMigrationRecordStore(path).get_applied() == ["v1"]
 
 
 def test_runner_dependency_and_duplicate_guards():

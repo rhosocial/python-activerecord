@@ -85,9 +85,11 @@ class _RunnerBase:
         self,
         migrations: Sequence[Migration],
         direction: str,
-        applied: set,
+        applied_versions: Sequence[str],
     ) -> List[Migration]:
-        """Validate and order *migrations* for *direction* against *applied*."""
+        """Validate and order *migrations* for *direction* against the state."""
+        applied = set(applied_versions)
+        head = applied_versions[-1] if applied_versions else ""
         seen = set()
         for m in migrations:
             if m.version in seen:
@@ -103,6 +105,13 @@ class _RunnerBase:
                         raise MigrationDependencyError(
                             f"{m.version} depends on {dep!r}, which is neither earlier nor applied"
                         )
+                if m.from_version:
+                    previous = migrations[i - 1].version if i else head
+                    if m.from_version != previous:
+                        raise MigrationDependencyError(
+                            f"{m.version} records {m.from_version!r} as its previous "
+                            f"state, but the chain reaches it from {previous!r}"
+                        )
             else:
                 if m.version not in applied:
                     raise MigrationNotAppliedError(m.version)
@@ -111,7 +120,7 @@ class _RunnerBase:
     def _validate(
         self, migrations: Sequence[Migration], direction: str, store: MigrationRecordStore
     ) -> List[Migration]:
-        return self._ordered(migrations, direction, set(store.get_applied()))
+        return self._ordered(migrations, direction, list(store.get_applied()))
 
 
 class MigrationRunner(_RunnerBase):
@@ -187,9 +196,9 @@ class AsyncMigrationRunner(_RunnerBase):
     ) -> List[AsyncMigration]:
         """Validate against an async or sync store, without blocking the loop."""
         if isinstance(store, AsyncMigrationRecordStore):
-            applied = set(await store.aget_applied())
+            applied = list(await store.aget_applied())
         else:
-            applied = set(store.get_applied())
+            applied = list(store.get_applied())
         return self._ordered(migrations, direction, applied)
 
     async def run(

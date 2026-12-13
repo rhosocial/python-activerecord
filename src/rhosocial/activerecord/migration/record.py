@@ -15,6 +15,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, List, Optional, Protocol, Tuple, runtime_checkable
 
 
@@ -153,6 +154,57 @@ class InMemoryMigrationRecordStore:
 
     def is_applied(self, version: str) -> bool:
         return version in self.get_applied()
+
+
+class FileMigrationRecordStore(InMemoryMigrationRecordStore):
+    """A migration journal kept in a file, for version-controlled state.
+
+    The file holds one entry per attempt in order, exactly like the in-memory
+    store, so an applied version is derived the same way.  Commit it with the
+    release (or keep it in the release artifact) and the migration head travels
+    with the code instead of living in a database table.
+    """
+
+    def __init__(self, path: Any) -> None:
+        super().__init__()
+        self.path = Path(path)
+        self._entries = self._read()
+
+    def _read(self) -> List[MigrationRecord]:
+        if not self.path.exists():
+            return []
+        data = json.loads(self.path.read_text(encoding="utf-8") or "[]")
+        return [
+            MigrationRecord(
+                version=item["version"],
+                direction=item["direction"],
+                applied_at=datetime.fromisoformat(item["applied_at"]),
+                success=item.get("success", True),
+                error_message=item.get("error_message"),
+            )
+            for item in data
+        ]
+
+    def _write(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = [
+            {
+                "version": entry.version,
+                "direction": entry.direction,
+                "applied_at": entry.applied_at.isoformat(),
+                "success": entry.success,
+                "error_message": entry.error_message,
+            }
+            for entry in self._entries
+        ]
+        self.path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    def record(self, entry: MigrationRecord) -> None:
+        super().record(entry)
+        self._write()
 
 
 class DatabaseMigrationRecordStore:

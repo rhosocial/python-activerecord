@@ -19,13 +19,20 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @dataclass(frozen=True)
 class Migration:
-    """A synchronous migration declaration."""
+    """A synchronous migration declaration.
+
+    ``from_version`` is the state this migration was written against: the
+    version immediately before it.  Declaring it lets the runner refuse a chain
+    that would reach this step from somewhere else, instead of applying it to a
+    schema it was not written for.
+    """
 
     version: str
     up: Callable[["MigrationContext"], None]
     down: Callable[["MigrationContext"], None]
     dependencies: Sequence[str] = field(default_factory=tuple)
     description: str = ""
+    from_version: str = ""
 
 
 @dataclass(frozen=True)
@@ -37,3 +44,4 @@ class AsyncMigration:
     down: Callable[["AsyncMigrationContext"], object]
     dependencies: Sequence[str] = field(default_factory=tuple)
     description: str = ""
+    from_version: str = ""
