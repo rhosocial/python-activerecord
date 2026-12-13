@@ -18,7 +18,6 @@ import json
 import pytest
 
 from rhosocial.activerecord.backend.cli import info as info_cli
-from rhosocial.activerecord.backend.cli import partition as partition_cli
 from rhosocial.activerecord.backend.impl.sqlite.cli import info as info_mod
 
 pytestmark = [pytest.mark.feature]
@@ -209,10 +208,10 @@ def test_vendor_protocols_get_their_own_family(parser, capsys):
 # ---------------------------------------------------------------------------
 # partition
 # ---------------------------------------------------------------------------
-def test_the_partition_section_equals_the_partition_cli_payload(parser, capsys):
+def test_the_partition_section_equals_the_status_payload(parser, capsys):
     backend = info_mod.ADAPTER.open_backend(argparse.Namespace())
     try:
-        expected = partition_cli._status_payload(backend.dialect)
+        expected = info_cli._partition_status_payload(backend.dialect)
     finally:
         backend.disconnect()
     payload = _json(parser, capsys, ["partition"])["partition"]

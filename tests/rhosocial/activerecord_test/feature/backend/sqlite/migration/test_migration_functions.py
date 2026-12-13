@@ -29,6 +29,8 @@ from rhosocial.activerecord.base import (
     UseColumnAttributes,
     UseSqlType,
 )
+from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.cli import main
 from rhosocial.activerecord.model import ActiveRecord
 
@@ -54,9 +56,9 @@ class MigUser(ActiveRecord):
     @migration("v001_create_users")
     def create_users(cls, ctx):
         if ctx.direction == MigrationDirection.UP:
-            ctx.apply(cls.migrator(backend=ctx.backend).create_statement())
+            ctx.apply(_TableDeriver(cls, ctx.backend.dialect).create_statement())
         else:
-            ctx.apply(cls.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+            ctx.apply(_TableDeriver(cls, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 class MigPost(ActiveRecord):
@@ -77,14 +79,14 @@ class MigPost(ActiveRecord):
     @migration("v002_create_posts", dependencies=("v001_create_users",))
     def create_posts(cls, ctx):
         if ctx.direction == MigrationDirection.UP:
-            ctx.apply(cls.migrator(backend=ctx.backend).create_statement())
+            ctx.apply(_TableDeriver(cls, ctx.backend.dialect).create_statement())
         else:
-            ctx.apply(cls.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+            ctx.apply(_TableDeriver(cls, ctx.backend.dialect).drop_statement(if_exists=True))
 
     @staticmethod
     @migration("v003_add_post_index")
     def add_post_index(ctx):
-        ctx.apply(MigPost.migrator(backend=ctx.backend).create_index_statements())
+        ctx.apply(_TableDeriver(MigPost, ctx.backend.dialect).create_index_statements())
 
     @classmethod
     @migration("v004_bad_dependency", dependencies=("v001_create_users",))
@@ -121,7 +123,7 @@ class LegacyMigration(NamedMigration):
 @migration("v005_module_function")
 def module_function(ctx):
     ctx.apply(
-        MigUser.migrator(backend=ctx.backend).create_statement(),
+        _TableDeriver(MigUser, ctx.backend.dialect).create_statement(),
     )
 
 
@@ -143,9 +145,13 @@ class MigDirectUser(ActiveRecord):
     @migration("v006_direct_create")
     def create(cls, ctx):
         if ctx.direction == MigrationDirection.UP:
-            cls.migrator(backend=ctx.backend).create_table()
+            TableDDLExecutor(ctx.backend).execute(
+                _TableDeriver(cls, ctx.backend.dialect).create_plan()
+            )
         else:
-            cls.migrator(backend=ctx.backend).drop_table(if_exists=True)
+            TableDDLExecutor(ctx.backend).execute(
+                _TableDeriver(cls, ctx.backend.dialect).drop_plan(if_exists=True)
+            )
 
 
 def _configure(database):

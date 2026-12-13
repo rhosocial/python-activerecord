@@ -20,6 +20,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.field import DefaultTimestampMixin, IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord, AsyncActiveRecord
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.testsuite.benchmark.crud.fixtures.data import (
     make_user_payloads,
     payload_count_for_size,
@@ -98,7 +99,7 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         BenchUser.configure(cfg, sc.backend_class)
         backend = BenchUser.backend()
         backend.execute(
-            *BenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL
+            *_TableDeriver(BenchUser, backend.dialect).create_statement().to_sql(), options=DDL
         )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
@@ -127,7 +128,7 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         await AsyncBenchUser.configure(cfg, sc.async_backend_class)
         backend = AsyncBenchUser.backend()
         await backend.execute(
-            *AsyncBenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL
+            *_TableDeriver(AsyncBenchUser, backend.dialect).create_statement().to_sql(), options=DDL
         )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))

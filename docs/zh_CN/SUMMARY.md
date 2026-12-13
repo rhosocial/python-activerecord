@@ -167,7 +167,6 @@
 ## 迁移
 
 * [后端迁移系统（运行时）](migration/README.md)
-* [ActiveRecord 层迁移指南](migration/ar-migration-guide.md)
 
 ## 命令行工具
 

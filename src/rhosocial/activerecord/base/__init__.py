@@ -41,7 +41,6 @@ from .ddl import (
     ObjectDeclaration,
 )
 from .metaclass import MetaclassMixin, ActiveRecordMetaclass
-from .migration_manager_mixin import MigrationManagerMixin, AsyncMigrationManagerMixin
 from .ddl_execution import (
     AsyncTableDDLExecutor,
     TableDDLExecutionError,
@@ -50,7 +49,6 @@ from .ddl_execution import (
     TableDDLPlan,
     TableDDLResult,
 )
-from .partition import PartitionService, PartitionServiceOutcome
 
 __all__ = [
     "BaseActiveRecord",
@@ -96,14 +94,10 @@ __all__ = [
     "MARKER_REGISTRY",
     "MetaclassMixin",
     "ActiveRecordMetaclass",
-    "MigrationManagerMixin",
-    "AsyncMigrationManagerMixin",
     "TableDDLOperation",
     "TableDDLPlan",
     "TableDDLResult",
     "TableDDLExecutionError",
     "TableDDLExecutor",
     "AsyncTableDDLExecutor",
-    "PartitionService",
-    "PartitionServiceOutcome",
 ]

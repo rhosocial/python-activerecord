@@ -29,6 +29,7 @@ from rhosocial.activerecord.base import (
     UseColumnAttributes,
     UseSqlType,
 )
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -66,9 +67,9 @@ class ExchangeNext(ActiveRecord):
 @migration("x001_create_exchange_probe")
 def create_exchange_probe(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(ExchangeLegacy.migrator(dialect=ctx.backend.dialect).create_statement())
+        ctx.apply(_TableDeriver(ExchangeLegacy, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(ExchangeLegacy.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+        ctx.apply(_TableDeriver(ExchangeLegacy, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 @migration(
@@ -80,7 +81,7 @@ def swap_exchange_probe(ctx):
     dialect = ctx.backend.dialect
     if ctx.direction == MigrationDirection.UP:
         ctx.apply(
-            ExchangeNext.migrator(dialect=dialect).create_statement(),
+            _TableDeriver(ExchangeNext, dialect).create_statement(),
             AlterTableStatement(
                 dialect,
                 Table(dialect, "exchange_probe"),
@@ -104,7 +105,7 @@ def swap_exchange_probe(ctx):
                 Table(dialect, "exchange_probe_old"),
                 RenameTableAction(dialect, "exchange_probe_old", "exchange_probe"),
             ),
-            ExchangeNext.migrator(backend=ctx.backend).drop_statement(if_exists=True),
+            _TableDeriver(ExchangeNext, ctx.backend.dialect).drop_statement(if_exists=True),
         )
 
 

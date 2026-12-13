@@ -27,6 +27,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.types import IntegerType, UUIDType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.model import ActiveRecord
+from rhosocial.activerecord.base.derivation import _TableDeriver
 
 
 class AnsweringDialect(SQLiteDialect):
@@ -96,26 +97,26 @@ class DeclaredPart(ActiveRecord):
 
 def test_a_refused_candidate_falls_through_to_the_next():
     """A refusal is an answer, so the loop keeps looking."""
-    statement = RefusedFirst.migrator(dialect=AnsweringDialect()).create_statement()
+    statement = _TableDeriver(RefusedFirst, AnsweringDialect()).create_statement()
 
     assert "INTEGER" in statement.to_sql()[0]
 
 
 def test_every_candidate_refused_says_no_declared_type_is_supported():
     with pytest.raises(ValueError, match="no declared type is supported by AnsweringDialect"):
-        RefusedOnly.migrator(dialect=AnsweringDialect()).create_statement()
+        _TableDeriver(RefusedOnly, AnsweringDialect()).create_statement()
 
 
 def test_a_formatter_that_crashes_is_not_reported_as_unsupported():
     """The one thing the loop must not do is turn a bug into a capability."""
     with pytest.raises(TypeError, match="broken formatter"):
-        Crashing.migrator(dialect=CrashingDialect()).create_statement()
+        _TableDeriver(Crashing, CrashingDialect()).create_statement()
 
 
 def test_a_concept_the_dialect_does_not_render_is_an_answer():
     """SQLite has no generic ``uuid``; the model declares no alternative."""
     with pytest.raises(ValueError, match="no declared type is supported by SQLiteDialect"):
-        Unrendered.migrator(dialect=SQLiteDialect()).create_statement()
+        _TableDeriver(Unrendered, SQLiteDialect()).create_statement()
 
 
 def test_the_unrendered_concept_keeps_its_own_diagnosis():
@@ -133,7 +134,7 @@ def test_derivation_binds_a_copy_not_the_model_declaration():
     derived it last, so a second derivation would read a stale binding.
     """
     for _ in range(2):
-        DeclaredPart.migrator(dialect=SQLiteDialect()).create_statement().to_sql()
+        _TableDeriver(DeclaredPart, SQLiteDialect()).create_statement().to_sql()
 
     declared = DeclaredPart.column_data_type("name")
     prototype = declared.data_type

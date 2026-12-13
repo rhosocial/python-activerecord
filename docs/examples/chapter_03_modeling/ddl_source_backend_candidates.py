@@ -28,6 +28,7 @@ from rhosocial.activerecord.backend.expression.types import (
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.base import UseSqlType
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -101,20 +102,20 @@ def main():
     print("  The deriver would stop at the first one that renders: TextType.")
     print(
         "  SQL:",
-        Candidates.migrator(dialect=dialect).create_statement().to_sql()[0],
+        _TableDeriver(Candidates, dialect).create_statement().to_sql()[0],
     )
 
     rule("3. An incompatible candidate is skipped, not rewritten")
     skipped = SkippingFirst.column_data_type("identifier")
     print("  candidates:", [type(t).__name__ for t in skipped.data_types])
-    sql = SkippingFirst.migrator(dialect=dialect).create_statement().to_sql()[0]
+    sql = _TableDeriver(SkippingFirst, dialect).create_statement().to_sql()[0]
     print("  SQL:", sql)
     print("  XmlType has no SQLite formatter, so the next renderable candidate won.")
 
     rule("4. An incompatible-only field is refused at consumption")
     print("  declaration still reads:", IncompatibleOnly.column_data_type("value"))
     try:
-        IncompatibleOnly.migrator(dialect=dialect).create_statement()
+        _TableDeriver(IncompatibleOnly, dialect).create_statement()
     except (ValueError, UnsupportedDataTypeError, TypeError) as exc:
         print("  refused:", str(exc).splitlines()[0])
         print(

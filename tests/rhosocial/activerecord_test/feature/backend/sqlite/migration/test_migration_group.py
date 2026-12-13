@@ -37,6 +37,8 @@ from rhosocial.activerecord.base import (
     UseColumnAttributes,
     UseSqlType,
 )
+from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.cli import main
 from rhosocial.activerecord.model import ActiveRecord
 
@@ -104,25 +106,29 @@ class GroupPair(ActiveRecord):
 @migration("g001_create_users")
 def create_users(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(GroupUser.migrator(backend=ctx.backend).create_statement())
+        ctx.apply(_TableDeriver(GroupUser, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(GroupUser.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+        ctx.apply(_TableDeriver(GroupUser, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 @migration("g002_create_posts", dependencies=("g001_create_users",))
 def create_posts(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(GroupPost.migrator(backend=ctx.backend).create_statement())
+        ctx.apply(_TableDeriver(GroupPost, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(GroupPost.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+        ctx.apply(_TableDeriver(GroupPost, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 @migration("g003_direct_write")
 def direct_write(ctx):
     if ctx.direction == MigrationDirection.UP:
-        GroupDirect.migrator(backend=ctx.backend).create_table()
+        TableDDLExecutor(ctx.backend).execute(
+            _TableDeriver(GroupDirect, ctx.backend.dialect).create_plan()
+        )
     else:
-        GroupDirect.migrator(backend=ctx.backend).drop_table(if_exists=True)
+        TableDDLExecutor(ctx.backend).execute(
+            _TableDeriver(GroupDirect, ctx.backend.dialect).drop_plan(if_exists=True)
+        )
 
 
 @migration("g004_failure")
@@ -141,17 +147,17 @@ PAIR_VERSION = "g006_pair"
 @migration(PAIR_VERSION, async_variant=f"{__name__}:async_create_pair")
 def create_pair(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(GroupPair.migrator(backend=ctx.backend).create_statement())
+        ctx.apply(_TableDeriver(GroupPair, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(GroupPair.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+        ctx.apply(_TableDeriver(GroupPair, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 @migration(PAIR_VERSION)
 async def async_create_pair(ctx):
     if ctx.direction == MigrationDirection.UP:
-        await ctx.apply(GroupPair.migrator(backend=ctx.backend).create_statement())
+        await ctx.apply(_TableDeriver(GroupPair, ctx.backend.dialect).create_statement())
     else:
-        await ctx.apply(GroupPair.migrator(backend=ctx.backend).drop_statement(if_exists=True))
+        await ctx.apply(_TableDeriver(GroupPair, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 def _backend(path=":memory:"):

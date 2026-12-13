@@ -48,11 +48,12 @@ from rhosocial.activerecord.backend.impl.sqlite.suggestion.data_type_suggestions
 from rhosocial.activerecord.base.framework_types import FRAMEWORK_PYTHON_TYPES
 from rhosocial.activerecord.field import CompositePKMixin
 from rhosocial.activerecord.model import ActiveRecord
+from rhosocial.activerecord.base.derivation import _TableDeriver
 
 
 def _create(model, dialect=None):
     dialect = dialect or SQLiteDialect()
-    return model.migrator(dialect=dialect).create_statement().to_sql()[0]
+    return _TableDeriver(model, dialect).create_statement().to_sql()[0]
 
 
 class BareRow(ActiveRecord):

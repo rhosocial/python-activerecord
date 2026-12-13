@@ -22,8 +22,6 @@ from .base import (
     FieldAdapterMixin,
     DerivedFieldMixin,
     ModelDDLDeclarationMixin,
-    MigrationManagerMixin,
-    AsyncMigrationManagerMixin,
     MetaclassMixin,
 )
 from .relation import RelationManagementMixin
@@ -36,7 +34,6 @@ class ActiveRecord(
     FieldAdapterMixin,
     DerivedFieldMixin,
     ModelDDLDeclarationMixin,
-    MigrationManagerMixin,
     MetaclassMixin,
     BaseActiveRecord,
 ):
@@ -50,7 +47,6 @@ class AsyncActiveRecord(
     FieldAdapterMixin,
     DerivedFieldMixin,
     ModelDDLDeclarationMixin,
-    AsyncMigrationManagerMixin,
     MetaclassMixin,
     AsyncBaseActiveRecord,
 ):

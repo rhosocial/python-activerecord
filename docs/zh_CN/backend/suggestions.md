@@ -434,6 +434,5 @@ class Explicit(ActiveRecord):
 - [数据类型](expression/types.md) —— 类型三表契约与 `FRAMEWORK_PYTHON_TYPES`
 - [DML 写回](dml_returning.md) —— 读回计划与 identity/sequence 矩阵
 - [模型定义：DDLSource 声明](../modeling/ddl_source.md) —— 声明如何交到方言
-- [迁移指南](../migration/ar-migration-guide.md) —— `plan_schema_change` / `plan_partition_change` / `apply_change`，变更点的消费侧
 - [自定义后端](custom_backend.md) —— 后端在哪里实现自己的建议
 - [可执行示例](../../examples/chapter_03_modeling/suggestion_resolution.py) —— 在 SQLite 上演示类型三表、生成键、拼接与显式覆盖

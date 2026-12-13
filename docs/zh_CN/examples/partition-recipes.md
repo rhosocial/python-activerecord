@@ -94,14 +94,12 @@ ClickHouse 没有 cutoff 语义，未给显式分区 id 时答 `None`；BigQuery
 ## 如何读答案
 
 ```python
-from rhosocial.activerecord.migration.manager import TableMigrationManager
-
-outcome = TableMigrationManager.partition_suggestion_outcome(dialect, request)
-if outcome.is_actionable:
-    apply(outcome.operations)
-else:
-    print(outcome.state, outcome.reason, outcome.alternatives)
+answer = dialect.suggest_partition_retention(request)
+if answer is not None and answer.is_actionable:
+    apply(answer.operations)
+elif answer is not None:
+    print(answer.state, answer.reason, answer.alternatives)
 ```
 
 `ACTIONS` 带表达式链，`UNSUPPORTED` 带 `reason` 与 `alternatives`，`NO_ACTION`
-表示无需动作，解析层的 `NO_PROTOCOL` 表示该方言没有实现这个动词。
+表示无需动作。未实现该动词的方言根本没有对应的 `suggest_partition_*` 方法。

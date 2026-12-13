@@ -8,11 +8,11 @@ The four layers, in order:
       -> DDLSource               (reads declarations)
       -> base/derivation.py      (builds generic statement expressions)
       -> .to_sql()               (dialect-bound SQL preview / dry run)
-      -> Model.migrator()    (the migration manager executes against a backend)
+      -> TableDDLExecutor        (executes the ordered plan against a backend)
 
 This example previews every statement first (the key point), using a
 connectionless SQLiteDialect. It then configures a real in-memory SQLite
-backend and executes the same statements through the model's migration manager.
+backend and executes the same statements through the DDL executor.
 """
 
 from typing import Annotated
@@ -22,6 +22,8 @@ from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.base import UseComment, UseIndex, UseSqlType
+from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -56,9 +58,10 @@ def main():
     # Layers 1-3: declare, read, derive -- with no connection at all.
     dialect = SQLiteDialect(version=(3, 53, 0))
 
-    create = Note.migrator(dialect=dialect).create_statement()
-    indexes = Note.migrator(dialect=dialect).create_index_statements()
-    drop = Note.migrator(dialect=dialect).drop_statement(if_exists=True)
+    deriver = _TableDeriver(Note, dialect)
+    create = deriver.create_statement()
+    indexes = deriver.create_index_statements()
+    drop = deriver.drop_statement(if_exists=True)
 
     print("=== Dry run: declaration -> derivation -> SQL preview ===")
     preview("CREATE TABLE", create)
@@ -74,14 +77,16 @@ def main():
     backend = Note.backend()
 
     print("=== Execution: in-memory SQLite backend ===")
+    executor = TableDDLExecutor(backend)
+    live = _TableDeriver(Note, backend.dialect)
     preview(
-        "CREATE TABLE (via the migration manager)",
-        Note.migrator(backend=backend).create_statement(),
+        "CREATE TABLE (via the DDL executor)",
+        live.create_statement(),
     )
-    # create_table() runs the backend's whole chain: the table and its
+    # The executor runs the backend's whole chain: the table and its
     # standalone index. It returns a TableDDLResult with the plan and the
     # backend's failure policy.
-    Note.migrator().create_table()
+    executor.execute(live.create_plan())
 
     tables = [table.name for table in backend.introspector.list_tables()]
     print(f"  tables after create : {tables}")
@@ -89,10 +94,10 @@ def main():
     print(f"  indexes on notes    : {found}")
 
     preview(
-        "DROP TABLE (via the migration manager)",
-        Note.migrator(backend=backend).drop_statement(if_exists=True),
+        "DROP TABLE (via the DDL executor)",
+        live.drop_statement(if_exists=True),
     )
-    Note.migrator().drop_table(if_exists=True)
+    executor.execute(live.drop_plan(if_exists=True))
     tables = [table.name for table in backend.introspector.list_tables()]
     print(f"  tables after drop   : {tables}")
     print()

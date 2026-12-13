@@ -1,4 +1,4 @@
-from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -65,12 +65,12 @@ def create_demo_tables():
             ColumnDefinition(
                 dialect,
                 "id"[0],
-                TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
+                _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                     ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
                 ],
-                attributes=TableMigrationManager.integer_auto_increment_parts(
+                attributes=_TableDeriver.integer_auto_increment_parts(
                     dialect, IntegerType()
                 )[1],
             ),
@@ -93,12 +93,12 @@ def create_demo_tables():
             ColumnDefinition(
                 dialect,
                 "id"[0],
-                TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
+                _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                     ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
                 ],
-                attributes=TableMigrationManager.integer_auto_increment_parts(
+                attributes=_TableDeriver.integer_auto_increment_parts(
                     dialect, IntegerType()
                 )[1],
             ),

@@ -99,15 +99,13 @@ expiration option instead of a partition statement.
 ## Reading the answer
 
 ```python
-from rhosocial.activerecord.migration.manager import TableMigrationManager
-
-outcome = TableMigrationManager.partition_suggestion_outcome(dialect, request)
-if outcome.is_actionable:
-    apply(outcome.operations)
-else:
-    print(outcome.state, outcome.reason, outcome.alternatives)
+answer = dialect.suggest_partition_retention(request)
+if answer is not None and answer.is_actionable:
+    apply(answer.operations)
+elif answer is not None:
+    print(answer.state, answer.reason, answer.alternatives)
 ```
 
 `ACTIONS` carries the expression chain, `UNSUPPORTED` carries `reason` +
-`alternatives`, `NO_ACTION` means nothing was needed, and the resolver's
-`NO_PROTOCOL` means the dialect does not implement the verb at all.
+`alternatives`, and `NO_ACTION` means nothing was needed. A dialect that does
+not implement the verb has no `suggest_partition_*` method at all.

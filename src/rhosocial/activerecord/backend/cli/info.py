@@ -14,9 +14,9 @@ JSON envelope carries exactly the requested sections and nothing else, so a
 caller can ask one question and parse one answer.
 
 Capabilities come from the shared capability surface (``describe_dialect``);
-partition reuses the ``partition status`` payload builder rather than keeping a
-second copy of it; suggestions are grouped by the documented suggestion
-families and explained by each protocol's one-line docstring.
+partition reports the dialect's operations, capability probes and suggestion
+protocols; suggestions are grouped by the documented suggestion families and
+explained by each protocol's one-line docstring.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from ..dialect.capabilities import (
     suggestion_protocols,
 )
 from ..dialect.capability_surface import CLASSIFICATION_GATE, describe_dialect
-from . import partition as partition_cli
+from ..suggestion import PartitionOperation, protocols as suggestion_protocol_types
 
 # ---------------------------------------------------------------------------
 # section vocabulary
@@ -545,6 +545,77 @@ def _suggestions_payload(dialect: Any) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# partition
+# ---------------------------------------------------------------------------
+#: operation -> the capability probe that answers whether the engine has the
+#: direct statement. ``build``, ``retention`` and ``table_drop`` have no probe of
+#: their own: build is the CREATE-time clause, retention is derived from RANGE
+#: plus drop, and table_drop is the ordinary table lifecycle.
+_OPERATION_PROBES = {
+    "add": "supports_add_partition",
+    "drop": "supports_drop_partition",
+    "truncate": "supports_truncate_partition",
+    "detach": "supports_detach_partition",
+    "attach": "supports_attach_partition",
+    "exchange": "supports_exchange_partition",
+    "split": "supports_split_partition",
+    "merge": "supports_merge_partition",
+    "coalesce": "supports_coalesce_partition",
+    "remove_partitioning": "supports_remove_partitioning",
+    "move": "supports_move_partition",
+    "analyze": "supports_analyze_partition",
+    "check": "supports_check_partition",
+    "optimize": "supports_optimize_partition",
+    "rebuild": "supports_rebuild_partition",
+    "repair": "supports_repair_partition",
+    "sub_add": "supports_add_subpartition",
+    "sub_drop": "supports_drop_subpartition",
+    "sub_split": "supports_split_subpartition",
+    "sub_merge": "supports_merge_subpartition",
+    "sub_move": "supports_move_subpartition",
+    "sub_exchange": "supports_exchange_subpartition",
+    "sub_coalesce": "supports_coalesce_subpartition",
+}
+
+
+def _partition_protocol(operation: Any) -> Any:
+    suffix = "".join(part.capitalize() for part in operation.value.split("_"))
+    return getattr(suggestion_protocol_types, "Partition{0}SuggestionSupport".format(suffix))
+
+
+def _partition_probe(dialect: Any, operation: Any) -> Optional[bool]:
+    name = _OPERATION_PROBES.get(operation.value)
+    if name is None:
+        return None
+    probe = getattr(dialect, name, None)
+    return bool(probe()) if probe is not None else False
+
+
+def _partition_status_payload(dialect: Any) -> Dict[str, Any]:
+    """The dialect's partition operations, their probes and protocol support."""
+    rows = [
+        {
+            "operation": operation.value,
+            "probe": _OPERATION_PROBES.get(operation.value),
+            "probe_value": _partition_probe(dialect, operation),
+            "implemented": isinstance(dialect, _partition_protocol(operation)),
+        }
+        for operation in PartitionOperation
+    ]
+    return {"dialect": dialect.name, "operations": rows}
+
+
+def _print_partition_status(payload: Dict[str, Any], out: TextIO) -> None:
+    print(f"dialect: {payload['dialect']}", file=out)
+    print(f"{'operation':22} {'probe':38} {'value':6} protocol", file=out)
+    for row in payload["operations"]:
+        value = "-" if row["probe_value"] is None else str(row["probe_value"])
+        probe = row["probe"] or "-"
+        protocol = "implemented" if row["implemented"] else "absent"
+        print(f"{row['operation']:22} {probe:38} {value:6} {protocol}", file=out)
+
+
+# ---------------------------------------------------------------------------
 # payload assembly
 # ---------------------------------------------------------------------------
 def requested_sections(args: argparse.Namespace) -> Tuple[str, ...]:
@@ -613,7 +684,7 @@ def _build_sections(
                 getattr(args, "verbose", 0),
             )
         elif section == SECTION_PARTITION:
-            payload[section] = partition_cli._status_payload(dialect)
+            payload[section] = _partition_status_payload(dialect)
         elif section == SECTION_SUGGESTIONS:
             payload[section] = _suggestions_payload(dialect)
     return payload
@@ -780,7 +851,7 @@ def _print_sections(payload: Dict[str, Any], args: argparse.Namespace, out: Text
         elif section == SECTION_PROTOCOLS:
             _print_protocols(value, verbose, out)
         elif section == SECTION_PARTITION:
-            partition_cli._print_status(value, out)
+            _print_partition_status(value, out)
         elif section == SECTION_SUGGESTIONS:
             _print_suggestions(value, out)
 
@@ -829,7 +900,7 @@ def run(
                 _version_payload(args, dialect, live),
                 _connection_payload(backend),
                 describe_dialect(dialect),
-                partition_cli._status_payload(dialect),
+                _partition_status_payload(dialect),
                 adapter,
             )
             if getattr(args, "format", "table") == "json":

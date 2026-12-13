@@ -23,7 +23,6 @@ import json
 import pytest
 
 from rhosocial.activerecord.backend.cli import info as info_cli
-from rhosocial.activerecord.backend.cli import partition as partition_cli
 from rhosocial.activerecord.backend.dialect.capabilities import suggestion_protocols
 from rhosocial.activerecord.backend.dialect.protocols import (
     CTESupport,
@@ -279,10 +278,10 @@ def test_vendor_protocols_get_their_own_family(parser, adapter):
 # ---------------------------------------------------------------------------
 # partition
 # ---------------------------------------------------------------------------
-def test_the_partition_section_equals_the_partition_cli_payload(parser, adapter):
+def test_the_partition_section_equals_the_status_payload(parser, adapter):
     backend = adapter.open_backend(argparse.Namespace())
     try:
-        expected = partition_cli._status_payload(backend.dialect)
+        expected = info_cli._partition_status_payload(backend.dialect)
     finally:
         backend.disconnect()
     payload = _json(parser, adapter, ["partition"])
