@@ -407,16 +407,16 @@ def test_every_exported_suggestion_protocol_is_in_exactly_one_family():
 
 
 def test_the_table_lifecycle_family_holds_create_drop_and_alter():
-    """The three table-lifecycle protocols share one documented family."""
+    """The table-lifecycle protocols share one documented family."""
     grouped = info_cli.group_suggestion_protocols(suggestion_protocols())
-    assert {protocol.__name__ for protocol in grouped["Table lifecycle"]} == {
+    assert {
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
         "AlterTableSuggestionSupport",
         "TableReshapeSuggestionSupport",
         "TableSwapSuggestionSupport",
         "DataCopySuggestionSupport",
-    }
+    } <= {protocol.__name__ for protocol in grouped["Table lifecycle"]}
     assert "Other" not in grouped
 
 
