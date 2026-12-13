@@ -33,6 +33,10 @@ from ..dialect.capabilities import (
     suggestion_protocols,
 )
 from ..dialect.capability_surface import CLASSIFICATION_GATE, describe_dialect
+from ..dialect.protocols import (
+    PartitionMaintenanceSupport,
+    SubpartitionMaintenanceSupport,
+)
 from ..suggestion import PartitionOperation, protocols as suggestion_protocol_types
 
 # ---------------------------------------------------------------------------
@@ -657,7 +661,12 @@ def _partition_probe(dialect: Any, operation: Any) -> Optional[bool]:
     entry = _OPERATION_PROBES.get(operation.value)
     if entry is None:
         return None
-    if not isinstance(dialect, _partition_protocol(operation)):
+    protocol = (
+        SubpartitionMaintenanceSupport
+        if operation.value.startswith("sub_")
+        else PartitionMaintenanceSupport
+    )
+    if not isinstance(dialect, protocol):
         return None
     return bool(entry[1](dialect))
 
