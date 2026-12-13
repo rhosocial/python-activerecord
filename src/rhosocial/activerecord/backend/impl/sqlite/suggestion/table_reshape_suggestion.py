@@ -414,7 +414,7 @@ class SQLiteTableReshapeSuggestionMixin:
 
         copies: List[DataCopySuggestion] = []
         if request.mode is ReshapeMode.MERGE:
-            for _ in range(len(request.sources)):
+            for position in range(len(request.sources)):
                 copies.append(
                     DataCopySuggestion(
                         status=SuggestionAnswerStatus.SATISFIED,
@@ -422,6 +422,12 @@ class SQLiteTableReshapeSuggestionMixin:
                         route=DataCopyRoute.INSERT_SELECT,
                         chunk_key=chunk_keys[0],
                         order_key=chunk_keys[0],
+                        source_filter=(
+                            request.merge_rules[position]
+                            if request.merge_rules
+                            and hasattr(request.merge_rules[position], "to_sql")
+                            else None
+                        ),
                         identity_policy=IdentityPolicy.PRESERVE,
                         requires_quiesce=True,
                         requires_data=True,
@@ -436,6 +442,13 @@ class SQLiteTableReshapeSuggestionMixin:
                         route=DataCopyRoute.INSERT_SELECT,
                         chunk_key=chunk_keys[position],
                         order_key=chunk_keys[position],
+                        source_filter=(
+                            request.split_rules[position]
+                            if request.mode is ReshapeMode.SPLIT
+                            and request.split_rules
+                            and hasattr(request.split_rules[position], "to_sql")
+                            else None
+                        ),
                         identity_policy=IdentityPolicy.PRESERVE,
                         requires_quiesce=True,
                         requires_data=True,

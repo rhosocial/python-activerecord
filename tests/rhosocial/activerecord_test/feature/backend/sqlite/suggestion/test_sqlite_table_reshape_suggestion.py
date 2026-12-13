@@ -3,6 +3,11 @@
 
 import pytest
 
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    ComparisonPredicate,
+    Parameter,
+)
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnConstraint,
@@ -56,7 +61,7 @@ def _declaration(dialect, name):
     )
 
 
-def _reshape(dialect, mode=ReshapeMode.RESHAPE):
+def _reshape(dialect, mode=ReshapeMode.RESHAPE, rules=("left", "right")):
     source = _table(dialect, "t")
     if mode is ReshapeMode.SPLIT:
         targets = (_table(dialect, "ta"), _table(dialect, "tb"))
@@ -71,7 +76,7 @@ def _reshape(dialect, mode=ReshapeMode.RESHAPE):
             target_declarations=declarations,
             staging_names=("ta__staging", "tb__staging"),
             backup_names=("t__backup",),
-            split_rules=("left", "right"),
+            split_rules=rules,
         )
     if mode is ReshapeMode.MERGE:
         sources = (_table(dialect, "ta"), _table(dialect, "tb"))
@@ -83,7 +88,7 @@ def _reshape(dialect, mode=ReshapeMode.RESHAPE):
             target_declarations=(_declaration(dialect, "t__staging"),),
             staging_names=("t__staging",),
             backup_names=("ta__backup", "tb__backup"),
-            merge_rules=("a", "b"),
+            merge_rules=rules,
         )
     return TableReshapeRequest(
         mode,
@@ -153,6 +158,40 @@ def test_merge_answer_has_one_copy_per_source_and_one_swap():
         'ALTER TABLE "tb" RENAME TO "tb__backup"',
         'ALTER TABLE "t__staging" RENAME TO "t"',
     ]
+
+
+def _rule(dialect, value):
+    return ComparisonPredicate(
+        dialect, "=", Column(dialect, "region"), Parameter(dialect, value)
+    )
+
+
+def test_split_copies_carry_each_branch_rule_as_its_source_filter():
+    dialect = _dialect()
+    left, right = _rule(dialect, "left"), _rule(dialect, "right")
+    answer = dialect.suggest_table_reshape(
+        _reshape(dialect, ReshapeMode.SPLIT, rules=(left, right))
+    )
+
+    assert [copy.source_filter for copy in answer.copies] == [left, right]
+    assert answer.copies[0].source_filter.to_sql() == ('"region" = ?', ("left",))
+
+
+def test_merge_copies_carry_each_source_rule_as_its_source_filter():
+    dialect = _dialect()
+    first, second = _rule(dialect, "a"), _rule(dialect, "b")
+    answer = dialect.suggest_table_reshape(
+        _reshape(dialect, ReshapeMode.MERGE, rules=(first, second))
+    )
+
+    assert [copy.source_filter for copy in answer.copies] == [first, second]
+
+
+def test_opaque_rules_leave_the_source_filter_unset():
+    dialect = _dialect()
+    answer = dialect.suggest_table_reshape(_reshape(dialect, ReshapeMode.SPLIT))
+
+    assert all(copy.source_filter is None for copy in answer.copies)
 
 
 def test_swap_replaces_an_existing_table():
