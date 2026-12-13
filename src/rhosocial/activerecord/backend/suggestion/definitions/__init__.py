@@ -120,8 +120,32 @@ from .partition_sub_coalesce_suggestion import PartitionSubCoalesceSuggestion
 from .create_table_suggestion import CreateTableSuggestion
 from .drop_table_suggestion import DropTableSuggestion
 from .alter_table import (
+    AlterAddColumnRequest,
+    AlterAddConstraintRequest,
+    AlterAddIndexRequest,
+    AlterAddPrimaryKeyRequest,
+    AlterAlterSequenceRequest,
+    AlterCommentRequest,
+    AlterCreateSequenceRequest,
+    AlterDropColumnRequest,
+    AlterDropConstraintRequest,
+    AlterDropIndexRequest,
+    AlterDropPrimaryKeyRequest,
+    AlterDropSequenceRequest,
+    AlterPartitionRequest,
+    AlterRenameColumnRequest,
+    AlterRenameConstraintRequest,
+    AlterRenameIndexRequest,
+    AlterRenameTableRequest,
+    AlterReorderColumnRequest,
+    AlterRequestBase,
+    AlterModifyColumnRequest,
     AlterStep,
     AlterStepRole,
+    AlterSuggestionBase,
+    AlterSuggestionResolution,
+    AlterTableOperation,
+    AlterTableOptionsRequest,
     AlterTableProperty,
     AlterTableRequest,
     AlterTableSuggestion,
@@ -139,6 +163,26 @@ from .alter_table import (
     TableOptionsChangeShape,
     TableRebuildPlan,
 )
+from .alter_add_column_suggestion import AlterAddColumnSuggestion
+from .alter_add_constraint_suggestion import AlterAddConstraintSuggestion
+from .alter_add_index_suggestion import AlterAddIndexSuggestion
+from .alter_add_primary_key_suggestion import AlterAddPrimaryKeySuggestion
+from .alter_alter_sequence_suggestion import AlterAlterSequenceSuggestion
+from .alter_comment_suggestion import AlterCommentSuggestion
+from .alter_create_sequence_suggestion import AlterCreateSequenceSuggestion
+from .alter_drop_column_suggestion import AlterDropColumnSuggestion
+from .alter_drop_constraint_suggestion import AlterDropConstraintSuggestion
+from .alter_drop_index_suggestion import AlterDropIndexSuggestion
+from .alter_drop_primary_key_suggestion import AlterDropPrimaryKeySuggestion
+from .alter_drop_sequence_suggestion import AlterDropSequenceSuggestion
+from .alter_modify_column_suggestion import AlterModifyColumnSuggestion
+from .alter_partition_suggestion import AlterPartitionSuggestion
+from .alter_rename_column_suggestion import AlterRenameColumnSuggestion
+from .alter_rename_constraint_suggestion import AlterRenameConstraintSuggestion
+from .alter_rename_index_suggestion import AlterRenameIndexSuggestion
+from .alter_rename_table_suggestion import AlterRenameTableSuggestion
+from .alter_reorder_column_suggestion import AlterReorderColumnSuggestion
+from .alter_table_options_suggestion import AlterTableOptionsSuggestion
 from .table_lifecycle import (
     ColumnShape,
     CommentShape,
@@ -152,6 +196,7 @@ from .table_lifecycle import (
     TableKind,
     TableObjectKind,
     TableObjectOperation,
+    TableSuggestionResolution,
     has_plan_facts,
     supplied_properties,
 )
@@ -428,4 +473,49 @@ __all__ = [
     "TableReshapeSuggestion",
     "TableSwapRequest",
     "TableSwapSuggestion",
+    "TableSuggestionResolution",
+    "AlterTableOperation",
+    "AlterRequestBase",
+    "AlterAddColumnRequest",
+    "AlterDropColumnRequest",
+    "AlterRenameColumnRequest",
+    "AlterModifyColumnRequest",
+    "AlterReorderColumnRequest",
+    "AlterAddIndexRequest",
+    "AlterDropIndexRequest",
+    "AlterRenameIndexRequest",
+    "AlterAddConstraintRequest",
+    "AlterDropConstraintRequest",
+    "AlterRenameConstraintRequest",
+    "AlterAddPrimaryKeyRequest",
+    "AlterDropPrimaryKeyRequest",
+    "AlterCommentRequest",
+    "AlterCreateSequenceRequest",
+    "AlterDropSequenceRequest",
+    "AlterAlterSequenceRequest",
+    "AlterPartitionRequest",
+    "AlterTableOptionsRequest",
+    "AlterRenameTableRequest",
+    "AlterSuggestionBase",
+    "AlterSuggestionResolution",
+    "AlterAddColumnSuggestion",
+    "AlterDropColumnSuggestion",
+    "AlterRenameColumnSuggestion",
+    "AlterModifyColumnSuggestion",
+    "AlterReorderColumnSuggestion",
+    "AlterAddIndexSuggestion",
+    "AlterDropIndexSuggestion",
+    "AlterRenameIndexSuggestion",
+    "AlterAddConstraintSuggestion",
+    "AlterDropConstraintSuggestion",
+    "AlterRenameConstraintSuggestion",
+    "AlterAddPrimaryKeySuggestion",
+    "AlterDropPrimaryKeySuggestion",
+    "AlterCommentSuggestion",
+    "AlterCreateSequenceSuggestion",
+    "AlterDropSequenceSuggestion",
+    "AlterAlterSequenceSuggestion",
+    "AlterPartitionSuggestion",
+    "AlterTableOptionsSuggestion",
+    "AlterRenameTableSuggestion",
 ]

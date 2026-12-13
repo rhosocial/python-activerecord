@@ -20,6 +20,10 @@ call the same synchronous suggestion methods.
 
 from .definitions import *  # noqa: F401,F403
 from .partition_resolution import resolve_partition_suggestion  # noqa: F401
+from .table_lifecycle_resolution import (  # noqa: F401
+    resolve_alter_suggestion,
+    resolve_table_suggestion,
+)
 from .protocols import (  # noqa: F401
     DMLReturningSuggestionSupport,
     DataCopySuggestionSupport,

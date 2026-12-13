@@ -19,7 +19,14 @@ from typing import TYPE_CHECKING, Any, Optional, Tuple
 
 from .property import SuggestionPropertyReport
 from .state import SuggestionAnswerStatus, SuggestionValueState
-from .table_plan import FailurePolicy, TableAdvisory, TableStep, TableStepRole
+from .table_plan import (
+    CreateTableFallback,
+    FailurePolicy,
+    TableAdvisory,
+    TableStep,
+    TableStepRole,
+    normalise_alternatives,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.bases.bases import BaseExpression
@@ -75,11 +82,19 @@ class CreateTableSuggestion:
         object.__setattr__(
             self, "advisories", tuple(TableAdvisory(item) for item in self.advisories or ())
         )
-        object.__setattr__(self, "alternatives", tuple(self.alternatives or ()))
+        object.__setattr__(
+            self,
+            "alternatives",
+            normalise_alternatives(self.alternatives, CreateTableFallback),
+        )
 
         if self.status is SuggestionAnswerStatus.REFUSED:
             if self.state is not SuggestionValueState.ABSENT:
                 raise ValueError("a refused suggestion must be absent")
+            if not self.alternatives:
+                raise ValueError("a refused suggestion must name at least one alternative")
+            if not self.reason:
+                raise ValueError("a refused suggestion must explain the refusal")
         if self.state is SuggestionValueState.VALUED and not statements:
             raise ValueError("a valued suggestion must carry at least one statement")
         if self.state is not SuggestionValueState.VALUED and statements:

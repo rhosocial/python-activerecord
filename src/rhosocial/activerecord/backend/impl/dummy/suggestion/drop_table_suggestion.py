@@ -6,6 +6,7 @@ from __future__ import annotations
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    ChangePointFallback,
     DropTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -101,6 +102,24 @@ class DummyDropTableSuggestionMixin:
             inline=supported and (not steps or single_table_step),
             transactional_ddl=transactional,
             property_reports=reports,
+            alternatives=(
+                ()
+                if supported
+                else (
+                    (ChangePointFallback.SUPPLY_DECLARATION,)
+                    if not isinstance(table, Table)
+                    else (ChangePointFallback.MIGRATION,)
+                )
+            ),
+            reason=(
+                ""
+                if supported
+                else (
+                    "DROP TABLE needs an expression Table reference"
+                    if not isinstance(table, Table)
+                    else "this backend cannot drop tables"
+                )
+            ),
             steps=steps,
             failure_policy=failure_policy(transactional, step_count),
             advisories=chain_advisories(transactional, step_count),

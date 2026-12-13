@@ -119,6 +119,35 @@ class SequenceDisposition(str, Enum):
     EXTERNAL_OWNER = "external_owner"
 
 
+def normalise_alternatives(values: Any, family: type) -> Tuple[Any, ...]:
+    """Normalise a fallback tuple to typed members.
+
+    A value is read as a member of the family's own fallback enum first, then
+    as the shared :class:`ChangePointFallback`, so a refusal can point at both
+    a lifecycle route (``split_layout``) and a declaration problem
+    (``supply_declaration``).  An unknown word is rejected rather than kept as
+    a bare string: alternatives are a closed vocabulary the caller decides on.
+    """
+    from .change_plan import ChangePointFallback
+
+    if values is None:
+        return ()
+    if not isinstance(values, (list, tuple)):
+        values = (values,)
+    normalised = []
+    for item in values:
+        if isinstance(item, (family, ChangePointFallback)):
+            normalised.append(item)
+            continue
+        try:
+            normalised.append(family(item))
+            continue
+        except ValueError:
+            pass
+        normalised.append(ChangePointFallback(item))
+    return tuple(normalised)
+
+
 @dataclass(frozen=True)
 class TableStep:
     """One entry of an ordered table lifecycle plan.
@@ -454,6 +483,7 @@ __all__ = [
     "CreateTableFallback",
     "DropTableFallback",
     "SequenceDisposition",
+    "normalise_alternatives",
     "TableStep",
     "create_table_steps",
     "drop_table_steps",

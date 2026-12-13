@@ -41,6 +41,26 @@ from .partition_sub_coalesce_suggestion import PartitionSubCoalesceSuggestionSup
 from .create_table_suggestion import CreateTableSuggestionSupport
 from .drop_table_suggestion import DropTableSuggestionSupport
 from .alter_table_suggestion import AlterTableSuggestionSupport
+from .alter_add_column_suggestion import AlterAddColumnSuggestionSupport
+from .alter_add_constraint_suggestion import AlterAddConstraintSuggestionSupport
+from .alter_add_index_suggestion import AlterAddIndexSuggestionSupport
+from .alter_add_primary_key_suggestion import AlterAddPrimaryKeySuggestionSupport
+from .alter_alter_sequence_suggestion import AlterAlterSequenceSuggestionSupport
+from .alter_comment_suggestion import AlterCommentSuggestionSupport
+from .alter_create_sequence_suggestion import AlterCreateSequenceSuggestionSupport
+from .alter_drop_column_suggestion import AlterDropColumnSuggestionSupport
+from .alter_drop_constraint_suggestion import AlterDropConstraintSuggestionSupport
+from .alter_drop_index_suggestion import AlterDropIndexSuggestionSupport
+from .alter_drop_primary_key_suggestion import AlterDropPrimaryKeySuggestionSupport
+from .alter_drop_sequence_suggestion import AlterDropSequenceSuggestionSupport
+from .alter_modify_column_suggestion import AlterModifyColumnSuggestionSupport
+from .alter_partition_suggestion import AlterPartitionSuggestionSupport
+from .alter_rename_column_suggestion import AlterRenameColumnSuggestionSupport
+from .alter_rename_constraint_suggestion import AlterRenameConstraintSuggestionSupport
+from .alter_rename_index_suggestion import AlterRenameIndexSuggestionSupport
+from .alter_rename_table_suggestion import AlterRenameTableSuggestionSupport
+from .alter_reorder_column_suggestion import AlterReorderColumnSuggestionSupport
+from .alter_table_options_suggestion import AlterTableOptionsSuggestionSupport
 from .table_reshape_suggestion import (
     DataCopySuggestionSupport,
     TableReshapeSuggestionSupport,
@@ -114,6 +134,26 @@ __all__ = [
     "CreateTableSuggestionSupport",
     "DropTableSuggestionSupport",
     "AlterTableSuggestionSupport",
+    "AlterAddColumnSuggestionSupport",
+    "AlterDropColumnSuggestionSupport",
+    "AlterRenameColumnSuggestionSupport",
+    "AlterModifyColumnSuggestionSupport",
+    "AlterReorderColumnSuggestionSupport",
+    "AlterAddIndexSuggestionSupport",
+    "AlterDropIndexSuggestionSupport",
+    "AlterRenameIndexSuggestionSupport",
+    "AlterAddConstraintSuggestionSupport",
+    "AlterDropConstraintSuggestionSupport",
+    "AlterRenameConstraintSuggestionSupport",
+    "AlterAddPrimaryKeySuggestionSupport",
+    "AlterDropPrimaryKeySuggestionSupport",
+    "AlterCommentSuggestionSupport",
+    "AlterCreateSequenceSuggestionSupport",
+    "AlterDropSequenceSuggestionSupport",
+    "AlterAlterSequenceSuggestionSupport",
+    "AlterPartitionSuggestionSupport",
+    "AlterTableOptionsSuggestionSupport",
+    "AlterRenameTableSuggestionSupport",
     "DataCopySuggestionSupport",
     "TableReshapeSuggestionSupport",
     "TableSwapSuggestionSupport",

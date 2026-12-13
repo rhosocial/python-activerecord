@@ -380,6 +380,26 @@ def supplied_properties(request: Any) -> Tuple[str, ...]:
     return tuple(dict.fromkeys(names))
 
 
+@dataclass(frozen=True)
+class TableSuggestionResolution:
+    """The resolution layer's structural view of a table lifecycle suggestion.
+
+    ``implemented`` is ``False`` when the dialect does not implement the
+    request's protocol at all.  That is not an ``absent`` value: the decision
+    point does not exist for this dialect.  When it is implemented, ``answer``
+    is the protocol's typed value, never a bare boolean or ``None``.
+    """
+
+    implemented: bool
+    answer: Optional[Any] = None
+
+    def __post_init__(self) -> None:
+        if self.implemented and self.answer is None:
+            raise ValueError("an implemented resolution must carry the backend answer")
+        if not self.implemented and self.answer is not None:
+            raise ValueError("an unimplemented resolution must not carry an answer")
+
+
 def has_plan_facts(request: Any) -> bool:
     """Whether the request carries facts that order a statement chain.
 
@@ -416,6 +436,7 @@ __all__ = [
     "CommentShape",
     "CreateTableRequest",
     "DropTableRequest",
+    "TableSuggestionResolution",
     "has_plan_facts",
     "supplied_properties",
 ]
