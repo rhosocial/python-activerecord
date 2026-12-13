@@ -82,6 +82,52 @@ DOWN reverses the supplied order. Dependencies must appear earlier in the
 group or already be applied; re-applying an applied version or rolling back an
 unapplied one raises a typed error.
 
+### The version journal belongs with the release
+
+`FileMigrationRecordStore("migrations.json")` keeps the same journal in a file:
+commit it with the release (or ship it in the release artifact) instead of
+keeping a state table in the database. `store.get_applied()` returns the head in
+application order, so the current state is the last entry.
+
+A migration can record the state it was written against:
+
+```python
+Migration("20261213_add_note", up=up, down=down, from_version="20261201_init")
+```
+
+The runner executes a longer target one adjacent step at a time and refuses a
+chain that would reach the step from any other state.
+
+### Irreversible migrations
+
+A migration raises the one fixed marker before work that cannot be undone:
+
+```python
+def up(ctx):
+    ctx.mark_irreversible("drops the legacy rows")
+    ...
+```
+
+Any occurrence, however deep, stops the run. The runner probes first and raises
+`MigrationConfirmationRequired`; pass `allow_irreversible=True` to proceed. A
+`down` that declares irreversibility is never recorded as a successful rollback.
+
+### Reshaping a table inside a migration
+
+Reshape is not a separate CLI command: write the migration yourself and run it
+through `migrate`.
+
+```python
+def up(ctx):
+    ctx.reshape(request)
+
+def down(ctx):
+    ctx.mark_irreversible("a split cannot be merged back automatically")
+```
+
+`ctx.plan_reshape(request)` returns the same plan without running it, and a
+migration dry run renders every reshape statement.
+
 ## 6. Async
 
 `AsyncMigration` / `AsyncMigrationRunner` / `AsyncMigrationContext` mirror the
