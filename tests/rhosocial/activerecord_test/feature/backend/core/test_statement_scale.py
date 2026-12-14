@@ -26,7 +26,7 @@ class _LimitsDialect:
     def __init__(self, answer):
         self._answer = answer
 
-    def suggest_batch_limits(self):
+    def suggest_batch_limits(self, request=None):
         return self._answer
 
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 import warnings
 from typing import Any
 
+from ..suggestion.definitions import BatchLimitsRequest
 from ..suggestion.protocols import BatchLimitsSuggestionSupport
 from ..warnings import StatementScaleWarning
 
@@ -44,7 +45,8 @@ def warn_statement_scale(backend: Any, sql: str, parameter_count: int) -> None:
         return
     if not isinstance(dialect, BatchLimitsSuggestionSupport):
         return
-    answer = dialect.suggest_batch_limits()
+    # The operation is not known at this boundary; the rendered length is.
+    answer = dialect.suggest_batch_limits(BatchLimitsRequest(sql_length=len(sql)))
 
     offences = []
     if answer.max_parameters is not None and parameter_count > answer.max_parameters:

@@ -86,7 +86,7 @@ class _LimitsDialect:
     def __init__(self, limits):
         self._limits = limits
 
-    def suggest_batch_limits(self):
+    def suggest_batch_limits(self, request=None):
         return self._limits
 
 
@@ -175,7 +175,11 @@ def limits_model(tmp_path):
 
 
 def _stub_limits(monkeypatch, model, limits):
-    monkeypatch.setattr(type(model.backend().dialect), "suggest_batch_limits", lambda self: limits)
+    monkeypatch.setattr(
+        type(model.backend().dialect),
+        "suggest_batch_limits",
+        lambda self, request=None: limits,
+    )
 
 
 class TestBulkCreateChunking:

@@ -49,10 +49,10 @@ def test_a_follow_up_save_opens_one_transaction(tx_model, monkeypatch):
     original = backend.transaction
 
     @contextmanager
-    def counting_transaction():
+    def counting_transaction(isolation_level=None):
         calls["enter"] += 1
         try:
-            with original():
+            with original(isolation_level=isolation_level):
                 yield
         finally:
             calls["exit"] += 1
