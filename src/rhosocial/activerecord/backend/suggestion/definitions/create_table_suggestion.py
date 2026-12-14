@@ -12,6 +12,7 @@ whether the backend runs DDL inside a transaction -- it is advisory: a
 promise when a step fails. ``statements`` remains the flat chain for callers
 that only need the executable list.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -41,7 +42,6 @@ class CreateTableSuggestion:
     statements: Tuple["BaseExpression", ...] = ()
     inline: bool = False
     transactional_ddl: bool = False
-    property_reports: Tuple[SuggestionPropertyReport, ...] = ()
     #: Ordered plan; an empty tuple means "no plan beyond the flat statements".
     steps: Tuple[TableStep, ...] = ()
     failure_policy: FailurePolicy = FailurePolicy.STOP_AND_REPORT
@@ -56,6 +56,7 @@ class CreateTableSuggestion:
     generated_key: Optional[Any] = None
     #: The partition build answer, when a partition was declared.
     partition: Any = None
+    property_reports: Tuple[SuggestionPropertyReport, ...] = ()
 
     def __post_init__(self) -> None:
         """Normalise the closed vocabularies and enforce the value invariants."""
@@ -98,14 +99,10 @@ class CreateTableSuggestion:
         if self.state is SuggestionValueState.VALUED and not statements:
             raise ValueError("a valued suggestion must carry at least one statement")
         if self.state is not SuggestionValueState.VALUED and statements:
-            raise ValueError(
-                f"a {self.state.value} suggestion must not carry statements"
-            )
+            raise ValueError(f"a {self.state.value} suggestion must not carry statements")
         if steps and self.inline:
             if len(steps) != 1 or steps[0].role is not TableStepRole.TABLE:
-                raise ValueError(
-                    "inline=True means the plan is exactly one TABLE step"
-                )
+                raise ValueError("inline=True means the plan is exactly one TABLE step")
 
     @property
     def is_actionable(self) -> bool:

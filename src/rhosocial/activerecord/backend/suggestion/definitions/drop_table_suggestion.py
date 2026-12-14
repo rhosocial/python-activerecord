@@ -41,7 +41,6 @@ class DropTableSuggestion:
     statements: Tuple["BaseExpression", ...] = ()
     inline: bool = False
     transactional_ddl: bool = False
-    property_reports: Tuple[SuggestionPropertyReport, ...] = ()
     #: Ordered plan; an empty tuple means "no plan beyond the flat statements".
     steps: Tuple[TableStep, ...] = ()
     failure_policy: FailurePolicy = FailurePolicy.STOP_AND_REPORT
@@ -57,6 +56,7 @@ class DropTableSuggestion:
     #: What happens to each named sequence: dropped with the table, kept, or
     #: owned outside this table.  The engine's answer, not the model's.
     sequence_dispositions: Tuple[Tuple[str, SequenceDisposition], ...] = ()
+    property_reports: Tuple[SuggestionPropertyReport, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", SuggestionAnswerStatus(self.status))
@@ -87,12 +87,8 @@ class DropTableSuggestion:
             "alternatives",
             normalise_alternatives(self.alternatives, DropTableFallback),
         )
-        object.__setattr__(
-            self, "owned_sequences", tuple(self.owned_sequences or ())
-        )
-        object.__setattr__(
-            self, "external_sequences", tuple(self.external_sequences or ())
-        )
+        object.__setattr__(self, "owned_sequences", tuple(self.owned_sequences or ()))
+        object.__setattr__(self, "external_sequences", tuple(self.external_sequences or ()))
         object.__setattr__(
             self,
             "sequence_dispositions",
@@ -115,9 +111,7 @@ class DropTableSuggestion:
             raise ValueError(f"a {self.state.value} suggestion must not carry statements")
         if steps and self.inline:
             if len(steps) != 1 or steps[0].role is not TableStepRole.TABLE:
-                raise ValueError(
-                    "inline=True means the plan is exactly one TABLE step"
-                )
+                raise ValueError("inline=True means the plan is exactly one TABLE step")
 
     @property
     def is_actionable(self) -> bool:

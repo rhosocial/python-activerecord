@@ -258,9 +258,7 @@ class TableSwapRequest:
 
     def __post_init__(self) -> None:
         _require_non_empty(self.staging_name, "staging_name")
-        resolved_name = self.final_name or (
-            self.table.name if self.table is not None else ""
-        )
+        resolved_name = self.final_name or (self.table.name if self.table is not None else "")
         _require_non_empty(resolved_name, "final_name")
         if self.table is None:
             if self.backup_name is not None:
@@ -287,8 +285,8 @@ class TableSwapSuggestion:
     steps: Tuple[ReshapeStep, ...] = ()
     statements: Tuple[Any, ...] = ()
     rollback_statements: Tuple[Any, ...] = ()
-    reason: str = ""
     alternatives: Tuple[ChangePointFallback, ...] = ()
+    reason: str = ""
     property_reports: Tuple[SuggestionPropertyReport, ...] = ()
 
     def __post_init__(self) -> None:
@@ -390,8 +388,8 @@ class DataCopySuggestion:
     validation: Tuple[Any, ...] = ()
     requires_quiesce: bool = False
     requires_data: bool = True
-    reason: str = ""
     alternatives: Tuple[ChangePointFallback, ...] = ()
+    reason: str = ""
     property_reports: Tuple[SuggestionPropertyReport, ...] = ()
 
     def __post_init__(self) -> None:
@@ -410,9 +408,7 @@ class DataCopySuggestion:
             not isinstance(self.batch_limit, int) or self.batch_limit < 1
         ):
             raise ValueError("batch_limit must be a positive int or None")
-        if not isinstance(self.requires_quiesce, bool) or not isinstance(
-            self.requires_data, bool
-        ):
+        if not isinstance(self.requires_quiesce, bool) or not isinstance(self.requires_data, bool):
             raise TypeError("requires_quiesce and requires_data must be bools")
         if self.status is SuggestionAnswerStatus.REFUSED:
             if self.state is not SuggestionValueState.ABSENT:
@@ -427,9 +423,7 @@ class DataCopySuggestion:
             if self.route is DataCopyRoute.UNSUPPORTED:
                 raise ValueError("a valued copy answer cannot route to unsupported")
             if self.route is not DataCopyRoute.INSERT_SELECT and not self.copy_statements:
-                raise ValueError(
-                    "an exchange/attach/native copy must carry its statements"
-                )
+                raise ValueError("an exchange/attach/native copy must carry its statements")
             if self.route is DataCopyRoute.INSERT_SELECT and not self.chunk_key:
                 raise ValueError("an insert-select copy must name a chunk key")
         elif self.state is SuggestionValueState.ABSORBED:
@@ -537,8 +531,8 @@ class TableReshapeSuggestion:
     requires_quiesce: bool = False
     requires_data: bool = False
     dependents_policy: DependentsPolicy = DependentsPolicy.UNKNOWN
-    reason: str = ""
     alternatives: Tuple[ChangePointFallback, ...] = ()
+    reason: str = ""
     property_reports: Tuple[SuggestionPropertyReport, ...] = ()
 
     def __post_init__(self) -> None:
@@ -565,9 +559,7 @@ class TableReshapeSuggestion:
         for copy in self.copies:
             if not isinstance(copy, DataCopySuggestion):
                 raise TypeError("copies must contain DataCopySuggestion values")
-        if not isinstance(self.requires_quiesce, bool) or not isinstance(
-            self.requires_data, bool
-        ):
+        if not isinstance(self.requires_quiesce, bool) or not isinstance(self.requires_data, bool):
             raise TypeError("requires_quiesce and requires_data must be bools")
 
         if self.status is SuggestionAnswerStatus.REFUSED:
@@ -588,17 +580,13 @@ class TableReshapeSuggestion:
                 ReshapeRoute.SHADOW,
                 ReshapeRoute.PARTITION_EXCHANGE,
                 ReshapeRoute.SPLIT_MERGE,
-            ) and not (
-                self.swaps and all(item.is_actionable for item in self.swaps)
-            ):
+            ) and not (self.swaps and all(item.is_actionable for item in self.swaps)):
                 raise ValueError("a shadow/partition/split-merge route must carry a swap")
             if self.route in (
                 ReshapeRoute.SHADOW,
                 ReshapeRoute.PARTITION_EXCHANGE,
                 ReshapeRoute.SPLIT_MERGE,
-            ) and not (
-                self.copies and all(item.is_actionable for item in self.copies)
-            ):
+            ) and not (self.copies and all(item.is_actionable for item in self.copies)):
                 raise ValueError("a shadow/partition/split-merge route must carry a copy")
             if not self.is_actionable:
                 raise ValueError("a valued reshape answer must carry an executable payload")

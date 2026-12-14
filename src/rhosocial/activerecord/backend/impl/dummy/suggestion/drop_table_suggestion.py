@@ -3,12 +3,16 @@
 
 from __future__ import annotations
 
+from typing import Union
+
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
     ChangePointFallback,
+    DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
+    PartitionTableDropRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStepRole,
@@ -28,14 +32,19 @@ __all__ = ["DummyDropTableSuggestionMixin"]
 class DummyDropTableSuggestionMixin:
     """Render the supplied table reference as one inline DROP TABLE statement."""
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(
+        self, request: Union[DropTableRequest, PartitionTableDropRequest]
+    ) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionTableDropRequest, so every fact beyond ``table`` is read defensively.
+        # PartitionTableDropRequest; a non-DROP-TABLE request contributes only
+        # its table and requested properties, and the declared defaults fill
+        # the rest.
         table = request.table
-        if_exists = getattr(request, "if_exists", False)
-        cascade = getattr(request, "cascade", False)
-        restrict = getattr(request, "restrict", False)
-        purge = getattr(request, "purge", False)
+        facts = request if isinstance(request, DropTableRequest) else DropTableRequest()
+        if_exists = facts.if_exists
+        cascade = facts.cascade
+        restrict = facts.restrict
+        purge = facts.purge
         statement = (
             DropTableStatement(
                 self,
@@ -64,16 +73,14 @@ class DummyDropTableSuggestionMixin:
             },
         )
         transactional = self.supports_transactional_ddl()
-        owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
-        external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
+        owned_sequences = tuple(facts.owned_sequences or ())
+        external_sequences = tuple(facts.external_sequences or ())
         dispositions = (
-            sequence_dispositions(self, owned_sequences, external_sequences)
-            if supported
-            else ()
+            sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
-            dependent = tuple(getattr(request, "inbound_foreign_keys", ()) or ())
+            dependent = tuple(facts.inbound_foreign_keys or ())
             sequences = tuple(
                 (name, DropSequenceStatement(self, Sequence(self, name)))
                 for name in external_sequences
@@ -93,9 +100,7 @@ class DummyDropTableSuggestionMixin:
         )
         return DropTableSuggestion(
             status=(
-                SuggestionAnswerStatus.SATISFIED
-                if supported
-                else SuggestionAnswerStatus.REFUSED
+                SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
             ),
             state=SuggestionValueState.VALUED if supported else SuggestionValueState.ABSENT,
             statements=statements,

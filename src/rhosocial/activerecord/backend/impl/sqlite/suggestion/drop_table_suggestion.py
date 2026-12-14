@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Union
+
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
@@ -10,6 +12,7 @@ from ....suggestion import (
     DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
+    PartitionTableDropRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStepRole,
@@ -29,7 +32,9 @@ __all__ = ["SQLiteDropTableSuggestionMixin"]
 class SQLiteDropTableSuggestionMixin:
     """Render the supplied table reference as one inline DROP TABLE statement."""
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(
+        self, request: Union[DropTableRequest, PartitionTableDropRequest]
+    ) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
         # PartitionTableDropRequest, which declares none of the DROP TABLE
         # flags; the default request supplies their declared defaults.
@@ -70,9 +75,7 @@ class SQLiteDropTableSuggestionMixin:
         owned_sequences = tuple(facts.owned_sequences or ())
         external_sequences = tuple(facts.external_sequences or ())
         dispositions = (
-            sequence_dispositions(self, owned_sequences, external_sequences)
-            if supported
-            else ()
+            sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
@@ -96,9 +99,7 @@ class SQLiteDropTableSuggestionMixin:
         )
         return DropTableSuggestion(
             status=(
-                SuggestionAnswerStatus.SATISFIED
-                if supported
-                else SuggestionAnswerStatus.REFUSED
+                SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
             ),
             state=SuggestionValueState.VALUED if supported else SuggestionValueState.ABSENT,
             statements=statements,

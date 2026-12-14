@@ -186,7 +186,7 @@ def _normalise_requested(request: Any) -> None:
     partition-maintenance caller passes; the table-lifecycle vocabulary is
     tried second so a caller can ask for ``columns`` or ``dependents`` too.
     """
-    allowed = {str(item): item for item in getattr(type(request), "PROPERTIES", ())}
+    allowed = {str(item): item for item in request.PROPERTIES}
     normalised = []
     for item in request.requested:
         if isinstance(item, PartitionProperty):
@@ -201,8 +201,7 @@ def _normalise_requested(request: Any) -> None:
             normalised.append(allowed[str(item)])
         except KeyError:
             raise ValueError(
-                f"{type(request).__name__} does not declare the requested "
-                f"property {item!r}"
+                f"{type(request).__name__} does not declare the requested " f"property {item!r}"
             ) from None
     object.__setattr__(request, "requested", tuple(normalised))
 
@@ -313,12 +312,11 @@ class DropTableRequest(_TableLifecycleRequest):
         if self.cascade and self.restrict:
             raise ValueError("cascade and restrict are exclusive spellings")
         object.__setattr__(self, "table_kind", TableKind(self.table_kind))
-        for name in (
-            "inbound_foreign_keys",
-            "owned_sequences",
-            "external_sequences",
+        for name, value in (
+            ("inbound_foreign_keys", self.inbound_foreign_keys),
+            ("owned_sequences", self.owned_sequences),
+            ("external_sequences", self.external_sequences),
         ):
-            value = getattr(self, name)
             if value is None:
                 value = ()
             elif isinstance(value, str):
@@ -336,47 +334,53 @@ def supplied_properties(request: Any) -> Tuple[str, ...]:
     backend could in principle answer it.
     """
     names = []
-    if getattr(request, "table", None) is not None:
+    if request.table is not None:
         names.append("table")
-    for attribute in ("columns", "indexes", "constraints"):
-        if getattr(request, attribute, ()):
-            names.append(attribute)
-    if getattr(request, "primary_key", None) is not None:
-        names.append("primary_key")
-    comments = getattr(request, "comments", None)
-    if comments is not None and (comments.table or comments.columns):
-        names.append("comments")
-    if getattr(request, "partition", None) is not None:
-        names.append("partition")
-    if getattr(request, "generated_key", None) is not None:
-        names.append("generated_key")
-    if hasattr(type(request), "PROPERTIES"):
-        declared = {str(item) for item in type(request).PROPERTIES}
-        if "layout" in declared:
-            names.append("layout")
-        if "transactional" in declared:
-            names.append("transactional")
-    if getattr(request, "if_not_exists", False):
-        names.append("if_not_exists")
-    if getattr(request, "table_options", None) is not None:
-        names.append("table_options")
-    if getattr(request, "storage", None) is not None:
-        names.append("storage")
-    if getattr(request, "tablespace", None) is not None:
-        names.append("tablespace")
-    if getattr(request, "inherits", ()):
-        names.append("inherits")
-    if getattr(request, "partitioned", False):
-        names.append("partition")
-    if getattr(request, "inbound_foreign_keys", ()):
-        names.append("dependents")
-    if getattr(request, "owned_sequences", ()) or getattr(
-        request, "external_sequences", ()
-    ):
-        names.append("sequence")
-    for flag in ("if_exists", "cascade", "purge"):
-        if getattr(request, flag, False):
-            names.append(flag)
+    if isinstance(request, CreateTableRequest):
+        if request.columns:
+            names.append("columns")
+        if request.indexes:
+            names.append("indexes")
+        if request.constraints:
+            names.append("constraints")
+        if request.primary_key is not None:
+            names.append("primary_key")
+        comments = request.comments
+        if comments is not None and (comments.table or comments.columns):
+            names.append("comments")
+        if request.partition is not None:
+            names.append("partition")
+        if request.generated_key is not None:
+            names.append("generated_key")
+    declared = {str(item) for item in request.PROPERTIES}
+    if "layout" in declared:
+        names.append("layout")
+    if "transactional" in declared:
+        names.append("transactional")
+    if isinstance(request, CreateTableRequest):
+        if request.if_not_exists:
+            names.append("if_not_exists")
+        if request.table_options is not None:
+            names.append("table_options")
+        if request.storage is not None:
+            names.append("storage")
+        if request.tablespace is not None:
+            names.append("tablespace")
+        if request.inherits:
+            names.append("inherits")
+    elif isinstance(request, DropTableRequest):
+        if request.partitioned:
+            names.append("partition")
+        if request.inbound_foreign_keys:
+            names.append("dependents")
+        if request.owned_sequences or request.external_sequences:
+            names.append("sequence")
+        if request.if_exists:
+            names.append("if_exists")
+        if request.cascade:
+            names.append("cascade")
+        if request.purge:
+            names.append("purge")
     return tuple(dict.fromkeys(names))
 
 
@@ -408,17 +412,16 @@ def has_plan_facts(request: Any) -> bool:
     comment, constraint, partition or dependent object introduces an order the
     flat answer cannot express, so the backend plans the chain.
     """
-    comments = getattr(request, "comments", None)
-    if comments is not None and (comments.table or comments.columns):
-        return True
-    for attribute in ("indexes", "constraints"):
-        if getattr(request, attribute, ()):
+    if isinstance(request, CreateTableRequest):
+        comments = request.comments
+        if comments is not None and (comments.table or comments.columns):
             return True
-    for attribute in ("generated_key", "partition"):
-        if getattr(request, attribute, None) is not None:
+        if request.indexes or request.constraints:
             return True
-    for attribute in ("inbound_foreign_keys", "external_sequences"):
-        if getattr(request, attribute, ()):
+        if request.generated_key is not None or request.partition is not None:
+            return True
+    elif isinstance(request, DropTableRequest):
+        if request.inbound_foreign_keys or request.external_sequences:
             return True
     return False
 
