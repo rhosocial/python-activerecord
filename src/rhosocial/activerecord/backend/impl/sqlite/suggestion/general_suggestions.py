@@ -1,33 +1,47 @@
 # src/rhosocial/activerecord/backend/impl/sqlite/suggestion/general_suggestions.py
 """SQLite's non-type production suggestions."""
 
-from typing import Optional
-
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    ConcatenationFunctionSuggestion,
+from rhosocial.activerecord.backend.suggestion.definitions.create_table_layout import (
+    CreateTableLayoutProperty,
+    CreateTableLayoutRequest,
+    CreateTableLayoutStrategy,
     CreateTableLayoutSuggestion,
 )
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    CreateTableLayoutSuggestionSupport,
-    StringConcatenationSuggestionSupport,
+from rhosocial.activerecord.backend.suggestion.definitions.property import (
+    suggestion_property_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
 )
 
 
-class SQLiteCreateTableLayoutSuggestionMixin(CreateTableLayoutSuggestionSupport):
-    def suggest_create_table_layout(self) -> CreateTableLayoutSuggestion:
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_CREATE_TABLE_LAYOUT_REQUEST = CreateTableLayoutRequest()
+
+class SQLiteCreateTableLayoutSuggestionMixin:
+    def suggest_create_table_layout(
+        self, request: CreateTableLayoutRequest = _DEFAULT_CREATE_TABLE_LAYOUT_REQUEST
+    ) -> CreateTableLayoutSuggestion:
         # SQLite renders neither inline indexes nor inline comments in CREATE TABLE.
         return CreateTableLayoutSuggestion(
-            strategy="split", inline_index=False, inline_comment=False, state="actions"
-        )
-
-
-class SQLiteStringConcatenationSuggestionMixin(StringConcatenationSuggestionSupport):
-    #: SQLite concatenates with the ``||`` operator, not a named function;
-    #: a dialect-specific subclass may still declare one here.
-    STRING_CONCATENATION: Optional[str] = None
-
-    def suggest_concatenation_function(self) -> ConcatenationFunctionSuggestion:
-        declared = self.STRING_CONCATENATION
-        return ConcatenationFunctionSuggestion(
-            function=declared if isinstance(declared, str) else None
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.VALUED,
+            strategy=CreateTableLayoutStrategy.SPLIT,
+            inline_index=False,
+            inline_comment=False,
+            property_reports=suggestion_property_reports(
+                [property_.value for property_ in request.requested],
+                [],
+                {
+                    CreateTableLayoutProperty.INLINE_INDEX.value: (
+                        "SQLite cannot inline indexes into CREATE TABLE"
+                    ),
+                    CreateTableLayoutProperty.INLINE_COMMENT.value: (
+                        "SQLite cannot inline comments into CREATE TABLE"
+                    ),
+                },
+            ),
         )

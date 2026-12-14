@@ -107,10 +107,10 @@ class ExecutionMixin:
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)
-                    suggestion = all_suggestions.get(py_type)
+                    entry = all_suggestions.get(py_type)
 
-                    if suggestion:
-                        param_adapters.append(suggestion)
+                    if entry is not None and entry.value is not None:
+                        param_adapters.append(entry.value)
                     else:
                         # If no specific adapter is found, append None (no conversion)
                         param_adapters.append(None)
@@ -296,10 +296,10 @@ class AsyncExecutionMixin:
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)
-                    suggestion = all_suggestions.get(py_type)
+                    entry = all_suggestions.get(py_type)
 
-                    if suggestion:
-                        param_adapters.append(suggestion)
+                    if entry is not None and entry.value is not None:
+                        param_adapters.append(entry.value)
                     else:
                         # If no specific adapter is found, append None (no conversion)
                         param_adapters.append(None)

@@ -21,7 +21,14 @@ Plus the boolean algebra surface and its literal discipline: ``TRUE``/``FALSE``
 as keywords, never ``1``/``0``, which PostgreSQL rejects outright
 (``operator does not exist: boolean = integer``).
 """
-from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion, SpecificColumnTypeSuggestion  # noqa: E402
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    ColumnTypeEntry,
+    ColumnTypeSuggestion,
+    SpecificColumnTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TypeFallback,
+)  # noqa: E402
 
 
 import datetime
@@ -45,7 +52,7 @@ class ColumnTypeMixin:
     """Minimal host: only the no-extras default the removed core mixin supplied."""
     def suggest_column_types(self):
         raise NotImplementedError("no inherited table")
-    def suggest_specific_column_types(self): return SpecificColumnTypeSuggestion(table={})
+    def suggest_specific_column_types(self): return SpecificColumnTypeSuggestion.from_table({})
 
 from rhosocial.activerecord.backend.suggestion.protocols import ColumnTypeSuggestionSupport
 from rhosocial.activerecord.backend.expression.column_types.column_types import (
@@ -168,7 +175,7 @@ def _assert_answered_or_refused(dialect, entry):
     family", so the resolution must fail with that message rather than fall
     through to another table or pick a class anyway.
     """
-    if dialect.suggest_column_types().table[entry] is None:
+    if dialect.suggest_column_types().table[entry].value is None:
         with pytest.raises(ColumnTypeResolutionError, match="has no column class"):
             resolve(dialect, entry)
     else:
@@ -225,8 +232,8 @@ class OverridingDialect(SQLiteDialect):
 
     def suggest_column_types(self):
         table = super().suggest_column_types().table
-        table[str] = NumericColumn
-        return ColumnTypeSuggestion(table=table)
+        table[str] = ColumnTypeEntry.valued(NumericColumn)
+        return ColumnTypeSuggestion.from_table(table)
 
 
 class RefusingDialect(SQLiteDialect):
@@ -239,8 +246,10 @@ class RefusingDialect(SQLiteDialect):
 
     def suggest_column_types(self):
         table = super().suggest_column_types().table
-        table[dict] = None
-        return ColumnTypeSuggestion(table=table)
+        table[dict] = ColumnTypeEntry.refused(
+            (TypeFallback.SUPPLY_DECLARATION,), "no column class for dict here"
+        )
+        return ColumnTypeSuggestion.from_table(table)
 
 
 class Complex:
@@ -251,7 +260,9 @@ class ExtendingDialect(SQLiteDialect):
     """A backend with a Python type of its own, in its own table."""
 
     def suggest_specific_column_types(self):
-        return SpecificColumnTypeSuggestion(table={Complex: JSONColumn})
+        return SpecificColumnTypeSuggestion.from_table(
+            {Complex: ColumnTypeEntry.valued(JSONColumn)}
+        )
 
 
 def test_backend_override_changes_only_its_own_entry():
@@ -556,7 +567,9 @@ def test_the_accessor_path_end_to_end():
 def test_a_missing_entry_is_reported_against_the_backends_table():
     class PartialDialect(SQLiteDialect):
         def suggest_column_types(self):
-            return ColumnTypeSuggestion(table={str: StringColumn})
+            return ColumnTypeSuggestion.from_table(
+                {str: ColumnTypeEntry.valued(StringColumn)}
+            )
 
     with pytest.raises(ColumnTypeResolutionError, match="Cannot choose a column class"):
         resolve(PartialDialect(version=(3, 46, 1)), int)
@@ -583,8 +596,8 @@ def test_a_table_entry_that_is_not_a_column_class_raises():
     class WrongDialect(SQLiteDialect):
         def suggest_column_types(self):
             table = super().suggest_column_types().table
-            table[str] = "StringColumn"
-            return ColumnTypeSuggestion(table=table)
+            table[str] = ColumnTypeEntry.valued(int)
+            return ColumnTypeSuggestion.from_table(table)
 
     with pytest.raises(ColumnTypeResolutionError, match="not a ColumnBase subclass"):
         resolve(WrongDialect(version=(3, 46, 1)), str)
@@ -755,8 +768,8 @@ def test_two_dialects_differ_only_where_stated():
     for entry in COMMON_TYPES:
         if entry in deviated:
             continue
-        if sqlite.suggest_column_types().table[entry] is None:
-            assert dummy.suggest_column_types().table[entry] is None
+        if sqlite.suggest_column_types().table[entry].value is None:
+            assert dummy.suggest_column_types().table[entry].value is None
             continue
         assert resolve(dummy, entry) is resolve(sqlite, entry)
     assert resolve(sqlite, list) is JSONColumn

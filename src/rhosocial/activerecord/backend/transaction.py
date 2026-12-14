@@ -299,20 +299,38 @@ class TransactionManagerBase(ABC):
         """Refuse a level the dialect does not claim, instead of downgrading it.
 
         The check is a capability question, so the dialect answers it; this
-        method only applies the answer. A dialect without the probe keeps the
-        historical behaviour (no validation).
+        method only applies the answer. A dialect without the protocol keeps
+        the historical behaviour (no validation).
         """
         if level is None:
             return
-        probe = getattr(self.dialect, "suggest_isolation_levels", None)
-        if probe is None:
+        from .suggestion.definitions.isolation_levels import (
+            IsolationLevelsRequest,
+            IsolationVerdict,
+        )
+        from .suggestion.efficiency_resolution import resolve_isolation_levels
+        from .suggestion.protocols import IsolationLevelsSuggestionSupport
+
+        if not isinstance(self.dialect, IsolationLevelsSuggestionSupport):
             return
-        verdict = probe().verdict(level)
-        if verdict != "listed":
-            raise UnsupportedIsolationLevelError(
-                getattr(level, "name", str(level)),
-                getattr(self.dialect, "name", type(self.dialect).__name__),
-            )
+        resolution = resolve_isolation_levels(
+            self.dialect,
+            IsolationLevelsRequest(preferred=level, strict=True),
+        )
+        if not resolution.implemented:
+            return
+        answer = resolution.answer
+        if answer.verdict(level) is IsolationVerdict.LISTED:
+            return
+        alternatives = ", ".join(item.name for item in answer.alternatives) or "none"
+        raise UnsupportedIsolationLevelError(
+            level.name,
+            type(self.dialect).__name__,
+            message=(
+                f"supported alternatives: {alternatives}; "
+                f"reason: {answer.reason or 'not stated'}"
+            ),
+        )
 
     @isolation_level.setter
     def isolation_level(self, level: Optional[IsolationLevel]):

@@ -1,14 +1,24 @@
 # src/rhosocial/activerecord/backend/impl/sqlite/suggestion/specific_column_type_suggestion.py
 """SQLite owns no column classes beyond the framework's own table."""
 
-from rhosocial.activerecord.backend.suggestion.definitions import SpecificColumnTypeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions.column_types import (
+    SpecificColumnTypeRequest,
+    SpecificColumnTypeSuggestion,
+)
 
 __all__ = ["SQLiteSpecificColumnTypeSuggestionMixin"]
 
 
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_SPECIFIC_COLUMN_TYPE_REQUEST = SpecificColumnTypeRequest()
+
 class SQLiteSpecificColumnTypeSuggestionMixin:
     """The empty half of SQLite's column-type answer."""
 
-    def suggest_specific_column_types(self) -> SpecificColumnTypeSuggestion:
+    def suggest_specific_column_types(
+        self, request: SpecificColumnTypeRequest = _DEFAULT_SPECIFIC_COLUMN_TYPE_REQUEST
+    ) -> SpecificColumnTypeSuggestion:
         """No backend-owned specific column types."""
-        return SpecificColumnTypeSuggestion(table={})
+        return SpecificColumnTypeSuggestion.from_table({}, request)

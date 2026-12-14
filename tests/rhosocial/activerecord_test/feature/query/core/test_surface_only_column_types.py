@@ -1,4 +1,4 @@
-# tests/rhosocial/activerecord_test/feature/query/core/test_surface_only_column_types.py
+﻿# tests/rhosocial/activerecord_test/feature/query/core/test_surface_only_column_types.py
 """The seven surface-only column classes and the tables that answer them.
 
 These families have no operation the framework can promise on every backend --
@@ -33,7 +33,7 @@ class ColumnTypeMixin:
     """Minimal host: only the no-extras default the removed core mixin supplied."""
     def suggest_column_types(self):
         raise NotImplementedError("no inherited table")
-    def suggest_specific_column_types(self): return SpecificColumnTypeSuggestion(table={})
+    def suggest_specific_column_types(self): return SpecificColumnTypeSuggestion.from_table({})
 
 from rhosocial.activerecord.backend.expression import (
     BitStringColumn,
@@ -208,3 +208,4 @@ def test_the_base_mixin_still_states_no_table():
         pass
 
     assert Bare().suggest_specific_column_types().table == {}
+

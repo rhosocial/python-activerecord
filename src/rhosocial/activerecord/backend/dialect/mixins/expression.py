@@ -164,11 +164,19 @@ class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregatio
             """
             left_sql, left_params = expr.left.to_sql()
             right_sql, right_params = expr.right.to_sql()
-            function = self.suggest_concatenation_function().function
-            if function is None:
-                sql = f"{left_sql} || {right_sql}"
-            else:
+            from ...suggestion.definitions.string_concatenation import (
+                ConcatenationMechanism,
+                StringConcatenationRequest,
+            )
+
+            answer = self.suggest_string_concatenation(
+                StringConcatenationRequest(operand_count=2)
+            )
+            if answer.mechanism is ConcatenationMechanism.FUNCTION:
+                function = answer.function
                 sql = f"{function}({left_sql}, {right_sql})"
+            else:
+                sql = f"{left_sql} || {right_sql}"
             alias = expr.alias if isinstance(expr, AliasableMixin) else None
             if alias:
                 sql = f"{sql} AS {self.format_identifier(alias)}"

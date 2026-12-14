@@ -14,10 +14,9 @@ from .generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .function_suggestion import DummyFunctionsSuggestionMixin
 from .partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
-from .general_suggestions import (
-    DummyCreateTableLayoutSuggestionMixin,
-    DummyStringConcatenationSuggestionMixin,
-)
+from .general_suggestions import DummyCreateTableLayoutSuggestionMixin
+from .string_concatenation_suggestion import DummyStringConcatenationSuggestionMixin
+from .batch_limits_suggestion import DummyBatchLimitsSuggestionMixin
 from .explain_format_suggestion import DummyExplainFormatSuggestionMixin
 from .create_table_suggestion import DummyCreateTableSuggestionMixin
 from .drop_table_suggestion import DummyDropTableSuggestionMixin
@@ -43,4 +42,5 @@ __all__ = [
     "DummyDropTableSuggestionMixin",
     "DummyPartitionTableDropSuggestionMixin",
     "DummyPartitionSchemeChangeSuggestionMixin",
+    "DummyBatchLimitsSuggestionMixin",
 ]

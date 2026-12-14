@@ -63,7 +63,8 @@ class TestSQLiteSuggestions:
 
     @pytest.fixture
     def suggestions(self):
-        return _sqlite_dialect().suggest_substitute_types().mapping
+        mapping = _sqlite_dialect().suggest_substitute_types().mapping
+        return {key: entry.value for key, entry in mapping.items()}
 
     def test_values_are_data_type_classes(self, suggestions):
         assert suggestions

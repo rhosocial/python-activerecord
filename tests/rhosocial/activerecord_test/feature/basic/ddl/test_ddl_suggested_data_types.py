@@ -183,7 +183,7 @@ def test_every_answer_is_renderable(dialect_factory):
     dialect = dialect_factory()
     for suggestion in dialect.suggest_data_types().table.values():
         # Renderable: the suggestion is a declaration the dialect can spell.
-        dialect.format_data_type(suggestion)
+        dialect.format_data_type(suggestion.value)
 
 
 @pytest.mark.parametrize("dialect_factory", [SQLiteDialect, DummyDialect])
@@ -200,9 +200,9 @@ def test_the_tables_agree_with_the_module_level_constants():
     """One table, one source: each dialect answers the documented constant, so a
     future edit that makes one of them compute something else fails here,
     naming the drift."""
-    assert SQLiteDialect().suggest_data_types().table == SQLITE_DATA_TYPE_SUGGESTIONS
+    assert {key: item.value for key, item in SQLiteDialect().suggest_data_types().table.items()} == SQLITE_DATA_TYPE_SUGGESTIONS
     assert SQLiteDialect().suggest_data_types().table is not SQLITE_DATA_TYPE_SUGGESTIONS
-    assert DummyDialect().suggest_data_types().table == DUMMY_DATA_TYPE_SUGGESTIONS
+    assert {key: item.value for key, item in DummyDialect().suggest_data_types().table.items()} == DUMMY_DATA_TYPE_SUGGESTIONS
     assert DummyDialect().suggest_data_types().table is not DUMMY_DATA_TYPE_SUGGESTIONS
 
 
@@ -210,8 +210,8 @@ def test_the_values_are_the_read_only_templates():
     """The table is not rebuilt per call: its values are the module's templates.
     A caller binds a rendering on a **copy**, which is why the derivation never
     reaches them (next test)."""
-    assert SQLiteDialect().suggest_data_types().table[str] is SQLITE_DATA_TYPE_SUGGESTIONS[str]
-    assert DummyDialect().suggest_data_types().table[str] is DUMMY_DATA_TYPE_SUGGESTIONS[str]
+    assert SQLiteDialect().suggest_data_types().table[str].value is SQLITE_DATA_TYPE_SUGGESTIONS[str]
+    assert DummyDialect().suggest_data_types().table[str].value is DUMMY_DATA_TYPE_SUGGESTIONS[str]
 
 
 def test_a_derivation_does_not_bind_the_template():

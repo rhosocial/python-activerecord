@@ -1,11 +1,7 @@
 # src/rhosocial/activerecord/backend/base/type_adaption.py
-from datetime import date, datetime, time
-from decimal import Decimal
-from enum import Enum
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Type, Union
-from uuid import UUID
 
-from ..suggestion.definitions import DataAdapterSuggestion
+from ..suggestion.definitions import DataAdapterRequest, DataAdapterSuggestion
 from ..type_adapter import (
     SQLTypeAdapter,
     DateTimeAdapter,
@@ -27,6 +23,11 @@ from ..type_adapter import (
 #: Types that a driver binds natively without any conversion (``str``, ``int``,
 #: ``float``, ``bytes``) are intentionally absent: their absence means
 #: "pass through untouched".
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_DATA_ADAPTER_REQUEST = DataAdapterRequest()
+
 def merge_adapter_suggestions(
     base: Dict[Type, Tuple[SQLTypeAdapter, Type]],
     overrides: Iterable[Tuple[Type, Type]],
@@ -255,7 +256,9 @@ class TypeAdaptionMixin:
             self.logger.error(f"Error processing result set: {str(e)}", exc_info=True)
             raise
 
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
+    def suggest_data_adapters(
+        self, request: DataAdapterRequest = _DEFAULT_DATA_ADAPTER_REQUEST
+    ) -> DataAdapterSuggestion:
         """Backend hook: suggest ``(adapter, driver type)`` per Python type.
 
         Core supplies no default table. A backend implements this by reusing
@@ -283,7 +286,11 @@ class TypeAdaptionMixin:
             A new list with one instance per adapter class, in deterministic order.
         """
         suggestions = self.suggest_data_adapters().table
-        return sort_and_deduplicate_adapters(suggestion[0] for suggestion in suggestions.values())
+        return sort_and_deduplicate_adapters(
+            entry.value[0]
+            for entry in suggestions.values()
+            if entry.value is not None
+        )
 
 
 class AsyncTypeAdaptionMixin(TypeAdaptionMixin):

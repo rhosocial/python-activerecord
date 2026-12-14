@@ -19,6 +19,7 @@ from rhosocial.activerecord.backend.suggestion import (
     CommentShape,
     ConstraintKind,
     ConstraintShape,
+    CreateTableLayoutStrategy,
     CreateTableLayoutSuggestion,
     CreateTableRequest,
     DropTableRequest,
@@ -31,6 +32,8 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedMechanism,
     IndexShape,
     SequenceDisposition,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
     TableAdvisory,
     TableStep,
     TableStepRole,
@@ -43,7 +46,11 @@ class _SingleLayoutDialect(DummyDialect):
 
     def suggest_create_table_layout(self) -> CreateTableLayoutSuggestion:
         return CreateTableLayoutSuggestion(
-            strategy="single", inline_index=True, inline_comment=True, state="actions"
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.VALUED,
+            strategy=CreateTableLayoutStrategy.SINGLE,
+            inline_index=True,
+            inline_comment=True,
         )
 
 
@@ -52,6 +59,8 @@ class _SequenceKeyDialect(DummyDialect):
 
     def suggest_generated_key(self, request) -> GeneratedKeySuggestion:
         return GeneratedKeySuggestion(
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.VALUED,
             mechanism=GeneratedMechanism.SEQUENCE,
             origin=GeneratedKeyOrigin.NATIVE,
             action=GeneratedKeyAction.GENERATE,
@@ -64,6 +73,13 @@ class _NonTransactionalDialect(DummyDialect):
     """A backend whose DDL autocommits, so a chain cannot roll back."""
 
     def supports_transactional_ddl(self) -> bool:
+        return False
+
+
+class _SplitCommentDialect(DummyDialect):
+    """A backend that emits comments as separate statements."""
+
+    def supports_table_comment(self) -> bool:
         return False
 
 
@@ -126,8 +142,6 @@ class TestCreatePlan:
         assert answer.step_roles == (
             TableStepRole.TABLE,
             TableStepRole.INDEX,
-            TableStepRole.COMMENT,
-            TableStepRole.COMMENT,
         )
 
     def test_inline_layout_is_one_table_step(self):
@@ -284,7 +298,7 @@ class TestMaterialisedCreateSteps:
         )
 
     def test_comment_steps_carry_their_statements(self):
-        dialect = DummyDialect()
+        dialect = _SplitCommentDialect()
         answer = dialect.suggest_create_table(
             CreateTableRequest(
                 table=_table(dialect),
@@ -352,7 +366,7 @@ class TestMaterialisedCreateSteps:
         assert all(step.statement is None for step in answer.steps)
 
     def test_missing_comment_text_is_not_a_clear_comment(self):
-        dialect = DummyDialect()
+        dialect = _SplitCommentDialect()
         answer = dialect.suggest_create_table(
             CreateTableRequest(
                 table=_table(dialect),

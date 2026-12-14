@@ -12,6 +12,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ExplainFormatSuggestion,
     ExplainPlanMode,
     IndexTypeSuggestion,
+    IndexTypeVerdict,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
@@ -19,19 +20,28 @@ from rhosocial.activerecord.backend.suggestion import (
 
 class TestIndexTypeSuggestion:
     def test_membership_is_case_insensitive(self):
-        suggestion = IndexTypeSuggestion(types=("BTREE", "HASH"))
-        assert suggestion.verdict("btree") == "listed"
-        assert suggestion.verdict("HASH") == "listed"
-        assert suggestion.verdict("GIN") == "unlisted"
+        suggestion = IndexTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.ABSENT,
+            types=("BTREE", "HASH"),
+        )
+        assert suggestion.verdict("btree") is IndexTypeVerdict.LISTED
+        assert suggestion.verdict("HASH") is IndexTypeVerdict.LISTED
+        assert suggestion.verdict("GIN") is IndexTypeVerdict.UNLISTED
 
-    def test_an_unpublished_set_lists_nothing(self):
-        suggestion = IndexTypeSuggestion(types=("BTREE",), published=False)
-        assert suggestion.verdict("BTREE") == "unpublished"
+    def test_an_empty_catalogue_lists_nothing(self):
+        suggestion = IndexTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.ABSENT,
+            types=(),
+            reason="this dialect publishes no index types",
+        )
+        assert suggestion.verdict("BTREE") is IndexTypeVerdict.ABSENT
 
     def test_the_dummy_declares_btree(self):
         suggestion = DummyDialect().suggest_index_types()
         assert suggestion.types == ("BTREE",)
-        assert suggestion.verdict("BTREE") == "listed"
+        assert suggestion.verdict("BTREE") is IndexTypeVerdict.LISTED
 
 
 class TestExplainDefault:

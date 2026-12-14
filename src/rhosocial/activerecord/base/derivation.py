@@ -647,13 +647,31 @@ def _create_table_plan(
             layout = suggestion.layout
             inline = False
         elif isinstance(dialect, CreateTableLayoutSuggestionSupport):
-            layout = dialect.suggest_create_table_layout()
-            if layout.state == "unsupported":
-                raise ValueError(
-                    f"{type(dialect).__name__} reports no CREATE TABLE layout for "
-                    f"{source.table_name()}"
-                )
-            inline = layout.strategy == "single"
+            from ..backend.suggestion import (
+                CreateTableLayoutRequest,
+                CreateTableLayoutStrategy,
+                SuggestionAnswerStatus,
+                resolve_create_table_layout_suggestion,
+            )
+
+            comment_shape = _comment_shape(source)
+            layout_resolution = resolve_create_table_layout_suggestion(
+                dialect,
+                CreateTableLayoutRequest(
+                    has_indexes=bool(_index_shapes(source)),
+                    has_comments=bool(comment_shape.table or comment_shape.columns),
+                ),
+            )
+            if layout_resolution.implemented:
+                layout = layout_resolution.answer
+                if layout.status is SuggestionAnswerStatus.REFUSED:
+                    raise ValueError(
+                        f"{type(dialect).__name__} reports no CREATE TABLE layout for "
+                        f"{source.table_name()}: {layout.reason}"
+                    )
+                inline = layout.strategy is CreateTableLayoutStrategy.SINGLE
+            else:
+                inline = False  # SQL-standard safe default: split
         else:
             inline = False  # SQL-standard safe default: split
 
@@ -1321,12 +1339,16 @@ def _suggested_storage_type(source: ModelDDLDeclaration, field: str, dialect: An
     silent fallback to text.
     """
     python_type = source.field_python_type(field)
-    table = dialect.suggest_data_types().table
+    answer = dialect.suggest_data_types()
+    table = answer.table
     entry = table_entry_for(python_type, table)
-    suggested = table.get(entry) if entry is not None else None
+    suggested = table[entry].value if entry is not None else None
+    reason = table[entry].reason if entry is not None else ""
     if suggested is None:
         extras = dialect.suggest_specific_data_types().table
-        suggested = extras.get(strip_annotation(python_type))
+        extra = extras.get(strip_annotation(python_type))
+        suggested = extra.value if extra is not None else None
+        reason = reason or (extra.reason if extra is not None else "")
     if suggested is None:
         raise ValueError(
             f"{source.table_name()}.{field} declares no SQL type, and "
@@ -1334,6 +1356,7 @@ def _suggested_storage_type(source: ModelDDLDeclaration, field: str, dialect: An
             f"{describe_annotation(python_type)}. Declare the field with "
             f"UseSqlType(...), or add this Python type to the dialect's "
             f"suggest_data_types()."
+            + (f" The dialect's reason: {reason}" if reason else "")
         )
     bound = copy.copy(suggested)
     _bind(bound, dialect)

@@ -152,10 +152,8 @@ from .mixins import (
     # Suggested storage declarations: the DDL half, also answered in full here.
 )
 from rhosocial.activerecord.backend.expression.sources import JSONTableExpression
-from .suggestion.general_suggestions import (
-    SQLiteCreateTableLayoutSuggestionMixin,
-    SQLiteStringConcatenationSuggestionMixin,
-)
+from .suggestion.general_suggestions import SQLiteCreateTableLayoutSuggestionMixin
+from .suggestion.string_concatenation_suggestion import SQLiteStringConcatenationSuggestionMixin
 
 class SQLiteDialect(
     SQLiteDataTypeSuggestionsMixin,

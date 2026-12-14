@@ -272,29 +272,29 @@ class FieldAccessor:
                     f"{type(dialect).__name__}.suggest_column_types().table does "
                     f"not answer for {cls._entry_name(entry)}, which is one "
                     f"of the framework-modelled types. Every entry must be "
-                    f"answered -- with a column class, or with None when the "
-                    f"backend genuinely has no workaround."
+                    f"answered -- with a column class, or with an explicit "
+                    f"refusal when the backend genuinely has no workaround."
                 )
             suggested = table[entry]
-            if suggested is None:
+            if suggested.value is None:
                 raise ColumnTypeResolutionError(
                     f"{type(dialect).__name__} has no column class for "
-                    f"{cls._entry_name(entry)}. Declare one explicitly with "
-                    f"UseColumnType(SomeColumn) if this field's value supports "
-                    f"operations this backend has no class for."
+                    f"{cls._entry_name(entry)}: {suggested.reason}. Declare one "
+                    f"explicitly with UseColumnType(SomeColumn) if this field's "
+                    f"value supports operations this backend has no class for."
                 )
             return cls._require_column_class(
-                type(dialect).__name__, "suggest_column_types", entry, suggested
+                type(dialect).__name__, "suggest_column_types", entry, suggested.value
             )
 
         extras = dialect.suggest_specific_column_types().table
-        suggested = extras.get(cls._strip_annotation(annotation))
-        if suggested is not None:
+        extra = extras.get(cls._strip_annotation(annotation))
+        if extra is not None and extra.value is not None:
             return cls._require_column_class(
                 type(dialect).__name__,
                 "suggest_specific_column_types",
                 annotation,
-                suggested,
+                extra.value,
             )
 
         raise ColumnTypeResolutionError(

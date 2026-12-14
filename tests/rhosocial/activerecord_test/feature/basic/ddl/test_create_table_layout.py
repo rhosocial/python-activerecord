@@ -55,11 +55,13 @@ def test_old_dead_suggestion_gone():
 
 def test_layout_suggestion_is_frozen_value():
     s = definitions.CreateTableLayoutSuggestion(
-        strategy="split", inline_index=False, inline_comment=False, state="actions"
+        status=definitions.SuggestionAnswerStatus.SATISFIED,
+        state=definitions.SuggestionValueState.VALUED,
+        strategy=definitions.CreateTableLayoutStrategy.SPLIT,
     )
     assert dataclasses.is_dataclass(s)
     try:
-        s.strategy = "single"  # type: ignore[misc]
+        s.strategy = definitions.CreateTableLayoutStrategy.SINGLE  # type: ignore[misc]
     except dataclasses.FrozenInstanceError:
         pass
     else:
@@ -72,7 +74,8 @@ def test_dialect_reports_layout():
     assert layout.strategy == "split"
     assert layout.inline_index is False
     assert layout.inline_comment is False
-    assert layout.state == "actions"
+    assert layout.state is definitions.SuggestionValueState.VALUED
+    assert layout.status is definitions.SuggestionAnswerStatus.SATISFIED
 
 
 def test_column_definitions_is_tuple():

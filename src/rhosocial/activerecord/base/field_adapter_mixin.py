@@ -282,7 +282,7 @@ class FieldAdapterMixin:
 
     @staticmethod
     def _lookup_default_adapter(
-        suggestions: Dict[Type, Tuple[SQLTypeAdapter, Type]],
+        suggestions: Dict[Type, Any],
         annotation: Any,
     ) -> Optional[Tuple[SQLTypeAdapter, Type]]:
         """Find the backend default suggestion for an annotation's Python type."""
@@ -291,9 +291,9 @@ class FieldAdapterMixin:
         # ``list[str]`` / ``dict[str, Any]`` are parametrised containers: their
         # adapter is registered for the bare ``list`` / ``dict`` type.
         lookup_type = get_origin(annotation) or annotation
-        suggestion = suggestions.get(lookup_type)
-        if suggestion is not None:
-            return suggestion
+        entry = suggestions.get(lookup_type)
+        if entry is not None:
+            return entry.value
         # Enumerations (and any other subclass) are registered under their base
         # type; pick the most derived matching key deterministically.
         if isinstance(lookup_type, type):
@@ -306,5 +306,5 @@ class FieldAdapterMixin:
             ]
             if matches:
                 matches.sort(key=lambda key: (-len(key.__mro__), key.__module__, key.__qualname__))
-                return suggestions[matches[0]]
+                return suggestions[matches[0]].value
         return None

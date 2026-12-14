@@ -1,4 +1,4 @@
-# tests/rhosocial/activerecord_test/feature/backend/execution/test_result_set_auto.py
+﻿# tests/rhosocial/activerecord_test/feature/backend/execution/test_result_set_auto.py
 """The execute() default decides result processing from the produced result set."""
 
 import logging
@@ -51,9 +51,11 @@ class _Base:
     def suggest_data_adapters(self):
         from rhosocial.activerecord.backend.suggestion.definitions import (
             DataAdapterSuggestion,
+            SuggestionAnswerStatus,
+            SuggestionValueState,
         )
 
-        return DataAdapterSuggestion(table={})
+        return DataAdapterSuggestion(SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, table={})
 
     def prepare_parameters(self, params, adapters):
         return params
@@ -235,3 +237,4 @@ async def test_async_explicit_false_wins_over_dql():
     result = await backend.execute("SELECT id FROM t", options=options)
     assert backend.seen_is_select is False
     assert result.data is None
+

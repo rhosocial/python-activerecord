@@ -16,6 +16,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     GeneratedMechanism,
     option_reports,
 )
+from rhosocial.activerecord.backend.suggestion.definitions.property import (
+    suggestion_property_reports,
+)
 
 from ..expression.query_parts.auto_increment import SQLiteAutoIncrementClause
 
@@ -30,24 +33,34 @@ class SQLiteGeneratedKeySuggestionMixin:
     ) -> GeneratedKeySuggestion:
         """Answer with the rowid-alias clause or name the alternatives."""
         preference = request.preference
-        if preference in (GeneratedKeyPreference.ANY, GeneratedKeyPreference.AUTO_INCREMENT):
-            return GeneratedKeySuggestion(
-                mechanism=GeneratedMechanism.AUTO_INCREMENT,
-                origin=GeneratedKeyOrigin.NATIVE,
+        reports = suggestion_property_reports(
+            [property_.value for property_ in request.requested],
+            ["preference", "options"],
+            {
+                "sequence": "SQLite requires a sequence-backed key to be a rowid alias",
+                "storage_type": "SQLite keeps the rowid alias storage type",
+            },
+        )
+        if preference in (
+            GeneratedKeyPreference.ANY,
+            GeneratedKeyPreference.AUTO_INCREMENT,
+        ):
+            return GeneratedKeySuggestion.valued(
+                GeneratedMechanism.AUTO_INCREMENT,
+                GeneratedKeyOrigin.NATIVE,
                 action=GeneratedKeyAction.GENERATE,
                 storage_type=request.default_type,
                 clause=SQLiteAutoIncrementClause(self),
                 options=option_reports(request.options, {}, "AUTO_INCREMENT"),
+                property_reports=reports,
             )
-        return GeneratedKeySuggestion(
-            mechanism=GeneratedMechanism.NONE,
-            origin=GeneratedKeyOrigin.ABSENT,
-            action=GeneratedKeyAction.UNSUPPORTED,
-            options=option_reports(request.options, {}, preference.value),
+        return GeneratedKeySuggestion.refused(
             alternatives=(GeneratedMechanism.AUTO_INCREMENT,),
             reason=(
                 f"SQLite has no {preference.value} mechanism for a column; "
                 "declare INTEGER PRIMARY KEY AUTOINCREMENT (AUTO_INCREMENT) "
                 "or cancel the generated marker."
             ),
+            options=option_reports(request.options, {}, preference.value),
+            property_reports=reports,
         )

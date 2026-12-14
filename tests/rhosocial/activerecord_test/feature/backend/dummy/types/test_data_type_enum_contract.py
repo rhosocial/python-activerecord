@@ -11,7 +11,12 @@ A backend that *can* render the type renders the values through its own literal
 formatter, because that is where each dialect's escaping lives: a value holding
 a quote is the case where a hand-rolled f-string of quotes goes wrong.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import SubstituteTypeSuggestion  # noqa: E402
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    SubstituteTypeEntry,
+    SubstituteTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)  # noqa: E402
 
 
 # tests/rhosocial/activerecord_test/feature/backend/dummy/types/test_data_type_enum_contract.py
@@ -98,8 +103,26 @@ class Narrow(DataTypeMixin):
     def format_data_type_varchar(self, data_type):
         return f"VARCHAR({data_type.length})", ()
 
+    def suggest_data_types(self):
+        from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion
+
+        return DataTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, table={}
+        )
+
+    def suggest_specific_data_types(self):
+        from rhosocial.activerecord.backend.suggestion.definitions import (
+            SpecificDataTypeSuggestion,
+        )
+
+        return SpecificDataTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, table={}
+        )
+
     def suggest_substitute_types(self):
-        return SubstituteTypeSuggestion(mapping={})
+        return SubstituteTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, mapping={}
+        )
 
 
 class Suggester(Narrow):
@@ -108,7 +131,13 @@ class Suggester(Narrow):
     def suggest_substitute_types(self):
         from rhosocial.activerecord.backend.expression.types import VarCharType
 
-        return SubstituteTypeSuggestion(mapping={"enum": VarCharType})
+        return SubstituteTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+            mapping={
+                "enum": SubstituteTypeEntry.for_concept("enum", VarCharType)
+            },
+        )
 
 
 def test_an_unrenderable_type_is_a_type_error(dialect):

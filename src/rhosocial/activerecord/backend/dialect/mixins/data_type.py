@@ -162,8 +162,16 @@ class DataTypeMixin:
         free-text channel for it here -- the substitute class name is the
         answer, and a caller who needs the reasoning reads the backend's docs.
         """
-        _sub = getattr(self, 'suggest_substitute_types', None)
-        substitute = (_sub().mapping if _sub else {}).get(name)
+        try:
+            answer = self.suggest_substitute_types()
+        except AttributeError:
+            # The capability mixin carries no suggestion members; a dialect
+            # that renders types without a suggestion mixin has nothing to
+            # name here. Direct attribute access keeps this free of
+            # getattr/hasattr, which the layering rules forbid.
+            return " Use a type this backend supports."
+        entry = answer.mapping.get(name)
+        substitute = entry.value if entry is not None else None
         if substitute is None:
             return " Use a type this backend supports."
         return f" It suggests {substitute.__name__} instead, which is what this backend uses."

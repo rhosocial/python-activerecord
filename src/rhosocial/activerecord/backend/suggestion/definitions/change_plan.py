@@ -1,70 +1,60 @@
 # src/rhosocial/activerecord/backend/suggestion/definitions/change_plan.py
-"""Frozen suggestion points for the four multi-step migration change points.
+"""Requests and answers for the four multi-step migration change points.
 
-These are the data shapes of the negotiated contract $\\mathcal{I}$ for the
-decision points an $\\mathcal{A}$-side planner cannot resolve on its own:
+These are the decision points an A-side planner cannot resolve on its own:
 column reorder, table constraint change, table index change and partition
-scheme change. They deliberately follow ``definitions/partition.py``:
+scheme change. Each family has exactly one request class, one protocol, one
+method and one answer class:
 
-* a frozen dataclass value, with no renderer and no SQL;
-* ``operations`` is tri-state -- a tuple of *existing* expression instances
-  (a backend-supported action chain), ``False`` (the backend cannot address
-  the change automatically), or ``None`` (no action / no protocol answer);
-* the context fields are dialect-neutral, so a backend can decide what to
-  answer without the core knowing any backend vocabulary.
+* a request carries facts only -- table name, old/new declarations, live typed
+  projections -- and never an answer field (``operations``, ``alternatives``,
+  ``reason``, ``property_reports``, ``status``, ``state``);
+* an answer carries the ordered operation chain and the status/state
+  vocabulary shared with every other suggestion family;
+* a structural skip (no protocol) is a ``ChangePointSuggestionResolution``
+  with ``implemented=False`` -- never an ``absent`` answer.
 
-Two kinds of context are carried side by side:
-
-* the original minimal frozen projections (``reordered_columns``,
-  ``old_constraints`` / ``new_constraints``, ``old_indexes`` / ``new_indexes``,
-  ``old_partition`` / ``new_partition``) stay exactly as they were, for callers
-  that only need a label or a comparable shape;
-* optional *live declaration* projections (``old_fields`` / ``new_fields``,
-  ``old_constraint_declarations`` / ``new_constraint_declarations``,
-  ``old_index_declarations`` / ``new_index_declarations``,
-  ``old_partition_declaration`` / ``new_partition_declaration``) carry the
-  model's own expression artifacts. They keep the information a frozen
-  projection throws away: the full ``ColumnDefinition`` (type, constraints,
-  attributes) needed to render ``MODIFY COLUMN ... FIRST|AFTER``, the
-  ``TableConstraint.branch`` class that distinguishes ``PRIMARY KEY`` from
-  ``UNIQUE``, and a real ``IndexDefinition`` whose column expressions and
-  predicate survive. No SQL is serialized and no expression class is invented
-  here -- the backend receives the same objects the declaration surface holds.
-
-Consumption of these values by a concrete backend is intentionally **not**
-implemented in this module. Core declares only the contract; the next step is
-for each backend to implement the matching ``suggest_*`` protocol and for a
-consumer to gate on ``isinstance`` (a backend that does not implement the
-protocol is structurally absent, not explicitly unsupported).
+The ``requested`` tuple is a subset of the family's ``PROPERTIES`` and drives
+``property_reports``; an empty tuple becomes the family's declared defaults.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, ClassVar, Mapping, Optional, Tuple, Union
 
-if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.bases.bases import BaseExpression
-    from ...expression.statements.ddl_partition import PartitionClause
-    from ...expression.statements.ddl_table import (
-        ColumnDefinition,
-        IndexDefinition,
-        TableConstraint,
-    )
+from .property import SuggestionPropertyReport, suggestion_property_reports
+from .state import SuggestionAnswerStatus, SuggestionValueState
 
 
-from .property import SuggestionPropertyReport
+class ChangePointProperty(str, Enum):
+    """One fact a change-point request can carry and a report can name."""
 
-Operations = Union[Tuple["BaseExpression", ...], bool, None]
+    __str__ = str.__str__
+
+    TABLE_NAME = "table_name"
+    OLD_FIELDS = "old_fields"
+    NEW_FIELDS = "new_fields"
+    OLD_CONSTRAINTS = "old_constraints"
+    NEW_CONSTRAINTS = "new_constraints"
+    OLD_CONSTRAINT_DECLARATIONS = "old_constraint_declarations"
+    NEW_CONSTRAINT_DECLARATIONS = "new_constraint_declarations"
+    OLD_INDEXES = "old_indexes"
+    NEW_INDEXES = "new_indexes"
+    OLD_INDEX_DECLARATIONS = "old_index_declarations"
+    NEW_INDEX_DECLARATIONS = "new_index_declarations"
+    OLD_PARTITION = "old_partition"
+    NEW_PARTITION = "new_partition"
+    OLD_PARTITION_DECLARATION = "old_partition_declaration"
+    NEW_PARTITION_DECLARATION = "new_partition_declaration"
 
 
 class ChangePointFallback(str, Enum):
     """The mechanism kinds a change-point refusal can point at.
 
     ``alternatives`` names what the caller can do instead, never how it is
-    spelled: the words stay in ``reason``. A member is the word it carries, so
-    the historical strings keep comparing equal underneath.
+    spelled: the words stay in ``reason``.
     """
 
     __str__ = str.__str__
@@ -85,131 +75,296 @@ class ChangePointFallback(str, Enum):
     AUTHORISED_PLAN = "authorised_plan"
 
 
-class _LabelledPoint:
-    """Shared behaviour for a suggestion point.
+def _normalise_requested(requested, properties: Tuple[ChangePointProperty, ...]):
+    normalised = tuple(
+        ChangePointProperty(item) if isinstance(item, str) else item for item in requested
+    )
+    unknown = [item for item in normalised if item not in properties]
+    if unknown:
+        raise ValueError(
+            f"properties {unknown!r} are not declared by this request; "
+            f"it knows {list(properties)!r}"
+        )
+    return normalised
 
-    ``ChangePlan.suggestion_points`` used to hold bare label strings. Keeping
-    ``point == "column_reorder"`` true lets older callers and tests keep working
-    while the payload becomes a data object; ``state`` names the tri-state
-    without bundling an outcome class into the contract.
-    """
 
-    label: str
+def change_point_reports(
+    requested,
+    honoured=(),
+    reasons=None,
+) -> Tuple[SuggestionPropertyReport, ...]:
+    """One report per requested change-point property, in request order."""
+    honoured_names = {
+        item.value if isinstance(item, ChangePointProperty) else str(item)
+        for item in honoured
+    }
+    reason_map = {
+        key.value if isinstance(key, ChangePointProperty) else str(key): text
+        for key, text in (reasons or {}).items()
+    }
+    return suggestion_property_reports(
+        [item.value if isinstance(item, ChangePointProperty) else str(item) for item in requested],
+        honoured_names,
+        reason_map,
+    )
 
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, str):
-            return self.label == other
-        return self is other
 
-    __hash__ = object.__hash__
+@dataclass(frozen=True)
+class ChangePointRequestBase:
+    """The facts shared by the four change-point requests."""
+
+    table_name: str = ""
+    requested: Tuple[ChangePointProperty, ...] = ()
+    LABEL: ClassVar[str] = ""
+    PROPERTIES: ClassVar[Tuple[ChangePointProperty, ...]] = ()
+    _DEFAULT_REQUESTED: ClassVar[Tuple[ChangePointProperty, ...]] = ()
+
+    def __post_init__(self) -> None:
+        properties = _normalise_requested(self.requested, self.PROPERTIES)
+        object.__setattr__(
+            self, "requested", properties or self._DEFAULT_REQUESTED
+        )
 
     @property
-    def state(self) -> str:
-        """One of ``actions`` / ``unaddressable`` / ``absent``."""
-        operations = getattr(self, "operations", None)
-        if isinstance(operations, tuple):
-            return "actions"
-        if operations is False:
-            return "unaddressable"
-        return "absent"
+    def label(self) -> str:
+        """The family's label, as a read-only projection of ``LABEL``."""
+        return self.LABEL
 
 
-@dataclass(frozen=True, eq=False)
-class ColumnReorderSuggestion(_LabelledPoint):
+@dataclass(frozen=True)
+class ColumnReorderRequest(ChangePointRequestBase):
     """Decision point: a table's column order changed between declarations."""
 
-    label: str = "column_reorder"
-    table_name: str = ""
+    LABEL = "column_reorder"
+    PROPERTIES = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_FIELDS,
+        ChangePointProperty.NEW_FIELDS,
+    )
+    _DEFAULT_REQUESTED = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_FIELDS,
+        ChangePointProperty.NEW_FIELDS,
+    )
+
     old_order: Tuple[str, ...] = ()
     new_order: Tuple[str, ...] = ()
     reordered_columns: Tuple[str, ...] = ()
-    operations: Operations = None
-    alternatives: Tuple[ChangePointFallback, ...] = ()
-    reason: str = ""
-    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
     # Live typed column declarations keyed by column name. A backend that can
-    # reorder non-destructively needs the whole column specification, not only
-    # the names in ``old_order`` / ``new_order``.
-    old_fields: Mapping[str, "ColumnDefinition"] = field(
+    # reorder non-destructively needs the whole column specification.
+    old_fields: Mapping[str, Any] = field(
         default_factory=lambda: MappingProxyType({})
     )
-    new_fields: Mapping[str, "ColumnDefinition"] = field(
+    new_fields: Mapping[str, Any] = field(
         default_factory=lambda: MappingProxyType({})
     )
 
 
-@dataclass(frozen=True, eq=False)
-class TableConstraintChangeSuggestion(_LabelledPoint):
+@dataclass(frozen=True)
+class TableConstraintChangeRequest(ChangePointRequestBase):
     """Decision point: a table's constraints changed between declarations."""
 
-    label: str = "table_constraint_change"
-    table_name: str = ""
+    LABEL = "table_constraint_change"
+    PROPERTIES = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_CONSTRAINTS,
+        ChangePointProperty.NEW_CONSTRAINTS,
+        ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS,
+        ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS,
+    )
+    _DEFAULT_REQUESTED = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_CONSTRAINTS,
+        ChangePointProperty.NEW_CONSTRAINTS,
+    )
+
     old_constraints: Tuple[Any, ...] = ()
     new_constraints: Tuple[Any, ...] = ()
-    operations: Operations = None
-    alternatives: Tuple[ChangePointFallback, ...] = ()
-    reason: str = ""
-    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
-    # Live ``TableConstraint`` declarations. Their ``branch`` keeps the kind
-    # (``PRIMARY KEY`` vs ``UNIQUE``) that ``_freeze()`` collapses into one
-    # ``{"columns": ...}`` projection, so a backend can build a real
-    # ``AddTableConstraintAction`` instead of refusing to guess.
-    old_constraint_declarations: Tuple["TableConstraint", ...] = ()
-    new_constraint_declarations: Tuple["TableConstraint", ...] = ()
+    old_constraint_declarations: Tuple[Any, ...] = ()
+    new_constraint_declarations: Tuple[Any, ...] = ()
 
 
-@dataclass(frozen=True, eq=False)
-class TableIndexChangeSuggestion(_LabelledPoint):
+@dataclass(frozen=True)
+class TableIndexChangeRequest(ChangePointRequestBase):
     """Decision point: a table's indexes changed between declarations."""
 
-    label: str = "table_index_change"
-    table_name: str = ""
+    LABEL = "table_index_change"
+    PROPERTIES = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_INDEXES,
+        ChangePointProperty.NEW_INDEXES,
+        ChangePointProperty.OLD_INDEX_DECLARATIONS,
+        ChangePointProperty.NEW_INDEX_DECLARATIONS,
+    )
+    _DEFAULT_REQUESTED = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_INDEXES,
+        ChangePointProperty.NEW_INDEXES,
+    )
+
     old_indexes: Tuple[Any, ...] = ()
     new_indexes: Tuple[Any, ...] = ()
-    operations: Operations = None
-    alternatives: Tuple[ChangePointFallback, ...] = ()
-    reason: str = ""
-    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
-    # Live ``IndexDefinition`` declarations. A frozen column expression or a
-    # predicate cannot be rebuilt into a real index clause; the live object can.
-    old_index_declarations: Tuple["IndexDefinition", ...] = ()
-    new_index_declarations: Tuple["IndexDefinition", ...] = ()
+    old_index_declarations: Tuple[Any, ...] = ()
+    new_index_declarations: Tuple[Any, ...] = ()
 
 
-@dataclass(frozen=True, eq=False)
-class PartitionSchemeChangeSuggestion(_LabelledPoint):
+@dataclass(frozen=True)
+class PartitionSchemeChangeRequest(ChangePointRequestBase):
     """Decision point: a table's partitioning scheme changed."""
 
-    label: str = "partition_scheme_change"
-    table_name: str = ""
+    LABEL = "partition_scheme_change"
+    PROPERTIES = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_PARTITION,
+        ChangePointProperty.NEW_PARTITION,
+        ChangePointProperty.OLD_PARTITION_DECLARATION,
+        ChangePointProperty.NEW_PARTITION_DECLARATION,
+    )
+    _DEFAULT_REQUESTED = (
+        ChangePointProperty.TABLE_NAME,
+        ChangePointProperty.OLD_PARTITION,
+        ChangePointProperty.NEW_PARTITION,
+    )
+
     old_partition: Any = None
     new_partition: Any = None
-    operations: Operations = None
+    # The live ``table_partition()`` value, kept as returned.
+    old_partition_declaration: Any = None
+    new_partition_declaration: Any = None
+
+
+@dataclass(frozen=True)
+class ChangePointAnswerBase:
+    """The answer shared by the four change-point families.
+
+    Invariants, enforced here:
+
+    * ``valued`` <=> ``operations`` is non-empty;
+    * ``satisfied/absent`` and ``absorbed`` carry no operations;
+    * ``refused`` => ``absent``, no operations, non-empty
+      ``ChangePointFallback`` alternatives and a reason.
+    """
+
+    status: SuggestionAnswerStatus
+    state: SuggestionValueState
+    operations: Tuple[Any, ...] = ()
     alternatives: Tuple[ChangePointFallback, ...] = ()
     reason: str = ""
-    property_reports: Tuple["SuggestionPropertyReport", ...] = ()
-    # The live ``table_partition()`` value (a ``PartitionClause`` or a sequence
-    # of them), kept as returned rather than reduced to a comparable tuple.
-    old_partition_declaration: Optional[
-        Union["PartitionClause", Sequence["PartitionClause"]]
-    ] = None
-    new_partition_declaration: Optional[
-        Union["PartitionClause", Sequence["PartitionClause"]]
-    ] = None
+    property_reports: Tuple[SuggestionPropertyReport, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.operations, tuple):
+            raise TypeError(
+                f"operations must be a tuple of expressions, got {type(self.operations).__name__}"
+            )
+        for alternative in self.alternatives:
+            if not isinstance(alternative, ChangePointFallback):
+                raise ValueError(
+                    f"alternatives must be ChangePointFallback members, got {alternative!r}"
+                )
+        if len(set(self.alternatives)) != len(self.alternatives):
+            raise ValueError("alternatives must not repeat")
+        operations = bool(self.operations)
+        valued = self.state is SuggestionValueState.VALUED
+        if valued != operations:
+            raise ValueError(
+                "a valued answer carries an operation chain and a chain is valued: "
+                f"got state={self.state!r}, operations={self.operations!r}"
+            )
+        if valued and self.status is not SuggestionAnswerStatus.SATISFIED:
+            raise ValueError("a valued answer is satisfied")
+        if self.status is SuggestionAnswerStatus.SATISFIED and valued and self.alternatives:
+            raise ValueError("a satisfied answer carries no alternatives")
+        if self.status is SuggestionAnswerStatus.REFUSED:
+            if self.state is not SuggestionValueState.ABSENT:
+                raise ValueError("a refusal is an absent value")
+            if self.operations:
+                raise ValueError("a refusal carries no operations")
+            if not self.alternatives:
+                raise ValueError("a refusal names its alternatives")
+            if not self.reason:
+                raise ValueError("a refusal explains why")
+
+    @property
+    def is_actionable(self) -> bool:
+        """Whether the answer carries an executable chain."""
+        return self.state is SuggestionValueState.VALUED
+
+    def operations_or_none(self) -> Optional[Tuple[Any, ...]]:
+        """The chain, or ``None`` when there is no action."""
+        return self.operations or None
+
+    def reports_cover(self, requested) -> bool:
+        """Whether every requested property has a report (and no other)."""
+        names = {report.name for report in self.property_reports}
+        wanted = {
+            item.value if isinstance(item, ChangePointProperty) else str(item)
+            for item in requested
+        }
+        return names == wanted
+
+
+@dataclass(frozen=True)
+class ColumnReorderSuggestion(ChangePointAnswerBase):
+    """Answer for :class:`ColumnReorderRequest`."""
+
+
+@dataclass(frozen=True)
+class TableConstraintChangeSuggestion(ChangePointAnswerBase):
+    """Answer for :class:`TableConstraintChangeRequest`."""
+
+
+@dataclass(frozen=True)
+class TableIndexChangeSuggestion(ChangePointAnswerBase):
+    """Answer for :class:`TableIndexChangeRequest`."""
+
+
+@dataclass(frozen=True)
+class PartitionSchemeChangeSuggestion(ChangePointAnswerBase):
+    """Answer for :class:`PartitionSchemeChangeRequest`."""
 
 
 SuggestionPoint = Union[
-    ColumnReorderSuggestion,
-    TableConstraintChangeSuggestion,
-    TableIndexChangeSuggestion,
-    PartitionSchemeChangeSuggestion,
+    ColumnReorderRequest,
+    TableConstraintChangeRequest,
+    TableIndexChangeRequest,
+    PartitionSchemeChangeRequest,
 ]
 
 
+@dataclass(frozen=True)
+class ChangePointSuggestionResolution:
+    """Whether a dialect has the change-point protocol, and its answer.
+
+    ``implemented=True`` <=> ``answer`` is the family's answer class;
+    ``implemented=False`` carries no answer. This is the only expression of a
+    structural skip.
+    """
+
+    implemented: bool
+    answer: Optional[ChangePointAnswerBase] = None
+
+    def __post_init__(self) -> None:
+        if self.implemented and self.answer is None:
+            raise ValueError("an implemented resolution carries an answer")
+        if not self.implemented and self.answer is not None:
+            raise ValueError("a structural skip carries no answer")
+
+
 __all__ = [
+    "ChangePointAnswerBase",
+    "ChangePointFallback",
+    "ChangePointProperty",
+    "ChangePointRequestBase",
+    "ChangePointSuggestionResolution",
+    "change_point_reports",
+    "ColumnReorderRequest",
     "ColumnReorderSuggestion",
-    "TableConstraintChangeSuggestion",
-    "TableIndexChangeSuggestion",
+    "PartitionSchemeChangeRequest",
     "PartitionSchemeChangeSuggestion",
     "SuggestionPoint",
+    "TableConstraintChangeRequest",
+    "TableConstraintChangeSuggestion",
+    "TableIndexChangeRequest",
+    "TableIndexChangeSuggestion",
 ]

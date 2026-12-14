@@ -30,7 +30,12 @@ from enum import Enum
 import pytest
 
 from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS as CORE_DEFAULT_TYPE_MAPPINGS
-from rhosocial.activerecord.backend.suggestion.definitions import DataAdapterSuggestion  # noqa: E402
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    DataAdapterEntry,
+    DataAdapterSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)  # noqa: E402
 from rhosocial.activerecord.backend.base.type_adaption import (
     TypeAdaptionMixin,
     merge_adapter_suggestions,
@@ -55,9 +60,15 @@ class _Host(TypeAdaptionMixin):
         self.adapter_registry = TypeRegistry()
         self.logger = logging.getLogger("rhosocial.activerecord.tests.type_adaption")
 
-    def suggest_data_adapters(self):
+    def suggest_data_adapters(self, request=None):
         from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
-        return DataAdapterSuggestion(table=merge_adapter_suggestions({}, PORTABLE_TYPE_MAPPINGS, self.adapter_registry))
+        merged = merge_adapter_suggestions({}, PORTABLE_TYPE_MAPPINGS, self.adapter_registry)
+        entries = {py_type: DataAdapterEntry.valued(*pair) for py_type, pair in merged.items()}
+        return DataAdapterSuggestion(
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED if entries else SuggestionValueState.ABSENT,
+            entries,
+        )
 
 
 def _registered(*adapters: SQLTypeAdapter) -> TypeRegistry:
@@ -204,9 +215,9 @@ def test_the_suggestions_resolve_exactly_what_the_registry_holds():
         list,
         Enum,
     }
-    assert isinstance(suggestions[bool][0], BooleanAdapter)
-    assert suggestions[bool][1] is int
-    assert suggestions[Decimal][1] is float
+    assert isinstance(suggestions[bool].value[0], BooleanAdapter)
+    assert suggestions[bool].value[1] is int
+    assert suggestions[Decimal].value[1] is float
 
 
 def test_a_backend_with_an_empty_registry_suggests_nothing():

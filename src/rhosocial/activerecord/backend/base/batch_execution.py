@@ -344,8 +344,8 @@ class BatchExecutionMixin(_BatchExecutionSizeMixin):
             param_adapters = []
             for param_value in params:
                 py_type = type(param_value)
-                suggestion = all_suggestions.get(py_type)
-                param_adapters.append(suggestion if suggestion else None)
+                entry = all_suggestions.get(py_type)
+                param_adapters.append(entry.value if entry is not None else None)
             prepared_params = self.prepare_parameters(params, param_adapters)
 
         final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
@@ -577,8 +577,8 @@ class BatchExecutionMixin(_BatchExecutionSizeMixin):
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)
-                    suggestion = all_suggestions.get(py_type)
-                    param_adapters.append(suggestion if suggestion else None)
+                    entry = all_suggestions.get(py_type)
+                    param_adapters.append(entry.value if entry is not None else None)
                 prepared_params = self.prepare_parameters(params, param_adapters)
 
             final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
@@ -792,8 +792,8 @@ class AsyncBatchExecutionMixin(_BatchExecutionSizeMixin):
             param_adapters = []
             for param_value in params:
                 py_type = type(param_value)
-                suggestion = all_suggestions.get(py_type)
-                param_adapters.append(suggestion if suggestion else None)
+                entry = all_suggestions.get(py_type)
+                param_adapters.append(entry.value if entry is not None else None)
             prepared_params = self.prepare_parameters(params, param_adapters)
 
         final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)
@@ -965,8 +965,8 @@ class AsyncBatchExecutionMixin(_BatchExecutionSizeMixin):
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)
-                    suggestion = all_suggestions.get(py_type)
-                    param_adapters.append(suggestion if suggestion else None)
+                    entry = all_suggestions.get(py_type)
+                    param_adapters.append(entry.value if entry is not None else None)
                 prepared_params = self.prepare_parameters(params, param_adapters)
 
             final_sql, final_params = self._prepare_sql_and_params(sql, prepared_params)

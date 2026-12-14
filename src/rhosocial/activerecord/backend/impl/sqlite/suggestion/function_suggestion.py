@@ -7,15 +7,35 @@ itself is data that also feeds the version gate, and stays with the function
 mixin that declares it; the gate helper reads it lazily so this module never
 imports the mixin package at import time.
 """
-from rhosocial.activerecord.backend.suggestion import FunctionSuggestion
+
+from rhosocial.activerecord.backend.suggestion.definitions.functions import (
+    FunctionEntry,
+    FunctionRequest,
+    FunctionSuggestion,
+    function_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
+)
 
 __all__ = ["SQLiteFunctionSuggestionMixin"]
 
 
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_FUNCTION_REQUEST = FunctionRequest()
+
 class SQLiteFunctionSuggestionMixin:
     """SQLite's answer to "which function names does this dialect render"."""
 
-    def suggest_functions(self) -> "FunctionSuggestion":
+    def suggest_functions(
+        self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
+    ) -> FunctionSuggestion:
         """Return the SQL function catalogue this dialect renders."""
         from rhosocial.activerecord.backend.expression.functions import (
             __all__ as core_functions,
@@ -34,12 +54,25 @@ class SQLiteFunctionSuggestionMixin:
             if self._is_sqlite_function_supported(func_name):
                 supported.add(func_name)
 
-        sqlite_funcs = sqlite_functions.__all__
-        for func_name in sqlite_funcs:
+        for func_name in sqlite_functions.__all__:
             if self._is_sqlite_function_supported(func_name):
                 supported.add(func_name)
 
-        return FunctionSuggestion(frozenset(supported))
+        entries = {}
+        for name in request.functions:
+            if name in supported:
+                entries[name] = FunctionEntry(
+                    SuggestionAnswerStatus.SATISFIED,
+                    SuggestionValueState.VALUED,
+                )
+            else:
+                entries[name] = FunctionEntry(
+                    SuggestionAnswerStatus.SATISFIED,
+                    SuggestionValueState.ABSENT,
+                    reason="not available at this SQLite version",
+                )
+        reports = type_property_reports(request.requested, request.requested)
+        return function_answer(supported, entries, request, reports)
 
     def _is_sqlite_function_supported(self, func_name: str) -> bool:
         """Check if a SQLite-specific function is supported based on version."""

@@ -11,6 +11,7 @@ from rhosocial.activerecord.backend.errors import UnsupportedIsolationLevelError
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
+from rhosocial.activerecord.backend.suggestion import IsolationVerdict
 from rhosocial.activerecord.backend.transaction import IsolationLevel
 
 
@@ -40,9 +41,8 @@ class TestSQLiteLevels:
             IsolationLevel.READ_UNCOMMITTED,
             IsolationLevel.SERIALIZABLE,
         )
-        assert suggestion.published is True
-        assert suggestion.verdict(IsolationLevel.SERIALIZABLE) == "listed"
-        assert suggestion.verdict(IsolationLevel.READ_COMMITTED) == "unlisted"
+        assert suggestion.verdict(IsolationLevel.SERIALIZABLE) is IsolationVerdict.LISTED
+        assert suggestion.verdict(IsolationLevel.READ_COMMITTED) is IsolationVerdict.UNLISTED
 
     def test_setting_an_unsupported_level_is_refused(self, sqlite_backend):
         manager = sqlite_backend.transaction_manager

@@ -1,27 +1,31 @@
 # src/rhosocial/activerecord/backend/suggestion/protocols/function_suggestion.py
 """FunctionSuggestionSupport -- the SQL functions a backend renders."""
-from typing import Protocol, runtime_checkable, TYPE_CHECKING
 
-if TYPE_CHECKING:  # pragma: no cover
-    from ..definitions import FunctionSuggestion
+from typing import Protocol, runtime_checkable
 
+from ..definitions.functions import FunctionRequest, FunctionSuggestion
+
+
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_FUNCTION_REQUEST = FunctionRequest()
 
 @runtime_checkable
 class FunctionSuggestionSupport(Protocol):
     """A dialect's SQL function catalogue.
 
-    The answer is the **supported set**: the names this dialect can render
-    here. A name absent from the set is not claimed, and there is no per-name
-    availability flag in the value. A backend that tracks version windows or
-    extension availability keeps that reasoning in its own probe; the
-    suggestion value only says which names survive it.
+    The answer's ``functions`` is the **supported set**: the names this
+    dialect can render here. ``entries`` answers only the names the request
+    named, so a name that a version window, an extension or a spelling keeps
+    out can carry a reason instead of silently disappearing.
 
-    ``state`` still separates a published catalogue (``"actions"``) from a
-    backend that deliberately keeps none (``"no-protocol"``), so a
-    function-gated test can skip instead of reading an empty set as "renders
-    nothing".
+    A backend that publishes no catalogue at all does not implement this
+    protocol: the resolution layer reports the structural skip.
     """
 
-    def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the set of function names this dialect renders."""
+    def suggest_functions(
+        self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
+    ) -> FunctionSuggestion:
+        """Return the function catalogue and the entries the request named."""
         ...  # pragma: no cover

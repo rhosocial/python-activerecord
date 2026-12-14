@@ -60,26 +60,15 @@ def subject() -> ExpressionSubject:
 #: Known violations, keyed by rule. A new offender fails; a fixed one must be
 #: removed from this mapping, so the score cannot change silently.
 CORE_SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "functions.py::state=actions",
-            "general.py::state=actions",
-            "general_suggestions.py::state=actions",
-        }
-    ),
+    "SUG-01": frozenset(),
     "SUG-02": frozenset(),
     "SUG-03": frozenset(),
     "SUG-04": frozenset(
         {
             "DataTypeSuggestionSupport::suggest_substitute_types",
-            "StringConcatenationSuggestionSupport::suggest_concatenation_function",
         }
     ),
-    "SUG-07": frozenset(
-        {
-            "FunctionSuggestion::missing-published+verdict",
-        }
-    ),
+    "SUG-07": frozenset(),
     "SUG-08": frozenset(),
 }
 

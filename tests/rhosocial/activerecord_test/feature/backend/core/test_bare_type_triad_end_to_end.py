@@ -75,16 +75,16 @@ def test_bare_field_all_three_legs_come_from_suggestions():
 
     # (a) DDL storage -- the suggested DataType is used for a bare field.
     ddl_table = dialect.suggest_data_types().table
-    assert isinstance(ddl_table[bool], BooleanType)
+    assert isinstance(ddl_table[bool].value, BooleanType)
     sql = _TableDeriver(BareTriad, dialect).create_statement().to_sql()[0]
     assert '"flag"' in sql and '"name"' in sql and '"payload"' in sql
 
     # (b) Column class -- bare fields resolve to exactly what the table says.
     col_table = dialect.suggest_column_types().table
-    assert col_table[bool] is BooleanColumn
-    assert col_table[dict] is JSONColumn
-    assert col_table[int] is IntegerColumn
-    assert col_table[str] is StringColumn
+    assert col_table[bool].value is BooleanColumn
+    assert col_table[dict].value is JSONColumn
+    assert col_table[int].value is IntegerColumn
+    assert col_table[str].value is StringColumn
     assert type(BareTriad.c.flag) is BooleanColumn
     assert type(BareTriad.c.payload) is JSONColumn
 
@@ -118,7 +118,7 @@ def test_declaration_short_circuits_a_suggestion_leg():
 
     # The table says float -> whatever the backend suggests, but the marker wins.
     assert type(DeclaredModel.c.note) is NumericColumn
-    assert dialect.suggest_column_types().table[str] is not NumericColumn
+    assert dialect.suggest_column_types().table[str].value is not NumericColumn
 
 
 def test_mutation_broken_ddl_table_is_detected():
@@ -126,13 +126,25 @@ def test_mutation_broken_ddl_table_is_detected():
     BareTriad.configure(SQLiteConnectionConfig(database=":memory:"), SQLiteBackend)
     dialect = BareTriad.backend().dialect
 
-    from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion
+    from rhosocial.activerecord.backend.suggestion.definitions import (
+        DataTypeEntry,
+        DataTypeSuggestion,
+        SuggestionAnswerStatus,
+        SuggestionValueState,
+        TypeFallback,
+    )
 
     original = dialect.suggest_data_types
     broken_table = dict(original().table)
-    broken_table[bool] = None  # bare bool now unanswered
-    dialect.suggest_data_types = lambda: DataTypeSuggestion(table=broken_table)
+    broken_table[bool] = DataTypeEntry.refused(
+        (TypeFallback.SUPPLY_DECLARATION,), "bare bool now unanswered"
+    )
+    dialect.suggest_data_types = lambda: DataTypeSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        table=broken_table,
+    )
     # The mutation is observable directly: the table no longer answers bool.
-    assert dialect.suggest_data_types().table[bool] is None
+    assert dialect.suggest_data_types().table[bool].value is None
     # Restore for other tests.
     dialect.suggest_data_types = original

@@ -128,10 +128,9 @@ from .suggestion.generated_key_suggestion import DummyGeneratedKeySuggestionMixi
 from .suggestion.dml_returning_suggestion import DummyDMLReturningSuggestionMixin
 from .suggestion.function_suggestion import DummyFunctionsSuggestionMixin
 from .suggestion.partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
-from .suggestion.general_suggestions import (
-    DummyCreateTableLayoutSuggestionMixin,
-    DummyStringConcatenationSuggestionMixin,
-)
+from .suggestion.general_suggestions import DummyCreateTableLayoutSuggestionMixin
+from .suggestion.string_concatenation_suggestion import DummyStringConcatenationSuggestionMixin
+from .suggestion.batch_limits_suggestion import DummyBatchLimitsSuggestionMixin
 from .suggestion.explain_format_suggestion import DummyExplainFormatSuggestionMixin
 from .suggestion.create_table_suggestion import DummyCreateTableSuggestionMixin
 from .suggestion.drop_table_suggestion import DummyDropTableSuggestionMixin
@@ -281,6 +280,7 @@ class DummyDialect(
     # the mixin that withholds the table.
     DummyDataTypeSuggestionsMixin,
     DummyCreateTableLayoutSuggestionMixin,
+    DummyBatchLimitsSuggestionMixin,
     DummyIndexSuggestionMixin,
     DummyExplainFormatSuggestionMixin,
     DummyStringConcatenationSuggestionMixin,

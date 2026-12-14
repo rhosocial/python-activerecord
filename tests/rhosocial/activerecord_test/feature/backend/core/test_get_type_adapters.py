@@ -1,7 +1,7 @@
 # tests/rhosocial/activerecord_test/feature/backend/core/test_get_type_adapters.py
 """DB-free tests for the backend type adapter catalogue."""
 
-from typing import Dict, List, Tuple, Type
+from typing import Any, Dict, List, Tuple, Type
 
 import pytest
 
@@ -26,10 +26,14 @@ def _adapter_class_key(adapter: SQLTypeAdapter) -> Tuple[str, str]:
 
 
 def _suggestion_class_keys(
-    suggestions: Dict[Type, Tuple[SQLTypeAdapter, Type]],
+    suggestions: Dict[Type, Any],
 ) -> List[Tuple[str, str]]:
     """Dedupe and sort suggestion adapters the same way the inventory does."""
-    keys = {_adapter_class_key(suggestion[0]) for suggestion in suggestions.values()}
+    keys = {
+        _adapter_class_key(entry.value[0])
+        for entry in suggestions.values()
+        if entry.value is not None
+    }
     return sorted(keys)
 
 

@@ -19,6 +19,8 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     GeneratedKeyRequest,
     GeneratedKeySuggestion,
     GeneratedMechanism,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
     accepted_option_values,
     option_reports,
 )
@@ -90,6 +92,8 @@ class TestDefinitionShape:
     def test_an_unsupported_answer_cannot_carry_a_clause(self):
         with pytest.raises(ValueError):
             GeneratedKeySuggestion(
+                status=SuggestionAnswerStatus.SATISFIED,
+                state=SuggestionValueState.ABSENT,
                 mechanism=GeneratedMechanism.AUTO_INCREMENT,
                 origin=GeneratedKeyOrigin.ABSENT,
                 action=GeneratedKeyAction.UNSUPPORTED,

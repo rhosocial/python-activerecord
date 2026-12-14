@@ -210,7 +210,10 @@ def test_suggested_types_are_declared_and_disjoint(dialect_id, dialect_class):
     """
     dialect = dialect_class()
     supported = _rendered_names(dialect)
-    suggested = dialect.suggest_substitute_types().mapping
+    suggested = {
+        key: entry.value
+        for key, entry in dialect.suggest_substitute_types().mapping.items()
+    }
 
     overlap = set(supported) & set(suggested)
     assert not overlap, (

@@ -8,7 +8,9 @@ options survive, and what to do when the caller's preference cannot be
 honoured.
 
 The method takes one frozen request so every dialect answers the same question
-with the same signature. Version and connection state stay on the dialect.
+with the same signature. ``default_type`` is required, so unlike the families
+whose requests are all-default, there is no default request instance. Version
+and connection state stay on the dialect.
 """
 
 from typing import Protocol, runtime_checkable
@@ -28,8 +30,8 @@ class GeneratedKeySuggestionSupport(Protocol):
         ``request.preference`` names the mechanism the caller wants. A dialect
         that can express it answers with that mechanism and reports each
         requested option as honoured or refused. A dialect that cannot express
-        it answers ``action=UNSUPPORTED`` with ``alternatives`` -- it never
-        substitutes a mechanism the caller did not ask for.
+        it answers ``refused`` with ``alternatives`` -- it never substitutes a
+        mechanism the caller did not ask for.
         """
         ...  # pragma: no cover
 
