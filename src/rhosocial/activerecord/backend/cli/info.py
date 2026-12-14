@@ -244,7 +244,6 @@ _SUGGESTION_CATEGORY_MEMBERS: Dict[str, Tuple[str, ...]] = {
     "Table lifecycle": (
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
-        "AlterTableSuggestionSupport",
         "AlterAddColumnSuggestionSupport",
         "AlterDropColumnSuggestionSupport",
         "AlterRenameColumnSuggestionSupport",

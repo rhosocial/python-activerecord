@@ -21,7 +21,6 @@ from .general_suggestions import (
 from .explain_format_suggestion import DummyExplainFormatSuggestionMixin
 from .create_table_suggestion import DummyCreateTableSuggestionMixin
 from .drop_table_suggestion import DummyDropTableSuggestionMixin
-from .alter_table_suggestion import DummyAlterTableSuggestionMixin
 from .partition_table_drop_suggestion import DummyPartitionTableDropSuggestionMixin
 
 __all__ = [
@@ -42,7 +41,6 @@ __all__ = [
     "DummyFunctionsSuggestionMixin",
     "DummyCreateTableSuggestionMixin",
     "DummyDropTableSuggestionMixin",
-    "DummyAlterTableSuggestionMixin",
     "DummyPartitionTableDropSuggestionMixin",
     "DummyPartitionSchemeChangeSuggestionMixin",
 ]

@@ -110,7 +110,6 @@ from .suggestion import (
     SQLitePartitionSchemeChangeSuggestionMixin,
     SQLiteCreateTableSuggestionMixin,
     SQLiteDropTableSuggestionMixin,
-    SQLiteAlterTableSuggestionMixin,
     SQLiteTableReshapeSuggestionMixin,
     SQLitePartitionTableDropSuggestionMixin,
     SQLiteDataTypeSuggestionsMixin,
@@ -169,7 +168,6 @@ class SQLiteDialect(
     SQLitePartitionSchemeChangeSuggestionMixin,
     SQLiteCreateTableSuggestionMixin,
     SQLiteDropTableSuggestionMixin,
-    SQLiteAlterTableSuggestionMixin,
     SQLiteTableReshapeSuggestionMixin,
     SQLitePartitionTableDropSuggestionMixin,
     # Backend suggestion first: the answer to "how is an integer auto-increment

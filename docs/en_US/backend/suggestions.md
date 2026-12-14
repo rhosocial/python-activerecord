@@ -34,7 +34,7 @@ and the suggestion layer never renders SQL or queries the database.
 | Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` â€?**1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` â€?**8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
-| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_table`, `suggest_table_reshape`, `suggest_table_swap`, `suggest_data_copy` â€?**6 methods, one request each** | `CreateTableRequest` / `DropTableRequest` / `AlterTableRequest` / `TableReshapeRequest` / `TableSwapRequest` / `DataCopyRequest` and their answers |
+| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_<operation>`, `suggest_table_reshape`, `suggest_table_swap`, `suggest_data_copy` â€?**one request per method** | `CreateTableRequest` / `DropTableRequest` / `Alter<Operation>Request` / `TableReshapeRequest` / `TableSwapRequest` / `DataCopyRequest` and their answers |
 | Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` â€?**4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
 | Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` â€?**4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
 | Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` â€?**3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
@@ -239,17 +239,17 @@ the same graph at three moments:
 
 | Object kind | CREATE request | DROP request | ALTER request |
 |---|---|---|---|
-| table | `table`, `table_kind` | `table`, modifiers | `rename`, `table_options` |
-| column | `columns` (`ColumnShape`) | â€?| `columns` (`ColumnChangeShape`) |
-| primary key | `primary_key` (`PrimaryKeyShape`) | â€?| `primary_key` (`ConstraintChangeShape`) |
-| index | `indexes` (`IndexShape`, with `declaration`) | â€?| `indexes` (`IndexChangeShape`) |
-| constraint | `constraints` (`ConstraintShape`: kind, name, columns, references, declaration) | `inbound_foreign_keys` for dependents | `constraints` (`ConstraintChangeShape`) |
-| comment | `comments` (`CommentShape`, with text) | â€?| `comments` (`CommentChangeShape`) |
-| sequence | `generated_key` (`GeneratedKeyRequest`) | `owned_sequences` / `external_sequences` | `sequences` (`SequenceChangeShape`) |
+| table | `table`, `table_kind` | `table`, modifiers | `AlterRenameTableRequest`, `AlterTableOptionsRequest` |
+| column | `columns` (`ColumnShape`) | â€?| `AlterAddColumnRequest`, `AlterDropColumnRequest`, `AlterRenameColumnRequest`, `AlterModifyColumnRequest`, `AlterReorderColumnRequest` |
+| primary key | `primary_key` (`PrimaryKeyShape`) | â€?| `AlterAddPrimaryKeyRequest`, `AlterDropPrimaryKeyRequest` |
+| index | `indexes` (`IndexShape`, with `declaration`) | â€?| `AlterAddIndexRequest`, `AlterDropIndexRequest`, `AlterRenameIndexRequest` |
+| constraint | `constraints` (`ConstraintShape`: kind, name, columns, references, declaration) | `inbound_foreign_keys` for dependents | `AlterAddConstraintRequest`, `AlterDropConstraintRequest`, `AlterRenameConstraintRequest` |
+| comment | `comments` (`CommentShape`, with text) | â€?| `AlterCommentRequest` |
+| sequence | `generated_key` (`GeneratedKeyRequest`) | `owned_sequences` / `external_sequences` | `AlterCreateSequenceRequest`, `AlterDropSequenceRequest`, `AlterAlterSequenceRequest` |
 | partition | `partition` (`PartitionRequest`) | `partitioned` flag | `partition` (`PartitionRequest`) |
-| table options | `table_options`, `storage`, `tablespace`, `inherits`, `if_not_exists` | â€?| `table_options` (`TableOptionsChangeShape`) |
+| table options | `table_options`, `storage`, `tablespace`, `inherits`, `if_not_exists` | â€?| `AlterTableOptionsRequest` |
 
-The answer is an ordered plan, never a flat guess. An ALTER answer that
+The answer is an ordered plan, never a flat guess. A per-operation ALTER answer that
 satisfies the request carries its complete expression chain in `statements`
 (`VALUED`); a step without its own statement is not executable, and `ABSORBED`
 means the change is already carried by another supplied expression â€?it never
@@ -272,7 +272,7 @@ that cannot roll back is `STOP_AND_REPORT`, never `ATOMIC`.
 
 A schema change that needs data movement (a NOT NULL backfill, a narrowing type
 change, a rebuild copy) carries `requires_data` and, when the backend can render
-it, a `DataMovePlan`. `requires_data` without `data` is incomplete: the caller
+it, a `TableRebuildPlan` with its `DataMovePlan`. `requires_data` without that plan is incomplete: the caller
 must not run the DDL as if the rows were already handled. Data movement is
 deliberately a separate vocabulary (`DataMoveRole`: copy, backfill, transform,
 validate, cleanup, archive) with its own batching, idempotency and restart
