@@ -13,6 +13,8 @@ from ..backend.errors import (
 from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.suggestion.definitions import (
     BatchKeyLayout,
+    BatchLimitsRequest,
+    BatchOperationKind,
     DMLOperation,
     DMLReturningSuggestion,
     FollowUpLock,
@@ -27,9 +29,21 @@ from ..backend.expression import Column, Parameter
 from ..backend.expression.predicates import InPredicate
 from ..backend.options import BulkInsertOptions, BulkUpdateOptions, DeleteOptions, UpdateOptions
 from ..interface import ModelEvent
+from .dml_follow_up import follow_up_isolation_level
 
 if TYPE_CHECKING:
     from .base import BaseActiveRecord, AsyncBaseActiveRecord
+
+
+def caller_key_supplied(columns: List[str], rows: List[List[object]], pk_columns: tuple) -> bool:
+    """Whether every row already carries a complete, non-null primary key."""
+    if not pk_columns:
+        return False
+    try:
+        indexes = tuple(columns.index(column) for column in pk_columns)
+    except ValueError:
+        return False
+    return all(all(row[index] is not None for index in indexes) for row in rows)
 
 
 class _BatchSizingMixin:
@@ -47,6 +61,7 @@ class _BatchSizingMixin:
         cls,
         batch_size: Optional[int],
         parameters_per_row: int,
+        operation: BatchOperationKind = BatchOperationKind.INSERT,
     ) -> Optional[int]:
         """The row count to send per statement, or ``None`` for one statement."""
         if batch_size and batch_size > 0:
@@ -54,7 +69,8 @@ class _BatchSizingMixin:
         dialect = cls.backend().dialect
         if not isinstance(dialect, BatchLimitsSuggestionSupport):
             return None
-        rows = dialect.suggest_batch_limits().rows_per_batch(parameters_per_row)
+        request = BatchLimitsRequest(operation=operation, parameters_per_row=parameters_per_row)
+        rows = dialect.suggest_batch_limits(request).rows_per_batch(parameters_per_row)
         if rows is None:
             return None
         if rows < 1:
@@ -163,7 +179,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
         is_composite = cls.is_composite_pk()
         addressable = cls.addressable()
         pk_columns = tuple(cls.primary_key_columns())
-        caller_key = bool(pk_columns) and all(column in columns for column in pk_columns)
+        caller_key = caller_key_supplied(columns, rows, pk_columns)
         plan = backend.dialect.suggest_dml_returning(
             cls._build_dml_returning_request(
                 operation=DMLOperation.INSERT,
@@ -241,8 +257,12 @@ class BulkOperationsMixin(_BatchSizingMixin):
                     ):
                         rec._read_follow_up(plan.follow_up)
 
-        effective_batch = cls._effective_batch_size(batch_size, len(columns))
-        with backend.transaction():
+        effective_batch = cls._effective_batch_size(
+            batch_size, len(columns), BatchOperationKind.INSERT
+        )
+        with backend.transaction(
+            isolation_level=follow_up_isolation_level(backend.dialect, plan.follow_up)
+        ):
             if effective_batch:
                 for start in range(0, len(rows), effective_batch):
                     end = start + effective_batch
@@ -347,7 +367,9 @@ class BulkOperationsMixin(_BatchSizingMixin):
                 result = backend.bulk_update(opts)
                 return result.affected_rows
 
-            effective_batch = cls._effective_batch_size(batch_size, 2 * len(field_values) + 1)
+            effective_batch = cls._effective_batch_size(
+                batch_size, 2 * len(field_values) + 1, BatchOperationKind.UPDATE
+            )
             with backend.transaction():
                 if effective_batch:
                     for start in range(0, len(pk_values), effective_batch):
@@ -429,6 +451,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
         # return those rows atomically instead of pre-reading and racing.
         snapshot_columns = None
         snapshot_lock = FollowUpLock.NONE
+        bulk_isolation = None
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete:
             plan = backend.dialect.suggest_dml_returning(
@@ -464,8 +487,11 @@ class BulkOperationsMixin(_BatchSizingMixin):
                         "the dialect reports no way to hand the deleted rows back",
                     )
                 snapshot_lock = plan.follow_up.lock
+                bulk_isolation = follow_up_isolation_level(dialect, plan.follow_up)
 
-        effective_batch = cls._effective_batch_size(batch_size, len(pk_fields))
+        effective_batch = cls._effective_batch_size(
+            batch_size, len(pk_fields), BatchOperationKind.DELETE
+        )
 
         def _where_for(chunk):
             if not cls.is_composite_pk():
@@ -540,7 +566,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
         total_affected = 0
         snapshot_rows = {}
         try:
-            with backend.transaction():
+            with backend.transaction(isolation_level=bulk_isolation):
                 for chunk in chunks:
                     affected_rows, chunk_rows = _delete_chunk(chunk)
                     total_affected += affected_rows
@@ -650,7 +676,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         is_composite = cls.is_composite_pk()
         addressable = cls.addressable()
         pk_columns = tuple(cls.primary_key_columns())
-        caller_key = bool(pk_columns) and all(column in columns for column in pk_columns)
+        caller_key = caller_key_supplied(columns, rows, pk_columns)
         plan = backend.dialect.suggest_dml_returning(
             cls._build_dml_returning_request(
                 operation=DMLOperation.INSERT,
@@ -728,8 +754,12 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                     ):
                         await rec._read_follow_up(plan.follow_up)
 
-        effective_batch = cls._effective_batch_size(batch_size, len(columns))
-        async with backend.transaction():
+        effective_batch = cls._effective_batch_size(
+            batch_size, len(columns), BatchOperationKind.INSERT
+        )
+        async with backend.transaction(
+            isolation_level=follow_up_isolation_level(backend.dialect, plan.follow_up)
+        ):
             if effective_batch:
                 for start in range(0, len(rows), effective_batch):
                     end = start + effective_batch
@@ -832,7 +862,9 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                 result = await backend.bulk_update(opts)
                 return result.affected_rows
 
-            effective_batch = cls._effective_batch_size(batch_size, 2 * len(field_values) + 1)
+            effective_batch = cls._effective_batch_size(
+                batch_size, 2 * len(field_values) + 1, BatchOperationKind.UPDATE
+            )
             async with backend.transaction():
                 if effective_batch:
                     for start in range(0, len(pk_values), effective_batch):
@@ -913,6 +945,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         # return those rows atomically instead of pre-reading and racing.
         snapshot_columns = None
         snapshot_lock = FollowUpLock.NONE
+        bulk_isolation = None
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete:
             plan = backend.dialect.suggest_dml_returning(
@@ -948,8 +981,11 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                         "the dialect reports no way to hand the deleted rows back",
                     )
                 snapshot_lock = plan.follow_up.lock
+                bulk_isolation = follow_up_isolation_level(dialect, plan.follow_up)
 
-        effective_batch = cls._effective_batch_size(batch_size, len(pk_fields))
+        effective_batch = cls._effective_batch_size(
+            batch_size, len(pk_fields), BatchOperationKind.DELETE
+        )
 
         def _where_for(chunk):
             if not cls.is_composite_pk():
@@ -1024,7 +1060,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         total_affected = 0
         snapshot_rows = {}
         try:
-            async with backend.transaction():
+            async with backend.transaction(isolation_level=bulk_isolation):
                 for chunk in chunks:
                     affected_rows, chunk_rows = await _delete_chunk(chunk)
                     total_affected += affected_rows

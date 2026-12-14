@@ -78,6 +78,12 @@ class TestSQLiteTransactionManager:
         assert isinstance(manager._logger, logging.Logger)
         assert manager._logger.name == "rhosocial.activerecord.transaction"
 
+    def test_backend_transaction_forwards_the_isolation_level(self, backend):
+        """The convenience context manager passes the requested level through."""
+        with backend.transaction(isolation_level=IsolationLevel.SERIALIZABLE):
+            assert backend.in_transaction
+            assert backend.transaction_manager.isolation_level is IsolationLevel.SERIALIZABLE
+
     def test_logger_property(self, transaction_manager, backend):
         """Test logger property"""
         # The transaction manager uses the backend's logger

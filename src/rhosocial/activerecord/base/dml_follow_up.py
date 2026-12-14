@@ -18,7 +18,55 @@ from ..backend.suggestion.definitions import (
     FollowUpKeySource,
     FollowUpLock,
     FollowUpReadPlan,
+    FollowUpTiming,
 )
+
+
+def follow_up_isolation_level(dialect: Any, plan: Optional[FollowUpReadPlan]) -> Any:
+    """The isolation level a follow-up read asks the dialect for.
+
+    The DML-returning suggestion stays independent of the isolation
+    suggestion: it states the timing and lock, and this policy turns those
+    facts into a preference. A dialect that publishes no collection is a
+    structural skip and keeps its own default. When the preferred level is not
+    in the collection, the strongest suitable level that *is* there is chosen;
+    an empty collection also keeps the default rather than inventing one.
+    """
+    if plan is None:
+        return None
+
+    from ..backend.suggestion import IsolationLevelsRequest, resolve_isolation_levels
+    from ..backend.transaction import IsolationLevel
+
+    if plan.timing is FollowUpTiming.BEFORE_WRITE and plan.lock is not FollowUpLock.ROW:
+        preferred = IsolationLevel.SERIALIZABLE
+        suitable = (
+            IsolationLevel.SERIALIZABLE,
+            IsolationLevel.SNAPSHOT,
+            IsolationLevel.REPEATABLE_READ,
+            IsolationLevel.READ_COMMITTED,
+            IsolationLevel.READ_UNCOMMITTED,
+        )
+    else:
+        preferred = IsolationLevel.READ_COMMITTED
+        suitable = (
+            IsolationLevel.READ_COMMITTED,
+            IsolationLevel.REPEATABLE_READ,
+            IsolationLevel.SERIALIZABLE,
+            IsolationLevel.SNAPSHOT,
+            IsolationLevel.READ_UNCOMMITTED,
+        )
+
+    resolution = resolve_isolation_levels(dialect, IsolationLevelsRequest(preferred=preferred))
+    if not resolution.implemented or resolution.answer is None:
+        return None
+    answer = resolution.answer
+    if answer.level is not None:
+        return answer.level
+    for level in suitable:
+        if level in answer.levels:
+            return level
+    return None
 
 
 class DMLFollowUpMixin:
@@ -103,7 +151,9 @@ class DMLFollowUpMixin:
         """
         backend = self.backend()
         if plan is not None and not backend.in_transaction:
-            with backend.transaction():
+            with backend.transaction(
+                isolation_level=follow_up_isolation_level(backend.dialect, plan)
+            ):
                 yield
             return
         yield
@@ -139,10 +189,16 @@ class AsyncDMLFollowUpMixin(DMLFollowUpMixin):
         """Async counterpart of :meth:`DMLFollowUpMixin._follow_up_transaction`."""
         backend = self.backend()
         if plan is not None and not backend.in_transaction:
-            async with backend.transaction():
+            async with backend.transaction(
+                isolation_level=follow_up_isolation_level(backend.dialect, plan)
+            ):
                 yield
             return
         yield
 
 
-__all__ = ["DMLFollowUpMixin", "AsyncDMLFollowUpMixin"]
+__all__ = [
+    "DMLFollowUpMixin",
+    "AsyncDMLFollowUpMixin",
+    "follow_up_isolation_level",
+]

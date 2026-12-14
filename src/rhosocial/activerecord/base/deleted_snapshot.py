@@ -148,11 +148,11 @@ class DeletedSnapshotMixin:
         return query.one()
 
     @contextmanager
-    def _snapshot_transaction(self) -> Generator[None, None, None]:
+    def _snapshot_transaction(self, isolation_level: Any = None) -> Generator[None, None, None]:
         """Open one transaction when the write and pre-read need one."""
         backend = self.backend()
         if not backend.in_transaction:
-            with backend.transaction():
+            with backend.transaction(isolation_level=isolation_level):
                 yield
             return
         yield
@@ -171,10 +171,12 @@ class AsyncDeletedSnapshotMixin(DeletedSnapshotMixin):
         return await query.one()
 
     @asynccontextmanager
-    async def _snapshot_transaction(self) -> AsyncGenerator[None, None]:
+    async def _snapshot_transaction(
+        self, isolation_level: Any = None
+    ) -> AsyncGenerator[None, None]:
         backend = self.backend()
         if not backend.in_transaction:
-            async with backend.transaction():
+            async with backend.transaction(isolation_level=isolation_level):
                 yield
             return
         yield

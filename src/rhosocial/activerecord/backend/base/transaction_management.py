@@ -1,9 +1,10 @@
 # src/rhosocial/activerecord/backend/base/transaction_management.py
 import logging
 from abc import abstractmethod
-from contextlib import contextmanager, asynccontextmanager
-from typing import Generator, AsyncGenerator
-from ..transaction import TransactionManager, AsyncTransactionManager
+from contextlib import asynccontextmanager, contextmanager
+from typing import AsyncGenerator, Generator, Optional
+
+from ..transaction import AsyncTransactionManager, IsolationLevel, TransactionManager
 
 
 class TransactionManagementMixin:
@@ -31,8 +32,10 @@ class TransactionManagementMixin:
         return is_active
 
     @contextmanager
-    def transaction(self) -> Generator[None, None, None]:
-        with self.transaction_manager.transaction() as t:
+    def transaction(
+        self, isolation_level: Optional[IsolationLevel] = None
+    ) -> Generator[None, None, None]:
+        with self.transaction_manager.transaction(isolation_level=isolation_level) as t:
             yield t
 
 
@@ -58,6 +61,8 @@ class AsyncTransactionManagementMixin:
         return is_active
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncGenerator[None, None]:
-        async with self.transaction_manager.transaction() as t:
+    async def transaction(
+        self, isolation_level: Optional[IsolationLevel] = None
+    ) -> AsyncGenerator[None, None]:
+        async with self.transaction_manager.transaction(isolation_level=isolation_level) as t:
             yield t

@@ -38,7 +38,11 @@ from ..backend.suggestion.definitions import (
     ReturningResult,
 )
 from .deleted_snapshot import AsyncDeletedSnapshotMixin, DeletedSnapshotMixin
-from .dml_follow_up import AsyncDMLFollowUpMixin, DMLFollowUpMixin
+from .dml_follow_up import (
+    AsyncDMLFollowUpMixin,
+    DMLFollowUpMixin,
+    follow_up_isolation_level,
+)
 from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
@@ -1066,6 +1070,7 @@ class BaseActiveRecord(
         # write can hand it back atomically instead of pre-reading and racing.
         snapshot_columns = None
         snapshot_lock = FollowUpLock.NONE
+        snapshot_isolation = None
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete and self.addressable():
             plan = backend.dialect.suggest_dml_returning(
@@ -1101,6 +1106,7 @@ class BaseActiveRecord(
                         "the dialect reports no way to hand the deleted row back",
                     )
                 snapshot_lock = plan.follow_up.lock
+                snapshot_isolation = follow_up_isolation_level(backend.dialect, plan.follow_up)
 
         def _run_delete():
             if is_soft_delete:
@@ -1162,7 +1168,7 @@ class BaseActiveRecord(
                     deleted_at=datetime.now(timezone.utc),
                 )
         elif keep_snapshot:
-            with self._snapshot_transaction():
+            with self._snapshot_transaction(snapshot_isolation):
                 snapshot_row = self._read_snapshot_row(
                     lock=snapshot_lock is FollowUpLock.ROW
                 )
@@ -2251,6 +2257,7 @@ class AsyncBaseActiveRecord(
         # write can hand it back atomically instead of pre-reading and racing.
         snapshot_columns = None
         snapshot_lock = FollowUpLock.NONE
+        snapshot_isolation = None
         returning_snapshot = False
         if keep_snapshot and not is_soft_delete and self.addressable():
             plan = backend.dialect.suggest_dml_returning(
@@ -2286,6 +2293,7 @@ class AsyncBaseActiveRecord(
                         "the dialect reports no way to hand the deleted row back",
                     )
                 snapshot_lock = plan.follow_up.lock
+                snapshot_isolation = follow_up_isolation_level(backend.dialect, plan.follow_up)
 
         async def _run_delete():
             if is_soft_delete:
@@ -2349,7 +2357,7 @@ class AsyncBaseActiveRecord(
                     deleted_at=datetime.now(timezone.utc),
                 )
         elif keep_snapshot:
-            async with self._snapshot_transaction():
+            async with self._snapshot_transaction(snapshot_isolation):
                 snapshot_row = await self._read_snapshot_row(
                     lock=snapshot_lock is FollowUpLock.ROW
                 )
