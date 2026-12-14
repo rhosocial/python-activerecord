@@ -1427,6 +1427,17 @@ def _integer_auto_increment_parts(dialect: Any, data_type: "DataType") -> tuple:
                 "generated key column",
                 answer.reason or "the dialect reports no generated-key mechanism for this column",
             )
+        if answer.sequence is not None:
+            # A column definition cannot create the sequence object the answer
+            # asks for. Returning no attributes would silently drop the key.
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "generated key column",
+                "the only available mechanism is a SEQUENCE object, which a "
+                "column definition cannot create; create the sequence and wire "
+                "its next value into the column default, or use a version with "
+                "an inline generated-key clause",
+            )
         if answer.actionable:
             attributes = [answer.clause] if answer.clause is not None else []
             return answer.storage_type or data_type, attributes
