@@ -35,6 +35,11 @@ _YEAR_RE = re.compile(r"\byear\s*\(", re.IGNORECASE)
 _DAYS_RE = re.compile(r"\bto_days\s*\(", re.IGNORECASE)
 _SECONDS_RE = re.compile(r"\bto_seconds\s*\(", re.IGNORECASE)
 
+#: A date hiding inside an engine's bound prose.  Oracle writes a HIGH_VALUE
+#: as ``TO_DATE(' 2026-12-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS', ...)``: the
+#: value is the first date, the second is the format mask.
+_DATE_IN_TEXT_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?")
+
 
 @dataclass
 class PartitionNode:
@@ -185,6 +190,16 @@ def _parse_bound(raw: Any) -> Any:
             return datetime.strptime(text, fmt)
         except ValueError:
             continue
+    match = _DATE_IN_TEXT_RE.search(text)
+    if match:
+        candidate = match.group(1)
+        if match.group(2):
+            candidate += " " + match.group(2)
+        for fmt in _DATE_FORMATS:
+            try:
+                return datetime.strptime(candidate, fmt)
+            except ValueError:
+                continue
     return text
 
 
@@ -198,13 +213,36 @@ def _bound_text(raw: Any) -> Optional[str]:
     return str(raw)
 
 
-def _range_text(description: Any) -> str:
-    text = (_bound_text(description) or "").strip()
+def _bound_value(value: Any) -> str:
+    """One bound as a short value, parsing the engine's prose when possible.
+
+    Oracle's ``TO_DATE(...)`` and MySQL's quoted dates say the same thing at
+    very different lengths; the column is narrow, so a parsed value is
+    printed instead of the server's spelling.  Unparseable text stays as the
+    server wrote it.
+    """
+    parsed = _parse_bound(value)
+    if isinstance(parsed, float) and parsed == _INFINITY:
+        return "MAXVALUE"
+    if isinstance(parsed, datetime):
+        if parsed.hour == parsed.minute == parsed.second == 0:
+            return f"{parsed:%Y-%m-%d}"
+        return f"{parsed:%Y-%m-%d %H:%M:%S}"
+    if isinstance(parsed, date):
+        return f"{parsed:%Y-%m-%d}"
+    if isinstance(parsed, (int, float)):
+        return str(parsed)
+    text = (_bound_text(value) or "").strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
         text = text[1:-1]
-    if text.upper() == "MAXVALUE":
+    return text
+
+
+def _range_text(description: Any) -> str:
+    value = _bound_value(description)
+    if value.upper() == "MAXVALUE":
         return "MAXVALUE"
-    return f"< {text}"
+    return f"< {value}"
 
 
 def _list_text(description: Any) -> str:
@@ -318,6 +356,11 @@ def _node_from_record(record: Dict[str, Any], order: int) -> PartitionNode:
             boundary = f"= {flat_upper}"
         else:
             boundary = _as_text(flat_upper)
+
+    if boundary is None and method == "RANGE" and lower is not None:
+        # SQL Server's trailing partition has a lower boundary and no upper
+        # one; saying so is better than an empty cell.
+        boundary = f"[{_bound_value(lower)}, MAX)"
 
     rows, data_size, index_size = _row_size(record)
     level = record.get("level")
@@ -518,6 +561,8 @@ def build_partition_view(
     view.total_rows = sum(node.display_rows or 0 for node in roots)
     view.total_size = sum(node.size or 0 for node in roots)
 
+    _derive_open_bounds(roots)
+
     if view.method == "RANGE":
         _analyse_range(view, roots, now)
     elif view.is_hash:
@@ -526,6 +571,25 @@ def build_partition_view(
         _analyse_hash(view, roots)
 
     return view
+
+
+def _derive_open_bounds(roots: Sequence[PartitionNode]) -> None:
+    """Fill each RANGE partition's implicit lower bound and label an open end.
+
+    SQL Server, Oracle and MySQL only report the upper boundary; the lower
+    one is the previous partition's upper.  A trailing partition with no
+    upper boundary is open-ended, and ``[lower, MAX)`` says that where an
+    empty cell would not.
+    """
+    previous: Any = None
+    for node in roots:
+        if node.method == "RANGE":
+            if node.lower is None and previous is not None:
+                node.lower = previous
+            if node.boundary is None and node.upper is None and node.lower is not None:
+                node.boundary = f"[{_bound_value(node.lower)}, MAX)"
+        if node.upper is not None:
+            previous = node.upper
 
 
 def _analyse_range(view: PartitionView, roots: Sequence[PartitionNode], now: datetime) -> None:
@@ -538,6 +602,7 @@ def _analyse_range(view: PartitionView, roots: Sequence[PartitionNode], now: dat
     previous: Any = _NEG_INFINITY
     current: Optional[str] = None
     overdue = False
+    bounded_future = False
     for node in roots:
         lower = node.lower if node.lower is not None else previous
         lower_unit = _to_unit(lower, view.scale)
@@ -548,12 +613,18 @@ def _analyse_range(view: PartitionView, roots: Sequence[PartitionNode], now: dat
             upper_unit = _INFINITY
         if _at_or_below(lower_unit, now_unit) and _above(upper_unit, now_unit) and current is None:
             current = node.name
+        if _above(lower_unit, now_unit):
+            if upper_unit != _INFINITY:
+                view.future.append(node.name)
+                bounded_future = True
+            elif node.upper is None:
+                # An open-ended trailing partition is a real future target,
+                # but it is not a prepared boundary: everything past its
+                # lower bound lands there.
+                view.future.append(node.name)
         # A MAXVALUE partition is a safety net, not a prepared period: rows
         # that miss every dated partition land there, which is exactly what
-        # "the next partition is not ready" means.  It is therefore not
-        # counted as future.
-        if _above(lower_unit, now_unit) and upper_unit != _INFINITY:
-            view.future.append(node.name)
+        # "the next partition is not ready" means.
         previous = upper_unit
         if not _above(upper_unit, now_unit):
             overdue = True
@@ -562,7 +633,7 @@ def _analyse_range(view: PartitionView, roots: Sequence[PartitionNode], now: dat
     if last_upper is None:
         last_upper = _INFINITY
     if current is not None:
-        view.missing_future = not view.future
+        view.missing_future = not bounded_future
     elif overdue and last_upper != _INFINITY:
         view.missing_future = True
 

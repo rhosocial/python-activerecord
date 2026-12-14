@@ -770,7 +770,7 @@ class RichOutputProvider(OutputProvider):
             return
 
         self._print_partition_header(view, title)
-        if view.method in ("RANGE", "LIST"):
+        if view.method in ("RANGE", "LIST", "EXPRESSION"):
             self._render_range_partitions(view, use_ascii)
         else:
             self._render_hash_partitions(view, use_ascii)
