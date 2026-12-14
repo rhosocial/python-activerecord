@@ -77,19 +77,34 @@ class ExplainOptions:
         The recommendation is only consulted when the caller did not choose a
         ``format``/``format_name``; a backend whose dialect has no suggestion
         (structural skip) keeps the historical "no FORMAT clause" behaviour.
-        The suggested format must also pass the dialect's per-format switch,
-        otherwise it is ignored rather than rendered and refused later.
+        A refusal also keeps the bare ``EXPLAIN``: the caller may read its
+        reason and alternatives, but this layer never raises on its behalf. A
+        suggested format must pass the dialect's per-format switch, otherwise
+        it is ignored rather than rendered and refused later.
         """
         if kwargs.get("format") is None and not kwargs.get("format_name"):
-            probe = getattr(dialect, "suggest_explain_format", None)
-            if probe is not None:
-                suggested = probe()
-                try:
-                    fmt = ExplainFormat(str(suggested.format).upper())
-                except ValueError:
-                    fmt = None
-                if fmt is not None and cls._format_is_supported(dialect, fmt):
-                    kwargs["format"] = fmt
+            # Imported here: the suggestion definitions reuse ExplainFormat
+            # from this module, so a module-level import would be a cycle.
+            from ...suggestion import (
+                ExplainFormatRequest,
+                ExplainPlanMode,
+                SuggestionAnswerStatus,
+                resolve_explain_format_suggestion,
+            )
+
+            analyze = bool(kwargs.get("analyze"))
+            request = ExplainFormatRequest(
+                analyze=analyze,
+                plan_mode=ExplainPlanMode.ACTUAL if analyze else ExplainPlanMode.ESTIMATED,
+            )
+            answer = resolve_explain_format_suggestion(dialect, request).answer
+            if (
+                answer is not None
+                and answer.status is SuggestionAnswerStatus.SATISFIED
+                and answer.format is not None
+                and cls._format_is_supported(dialect, answer.format)
+            ):
+                kwargs["format"] = answer.format
         return cls(**kwargs)
 
     @staticmethod

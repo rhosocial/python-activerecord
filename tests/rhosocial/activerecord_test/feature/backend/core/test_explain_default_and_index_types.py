@@ -8,7 +8,13 @@ from rhosocial.activerecord.backend.expression.statements import (
     ExplainOptions,
 )
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-from rhosocial.activerecord.backend.suggestion import IndexTypeSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    ExplainFormatSuggestion,
+    ExplainPlanMode,
+    IndexTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
 
 
 class TestIndexTypeSuggestion:
@@ -52,12 +58,70 @@ class TestExplainDefault:
         options = ExplainOptions.resolve(dialect)
         assert options.format is None
 
-    def test_a_malformed_recommendation_is_ignored(self, monkeypatch):
+    def test_a_refused_suggestion_keeps_no_format(self, monkeypatch):
         dialect = DummyDialect()
         monkeypatch.setattr(
             dialect,
             "suggest_explain_format",
-            lambda: type("S", (), {"format": "NOT-A-FORMAT"})(),
+            lambda request: ExplainFormatSuggestion(
+                status=SuggestionAnswerStatus.REFUSED,
+                state=SuggestionValueState.ABSENT,
+                alternatives=(ExplainFormat.TEXT,),
+                reason="JSON is not available",
+            ),
         )
+        options = ExplainOptions.resolve(dialect)
+        assert options.format is None
+
+    def test_a_malformed_recommendation_is_rejected(self, monkeypatch):
+        dialect = DummyDialect()
+        monkeypatch.setattr(dialect, "suggest_explain_format", lambda request: object())
+        with pytest.raises(TypeError):
+            ExplainOptions.resolve(dialect)
+
+    def test_the_request_carries_the_caller_facts(self, monkeypatch):
+        dialect = DummyDialect()
+        seen = []
+
+        def suggest(request):
+            seen.append(request)
+            return ExplainFormatSuggestion(
+                status=SuggestionAnswerStatus.SATISFIED,
+                state=SuggestionValueState.ABSENT,
+            )
+
+        monkeypatch.setattr(dialect, "suggest_explain_format", suggest)
+        ExplainOptions.resolve(dialect, analyze=True)
+        assert seen[-1].analyze is True
+        assert seen[-1].plan_mode is ExplainPlanMode.ACTUAL
+
+    @pytest.mark.parametrize("fmt", list(ExplainFormat))
+    def test_a_suggested_format_is_used_when_its_switch_is_true(self, monkeypatch, fmt):
+        dialect = DummyDialect()
+        monkeypatch.setattr(
+            dialect,
+            "suggest_explain_format",
+            lambda request: ExplainFormatSuggestion(
+                status=SuggestionAnswerStatus.SATISFIED,
+                state=SuggestionValueState.VALUED,
+                format=fmt,
+            ),
+        )
+        options = ExplainOptions.resolve(dialect)
+        assert options.format is fmt
+
+    @pytest.mark.parametrize("fmt", list(ExplainFormat))
+    def test_a_suggested_format_is_never_used_when_its_switch_is_false(self, monkeypatch, fmt):
+        dialect = DummyDialect()
+        monkeypatch.setattr(
+            dialect,
+            "suggest_explain_format",
+            lambda request: ExplainFormatSuggestion(
+                status=SuggestionAnswerStatus.SATISFIED,
+                state=SuggestionValueState.VALUED,
+                format=fmt,
+            ),
+        )
+        monkeypatch.setattr(dialect, f"supports_explain_format_{fmt.value.lower()}", lambda: False)
         options = ExplainOptions.resolve(dialect)
         assert options.format is None

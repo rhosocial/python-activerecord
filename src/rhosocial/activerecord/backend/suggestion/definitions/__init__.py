@@ -66,8 +66,17 @@ from .dml_returning import (
 )
 from .state import SuggestionAnswerStatus, SuggestionValueState
 
-from .table_options import (
+from .explain_format_suggestion import (
+    ExplainFormat,
+    ExplainFormatRequest,
+    ExplainFormatResolution,
     ExplainFormatSuggestion,
+    ExplainPlanMode,
+    ExplainProperty,
+    ExplainQueryKind,
+    ExplainTableFact,
+)
+from .table_options import (
     StorageEngineSuggestion,
     TextEncodingSuggestion,
 )
@@ -314,7 +323,14 @@ __all__ = [
     "follow_up_read",
     "TextEncodingSuggestion",
     "StorageEngineSuggestion",
+    "ExplainFormat",
+    "ExplainFormatRequest",
+    "ExplainFormatResolution",
     "ExplainFormatSuggestion",
+    "ExplainPlanMode",
+    "ExplainProperty",
+    "ExplainQueryKind",
+    "ExplainTableFact",
     "SuggestionValueState",
     "SuggestionAnswerStatus",
     "PartitionPropertyReport",
