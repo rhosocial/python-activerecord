@@ -23,6 +23,8 @@ import json
 import sys
 from typing import Any, Dict, Optional, Protocol, TextIO
 
+from ..expression.column_types import Column
+from ..expression.objects import Table
 from ..suggestion import (
     PartitionAddRequest,
     PartitionAnalyzeRequest,
@@ -58,8 +60,6 @@ from ..suggestion import (
 from ..suggestion import protocols as suggestion_protocols
 from ..suggestion import resolve_partition_suggestion
 from ..suggestion.definitions import PartitionMoveTarget, PartitionSubpartition
-from ..expression.objects import Table
-from ..expression.column_types import Column
 
 #: Exit codes shared by every backend CLI.
 EXIT_ACTION = 0
@@ -454,7 +454,31 @@ def _list_payload(table: Any, state: Any) -> Optional[dict]:
     }
 
 
+def _rich_console(out: TextIO) -> Any:
+    """A rich console on *out*, or ``None`` when rich is not installed."""
+    try:
+        from rich.console import Console
+    except ImportError:
+        return None
+    return Console(file=out)
+
+
 def _print_list(payload: dict, out: TextIO) -> None:
+    console = _rich_console(out)
+    if console is not None:
+        from ..output_rich import RichOutputProvider
+
+        records = [
+            {
+                **item,
+                "partition_method": payload["scheme"],
+                "partition_expression": ", ".join(payload["key_columns"]),
+            }
+            for item in payload["partitions"]
+        ]
+        provider = RichOutputProvider(console=console)
+        provider.display_partitions(records, title=f"Partitions of {payload['table']}")
+        return
     print(f"table: {payload['table']}", file=out)
     print(f"scheme: {payload['scheme']}  keys: {', '.join(payload['key_columns'])}", file=out)
     if not payload["partitions"]:
