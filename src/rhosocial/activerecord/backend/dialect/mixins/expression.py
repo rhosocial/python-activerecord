@@ -23,6 +23,18 @@ from .ordered_set_aggregation_mixin import OrderedSetAggregationMixin
 from .wildcard_mixin import WildcardMixin
 
 
+def _concatenation_operands(expr: ConcatenationOperation):
+    """Flatten a binary concatenation chain into its operands in order."""
+    if isinstance(expr.left, ConcatenationOperation):
+        yield from _concatenation_operands(expr.left)
+    else:
+        yield expr.left
+    if isinstance(expr.right, ConcatenationOperation):
+        yield from _concatenation_operands(expr.right)
+    else:
+        yield expr.right
+
+
 class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregationMixin, WildcardMixin):
     __capability_gate__ = False
 
@@ -162,25 +174,30 @@ class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregatio
             Returns:
                 A ``(sql, params)`` tuple.
             """
-            left_sql, left_params = expr.left.to_sql()
-            right_sql, right_params = expr.right.to_sql()
+            operands = list(_concatenation_operands(expr))
+            rendered = [operand.to_sql() for operand in operands]
+            sql_parts = [part[0] for part in rendered]
+            params = tuple(parameter for part in rendered for parameter in part[1])
             from ...suggestion.definitions.string_concatenation import (
                 ConcatenationMechanism,
                 StringConcatenationRequest,
             )
 
             answer = self.suggest_string_concatenation(
-                StringConcatenationRequest(operand_count=2)
+                StringConcatenationRequest(operand_count=len(operands))
             )
             if answer.mechanism is ConcatenationMechanism.FUNCTION:
                 function = answer.function
-                sql = f"{function}({left_sql}, {right_sql})"
+                sql = f"{function}({', '.join(sql_parts)})"
             else:
-                sql = f"{left_sql} || {right_sql}"
+                # An absent answer means the dialect's default is the
+                # operator: the request was lenient and the function form was
+                # not available for this operand count.
+                sql = " || ".join(sql_parts)
             alias = expr.alias if isinstance(expr, AliasableMixin) else None
             if alias:
                 sql = f"{sql} AS {self.format_identifier(alias)}"
-            return sql, left_params + right_params
+            return sql, params
 
     def format_unary_expression(self, expr: UnaryExpression) -> Tuple[str, tuple]:
             """Format a :class:`~...expression.operators.operators.UnaryExpression`.

@@ -1684,11 +1684,11 @@ class StringValueMixin:
     # --- combination ---
 
     def concat(self, *others) -> "StringValueMixin":
-        """Concatenate with other values. ``CONCAT(col, ...)``
+        """Concatenate with other values, spelled by the dialect's suggestion.
 
-        Note: SQL ``||`` is not used. Its meaning is dialect-dependent — it is
-        logical OR by default in MySQL — so the portable function is the only
-        spelling offered here.
+        The dialect decides between ``||`` and its own concatenation function;
+        the node carries the intent and the total operand count, never a
+        hard-coded spelling.
         """
         from ..functions import string as _string
         from ..bases.bases import BaseExpression
@@ -1699,7 +1699,7 @@ class StringValueMixin:
             operands.append(
                 other if isinstance(other, BaseExpression) else Parameter(self._dialect, other)
             )
-        return _string.concat(self._dialect, *operands)
+        return _string.concat_op(self._dialect, *operands)
 
     def concat_using_operator(self, *others) -> "StringValueMixin":
         """Concatenate using whatever spelling this dialect uses for ``||``.
