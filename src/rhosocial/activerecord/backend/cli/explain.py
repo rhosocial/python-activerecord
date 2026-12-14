@@ -318,11 +318,7 @@ def _validate_named_expression(expression: Any) -> StatementType:
 
 def _explain_options(dialect: Any, args: argparse.Namespace) -> ExplainOptions:
     plan_format = ExplainFormat(args.plan_format.upper()) if getattr(args, "plan_format", None) else None
-    # An explicit --plan-format always wins. Without one the dialect's
-    # suggestion fills the format, exactly as the help text promises; a
-    # dialect with no suggestion keeps the historical bare EXPLAIN.
-    return ExplainOptions.resolve(
-        dialect,
+    options = dict(
         analyze=args.analyze,
         verbose=args.verbose,
         costs=args.costs == "on",
@@ -332,6 +328,12 @@ def _explain_options(dialect: Any, args: argparse.Namespace) -> ExplainOptions:
         wal=args.wal,
         format=plan_format,
     )
+    # The CLI stays human-readable by default. --suggested-format opts into
+    # the dialect's machine-format answer; an explicit --plan-format still
+    # wins because resolve() only fills an unnamed format.
+    if args.suggested_format:
+        return ExplainOptions.resolve(dialect, **options)
+    return ExplainOptions(**options)
 
 
 def _prepare(args: argparse.Namespace, dialect: Any) -> tuple:
@@ -547,7 +549,12 @@ def _add_explain_args(parser: argparse.ArgumentParser) -> None:
         "--plan-format",
         choices=tuple(value.value.lower() for value in ExplainFormat),
         default=None,
-        help="Plan format understood by the backend (default: dialect choice)",
+        help="Plan format understood by the backend (default: no FORMAT clause)",
+    )
+    parser.add_argument(
+        "--suggested-format",
+        action="store_true",
+        help="Use the dialect's suggested plan format when none is named",
     )
     parser.add_argument(
         "--dry-run",

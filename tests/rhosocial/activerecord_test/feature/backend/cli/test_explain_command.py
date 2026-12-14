@@ -377,8 +377,15 @@ def test_explainability_validation_refuses_explain_and_ddl():
         explain_cli._validate_named_expression(_FakeExecutable(StatementType.DDL))
 
 
-def test_default_plan_format_comes_from_the_dialect(parser, adapter, backend):
+def test_default_plan_format_stays_bare(parser, adapter, backend):
     code, _ = _run(parser, adapter, ["explain", "SELECT 1"])
+
+    assert code == explain_cli.EXIT_ACTION
+    assert "FORMAT" not in backend.executed[0][0].upper()
+
+
+def test_suggested_format_uses_the_dialect(parser, adapter, backend):
+    code, _ = _run(parser, adapter, ["explain", "SELECT 1", "--suggested-format"])
 
     assert code == explain_cli.EXIT_ACTION
     assert "FORMAT JSON" in backend.executed[0][0].upper()
