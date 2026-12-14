@@ -195,7 +195,8 @@ def test_the_dummy_dialect_states_the_portable_baseline():
     table into it would make "what does the portable baseline say" unanswerable.
     """
     dummy = dummy_dialect()
-    assert dummy.suggest_column_types().table == DUMMY_COLUMN_TYPES
+    table = dummy.suggest_column_types().table
+    assert {key: entry.value for key, entry in table.items()} == DUMMY_COLUMN_TYPES
     for entry in COMMON_TYPES:
         assert resolve_column_class(dummy, entry) is DUMMY_COLUMN_TYPES[entry]
 

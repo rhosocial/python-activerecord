@@ -171,9 +171,9 @@ def test_nothing_is_left_unanswered(dialect_factory):
     has a declaration; a precise spelling is the field's business."""
     dialect = dialect_factory()
     unanswered = [
-        entry.__name__
-        for entry, value in dialect.suggest_data_types().table.items()
-        if value is None
+        key.__name__
+        for key, entry in dialect.suggest_data_types().table.items()
+        if entry.value is None
     ]
     assert unanswered == []
 
