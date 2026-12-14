@@ -318,10 +318,11 @@ def _validate_named_expression(expression: Any) -> StatementType:
 
 def _explain_options(dialect: Any, args: argparse.Namespace) -> ExplainOptions:
     plan_format = ExplainFormat(args.plan_format.upper()) if getattr(args, "plan_format", None) else None
-    # The CLI wants a human-readable plan by default; the dialect's
-    # machine-format suggestion is deliberately not applied here. When a
-    # caller names --plan-format, that explicit value is used.
-    return ExplainOptions(
+    # An explicit --plan-format always wins. Without one the dialect's
+    # suggestion fills the format, exactly as the help text promises; a
+    # dialect with no suggestion keeps the historical bare EXPLAIN.
+    return ExplainOptions.resolve(
+        dialect,
         analyze=args.analyze,
         verbose=args.verbose,
         costs=args.costs == "on",

@@ -375,3 +375,19 @@ def test_explainability_validation_refuses_explain_and_ddl():
         explain_cli._validate_named_expression(_FakeExecutable(StatementType.EXPLAIN))
     with pytest.raises(explain_cli.ExplainUsageError):
         explain_cli._validate_named_expression(_FakeExecutable(StatementType.DDL))
+
+
+def test_default_plan_format_comes_from_the_dialect(parser, adapter, backend):
+    code, _ = _run(parser, adapter, ["explain", "SELECT 1"])
+
+    assert code == explain_cli.EXIT_ACTION
+    assert "FORMAT JSON" in backend.executed[0][0].upper()
+
+
+def test_explicit_plan_format_wins_over_the_dialect(parser, adapter, backend):
+    code, _ = _run(parser, adapter, ["explain", "SELECT 1", "--plan-format", "text"])
+
+    assert code == explain_cli.EXIT_ACTION
+    sql = backend.executed[0][0].upper()
+    assert "FORMAT JSON" not in sql
+    assert "FORMAT TEXT" in sql
