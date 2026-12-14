@@ -26,7 +26,7 @@
 | 家族 | 协议与方法 | 值对象 |
 |---|---|---|
 | 数据类型 | `DataTypeSuggestionSupport`：`suggest_data_types`、`suggest_specific_data_types`、`suggest_substitute_types`；`ColumnTypeSuggestionSupport`：`suggest_column_types`、`suggest_specific_column_types`；`DataAdapterSuggestionSupport`：`suggest_data_adapters`、`suggest_specific_data_adapters` —— **3 个协议、7 个方法** | `DataTypeSuggestion`、`SpecificDataTypeSuggestion`、`SubstituteTypeSuggestion`、`ColumnTypeSuggestion`、`SpecificColumnTypeSuggestion`、`DataAdapterSuggestion`、`SpecificDataAdapterSuggestion` |
-| 函数 | `FunctionSuggestionSupport.suggest_functions`；`StringConcatenationSuggestionSupport.suggest_concatenation_function` —— **2 个方法** | `FunctionSuggestion`、`ConcatenationFunctionSuggestion` |
+| 函数 | `FunctionSuggestionSupport.suggest_functions`；`StringConcatenationSuggestionSupport.suggest_string_concatenation` —— **2 个方法** | `FunctionSuggestion`、`StringConcatenationSuggestion` |
 | 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | 表生命周期 | `suggest_create_table`、`suggest_drop_table`、`suggest_alter_<operation>` —— **每个方法各收一个请求** | `CreateTableRequest` / `DropTableRequest` / `Alter<Operation>Request` 与各自的答案 |
@@ -64,7 +64,7 @@
 
 ### 3. 函数与拼接 → 带类型列 → 执行
 
-`suggest_concatenation_function()` 说明该方言如何拼接文本：返回函数名，或返回 `None`
+`suggest_string_concatenation()` 说明该方言如何拼接文本：返回函数名，或返回 `None`
 表示使用 `||` 运算符。若返回了函数名，该名字必须在 `suggest_functions()` 里。之后，
 渲染出的表达式在由类型表解析出的列上执行，结果再经适配器表读回。
 
@@ -189,15 +189,10 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 跟踪版本窗口或扩展可用性，仍由它自己的探针（例如 `is_json_function_available`）负责
 解释某个名字为何缺席。
 
-`state` 区分两种情况：
+`state` 使用共享的值词汇：非空目录为 `valued`，空目录为 `absent`。完全没有目录的后端是解析层的结构性跳过（`implemented=False`），绝不是值状态。
 
-| 状态 | 含义 |
-|---|---|
-| `"actions"` | 集合是该方言的词汇表。空集合表示它不渲染目录中的任何函数。 |
-| `"no-protocol"` | 后端完全不发布目录。函数门控测试必须跳过，而不是断言“不支持”。 |
-
-拼接答案是另一个单值建议：`ConcatenationFunctionSuggestion(function=...)`。
-`function=None` 表示方言用 `||` 运算符拼接；返回函数名时，该名字也必须出现在上面的目录中。
+拼接答案是另一个单值建议：`StringConcatenationSuggestion(mechanism=..., function=...)`。
+`mechanism=OPERATOR`（无函数名）表示方言用 `||` 运算符拼接；`mechanism=FUNCTION` 时，函数名也必须出现在上面的目录中。
 
 ## 表生命周期词汇
 
@@ -246,7 +241,7 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 | `PartitionStrategy` | `request.strategy`（RANGE、RANGE COLUMNS、LIST、LIST COLUMNS、HASH、LINEAR HASH、KEY、LINEAR KEY、INTERVAL、REFERENCE、EXPRESSION） |
 | `PartitionKeyForm` / `PartitionMode` / `PartitionProperty` | 键形态、表级模式、请求报告的属性 |
 | `PartitionFallback` | `answer.alternatives` —— 机制种类，不是 SQL 文本 |
-| `PartitionSuggestionState` | 消费结果：`ACTIONS` / `UNSUPPORTED` / `NO_ACTION`（解析层的 `no-protocol` 不是值状态） |
+| `SuggestionAnswerStatus` / `SuggestionValueState` | 每个分区值共享的词汇：`satisfied` / `refused` 与 `valued` / `absorbed` / `absent`（结构性跳过属于解析层，不是值状态） |
 
 请求还携带 `subpartition`、`interval`、`cluster_keys`、`source`，使方言无需鸭子类型
 的 plan 对象即可表达嵌套分区、间隔边界、BigQuery 聚簇与 Oracle 引用分区：
@@ -321,8 +316,8 @@ answer = dialect.suggest_partition_build(request)
 |---|---|---|
 | 批量上限 | `BatchLimitsSuggestion`（`max_rows`、`max_parameters`、`max_sql_length`、`default_rows`） | 批量路径用 `rows_per_batch(parameters_per_row)` 问一条语句能安全承载的最大行数，调用方未指定时用 `default_batch_size(fallback)`。`None` 表示没有静态上限；答案为 `0` 表示一行就已超出参数预算，调用方必须拒绝，而不是发出装不下的语句。声明的上限必须是语句真发得出去的，不能只取服务器文档最大值。 |
 | EXPLAIN 格式 | `ExplainFormatSuggestion`（`format`、`reason`） | `ExplainOptions.resolve` 只在调用方未指定格式、且该格式的能力开关允许时，才把方言推荐填进去。显式的 `format` / `format_name` 永远优先；结构性缺席的探针保持历史上的"无 FORMAT 子句"行为。 |
-| 索引类型 | `IndexTypeSuggestion`（`types`、`published`） | 与函数目录一样是集合：`verdict(name)` 回答 `listed` / `unlisted` / `unpublished`，"本后端不发布集合"与"集合存在但该成员缺席"可区分。 |
-| 隔离级别 | `IsolationLevelsSuggestion`（`levels`、`published`） | 同为三态集合。事务管理器把它当能力问题应用：不在 `listed` 中的级别会抛 `UnsupportedIsolationLevelError`；无探针的方言保持历史上的不校验行为。这一族是门禁，不是优化。 |
+| 索引类型 | `IndexTypeSuggestion`（`types`、`type`、`alternatives`、`reason`） | 与函数目录一样是集合：`verdict(name)` 回答 `listed` / `unlisted` / `absent`，"本后端没有集合"与"集合存在但该成员缺席"可区分。 |
+| 隔离级别 | `IsolationLevelsSuggestion`（`levels`、`level`、`alternatives`、`reason`） | 同为三态集合。事务管理器把它当能力问题应用：不在 `listed` 中的级别会抛 `UnsupportedIsolationLevelError`；无探针的方言保持历史上的不校验行为。这一族是门禁，不是优化。 |
 
 内省范围刻意**不**做建议：目录由各范围的能力开关推导而来
 （`backend.introspection.introspection_scopes`），同一答案只有一处，不会有第二份
@@ -336,7 +331,7 @@ answer = dialect.suggest_partition_build(request)
 被捕获——它不绑定任何参数，计数维度看不见它，而其渲染文本巨大。
 
 表级选项补全全景：`suggest_create_table_layout`（单条 `CREATE TABLE` 内联还是拆成
-多条语句）由 DDL 推导层消费——`state` 为 `"unsupported"` 是一次被报告的拒绝，
+多条语句）由 DDL 推导层消费——`state` 为 `"absent"` 且带 alternatives 与 reason 是一次被报告的拒绝，
 而不是被静默跳过的表；`suggest_storage_engine` 与 `suggest_text_encoding` 报告本
 方言推荐的引擎，同样带 `reason` 字段承载人读措辞。
 

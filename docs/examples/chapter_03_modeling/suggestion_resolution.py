@@ -140,7 +140,7 @@ def show_generated_key(backend) -> None:
 
 def show_concatenation(backend) -> None:
     dialect = backend.dialect
-    suggestion = dialect.suggest_concatenation_function()
+    suggestion = dialect.suggest_string_concatenation()
     catalogue = dialect.suggest_functions()
 
     rule("3. Concatenation: suggestion -> catalogue -> render -> execute")

@@ -30,7 +30,7 @@ and the suggestion layer never renders SQL or queries the database.
 | Family | Protocols and methods | Value objects |
 |---|---|---|
 | Data types | `DataTypeSuggestionSupport`: `suggest_data_types`, `suggest_specific_data_types`, `suggest_substitute_types`; `ColumnTypeSuggestionSupport`: `suggest_column_types`, `suggest_specific_column_types`; `DataAdapterSuggestionSupport`: `suggest_data_adapters`, `suggest_specific_data_adapters` â€?**3 protocols, 7 methods** | `DataTypeSuggestion`, `SpecificDataTypeSuggestion`, `SubstituteTypeSuggestion`, `ColumnTypeSuggestion`, `SpecificColumnTypeSuggestion`, `DataAdapterSuggestion`, `SpecificDataAdapterSuggestion` |
-| Functions | `FunctionSuggestionSupport.suggest_functions`; `StringConcatenationSuggestionSupport.suggest_concatenation_function` â€?**2 methods** | `FunctionSuggestion`, `ConcatenationFunctionSuggestion` |
+| Functions | `FunctionSuggestionSupport.suggest_functions`; `StringConcatenationSuggestionSupport.suggest_string_concatenation` â€?**2 methods** | `FunctionSuggestion`, `StringConcatenationSuggestion` |
 | Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` â€?**1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` â€?**8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
@@ -77,7 +77,7 @@ can be returned.
 
 ### 3. Function and concatenation â†?typed columns â†?execution
 
-`suggest_concatenation_function()` says how this dialect concatenates text:
+`suggest_string_concatenation()` says how this dialect concatenates text:
 a function name, or `None` for the `||` operator. When it names a function, that
 name must be in `suggest_functions()`. The rendered expression then runs over
 columns resolved by the type tables, and the result is read back through the
@@ -220,16 +220,15 @@ is simply not claimed. When a backend tracks version windows or extension
 availability, its own probe (for example `is_json_function_available`) remains
 the place that explains why a name is absent.
 
-`state` separates two situations:
-
-| State | Meaning |
-|---|---|
-| `"actions"` | The set is this dialect's vocabulary. An empty set means it renders no catalogue function. |
-| `"no-protocol"` | The backend publishes no catalogue at all. A function-gated test must skip rather than assume absence. |
+`state` is the shared value vocabulary: `valued` for a non-empty
+catalogue, `absent` for an empty one. A backend that publishes no
+catalogue at all is a structural skip in the resolution
+(`implemented=False`), never a value state.
 
 The concatenation answer is a separate, single-value suggestion:
-`ConcatenationFunctionSuggestion(function=...)`. `function=None` means the
-dialect concatenates with the `||` operator; a named function must also be in
+`StringConcatenationSuggestion(mechanism=..., function=...)`.
+`mechanism=OPERATOR` (with no function) means the dialect concatenates
+with `||`; `mechanism=FUNCTION` names a function that must also be in
 the catalogue above.
 
 ## Table lifecycle vocabulary
@@ -327,7 +326,7 @@ The eight partition-lifecycle verbs (`build`, `add`, `drop`, `split`, `merge`,
 | `PartitionStrategy` | `request.strategy` (RANGE, RANGE COLUMNS, LIST, LIST COLUMNS, HASH, LINEAR HASH, KEY, LINEAR KEY, INTERVAL, REFERENCE, EXPRESSION) |
 | `PartitionKeyForm` / `PartitionMode` / `PartitionProperty` | key shape, table-wide mode, requested property reports |
 | `PartitionFallback` | `answer.alternatives` â€?a mechanism kind, not SQL text |
-| `PartitionSuggestionState` | consumed outcome: `ACTIONS` / `UNSUPPORTED` / `NO_ACTION` (the resolver's `no-protocol` is not a value state) |
+| `SuggestionAnswerStatus` / `SuggestionValueState` | the shared vocabulary every partition value reports: `satisfied` / `refused` and `valued` / `absorbed` / `absent` (a structural skip is a resolution, not a value state) |
 
 The request also carries `subpartition`, `interval`, `cluster_keys` and `source`
 so a dialect can express nested partitioning, interval bounds, BigQuery clustering
@@ -413,8 +412,8 @@ check whether the advice held.
 |---|---|---|
 | Batch limits | `BatchLimitsSuggestion` (`max_rows`, `max_parameters`, `max_sql_length`, `default_rows`) | The bulk path asks `rows_per_batch(parameters_per_row)` for the largest safe statement and `default_batch_size(fallback)` when the caller names none. `None` means no static limit; an answer of `0` means a single row already exceeds the parameter budget, so the caller refuses rather than sending a statement that cannot fit. A declared ceiling must be one a statement can actually be sent with, not the server's documented maximum. |
 | Explain format | `ExplainFormatSuggestion` (`format`, `reason`) | `ExplainOptions.resolve` fills the format from the dialect's recommendation only when the caller named none *and* the per-format capability switch allows it. An explicit `format` / `format_name` always wins; a structurally absent probe keeps the historical "no FORMAT clause" behaviour. |
-| Index types | `IndexTypeSuggestion` (`types`, `published`) | A collection, like the function catalogue: `verdict(name)` answers `listed` / `unlisted` / `unpublished`, so "this backend publishes no set" is distinguishable from "the set exists and the member is absent". |
-| Isolation levels | `IsolationLevelsSuggestion` (`levels`, `published`) | A collection with the same three verdicts. The transaction manager applies it as a capability question: a level that is not `listed` raises `UnsupportedIsolationLevelError`, and a dialect without the probe keeps the historical no-validation behaviour. This one gates rather than optimizes. |
+| Index types | `IndexTypeSuggestion` (`types`, `type`, `alternatives`, `reason`) | A collection, like the function catalogue: `verdict(name)` answers `listed` / `unlisted` / `absent`, so "this backend has no set" is distinguishable from "the set exists and the member is absent". |
+| Isolation levels | `IsolationLevelsSuggestion` (`levels`, `level`, `alternatives`, `reason`) | A collection with the same three verdicts. The transaction manager applies it as a capability question: a level that is not `listed` raises `UnsupportedIsolationLevelError`, and a dialect without the probe keeps the historical no-validation behaviour. This one gates rather than optimizes. |
 
 Introspection scopes are deliberately *not* a suggestion: the catalogue is
 derived from the per-scope capability switches
@@ -434,7 +433,11 @@ invisible to the count dimensions while its rendered text is enormous.
 
 The table-level options complete the picture: `suggest_create_table_layout`
 (one inlined `CREATE TABLE` versus separate statements) is consumed by the DDL
-derivation layer â€?a `state` of `"unsupported"` is a reported refusal, not a
+derivation layer: a `state` of `"absent"` with alternatives and a
+reason is a reported refusal, not a silently skipped table, while
+`suggest_storage_engine` and `suggest_text_encoding` report the
+engine this dialect recommends, with the same `reason` field for the
+human wording.
 silently skipped table â€?while `suggest_storage_engine` and
 `suggest_text_encoding` report the engine this dialect recommends, with the
 same `reason` field for the human wording.
