@@ -89,12 +89,12 @@ The SQLite backend uses an in-memory database by default for tests. The provider
 - Setting up and tearing down test data
 - Providing model classes for the testsuite
 
-See the [Core Testsuite Provider Guide](provider_guide.md) for implementation details.
+See the [Core Testsuite Provider Guide](../../../testing/provider_guide.md) for implementation details.
 
 ## See Also
 
-- [Core Backend Testing Guide](backend_testing.md)
-- [Core Testsuite Provider Guide](provider_guide.md)
+- [Core Backend Testing Guide](../../../testing/backend_testing.md)
+- [Core Testsuite Provider Guide](../../../testing/provider_guide.md)
 - [Troubleshooting](../troubleshooting/README.md)
 
 💡 *AI Prompt:* "How do I write provider tests for a new backend?"

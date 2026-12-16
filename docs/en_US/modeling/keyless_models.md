@@ -159,5 +159,5 @@ class KeylessReadOnly(ActiveRecord, ReadOnlyMixin):
 ## See Also
 
 - [Read-Only Models](readonly_models.md) -- refusing writes through the model API
-- [DDLSource Declarations](ddl_source.md) -- `object_type()` and DDL metadata
+- [ModelDDLDeclaration Declarations](ddl_source.md) -- `object_type()` and DDL metadata
 - [Active Query](../querying/active_query.md) -- predicates, ordering, aggregation

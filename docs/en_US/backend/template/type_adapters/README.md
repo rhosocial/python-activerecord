@@ -35,7 +35,7 @@ class Order(ActiveRecord):
     quantity: Annotated[int, UseSqlType(IntegerType())]
 ```
 
-See [DDLSource Declarations](../../../modeling/ddl_source.md) for what the collector does and does not decide.
+See [ModelDDLDeclaration Declarations](../../../modeling/ddl_source.md) for what the collector does and does not decide.
 
 ### Layer 2: Backend-Specific DataType Subclasses
 

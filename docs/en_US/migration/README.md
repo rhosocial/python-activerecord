@@ -196,8 +196,9 @@ migration emits statements, and both are captured:
 
 1. **`ctx.apply(...)`** — statements are recorded by the context with a label
    `"<version> <ExpressionClass>"`, landing in `ctx.dry_run_sql`.
-2. **Direct model writes**, e.g. `User.create_table(backend=ctx.backend)` — these call the backend
-   directly. The group wraps the backend in a `DryRunBackend` and temporarily repoints each owner
+2. **Direct backend writes**, e.g.
+   `TableDDLExecutor(ctx.backend).execute(_TableDeriver(User, ctx.backend.dialect).create_plan())`
+   — these call the backend directly. The group wraps the backend in a `DryRunBackend` and temporarily repoints each owner
    model's `__backend__` to that proxy, so even direct writes are recorded (as `backend.execute`) and
    no real SQL runs. All state is restored in a `finally` block.
 

@@ -186,7 +186,7 @@ def fresh_db():
 
 ## 可运行示例
 
-参见 [`docs/examples/chapter_03_modeling/configuration_management.py`](../../../examples/chapter_03_modeling/configuration_management.py)，
+参见 [`docs/examples/chapter_03_modeling/configuration_management.py`](../../examples/chapter_03_modeling/configuration_management.py)，
 该脚本自包含，完整演示了上述五种模式。
 
 ---

@@ -29,15 +29,15 @@ and the suggestion layer never renders SQL or queries the database.
 
 | Family | Protocols and methods | Value objects |
 |---|---|---|
-| Data types | `DataTypeSuggestionSupport`: `suggest_data_types`, `suggest_specific_data_types`, `suggest_substitute_types`; `ColumnTypeSuggestionSupport`: `suggest_column_types`, `suggest_specific_column_types`; `DataAdapterSuggestionSupport`: `suggest_data_adapters`, `suggest_specific_data_adapters` â€?**3 protocols, 7 methods** | `DataTypeSuggestion`, `SpecificDataTypeSuggestion`, `SubstituteTypeSuggestion`, `ColumnTypeSuggestion`, `SpecificColumnTypeSuggestion`, `DataAdapterSuggestion`, `SpecificDataAdapterSuggestion` |
-| Functions | `FunctionSuggestionSupport.suggest_functions`; `StringConcatenationSuggestionSupport.suggest_string_concatenation` â€?**2 methods** | `FunctionSuggestion`, `StringConcatenationSuggestion` |
+| Data types | `DataTypeSuggestionSupport`: `suggest_data_types`, `suggest_specific_data_types`, `suggest_substitute_types`; `ColumnTypeSuggestionSupport`: `suggest_column_types`, `suggest_specific_column_types`; `DataAdapterSuggestionSupport`: `suggest_data_adapters`, `suggest_specific_data_adapters` â€”**3 protocols, 7 methods** | `DataTypeSuggestion`, `SpecificDataTypeSuggestion`, `SubstituteTypeSuggestion`, `ColumnTypeSuggestion`, `SpecificColumnTypeSuggestion`, `DataAdapterSuggestion`, `SpecificDataAdapterSuggestion` |
+| Functions | `FunctionSuggestionSupport.suggest_functions`; `StringConcatenationSuggestionSupport.suggest_string_concatenation` â€”**2 methods** | `FunctionSuggestion`, `StringConcatenationSuggestion` |
 | Generated key | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
-| DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` â€?**1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
-| Partition DDL | `suggest_partition_build`, `suggest_partition_add`, `suggest_partition_drop`, `suggest_partition_split`, `suggest_partition_merge`, `suggest_partition_retention`, `suggest_partition_table_alter`, `suggest_partition_table_drop` â€?**8 verbs, one `PartitionRequest` each** | `PartitionRequest` and the per-verb answers |
-| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_<operation>`, `suggest_table_reshape`, `suggest_table_swap`, `suggest_data_copy` â€?**one request per method** | `CreateTableRequest` / `DropTableRequest` / `Alter<Operation>Request` / `TableReshapeRequest` / `TableSwapRequest` / `DataCopyRequest` and their answers |
-| Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` â€?**4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
-| Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` â€?**4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
-| Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` â€?**3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
+| DML write-back | `DMLReturningSuggestionSupport.suggest_dml_returning` â€”**1 method** | `DMLReturningRequest` / `DMLReturningSuggestion` |
+| Partition DDL | `suggest_partition_<operation>` for every `PartitionOperation` (build, add, drop, truncate, detach, attach, exchange, split, merge, coalesce, remove_partitioning, move, analyze, check, optimize, rebuild, repair, retention, table_drop, and the `sub_*` variants) â€”**one protocol and one method per operation** | `Partition<Operation>Request` / `Partition<Operation>Suggestion`, one pair per operation |
+| Table lifecycle | `suggest_create_table`, `suggest_drop_table`, `suggest_alter_<operation>`, `suggest_table_reshape`, `suggest_table_swap`, `suggest_data_copy` â€”**one request per method** | `CreateTableRequest` / `DropTableRequest` / `Alter<Operation>Request` / `TableReshapeRequest` / `TableSwapRequest` / `DataCopyRequest` and their answers |
+| Migration change points | `suggest_column_reorder`, `suggest_table_index_change`, `suggest_table_constraint_change`, `suggest_partition_scheme_change` â€”**4 methods** | `ColumnReorderSuggestion`, `TableIndexChangeSuggestion`, `TableConstraintChangeSuggestion`, `PartitionSchemeChangeSuggestion` |
+| Efficiency advice | `suggest_batch_limits`, `suggest_explain_format`, `suggest_index_types`, `suggest_isolation_levels` â€”**4 methods** | `BatchLimitsSuggestion`, `ExplainFormatSuggestion`, `IndexTypeSuggestion`, `IsolationLevelsSuggestion` |
+| Table-level options | `suggest_create_table_layout`, `suggest_storage_engine`, `suggest_text_encoding` â€”**3 methods** | `CreateTableLayoutSuggestion`, `StorageEngineSuggestion`, `TextEncodingSuggestion` |
 
 The first four families shape what a statement *is*; the rest answer what to do
 with a particular engine. The rest of this page explains how the answers fit
@@ -50,32 +50,32 @@ change-point vocabularies, and the efficiency advice.
 A suggestion is only useful if the server agrees with it. The data-shaped
 families form three end-to-end chains:
 
-### 1. Data types: three tables â†?CREATE TABLE â†?bind and read back
+### 1. Data types: three tables â†’CREATE TABLE â†’bind and read back
 
 A bare Python field is resolved through three answers:
 
-1. **column class** â€?which operations `Model.c.<field>` offers
+1. **column class** â€”which operations `Model.c.<field>` offers
    (`suggest_column_types()`);
-2. **DDL declaration** â€?what the column is created as
+2. **DDL declaration** â€”what the column is created as
    (`suggest_data_types()`, then `suggest_specific_data_types()` for a
    backend's own value classes);
-3. **adapter** â€?how the value is converted at the driver boundary
+3. **adapter** â€”how the value is converted at the driver boundary
    (`suggest_data_adapters()`, then `suggest_specific_data_adapters()`).
 
 The three tables describe one value. A field written through the suggested
 adapter must read back equal, and the declaration in the table must be the one
 the server actually stored.
 
-### 2. Generated key: suggestion â†?CREATE TABLE â†?read-back plan
+### 2. Generated key: suggestion â†’CREATE TABLE â†’read-back plan
 
 `suggest_generated_key` names the mechanism, the rendered clause or storage type,
 and whether the requested options survive. The derivation layer puts that
 mechanism into `CREATE TABLE`; the DML suggestion then chooses a read-back
 route for the same key. An answer that is `actionable` but whose read-back
-plan is `NONE` is a deliberate, reported split â€?not a promise that the value
+plan is `NONE` is a deliberate, reported split â€”not a promise that the value
 can be returned.
 
-### 3. Function and concatenation â†?typed columns â†?execution
+### 3. Function and concatenation â†’typed columns â†’execution
 
 `suggest_string_concatenation()` says how this dialect concatenates text:
 a function name, or `None` for the `||` operator. When it names a function, that
@@ -239,19 +239,19 @@ the same graph at three moments:
 | Object kind | CREATE request | DROP request | ALTER request |
 |---|---|---|---|
 | table | `table`, `table_kind` | `table`, modifiers | `AlterRenameTableRequest`, `AlterTableOptionsRequest` |
-| column | `columns` (`ColumnShape`) | â€?| `AlterAddColumnRequest`, `AlterDropColumnRequest`, `AlterRenameColumnRequest`, `AlterModifyColumnRequest`, `AlterReorderColumnRequest` |
-| primary key | `primary_key` (`PrimaryKeyShape`) | â€?| `AlterAddPrimaryKeyRequest`, `AlterDropPrimaryKeyRequest` |
-| index | `indexes` (`IndexShape`, with `declaration`) | â€?| `AlterAddIndexRequest`, `AlterDropIndexRequest`, `AlterRenameIndexRequest` |
+| column | `columns` (`ColumnShape`) | â€”| `AlterAddColumnRequest`, `AlterDropColumnRequest`, `AlterRenameColumnRequest`, `AlterModifyColumnRequest`, `AlterReorderColumnRequest` |
+| primary key | `primary_key` (`PrimaryKeyShape`) | â€”| `AlterAddPrimaryKeyRequest`, `AlterDropPrimaryKeyRequest` |
+| index | `indexes` (`IndexShape`, with `declaration`) | â€”| `AlterAddIndexRequest`, `AlterDropIndexRequest`, `AlterRenameIndexRequest` |
 | constraint | `constraints` (`ConstraintShape`: kind, name, columns, references, declaration) | `inbound_foreign_keys` for dependents | `AlterAddConstraintRequest`, `AlterDropConstraintRequest`, `AlterRenameConstraintRequest` |
-| comment | `comments` (`CommentShape`, with text) | â€?| `AlterCommentRequest` |
+| comment | `comments` (`CommentShape`, with text) | â€”| `AlterCommentRequest` |
 | sequence | `generated_key` (`GeneratedKeyRequest`) | `owned_sequences` / `external_sequences` | `AlterCreateSequenceRequest`, `AlterDropSequenceRequest`, `AlterAlterSequenceRequest` |
-| partition | `partition` (`PartitionRequest`) | `partitioned` flag | `partition` (`PartitionRequest`) |
-| table options | `table_options`, `storage`, `tablespace`, `inherits`, `if_not_exists` | â€?| `AlterTableOptionsRequest` |
+| partition | `partition` (a `PartitionRequestBase`) | `partitioned` flag | `AlterPartitionRequest` (`change` is a `PartitionRequestBase`) |
+| table options | `table_options`, `storage`, `tablespace`, `inherits`, `if_not_exists` | â€”| `AlterTableOptionsRequest` |
 
 The answer is an ordered plan, never a flat guess. A per-operation ALTER answer that
 satisfies the request carries its complete expression chain in `statements`
 (`VALUED`); a step without its own statement is not executable, and `ABSORBED`
-means the change is already carried by another supplied expression â€?it never
+means the change is already carried by another supplied expression â€”it never
 asks a later layer to build one. DROP answers `VALUED` with a ready `statements`
 chain. A refusal is `ABSENT` and names at least one `ChangePointFallback`
 member plus a `reason`.
@@ -279,8 +279,8 @@ semantics; the reshape protocols below are the executable route.
 
 ## Table reshape vocabulary
 
-A structural rewrite that in-place ALTER cannot express â€?or a table split or
-merge â€?is answered by three protocols, never by one mixed method:
+A structural rewrite that in-place ALTER cannot express â€”or a table split or
+merge â€”is answered by three protocols, never by one mixed method:
 
 | Protocol | Question |
 |---|---|
@@ -317,30 +317,49 @@ refusal notes are on [Table reshape across backends](table-reshape.md).
 
 ## Partition DDL vocabulary
 
-The eight partition-lifecycle verbs (`build`, `add`, `drop`, `split`, `merge`,
-`retention`, `table_alter`, `table_drop`) plus `scheme_change` all take one
-`PartitionRequest`. Every closed set in that request and in the answers is an enum:
+Every partition-maintenance intent has its own request class, its own protocol
+and its own answer class. `PartitionOperation` is the closed vocabulary of
+intents (`BUILD`, `ADD`, `DROP`, `TRUNCATE`, `DETACH`, `ATTACH`, `EXCHANGE`,
+`SPLIT`, `MERGE`, `COALESCE`, `REMOVE_PARTITIONING`, `MOVE`, `ANALYZE`,
+`CHECK`, `OPTIMIZE`, `REBUILD`, `REPAIR`, `RETENTION`, `TABLE_DROP`, and the
+`SUB_*` variants). The request class is named after the operation
+(`PartitionBuildRequest`, `PartitionAddRequest`, ...); it declares only the
+fields its operation reads, and `request.operation` is the class's identity,
+not a writable field.
+
+`PartitionRequestBase` supplies the common shape:
+
+| Field | Meaning |
+|---|---|
+| `strategy` | The `PartitionStrategy` the declaration uses |
+| `requested` | The `PartitionProperty` values to report; empty means the operation's default set |
+| `table` | The table expression the operation addresses |
+
+Every closed set in a request and its answer is an enum:
 
 | Enum | Where |
 |---|---|
 | `PartitionStrategy` | `request.strategy` (RANGE, RANGE COLUMNS, LIST, LIST COLUMNS, HASH, LINEAR HASH, KEY, LINEAR KEY, INTERVAL, REFERENCE, EXPRESSION) |
-| `PartitionKeyForm` / `PartitionMode` / `PartitionProperty` | key shape, table-wide mode, requested property reports |
-| `PartitionFallback` | `answer.alternatives` â€?a mechanism kind, not SQL text |
+| `PartitionKeyForm` | what the keys address: an expression, a column, or a tuple |
+| `PartitionOperation` | the intent, both on the request and in `answer.alternatives` |
+| `PartitionProperty` | the properties a request may ask to have reported |
+| `PartitionMoveTarget` | where a partition's storage moves to |
 | `SuggestionAnswerStatus` / `SuggestionValueState` | the shared vocabulary every partition value reports: `satisfied` / `refused` and `valued` / `absorbed` / `absent` (a structural skip is a resolution, not a value state) |
 
-The request also carries `subpartition`, `interval`, `cluster_keys` and `source`
-so a dialect can express nested partitioning, interval bounds, BigQuery clustering
-and Oracle reference constraints without duck-typed plan objects:
+A request also carries `subpartition`, `interval`, `cluster_keys` and `source`
+when its operation reads them, so a dialect can express nested partitioning,
+interval bounds, BigQuery clustering and Oracle reference constraints without
+duck-typed plan objects:
 
 ```python
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionStrategy,
     PartitionSubpartition,
 )
 
-request = PartitionRequest.for_build(
-    PartitionStrategy.RANGE,
+request = PartitionBuildRequest(
+    strategy=PartitionStrategy.RANGE,
     keys=("created_at",),
     definitions=(...),
     subpartition=PartitionSubpartition(strategy=PartitionStrategy.HASH, count=2),
@@ -348,9 +367,15 @@ request = PartitionRequest.for_build(
 answer = dialect.suggest_partition_build(request)
 ```
 
-An answer is an expression chain (apply it), `False` with `reason` and
-`alternatives` (this engine has no such mechanism), or `None` (no action needed).
-These three states are never collapsed into one another.
+Every answer is the operation's own value type (`PartitionBuildSuggestion`,
+`PartitionAddSuggestion`, ...). It reports `status` (`satisfied` / `refused`)
+and `state` (`valued` / `absorbed` / `absent`), plus `operations` (the
+expression chain to apply when valued), `alternatives` (a tuple of
+`PartitionOperation` members the caller may try instead), and
+`property_reports` (one `SuggestionPropertyReport` per requested property,
+with `honoured` and an optional `reason`). A refused answer is always
+`absent`, names at least one alternative, and never carries operations; these
+states are never collapsed into one another.
 
 ## Migration change points
 
@@ -365,14 +390,14 @@ points, each one suggestion:
 | Partition scheme change | `partition_scheme_change` | `suggest_partition_scheme_change` |
 
 Each point carries the same tri-state answer as the partition verbs: a tuple of
-*existing* expression instances (a chain this backend supports â€?apply it),
+*existing* expression instances (a chain this backend supports â€”apply it),
 `False` (the backend cannot address the change automatically) with `reason` and
 `alternatives`, or `None` (no action, or no protocol answer). A backend that
 does not implement the protocol is structurally absent, not explicitly
-unsupported â€?the consumer treats "no protocol" and "answered `False`" as
+unsupported â€”the consumer treats "no protocol" and "answered `False`" as
 different reports.
 
-`alternatives` is a closed vocabulary, `ChangePointFallback` â€?the *kind* of
+`alternatives` is a closed vocabulary, `ChangePointFallback` â€”the *kind* of
 route that remains, never the words for it:
 
 | Member | Meaning |
@@ -388,8 +413,8 @@ route that remains, never the words for it:
 The human-readable wording stays in `reason`; a member is a `str`-Enum, so a
 historical string comparison keeps working underneath the closed type. The
 partition *scheme change* point belongs to this family (its `alternatives` is
-`ChangePointFallback`); the eight partition *lifecycle* verbs stay on
-`PartitionFallback`, one section above.
+`ChangePointFallback`); the partition *lifecycle* operations stay on
+`PartitionOperation`, one section above.
 
 The user-facing entry point is `_TableDeriver`, which binds one model
 declaration to the dialect that answers it: `create_plan` / `drop_plan` ask the
@@ -438,7 +463,7 @@ reason is a reported refusal, not a silently skipped table, while
 `suggest_storage_engine` and `suggest_text_encoding` report the
 engine this dialect recommends, with the same `reason` field for the
 human wording.
-silently skipped table â€?while `suggest_storage_engine` and
+silently skipped table â€”while `suggest_storage_engine` and
 `suggest_text_encoding` report the engine this dialect recommends, with the
 same `reason` field for the human wording.
 
@@ -483,8 +508,8 @@ The suggestion layer follows eleven rules, checked by
 | Rule | Requirement |
 |---|---|
 | SG-01 | A suggestion protocol contains only `suggest_*` callables |
-| SG-02 | Arity: zero-parameter lookup or exactly one annotated request value object (the partition verbs take one `PartitionRequest`) |
-| SG-03 | No `context` / `ctx` parameter â€?context belongs in a frozen request object |
+| SG-02 | Arity: zero-parameter lookup or exactly one annotated request value object (each partition operation takes its own `Partition<Operation>Request`) |
+| SG-03 | No `context` / `ctx` parameter â€”context belongs in a frozen request object |
 | SG-04 | Every parameter is annotated and not `Any` |
 | SG-05 | Every protocol and implementation method has a return annotation |
 | SG-06 | Suggestion and request value classes are `@dataclass(frozen=True)` |
@@ -517,13 +542,13 @@ whole contract.
 
 The per-group contracts live in the testsuite:
 
-- [type suggestions](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/ddl/test_data_type_suggestion_contract.py)
-  â€?framework keys answered, renderable declarations, fresh tables, module placement;
-- [DML returning](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/basic/dml/test_dml_returning_suggestion_contract.py)
-  â€?writable/read-back policy, follow-up plans, scopes.
+- [type suggestions](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/backend/suggestion/data_types/test_data_type_suggestion_contract.py)
+  â€”framework keys answered, renderable declarations, fresh tables, module placement;
+- [DML returning](https://github.com/rhosocial/python-activerecord-testsuite/blob/main/src/rhosocial/activerecord/testsuite/feature/backend/suggestion/dml_returning/test_returning_contract.py)
+  â€”writable/read-back policy, follow-up plans, scopes.
 
 The four data-shaped families are then exercised together from
-`feature/suggestions/` (bridged in this repository under
+`feature/backend/suggestion/scenarios/` (bridged in this repository under
 [`tests/.../feature/suggestions/`](../../../tests/rhosocial/activerecord_test/feature/suggestions/)):
 
 | Test | What it proves |
@@ -538,8 +563,8 @@ documented missing mechanism, never a diluted assertion.
 
 ## Related documentation
 
-- [Data Types](expression/types.md) â€?the type three-table contract and `FRAMEWORK_PYTHON_TYPES`
-- [DML Write-Back](dml_returning.md) â€?the read-back plan and the identity/sequence matrix
-- [Modeling: DDLSource Declarations](../modeling/ddl_source.md) â€?how declarations reach the dialect
-- [Custom Backend](custom_backend.md) â€?where a backend implements its suggestions
-- [Executable example](../../examples/chapter_03_modeling/suggestion_resolution.py) â€?type triad, generated key, concatenation, and an explicit override on SQLite
+- [Data Types](expression/types.md) â€”the type three-table contract and `FRAMEWORK_PYTHON_TYPES`
+- [DML Write-Back](dml_returning.md) â€”the read-back plan and the identity/sequence matrix
+- [Modeling: Model DDL Declarations](../modeling/ddl_source.md) â€”how declarations reach the dialect
+- [Custom Backend](custom_backend.md) â€”where a backend implements its suggestions
+- [Executable example](../../examples/chapter_03_modeling/suggestion_resolution.py) â€”type triad, generated key, concatenation, and an explicit override on SQLite

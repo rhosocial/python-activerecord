@@ -2,7 +2,7 @@
 
 `rhosocial-activerecord` provides a type-safe, expression-based API for building DDL (Data Definition Language) statements. Instead of writing raw SQL strings, you can construct tables, indexes, views, and schemas using Python objects.
 
-> This chapter describes explicit DDL expression construction and rendering. To read DDL declarations from an ActiveRecord model, see [DDLSource Declarations](ddl_source.md). The current `DDLSourceMixin` only collects and presents declarations; it does not generate or execute DDL automatically.
+> This chapter describes explicit DDL expression construction and rendering. To read DDL declarations from an ActiveRecord model, see [ModelDDLDeclaration Declarations](ddl_source.md). The current `ModelDDLDeclarationMixin` only collects and presents declarations; it does not generate or execute DDL automatically.
 
 ## Why Use DDL Expressions?
 

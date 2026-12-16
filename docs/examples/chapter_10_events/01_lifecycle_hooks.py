@@ -23,7 +23,9 @@ from rhosocial.activerecord.backend.schema import StatementType
 class User(ActiveRecord):
     """User model with lifecycle hooks for auditing."""
 
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str
@@ -133,7 +135,9 @@ def main():
     class StrictUser(ActiveRecord):
         """User with validation that can raise exceptions."""
 
-        __table_name__ = "strict_users"
+        @classmethod
+        def table_name(cls):
+            return "strict_users"
         id: Optional[int] = None
         username: str
         email: str

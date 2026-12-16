@@ -30,7 +30,7 @@
 | 生成键 | `GeneratedKeySuggestionSupport.suggest_generated_key` | `GeneratedKeyRequest` / `GeneratedKeySuggestion` |
 | DML 返回 | `DMLReturningSuggestionSupport.suggest_dml_returning` —— **1 个方法** | `DMLReturningRequest` / `DMLReturningSuggestion` |
 | 表生命周期 | `suggest_create_table`、`suggest_drop_table`、`suggest_alter_<operation>` —— **每个方法各收一个请求** | `CreateTableRequest` / `DropTableRequest` / `Alter<Operation>Request` 与各自的答案 |
-| 分区 DDL | `suggest_partition_build`、`suggest_partition_add`、`suggest_partition_drop`、`suggest_partition_split`、`suggest_partition_merge`、`suggest_partition_retention`、`suggest_partition_table_alter`、`suggest_partition_table_drop` —— **8 个动词，各收一个 `PartitionRequest`** | `PartitionRequest` 与各动词的答案 |
+| 分区 DDL | 每个 `PartitionOperation` 对应一个 `suggest_partition_<operation>`（build、add、drop、truncate、detach、attach、exchange、split、merge、coalesce、remove_partitioning、move、analyze、check、optimize、rebuild、repair、retention、table_drop 以及 `sub_*` 变体）—— **每个操作一个协议、一个方法** | 每个操作一对 `Partition<Operation>Request` / `Partition<Operation>Suggestion` |
 | 迁移变更点 | `suggest_column_reorder`、`suggest_table_index_change`、`suggest_table_constraint_change`、`suggest_partition_scheme_change` —— **4 个方法** | `ColumnReorderSuggestion`、`TableIndexChangeSuggestion`、`TableConstraintChangeSuggestion`、`PartitionSchemeChangeSuggestion` |
 | 效率建议 | `suggest_batch_limits`、`suggest_explain_format`、`suggest_index_types`、`suggest_isolation_levels` —— **4 个方法** | `BatchLimitsSuggestion`、`ExplainFormatSuggestion`、`IndexTypeSuggestion`、`IsolationLevelsSuggestion` |
 | 表级选项 | `suggest_create_table_layout`、`suggest_storage_engine`、`suggest_text_encoding` —— **3 个方法** | `CreateTableLayoutSuggestion`、`StorageEngineSuggestion`、`TextEncodingSuggestion` |
@@ -207,7 +207,7 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 | 约束 | `constraints`（`ConstraintShape`：kind、name、columns、references、declaration） | `inbound_foreign_keys`（依赖对象） | `AlterAddConstraintRequest`、`AlterDropConstraintRequest`、`AlterRenameConstraintRequest` |
 | 注释 | `comments`（`CommentShape`，带文本） | — | `AlterCommentRequest` |
 | 序列 | `generated_key`（`GeneratedKeyRequest`） | `owned_sequences` / `external_sequences` | `AlterCreateSequenceRequest`、`AlterDropSequenceRequest`、`AlterAlterSequenceRequest` |
-| 分区 | `partition`（`PartitionRequest`） | `partitioned` 标志 | `partition`（`PartitionRequest`） |
+| 分区 | `partition`（一个 `PartitionRequestBase`） | `partitioned` 标志 | `AlterPartitionRequest`（`change` 是一个 `PartitionRequestBase`） |
 | 表选项 | `table_options`、`storage`、`tablespace`、`inherits`、`if_not_exists` | — | `AlterTableOptionsRequest` |
 
 答案始终是有序计划，不是扁平猜测。CREATE 正常返回 ABSORBED + steps；ALTER 满足请求时返回 VALUED + 完整 statements，ABSORBED 只表示变更已由别处携带，不表示由上层补写；DROP 返回 VALUED + statements，后端直接给出可执行链。
@@ -232,29 +232,45 @@ assert "upper" in catalogue          # 成员关系就是全部答案
 
 ## 分区 DDL 词汇
 
-八个分区生命周期动词（`build`、`add`、`drop`、`split`、`merge`、`retention`、
-`table_alter`、`table_drop`）以及 `scheme_change` 都接收同一个 `PartitionRequest`。
+每个分区维护意图都有自己的请求类、协议与答案类。`PartitionOperation` 是意图的
+封闭词汇（`BUILD`、`ADD`、`DROP`、`TRUNCATE`、`DETACH`、`ATTACH`、`EXCHANGE`、
+`SPLIT`、`MERGE`、`COALESCE`、`REMOVE_PARTITIONING`、`MOVE`、`ANALYZE`、
+`CHECK`、`OPTIMIZE`、`REBUILD`、`REPAIR`、`RETENTION`、`TABLE_DROP` 以及
+`SUB_*` 变体）。请求类按操作命名（`PartitionBuildRequest`、`PartitionAddRequest`……），
+只声明该操作真正读取的字段；`request.operation` 是类的身份，不是可写字段。
+
+`PartitionRequestBase` 提供共同形态：
+
+| 字段 | 含义 |
+|---|---|
+| `strategy` | 声明使用的 `PartitionStrategy` |
+| `requested` | 需要报告的 `PartitionProperty`；为空表示该操作的默认集合 |
+| `table` | 操作指向的表表达式 |
+
 请求与答案中的每个封闭集合都是枚举：
 
 | 枚举 | 位置 |
 |---|---|
 | `PartitionStrategy` | `request.strategy`（RANGE、RANGE COLUMNS、LIST、LIST COLUMNS、HASH、LINEAR HASH、KEY、LINEAR KEY、INTERVAL、REFERENCE、EXPRESSION） |
-| `PartitionKeyForm` / `PartitionMode` / `PartitionProperty` | 键形态、表级模式、请求报告的属性 |
-| `PartitionFallback` | `answer.alternatives` —— 机制种类，不是 SQL 文本 |
+| `PartitionKeyForm` | 键指向什么：表达式、列或元组 |
+| `PartitionOperation` | 意图，既在请求上，也在 `answer.alternatives` 中 |
+| `PartitionProperty` | 请求可以要求报告的属性 |
+| `PartitionMoveTarget` | 分区存储移动的目标 |
 | `SuggestionAnswerStatus` / `SuggestionValueState` | 每个分区值共享的词汇：`satisfied` / `refused` 与 `valued` / `absorbed` / `absent`（结构性跳过属于解析层，不是值状态） |
 
-请求还携带 `subpartition`、`interval`、`cluster_keys`、`source`，使方言无需鸭子类型
-的 plan 对象即可表达嵌套分区、间隔边界、BigQuery 聚簇与 Oracle 引用分区：
+当操作会读取时，请求还携带 `subpartition`、`interval`、`cluster_keys`、`source`，
+使方言无需鸭子类型的 plan 对象即可表达嵌套分区、间隔边界、BigQuery 聚簇与
+Oracle 引用分区：
 
 ```python
 from rhosocial.activerecord.backend.suggestion import (
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionStrategy,
     PartitionSubpartition,
 )
 
-request = PartitionRequest.for_build(
-    PartitionStrategy.RANGE,
+request = PartitionBuildRequest(
+    strategy=PartitionStrategy.RANGE,
     keys=("created_at",),
     definitions=(...),
     subpartition=PartitionSubpartition(strategy=PartitionStrategy.HASH, count=2),
@@ -262,8 +278,13 @@ request = PartitionRequest.for_build(
 answer = dialect.suggest_partition_build(request)
 ```
 
-答案是表达式链（可执行）、`False`（带 `reason` 与 `alternatives`，表示无此机制）
-或 `None`（无需动作）。三态绝不合并。
+每个答案都是该操作自己的值类型（`PartitionBuildSuggestion`、
+`PartitionAddSuggestion`……），报告 `status`（`satisfied` / `refused`）与
+`state`（`valued` / `absorbed` / `absent`），并带有 `operations`（有价值时可执行的
+表达式链）、`alternatives`（调用方可改试的 `PartitionOperation` 元组）与
+`property_reports`（每个请求属性一个 `SuggestionPropertyReport`，含 `honoured`
+和可选的 `reason`）。被拒绝的答案一定是 `absent`，至少给出一个替代操作，且绝不
+携带 operations；这些状态绝不互相合并。
 
 ## 迁移变更点
 
@@ -297,7 +318,7 @@ answer = dialect.suggest_partition_build(request)
 
 人读的措辞留在 `reason`；成员是 `str`-Enum，因此历史上的字符串比较在封闭类型之下
 依然成立。分区*方案变更*点属于本家族（其 `alternatives` 为
-`ChangePointFallback`）；上节的八个分区*生命周期*动词仍用 `PartitionFallback`。
+`ChangePointFallback`）；上节的分区*生命周期*操作仍用 `PartitionOperation`。
 
 消费侧入口是 `_TableDeriver`：它把一个模型声明绑定到回答它的方言，
 `create_plan` / `drop_plan` 询问后端的建议并返回有序的 `TableDDLPlan`，
@@ -375,7 +396,7 @@ class Explicit(ActiveRecord):
 | 规则 | 要求 |
 |---|---|
 | SG-01 | 建议协议只包含 `suggest_*` 动作 |
-| SG-02 | 参数形态：零参数查表，或恰好一个带注解的 request 值对象（分区动词统一接收 `PartitionRequest`） |
+| SG-02 | 参数形态：零参数查表，或恰好一个带注解的 request 值对象（每个分区操作接收自己的 `Partition<Operation>Request`） |
 | SG-03 | 不得有 `context` / `ctx` 参数——上下文放进 frozen 请求对象 |
 | SG-04 | 每个参数都有类型注解，且不得为 `Any` |
 | SG-05 | 协议与后端实现的每个方法都有返回注解 |
@@ -429,6 +450,6 @@ class Explicit(ActiveRecord):
 
 - [数据类型](expression/types.md) —— 类型三表契约与 `FRAMEWORK_PYTHON_TYPES`
 - [DML 写回](dml_returning.md) —— 读回计划与 identity/sequence 矩阵
-- [模型定义：DDLSource 声明](../modeling/ddl_source.md) —— 声明如何交到方言
+- [模型定义：ModelDDLDeclaration 声明](../modeling/ddl_source.md) —— 声明如何交到方言
 - [自定义后端](custom_backend.md) —— 后端在哪里实现自己的建议
 - [可执行示例](../../examples/chapter_03_modeling/suggestion_resolution.py) —— 在 SQLite 上演示类型三表、生成键、拼接与显式覆盖

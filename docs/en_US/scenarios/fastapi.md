@@ -796,7 +796,7 @@ app = FastAPI(
 You've completed the FastAPI integration with rhosocial-activerecord! Next, you can explore:
 
 - **[GraphQL Integration](graphql.md)**: Build more flexible API interfaces
-- **[Advanced Query Techniques](../query_advanced/)**: Use window functions, CTEs, and other advanced features
+- **[Advanced Query Techniques](../querying/)**: Use window functions, CTEs, and other advanced features
 - **[Performance Optimization](../performance/)**: Add caching and optimization strategies to your API
 
 > **💡 Prompt Example**

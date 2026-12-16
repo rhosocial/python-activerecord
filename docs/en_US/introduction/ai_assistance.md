@@ -190,7 +190,7 @@ These editors benefit from the project's type annotations and docstrings. For de
 
 - **New to the project?** See [Getting Started](../getting_started/README.md)
 - **Want detailed examples?** Check the [Quick Start Guide](../getting_started/quick_start.md)
-- **Need LLM context?** Feed [`../LLM_CONTEXT.md`](../LLM_CONTEXT.md) to your AI assistant
+- **Need LLM context?** Feed [`../LLM_CONTEXT.md`](../../LLM_CONTEXT.md) to your AI assistant
 
 ---
 

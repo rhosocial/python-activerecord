@@ -19,14 +19,18 @@ from rhosocial.activerecord.model import ActiveRecord
 
 
 class User(ActiveRecord):
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str
 
 
 class AuditUser(ActiveRecord):
-    __table_name__ = "audit_users"
+    @classmethod
+    def table_name(cls):
+        return "audit_users"
     id: Optional[int] = None
     username: str
     email: str

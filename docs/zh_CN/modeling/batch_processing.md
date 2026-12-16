@@ -278,7 +278,7 @@ emails = [r["email"] for r in rows]
 
 ## 可运行示例
 
-参见 [`docs/examples/chapter_03_modeling/batch_processing.py`](../../../examples/chapter_03_modeling/batch_processing.py)，
+参见 [`docs/examples/chapter_03_modeling/batch_processing.py`](../../examples/chapter_03_modeling/batch_processing.py)，
 该脚本自包含，完整演示了上述五种模式。
 
 ---

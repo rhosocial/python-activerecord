@@ -93,7 +93,7 @@ await backend.disconnect()
 
 ## 另请参阅
 
-- **[Pragma 系统](../pragma.md)**：配置 SQLite 运行时行为
+- **[Pragma 系统](../backend_specific_features/pragma.md)**：配置 SQLite 运行时行为
 - **[事务支持](../transaction_support/README.md)**：事务管理
 
 💡 *AI 提示*："我应该在什么时候使用内存数据库，什么时候使用基于文件的数据库？"

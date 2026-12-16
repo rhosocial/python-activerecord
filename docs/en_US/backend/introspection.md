@@ -781,19 +781,21 @@ The introspection system defines specific exceptions:
 
 ```python
 from rhosocial.activerecord.backend.introspection.errors import (
-    IntrospectionError,       # Base introspection exception
-    TableNotFoundError,       # Table not found
-    ColumnNotFoundError,      # Column not found
-    IndexNotFoundError,       # Index not found
-    ViewNotFoundError,        # View not found
-    TriggerNotFoundError,     # Trigger not found
+    IntrospectionError,          # Base introspection exception
+    IntrospectionNotSupportedError,
+    IntrospectionQueryError,
+    ObjectNotFoundError,         # Any catalog object not found
+    IntrospectionCacheError,
 )
 
 try:
     table_info = backend.introspector.get_table_info("nonexistent")
-except TableNotFoundError as e:
-    print(f"Table not found: {e}")
+except ObjectNotFoundError as e:
+    print(f"{e.object_type} not found: {e.object_name} (schema={e.schema})")
 ```
+
+`ObjectNotFoundError` carries `object_type`, `object_name` and an optional
+`schema`; the same class covers tables, columns, indexes, views and triggers.
 
 ## Best Practices
 

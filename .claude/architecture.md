@@ -202,7 +202,7 @@ must render (and the dialect), and nothing else. There is no `format_*(..., inli
 no rendering flags, no per-call formatting options on the formatting function either.
 
 **Consequence — every formatting choice is a construction-time (factory) choice.** If an output
-format must differ (e.g. a `Literal` inside a DDL clause that accepts no bind parameters must be
+format must differ (e.g. a `Parameter` inside a DDL clause that accepts no bind parameters must be
 rendered as inline SQL text rather than a placeholder), that choice is **captured when the
 expression is instantiated** — the expression class collects it as a constructor parameter and
 carries it, so both `to_sql()` and `format_*()` are pure reads of already-collected state.
@@ -318,7 +318,7 @@ and the real dialect syntax silently corrupts the statement.
 
 **The single exception — inline literals.** A value can be spliced into the SQL text
 instead of bound, and the call site asks for that per value:
-`Literal(dialect, value, inline=True)`. The dialect then produces **escaped, quoted atoms**
+`Parameter(dialect, value, inline=True)`. The dialect then produces **escaped, quoted atoms**
 (`inline_sql_literal`), concatenated directly during formatting; nothing re-scans the
 assembled SQL.
 
@@ -463,32 +463,25 @@ rhosocial-activerecord/          # Core package (PEP 420 namespace package - no 
 │       ├── base/               # Backend base classes
 │       │   ├── __init__.py
 │       │   └── base.py         # StorageBackend base class
-│       ├── dialect/            # SQL dialect implementations
+│       ├── dialect/            # SQL dialect system
 │       │   ├── __init__.py
-│       │   └── base.py         # SQLDialect base class
-│       ├── expression/         # Expression system
+│       │   ├── base.py         # SQLDialect base class
+│       │   ├── mixins/         # Dialect feature mixins
+│       │   └── protocols/      # Feature protocol definitions
+│       ├── expression/         # Expression system (subpackages)
 │       │   ├── __init__.py     # Expression system entry point
-│       │   ├── advanced_functions.py # Advanced SQL functions (CASE, CAST, etc.)
-│       │   ├── aggregates.py   # Aggregate function expressions
-│       │   ├── bases.py        # Base expression classes and protocols
-│       │   ├── collation.py    # Collation expressions
-│       │   ├── core.py         # Core expressions (Column, Literal, etc.)
-│       │   ├── datetime.py     # Date/time expressions
-│       │   ├── executable.py   # Executable expression support
-│       │   ├── functions/      # Factory functions (directory package)
-│       │   ├── graph.py        # Graph query expressions
-│       │   ├── introspection.py # Introspection expressions
-│       │   ├── literals.py     # Literal expressions
-│       │   ├── mixins.py       # Expression mixins with operator overloading
-│       │   ├── operators.py    # SQL operation expressions
-│       │   ├── predicates.py   # Predicate expressions
-│       │   ├── query_parts.py  # Query clause expressions
-│       │   ├── query_sources.py # Query source expressions
-│       │   ├── serialization.py # Expression serialization
-│       │   ├── statements/     # SQL statement expressions (directory package)
-│       │   ├── transaction.py  # Transaction-related expressions
-│       │   ├── types/          # Type-related expressions (directory package)
-│       │   └── xml.py          # SQL/XML expressions
+│       │   ├── bases/          # Base expression classes, mixins and protocols
+│       │   ├── column_types/   # Column type expressions
+│       │   ├── functions/      # Function expressions and factory functions
+│       │   ├── introspection/  # Introspection expressions
+│       │   ├── objects/        # Table, column and other schema objects
+│       │   ├── operators/      # Operator expressions
+│       │   ├── predicates/     # Predicate expressions
+│       │   ├── query_parts/    # Query clause expressions
+│       │   ├── sources/        # Query source expressions
+│       │   ├── statements/     # SQL statement expressions
+│       │   ├── types/          # Type-related expressions
+│       │   └── value_types/    # Literal and value expressions
 │       ├── impl/               # Backend implementations
 │       │   ├── dummy/          # Dummy backend for testing
 │       │   │   ├── __init__.py
@@ -866,7 +859,7 @@ BaseModel (Pydantic)
 ```
 
 Note: The actual composition (`model.py`) is `ActiveRecord(RelationManagementMixin,
-QueryMixin, ColumnNameMixin, FieldAdapterMixin, DerivedFieldMixin, DDLSourceMixin, MetaclassMixin,
+QueryMixin, ColumnNameMixin, FieldAdapterMixin, DerivedFieldMixin, ModelDDLDeclarationMixin, MetaclassMixin,
 BaseActiveRecord)`, and a parallel `AsyncActiveRecord` class exists for async support.
 
 ### Backend Hierarchy

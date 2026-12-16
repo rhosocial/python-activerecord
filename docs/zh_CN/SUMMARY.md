@@ -52,8 +52,8 @@
 * [并发](modeling/concurrency.md)
 * [配置管理](modeling/configuration_management.md)
 * [DDL](modeling/ddl.md)
-* [DDLSource 声明收集](modeling/ddl_source.md)
-* [DDLSource 使用示例](modeling/ddl_source_examples.md)
+* [ModelDDLDeclaration 声明收集](modeling/ddl_source.md)
+* [ModelDDLDeclaration 使用示例](modeling/ddl_source_examples.md)
 * [DDL 视图](modeling/ddl_views.md)
 
 ## 关联关系
@@ -116,6 +116,9 @@
 * [架构设计](backend/architecture.md)
 * [通用层与具体层](backend/capability-surface.md)
 * [后端建议](backend/suggestions.md)
+* [DML 写回](backend/dml_returning.md)
+* [跨后端的表重塑](backend/table-reshape.md)
+* [????](examples/partition-recipes.md)
 * [查询解释接口](backend/explain.md)
 * [自定义后端](backend/custom_backend.md)
 
@@ -185,9 +188,12 @@
 * [测试策略](testing/strategies.md)
 * [Dummy Backend](testing/dummy.md)
 * [测试夹具](testing/fixtures.md)
+* [后端测试指南](testing/backend_testing.md)
+* [Testsuite Provider 指南](testing/provider_guide.md)
 
 ## 场景实战
 
 * [概述](scenarios/README.md)
 * [FastAPI 集成](scenarios/fastapi.md)
 * [GraphQL 集成](scenarios/graphql.md)
+* [并行 Worker 模式](scenarios/parallel_workers.md)

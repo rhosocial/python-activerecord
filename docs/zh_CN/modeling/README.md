@@ -24,11 +24,11 @@
   - CREATE VIEW、DROP VIEW
   - 带列别名的视图和 OR REPLACE
   - 视图内省
-- **[DDLSource 声明收集 (DDLSource Declarations)](ddl_source.md)**
-  - `DDLSource` 协议与 `DDLSourceMixin`
+- **[ModelDDLDeclaration 声明收集 (ModelDDLDeclaration Declarations)](ddl_source.md)**
+  - `ModelDDLDeclaration` 协议与 `ModelDDLDeclarationMixin`
   - 模型声明、字段标记和后端表达式的收集规则
   - 返回接口、顺序、错误边界和后端接入
-- **[DDLSource 使用示例 (DDLSource Examples)](ddl_source_examples.md)**
+- **[ModelDDLDeclaration 使用示例 (ModelDDLDeclaration Examples)](ddl_source_examples.md)**
   - 默认声明与局部注记
   - 通用、后端及跨后端表达式
   - 不兼容方言的实际失败边界

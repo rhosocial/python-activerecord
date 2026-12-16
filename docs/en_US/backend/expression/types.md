@@ -50,7 +50,7 @@ class Product(ActiveRecord):
 
 Model classes define their field type annotations at **import time**, when the model has **not yet been configured with any backend** — the dialect is only determined later, at `configure(config, backend)`. This is exactly what deferred binding is for: construct without a dialect, bind later.
 
-`DDLSourceMixin` only collects and preserves the candidates in `UseSqlType`; it does not copy candidates, select one, or inject a dialect. After obtaining a dialect, the backend DDL consumer is responsible for copying/binding candidates and constructing renderable expressions. See [DDLSource Declarations](../../modeling/ddl_source.md).
+`ModelDDLDeclarationMixin` only collects and preserves the candidates in `UseSqlType`; it does not copy candidates, select one, or inject a dialect. After obtaining a dialect, the backend DDL consumer is responsible for copying/binding candidates and constructing renderable expressions. See [ModelDDLDeclaration Declarations](../../modeling/ddl_source.md).
 
 ## Value-Object Semantics
 
@@ -241,7 +241,7 @@ class Product(ActiveRecord):
     size: Annotated[str, UseSqlType(MySQLEnumType(values=["S", "M", "L"]), TextType())]
 ```
 
-`DDLSourceMixin` does not select candidates or perform backend fallback; those steps belong to the later dialect consumer.
+`ModelDDLDeclarationMixin` does not select candidates or perform backend fallback; those steps belong to the later dialect consumer.
 
 ### Introspection and Type Parsing
 

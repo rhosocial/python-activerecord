@@ -1,6 +1,6 @@
-# DDLSource Examples: Default, Annotated, Cross-Backend, and Incompatible Expressions
+# ModelDDLDeclaration Examples: Default, Annotated, Cross-Backend, and Incompatible Expressions
 
-This companion to [`ddl_source.md`](ddl_source.md) shows how to read the declarations collected by `DDLSourceMixin` and how an external consumer binds those declarations to a dialect before rendering them.
+This companion to [`ddl_source.md`](ddl_source.md) shows how to read the declarations collected by `ModelDDLDeclarationMixin` and how an external consumer binds those declarations to a dialect before rendering them.
 
 These snippets are documentation examples, not modules to add under `src/` or `tests/`. The SQL shown below was produced by actual `to_sql()` probes against each backend dialect; no live database was used.
 
@@ -8,13 +8,13 @@ These snippets are documentation examples, not modules to add under `src/` or `t
 
 ```text
 model declaration
-  → DDLSourceMixin collection
+  → ModelDDLDeclarationMixin collection
   → external consumer selects/binds candidates
   → ColumnDefinition / CreateTableStatement
   → dialect.to_sql()
 ```
 
-`DDLSourceMixin` performs only the first phase. The helper below belongs to the external consumer. It copies a candidate before binding a dialect so that a shared model declaration is not mutated.
+`ModelDDLDeclarationMixin` performs only the first phase. The helper below belongs to the external consumer. It copies a candidate before binding a dialect so that a shared model declaration is not mutated.
 
 ```python
 from copy import copy
@@ -487,7 +487,7 @@ selected = next(
 selected = bind(selected, dialect)
 ```
 
-The following results were observed for each backend. The "first supported candidate" is selected by the consumer; it is not selected by `DDLSourceMixin`.
+The following results were observed for each backend. The "first supported candidate" is selected by the consumer; it is not selected by `ModelDDLDeclarationMixin`.
 
 | Backend | Example candidate order | First supported candidate | Rendered fragment |
 |---------|--------------------------|---------------------------|-------------------|
@@ -542,7 +542,7 @@ SQLServerDialect does not support the generic type 'oracle_varchar2'
 
 This demonstrates three rules:
 
-1. `DDLSourceMixin` does not validate a backend expression against the active dialect at model import time.
+1. `ModelDDLDeclarationMixin` does not validate a backend expression against the active dialect at model import time.
 2. Type support is a capability query (`format_data_type_*` / `supports_data_type_*` naming family), and `suggest_substitute_types()` is a suggestion query — neither performs automatic substitution.
 3. If a model has only an incompatible backend expression, the consumer must handle `TypeError`; the source will not silently fall back to `VARCHAR`, `TEXT`, or another core type.
 
@@ -575,6 +575,6 @@ Applying one backend's `ColumnOptions` to another backend's core `ColumnDefiniti
 
 ## Related Documentation
 
-- [DDLSource Interface Reference](ddl_source.md)
+- [ModelDDLDeclaration Interface Reference](ddl_source.md)
 - [DDL Expressions](ddl.md)
 - [Data Types and Dialect Dispatch](../backend/expression/types.md)

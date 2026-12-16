@@ -170,7 +170,7 @@ backend = SQLiteBackend(database="file::memory:?cache=shared", uri=True)
 
 ## See Also
 
-- [Pragma System](../pragma.md) — Configure SQLite behavior
+- [Pragma System](../backend_specific_features/pragma.md) — Configure SQLite behavior
 - [Transaction Support](../transaction_support/README.md) — Transaction management
 - [Scenarios](../scenarios/README.md) — Concurrency and deployment patterns
 - [Core: Troubleshooting](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/getting_started/troubleshooting)

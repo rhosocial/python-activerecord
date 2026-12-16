@@ -44,7 +44,7 @@ not a free-form answer assembled from context.**
 | Rule | Meaning |
 |---|---|
 | SG-01 | A suggestion protocol contains only `suggest_*` callables |
-| SG-02 | Arity: zero-param lookup or one annotated request value object (partition verbs take one `PartitionRequest`) |
+| SG-02 | Arity: zero-param lookup or one annotated request value object (each partition operation takes its own `Partition<Operation>Request`) |
 | SG-03 | No `context` / `ctx` parameter — context belongs in a frozen request object |
 | SG-04 | Every parameter is annotated and not `Any` |
 | SG-05 | Every protocol and implementation method has a return annotation |

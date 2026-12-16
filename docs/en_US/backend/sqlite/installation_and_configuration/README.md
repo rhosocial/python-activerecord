@@ -93,7 +93,7 @@ For in-memory databases, each connection gets its own isolated database. Two con
 
 ## See Also
 
-- **[Pragma System](../pragma.md)**: Configure SQLite runtime behavior
+- **[Pragma System](../backend_specific_features/pragma.md)**: Configure SQLite runtime behavior
 - **[Transaction Support](../transaction_support/README.md)**: Transaction management
 
 💡 *AI Prompt:* "When should I use an in-memory database versus a file-based database?"

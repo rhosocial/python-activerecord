@@ -330,7 +330,7 @@ query = User.query().where(User.c.age >= 18)
 ## See Also
 
 - [Type System](field_types.md) — DataType hierarchy and backend-specific types
-- [Feature Support Matrix](feature_support_matrix.md) — complete compatibility table
+- [Feature Support Matrix](../../../backend/capability-surface.md) — complete compatibility table
 - [Core: Expression System](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/backend/expression)
 - [Core: Expression Limitations](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/backend/expression/limitations)
 

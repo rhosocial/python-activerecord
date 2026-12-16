@@ -190,7 +190,7 @@ class Conflict(ActiveRecord, ReadOnlyMixin, TimestampMixin):
 
 ## 可运行示例
 
-参见 [`docs/examples/chapter_03_modeling/readonly_models.py`](../../../examples/chapter_03_modeling/readonly_models.py)，
+参见 [`docs/examples/chapter_03_modeling/readonly_models.py`](../../examples/chapter_03_modeling/readonly_models.py)，
 该脚本自包含。
 
 ## 另请参阅

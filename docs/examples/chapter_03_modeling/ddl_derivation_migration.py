@@ -5,7 +5,7 @@ Executable companion to docs/en_US/modeling/definition.md (Sections 0 and 2.3).
 The four layers, in order:
 
     Annotated declarations
-      -> DDLSource               (reads declarations)
+      -> ModelDDLDeclaration               (reads declarations)
       -> base/derivation.py      (builds generic statement expressions)
       -> .to_sql()               (dialect-bound SQL preview / dry run)
       -> TableDDLExecutor        (executes the ordered plan against a backend)

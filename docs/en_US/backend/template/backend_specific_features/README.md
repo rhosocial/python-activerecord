@@ -25,6 +25,6 @@ When you encounter a feature in this section, check whether it is a backend-spec
 ## Related Topics
 
 - [Type Adapters](../type_adapters/README.md) — type mapping and custom adapters
-- [DDL Operations](../ddl/README.md) — schema management
+- [DDL Operations](../../../modeling/ddl.md) — schema management
 - [Core: Expression System](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/backend/expression)
 - [Core: Backend System](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/backend)

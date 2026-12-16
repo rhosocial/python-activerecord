@@ -46,7 +46,7 @@
 
 命名约定保障了可读性、可发现性与隔离性：用户一眼即可分辨「这是通用能力还是某后端的私有能力」，且不同后端的扩展不会相互冲突。
 
-> **相关约定**：方言协议的命名遵循相同原则——通用协议（如 `WindowFunctionSupport`）无前缀，后端特定协议（如 `PostgresPartitionSupport`、`MySQLFullTextSearchSupport`）必须有后端前缀。详见[自定义后端](custom_backend.md)。
+> **相关约定**：方言协议的命名遵循相同原则——通用协议（如 `WindowFunctionSupport`）无前缀，后端特定协议（如 `PostgresPartitionSupport`、`MySQLFullTextSearchSupport`）必须有后端前缀。详见[自定义后端](../custom_backend.md)。
 
 ## 主要特性
 

@@ -285,7 +285,7 @@ syntax silently corrupts the statement.
 
 **The single exception — inline literals.** A value can be spliced into the SQL text
 instead of bound, and the call site asks for that per value:
-`Literal(dialect, value, inline=True)`. The dialect then produces **escaped, quoted atoms**
+`Parameter(dialect, value, inline=True)`. The dialect then produces **escaped, quoted atoms**
 (`inline_sql_literal`) concatenated directly during formatting — no re-scanning of the
 assembled SQL.
 

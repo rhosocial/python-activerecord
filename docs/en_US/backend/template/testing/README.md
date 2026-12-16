@@ -66,7 +66,7 @@ PYTHONPATH=tests .venv3.14-ubuntu26.04/bin/pytest \
     ../python-activerecord-testsuite/src/rhosocial/activerecord/testsuite/feature/relation/
 ```
 
-**Provider responsibilities:** See the [Core Testsuite Provider Guide](provider_guide.md).
+**Provider responsibilities:** See the [Core Testsuite Provider Guide](../../../testing/provider_guide.md).
 
 ### Test Categories Summary
 
@@ -80,13 +80,13 @@ PYTHONPATH=tests .venv3.14-ubuntu26.04/bin/pytest \
 
 ## Provider Responsibilities
 
-For provider implementation guidelines, see the [Core Testsuite Provider Guide](provider_guide.md).
+For provider implementation guidelines, see the [Core Testsuite Provider Guide](../../../testing/provider_guide.md).
 
 ## General Testing Strategies
 
-For DummyBackend usage and three-tier testing strategy, see the [Core Backend Testing Guide](backend_testing.md).
+For DummyBackend usage and three-tier testing strategy, see the [Core Backend Testing Guide](../../../testing/backend_testing.md).
 
 ## See Also
 
-- [Core Backend Testing Guide](backend_testing.md)
-- [Core Testsuite Provider Guide](provider_guide.md)
+- [Core Backend Testing Guide](../../../testing/backend_testing.md)
+- [Core Testsuite Provider Guide](../../../testing/provider_guide.md)

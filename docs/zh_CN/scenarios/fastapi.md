@@ -794,7 +794,7 @@ app = FastAPI(
 你已经完成了 FastAPI 与 rhosocial-activerecord 的集成！接下来可以探索：
 
 - **[GraphQL 集成](graphql.md)**：构建更灵活的 API 接口
-- **[高级查询技巧](../query_advanced/)**：使用窗口函数、CTE 等高级特性
+- **[高级查询技巧](../querying/)**：使用窗口函数、CTE 等高级特性
 - **[性能优化](../performance/)**：为你的 API 添加缓存和优化策略
 
 > **💡 提示词举例**

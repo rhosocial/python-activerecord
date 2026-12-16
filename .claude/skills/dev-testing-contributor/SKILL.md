@@ -140,10 +140,9 @@ visible rather than silently rendered as something else.
 ## 7. DDL comes from the expression system
 
 Shared fixtures describe tables with expression nodes, not `.sql` files. A table
-fixture carries a `source`; `create_schema` builds a `CREATE TABLE` statement
-with `build_create_table_statement(source, backend.dialect)` and executes it
-through the backend, with `build_create_index_statements` for its indexes.
-`drop_schema` does the mirror. No SQL text file is shipped or loaded.
+fixture carries a `source`; the directory's `schema` fixture builds the
+statements through the backend and drops them on teardown. No SQL text file is
+shipped or loaded.
 
 Consequences:
 

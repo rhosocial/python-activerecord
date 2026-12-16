@@ -23,7 +23,9 @@ import json
 class User(ActiveRecord):
     """User model with posts relationship."""
 
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str
@@ -42,7 +44,9 @@ class User(ActiveRecord):
 class Post(ActiveRecord):
     """Post model with author and comments relationships."""
 
-    __table_name__ = "posts"
+    @classmethod
+    def table_name(cls):
+        return "posts"
     id: Optional[int] = None
     author_id: int
     title: str
@@ -63,7 +67,9 @@ class Post(ActiveRecord):
 class Comment(ActiveRecord):
     """Comment model."""
 
-    __table_name__ = "comments"
+    @classmethod
+    def table_name(cls):
+        return "comments"
     id: Optional[int] = None
     post_id: int
     author_name: str

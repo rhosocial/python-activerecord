@@ -740,19 +740,21 @@ backend.introspector.invalidate_cache(
 
 ```python
 from rhosocial.activerecord.backend.introspection.errors import (
-    IntrospectionError,       # 内省基础异常
-    TableNotFoundError,       # 表不存在
-    ColumnNotFoundError,      # 列不存在
-    IndexNotFoundError,       # 索引不存在
-    ViewNotFoundError,        # 视图不存在
-    TriggerNotFoundError,     # 触发器不存在
+    IntrospectionError,          # 内省基础异常
+    IntrospectionNotSupportedError,
+    IntrospectionQueryError,
+    ObjectNotFoundError,         # 任意目录对象不存在
+    IntrospectionCacheError,
 )
 
 try:
     table_info = backend.introspector.get_table_info("nonexistent")
-except TableNotFoundError as e:
-    print(f"表不存在: {e}")
+except ObjectNotFoundError as e:
+    print(f"{e.object_type} 不存在: {e.object_name} (schema={e.schema})")
 ```
+
+`ObjectNotFoundError` 携带 `object_type`、`object_name` 与可选的 `schema`；
+表、列、索引、视图、触发器都由同一个类表示。
 
 ## 最佳实践
 

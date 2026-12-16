@@ -24,11 +24,11 @@ This chapter details how to define powerful data models.
   - CREATE VIEW, DROP VIEW
   - View with column aliases and OR REPLACE
   - Introspection for views
-- **[DDLSource Declarations](ddl_source.md)**
-  - The `DDLSource` protocol and `DDLSourceMixin`
+- **[ModelDDLDeclaration Declarations](ddl_source.md)**
+  - The `ModelDDLDeclaration` protocol and `ModelDDLDeclarationMixin`
   - Collection rules for model declarations, field markers, and backend expressions
   - Return interfaces, ordering, error boundaries, and backend integration
-- **[DDLSource Examples](ddl_source_examples.md)**
+- **[ModelDDLDeclaration Examples](ddl_source_examples.md)**
   - Default declarations and annotated fields
   - Core, backend-specific, and cross-backend expressions
   - Observed failures when a foreign expression is incompatible

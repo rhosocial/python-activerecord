@@ -109,5 +109,5 @@ The practical recommendation is to deploy them as separate processes: the web ap
 
 - [Worker Pool Module](../worker_pool/README.md) — managed multi-process task execution with lifecycle hooks
 - [Connection Management](../connection/README.md) — BackendGroup and BackendManager for connection organization
-- [MySQL Parallel Workers](../../../python-activerecord-mysql/docs/en_US/scenarios/parallel_workers.md) — MySQL-specific deadlock codes, test results, FastAPI patterns
-- [PostgreSQL Parallel Workers](../../../python-activerecord-postgres/docs/en_US/scenarios/parallel_workers.md) — PostgreSQL-specific details, BackendPool usage
+- [MySQL Parallel Workers](../../../../python-activerecord-mysql/docs/en_US/scenarios/parallel_workers.md) — MySQL-specific deadlock codes, test results, FastAPI patterns
+- [PostgreSQL Parallel Workers](../../../../python-activerecord-postgres/docs/en_US/scenarios/parallel_workers.md) — PostgreSQL-specific details, BackendPool usage

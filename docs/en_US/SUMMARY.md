@@ -52,8 +52,8 @@
 * [Concurrency](modeling/concurrency.md)
 * [Configuration Management](modeling/configuration_management.md)
 * [DDL](modeling/ddl.md)
-* [DDLSource Declarations](modeling/ddl_source.md)
-* [DDLSource Examples](modeling/ddl_source_examples.md)
+* [ModelDDLDeclaration Declarations](modeling/ddl_source.md)
+* [ModelDDLDeclaration Examples](modeling/ddl_source_examples.md)
 * [DDL Views](modeling/ddl_views.md)
 
 ## Relationships
@@ -116,6 +116,9 @@
 * [Architecture](backend/architecture.md)
 * [The Generic and Specific Layers](backend/capability-surface.md)
 * [Backend Suggestions](backend/suggestions.md)
+* [DML Write-Back](backend/dml_returning.md)
+* [Table Reshape Across Backends](backend/table-reshape.md)
+* [Partition recipes](examples/partition-recipes.md)
 * [Query Explain](backend/explain.md)
 * [Custom Backend](backend/custom_backend.md)
 

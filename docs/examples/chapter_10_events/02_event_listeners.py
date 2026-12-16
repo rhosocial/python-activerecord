@@ -22,7 +22,9 @@ from rhosocial.activerecord.backend.schema import StatementType
 class User(ActiveRecord):
     """User model demonstrating event listener pattern."""
 
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str
@@ -102,7 +104,9 @@ class AuditedModel(ActiveRecord):
 class Product(AuditedModel):
     """Product model inheriting audit functionality."""
 
-    __table_name__ = "products"
+    @classmethod
+    def table_name(cls):
+        return "products"
     id: Optional[int] = None
     name: str
     price: float

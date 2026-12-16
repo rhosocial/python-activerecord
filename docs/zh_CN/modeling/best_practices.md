@@ -713,8 +713,8 @@ UserMetric.query().all()  # 抛出：DatabaseError: No backend configured
 
 两种方式均完全受支持。根据团队偏好及模型间的语义关系自行选择。
 
-可运行示例参见：[`docs/examples/chapter_03_modeling/multiple_connections_inheritance.py`](../../../examples/chapter_03_modeling/multiple_connections_inheritance.py)
-和 [`docs/examples/chapter_03_modeling/multiple_connections_mixin.py`](../../../examples/chapter_03_modeling/multiple_connections_mixin.py)。
+可运行示例参见：[`docs/examples/chapter_03_modeling/multiple_connections_inheritance.py`](../../examples/chapter_03_modeling/multiple_connections_inheritance.py)
+和 [`docs/examples/chapter_03_modeling/multiple_connections_mixin.py`](../../examples/chapter_03_modeling/multiple_connections_mixin.py)。
 
 > 💡 **AI 提示词：** "我有两个模型类映射到同一张表，但需要使用不同的数据库连接，如何安全地共享字段定义？"
 

@@ -102,7 +102,7 @@ class MySQLUnsignedIntType(IntegerType):
     PARAMETERS = ("unsigned",)
 ```
 
-There is no `synonyms()` classmethod and no `is_equivalent()` method any more. A synonym of a concept is a *spelling* on the concept's own class, so there is never a second class for `==` to disagree with — see [Types](../expression/types.md) for the spelling mechanism.
+There is no `synonyms()` classmethod and no `is_equivalent()` method any more. A synonym of a concept is a *spelling* on the concept's own class, so there is never a second class for `==` to disagree with — see [Types](../../expression/types.md) for the spelling mechanism.
 
 If your concept has several legitimate written forms, extend that class's `SPELLINGS` rather than adding a class, and check the spelling in your formatter: a dialect that does not write `CLOB` should raise, not silently emit something else. The concept's default spelling (the first entry) must always render.
 

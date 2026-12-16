@@ -50,7 +50,7 @@ class Product(ActiveRecord):
 
 模型类在**导入时**就定义了字段类型注解，而模型此时**尚未配置任何后端**——方言要到之后 `configure(config, backend)` 时才确定。这正是「推迟绑定」的用武之地：先不带方言构造，之后再绑定。
 
-`DDLSourceMixin` 只收集并保留 `UseSqlType` 中的候选，不会复制候选、选择候选或注入方言。后端 DDL 消费者在获得方言后，负责复制/绑定候选并构造可渲染表达式。详见 [DDLSource 声明收集](../../modeling/ddl_source.md)。
+`ModelDDLDeclarationMixin` 只收集并保留 `UseSqlType` 中的候选，不会复制候选、选择候选或注入方言。后端 DDL 消费者在获得方言后，负责复制/绑定候选并构造可渲染表达式。详见 [ModelDDLDeclaration 声明收集](../../modeling/ddl_source.md)。
 
 ## 值对象语义
 
@@ -227,7 +227,7 @@ class Product(ActiveRecord):
     size: Annotated[str, UseSqlType(MySQLEnumType(values=["S", "M", "L"]), TextType())]
 ```
 
-`DDLSourceMixin` 不执行候选选择或后端回退；这些工作由后续方言消费者完成。
+`ModelDDLDeclarationMixin` 不执行候选选择或后端回退；这些工作由后续方言消费者完成。
 
 ### 内省与类型解析
 

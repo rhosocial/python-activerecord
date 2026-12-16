@@ -148,7 +148,9 @@ run_migration_group(backend, ["app.migrations:create_users"],
 试运行会渲染所有语句，但绝不触碰数据库或记录。迁移产生语句的方式有两种，两者都会被捕获：
 
 1. **`ctx.apply(...)`** —— 语句由上下文记录，并带有标签 `"<version> <ExpressionClass>"`，最终进入 `ctx.dry_run_sql`。
-2. **直接写入模型**，例如 `User.create_table(backend=ctx.backend)` —— 这些调用会直接访问后端。迁移组会将后端包装在一个 `DryRunBackend` 中，并临时把每个所有者模型的 `__backend__` 指向该代理，因此即使是直接写入也会被记录（记为 `backend.execute`），且不会执行任何真实 SQL。所有状态都会在 `finally` 块中恢复。
+2. **直接写入后端**，例如
+   `TableDDLExecutor(ctx.backend).execute(_TableDeriver(User, ctx.backend.dialect).create_plan())`
+   —— 这些调用会直接访问后端。迁移组会将后端包装在一个 `DryRunBackend` 中，并临时把每个所有者模型的 `__backend__` 指向该代理，因此即使是直接写入也会被记录（记为 `backend.execute`），且不会执行任何真实 SQL。所有状态都会在 `finally` 块中恢复。
 
 CLI 将试运行显示上限设为 100 条语句（`--dry-run` 会打印渲染后的 SQL，并附上 "N statement(s) rendered; no changes written" 的汇总信息）。
 

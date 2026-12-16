@@ -190,7 +190,7 @@ python-activerecord/
 
 - **项目新手？** 查看 [快速入门](../getting_started/README.md)
 - **想要详细示例？** 查看 [快速开始指南](../getting_started/quick_start.md)
-- **需要 LLM 上下文？** 将 [`../LLM_CONTEXT.md`](../LLM_CONTEXT.md) 提供给你的 AI 助手
+- **需要 LLM 上下文？** 将 [`../LLM_CONTEXT.md`](../../LLM_CONTEXT.md) 提供给你的 AI 助手
 
 ---
 

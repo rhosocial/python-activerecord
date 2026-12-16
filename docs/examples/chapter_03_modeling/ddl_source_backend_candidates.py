@@ -3,7 +3,7 @@
 Executable companion to docs/en_US/modeling/ddl_source.md
 ("Backend Expression Integration") and definition.md Section 1.1.
 
-A UseSqlType marker carries ordered DataType candidates. DDLSource preserves
+A UseSqlType marker carries ordered DataType candidates. ModelDDLDeclaration preserves
 all of them; a consumer holding a concrete dialect selects the first one it can
 render ("first renderable wins"). Only core/generic types are used here -- the
 built-in SQLite backend is the only backend involved.

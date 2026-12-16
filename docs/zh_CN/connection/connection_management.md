@@ -1,6 +1,6 @@
 # 连接管理 (Connection Management)
 
-在 [数据库配置](configuration.md) 中，我们介绍了如何为单个模型或所有模型配置数据库连接。但在实际应用中，你可能需要管理多个模型共享同一个连接，或者连接多个不同的数据库。`rhosocial.activerecord.connection` 模块提供了 `BackendGroup` 和 `BackendManager` 来简化这些场景。
+在 [数据库配置](../getting_started/configuration.md) 中，我们介绍了如何为单个模型或所有模型配置数据库连接。但在实际应用中，你可能需要管理多个模型共享同一个连接，或者连接多个不同的数据库。`rhosocial.activerecord.connection` 模块提供了 `BackendGroup` 和 `BackendManager` 来简化这些场景。
 
 > 💡 **AI 提示词示例**: "我有一个应用需要连接多个数据库（主库和统计库），如何优雅地管理这些连接？"
 

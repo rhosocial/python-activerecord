@@ -468,4 +468,4 @@ Order.query().aggregate(sum_(Order.c.amount)).scalar()
 
 - [ActiveQuery](./active_query.md) - Complete ActiveQuery documentation
 - [Query Recipes](./recipes.md) - Complex query examples
-- [Query Optimization](./optimization.md) - Performance tips
+- [Query Optimization](../performance/README.md) - Performance tips
