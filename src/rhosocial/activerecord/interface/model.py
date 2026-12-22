@@ -199,7 +199,8 @@ class ActiveRecordBase(BaseModel, ABC):
                 target = cls.backend()
             except DatabaseError:
                 return None
-        return target.get_default_schema() if target is not None else None
+        default_schema = getattr(target, "get_default_schema", None)
+        return default_schema() if callable(default_schema) else None
 
     @classmethod
     def primary_key(cls) -> PrimaryKeyDef:
