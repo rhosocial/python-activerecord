@@ -255,6 +255,19 @@ class _TableDeriver:
         return _integer_auto_increment_parts(dialect, data_type)
 
 
+def _resolved_schema_name(source: ModelDDLDeclaration) -> Optional[str]:
+    """Resolve the schema used to qualify this declaration's objects.
+
+    A model resolves through :meth:`effective_schema_name` (model declaration
+    first, then the configured backend's default schema); a non-model
+    declaration falls back to its own :meth:`schema_name` declaration.
+    """
+    resolver = getattr(source, "effective_schema_name", None)
+    if callable(resolver):
+        return resolver()
+    return source.schema_name()
+
+
 def _translated_column_attributes(source: ModelDDLDeclaration, field: str, dialect: Any) -> list:
     """Translate AR-layer column attributes into expression-layer clauses.
 
@@ -408,7 +421,7 @@ def _column_definitions(
                     default_type=data_type,
                     options=_generated_key_options(source, field),
                     declared=declared_identity,
-                    namespace=source.schema_name(),
+                    namespace=_resolved_schema_name(source),
                     owner=f"{source.table_name()}.{source.column_name(field)}",
                 )
                 answer = dialect.suggest_generated_key(request)
@@ -521,7 +534,7 @@ def _create_table_statement(
 
     return CreateTableStatement(
         dialect=dialect,
-        table=Table(dialect, source.table_name()),
+        table=Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
         columns=columns,
         indexes=indexes,
         table_constraints=table_constraints,
@@ -574,7 +587,7 @@ def _create_table_request(
             requested=(PartitionProperty.TABLE,),
         )
     return CreateTableRequest(
-        table=Table(dialect, source.table_name()),
+        table=Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
         table_kind=TableKind.PARTITIONED if partition is not None else TableKind.REGULAR,
         columns=columns,
         primary_key=_primary_key_shape(source, fields),
@@ -810,7 +823,7 @@ def _drop_table_statement(
     """
     return DropTableStatement(
         dialect,
-        Table(dialect, source.table_name()),
+        Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
         if_exists=if_exists,
         cascade=cascade,
         restrict=restrict,
@@ -939,7 +952,9 @@ def _create_index_statements(
     dialect: Any,
 ) -> Tuple[CreateIndexStatement, ...]:
     return create_index_statements(
-        dialect, Table(dialect, source.table_name()), _index_shapes(source)
+        dialect,
+        Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
+        _index_shapes(source),
     )
 
 
@@ -953,7 +968,7 @@ def _drop_index_statements(
         DropIndexStatement(
             dialect,
             index=Index(dialect, index.name),
-            table=Table(dialect, source.table_name()),
+            table=Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
             if_exists=if_exists,
         )
         for index in _indexes(source)
@@ -964,7 +979,11 @@ def _comment_on_statements(
     source: ModelDDLDeclaration,
     dialect: Any,
 ) -> Tuple[CommentOnStatement, ...]:
-    return comment_statements(dialect, Table(dialect, source.table_name()), _comment_shape(source))
+    return comment_statements(
+        dialect,
+        Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
+        _comment_shape(source),
+    )
 
 
 def _comment_shape(source: ModelDDLDeclaration) -> Any:
@@ -1180,7 +1199,7 @@ def _generated_key_request(source: ModelDDLDeclaration, dialect: Any, fields: Se
             default_type=data_type,
             options=_generated_key_options(source, field),
             declared=_has_declared_identity(source, field),
-            namespace=source.schema_name(),
+            namespace=_resolved_schema_name(source),
             owner=f"{source.table_name()}.{source.column_name(field)}",
         )
     return None
@@ -1190,7 +1209,7 @@ def _build_foreign_key_statements(source: ModelDDLDeclaration, dialect: Any) -> 
     """``ALTER TABLE ... ADD CONSTRAINT`` for each table-level foreign key."""
     return add_constraint_statements(
         dialect,
-        Table(dialect, source.table_name()),
+        Table(dialect, source.table_name(), schema_name=_resolved_schema_name(source)),
         tuple(
             constraint
             for constraint in source.table_constraints()

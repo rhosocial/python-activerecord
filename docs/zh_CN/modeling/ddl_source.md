@@ -45,7 +45,7 @@ assert isinstance(User, ModelDDLDeclaration)
 | 声明 | 读取接口 | 说明 |
 |------|----------|------|
 | `table_name()`（类方法覆盖） | `table_name()` | 通过覆盖类方法声明并返回表名；框架不读取任何双下划线属性，未覆盖时调用抛出 `NotImplementedError`。 |
-| `__schema_name__` | `schema_name()` | 原样返回；未设置时为 `None`。 |
+| `schema_name()`（classmethod 覆盖） | `schema_name()` | 通过覆盖类方法声明；未设置时为 `None`。 |
 | `__primary_key__` | `primary_key_columns()` | 字符串规范化为单元素 tuple，tuple 原样返回。 |
 | `__primary_key__` | `is_composite_pk()` | 只有 tuple 才表示复合主键。 |
 | `__table_indexes__` | `table_indexes()` | 返回列表的浅拷贝，索引对象本身不复制。 |
@@ -105,7 +105,7 @@ class Report(ActiveRecord):
 | 接口 | 返回值 | 如何收集及注意事项 |
 |------|--------|------------------|
 | `table_name()` | `str` | 由模型的类方法覆盖提供；不读取 `__table_name__`。 |
-| `schema_name()` | `Optional[str]` | 读取 `__schema_name__`。 |
+| `schema_name()` | `Optional[str]` | 由模型接口提供（覆盖类方法），`DDLSourceMixin` 不实现。 |
 | `primary_key_columns()` | `Tuple[str, ...]` | 规范化 `__primary_key__`。 |
 | `is_composite_pk()` | `bool` | 判断主键声明是否为 tuple。 |
 | `ddl_field_names()` | `Tuple[str, ...]` | 按 `model_fields` 顺序返回普通字段，并排除 `__derived_fields__`；访问前会检查未处理注解。 |

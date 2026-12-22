@@ -45,7 +45,7 @@ The current implementation does not infer a `DataType` from a plain Python annot
 | Declaration | Reading method | Notes |
 |-------------|----------------|-------|
 | `table_name()` (classmethod override) | `table_name()` | Declared by overriding the classmethod, which returns the table name. No dunder attribute is read; without an override the call raises `NotImplementedError`. |
-| `__schema_name__` | `schema_name()` | Returned unchanged; `None` when unset. |
+| `schema_name()` (classmethod override) | `schema_name()` | Declared by overriding the classmethod; `None` when unset. |
 | `__primary_key__` | `primary_key_columns()` | A string becomes a one-item tuple; a tuple is returned unchanged. |
 | `__primary_key__` | `is_composite_pk()` | Only a tuple denotes a composite primary key. |
 | `__table_indexes__` | `table_indexes()` | Returns a shallow list copy; index objects are not copied. |
@@ -105,7 +105,7 @@ The table below describes the default `ModelDDLDeclarationMixin` implementation.
 | Method | Return value | Collection behavior |
 |--------|---------------|---------------------|
 | `table_name()` | `str` | Declared by the model's classmethod override; no dunder attribute is read. |
-| `schema_name()` | `Optional[str]` | Reads `__schema_name__`. |
+| `schema_name()` | `Optional[str]` | Provided by the model interface (overridden classmethod); not implemented by `DDLSourceMixin`. |
 | `primary_key_columns()` | `Tuple[str, ...]` | Normalizes `__primary_key__`. |
 | `is_composite_pk()` | `bool` | Tests whether the primary-key declaration is a tuple. |
 | `ddl_field_names()` | `Tuple[str, ...]` | Returns `model_fields` in order, excluding `__derived_fields__`; validates annotations first. |

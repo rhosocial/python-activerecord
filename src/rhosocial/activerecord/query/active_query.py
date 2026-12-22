@@ -251,7 +251,7 @@ class ActiveQuery(
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
 
@@ -306,7 +306,7 @@ class ActiveQuery(
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
 
@@ -433,7 +433,7 @@ class ActiveQuery(
 
         update_opts = UpdateOptions(
             table=self.model_class.table_name(),
-            schema_name=self.model_class.schema_name(),
+            schema_name=self.model_class.effective_schema_name(),
             data=data,
             where=self.where_clause,
         )
@@ -466,7 +466,7 @@ class ActiveQuery(
 
         delete_opts = DeleteOptions(
             table=self.model_class.table_name(),
-            schema_name=self.model_class.schema_name(),
+            schema_name=self.model_class.effective_schema_name(),
             where=self.where_clause,
         )
         result = backend.delete(delete_opts)
@@ -645,7 +645,7 @@ class AsyncActiveQuery(
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
 
@@ -708,7 +708,7 @@ class AsyncActiveQuery(
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
 
@@ -811,7 +811,7 @@ class AsyncActiveQuery(
 
         update_opts = UpdateOptions(
             table=self.model_class.table_name(),
-            schema_name=self.model_class.schema_name(),
+            schema_name=self.model_class.effective_schema_name(),
             data=data,
             where=self.where_clause,
         )
@@ -841,7 +841,7 @@ class AsyncActiveQuery(
 
         delete_opts = DeleteOptions(
             table=self.model_class.table_name(),
-            schema_name=self.model_class.schema_name(),
+            schema_name=self.model_class.effective_schema_name(),
             where=self.where_clause,
         )
         result = await backend.delete(delete_opts)

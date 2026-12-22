@@ -107,9 +107,9 @@ class BaseQueryMixin(IQueryBuilding):
             table_name = getattr(model_class, "table_name", None)
             if callable(table_name):
                 object_name = table_name()
-            schema_name = getattr(model_class, "schema_name", None)
-            if callable(schema_name):
-                schema = schema_name()
+            effective_schema = getattr(model_class, "effective_schema_name", None)
+            if callable(effective_schema):
+                schema = effective_schema()
         return LogContext(
             model=model_class,
             operation=operation,

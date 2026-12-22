@@ -190,6 +190,7 @@ class SoftDeleteMixin(IDeleteBehavior):
         condition_expr = self._build_restore_condition()
         update_options = UpdateOptions(
             table=self.table_name(),
+            schema_name=self.effective_schema_name(),
             data=data,
             where=condition_expr,
         )
@@ -236,6 +237,7 @@ class AsyncSoftDeleteMixin(SoftDeleteMixin):
         condition_expr = self._build_restore_condition()
         update_options = UpdateOptions(
             table=self.table_name(),
+            schema_name=self.effective_schema_name(),
             data=data,
             where=condition_expr,
         )

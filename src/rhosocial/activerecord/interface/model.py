@@ -140,17 +140,18 @@ class ActiveRecordBase(BaseModel, ABC):
     def schema_name(cls) -> Optional[str]:
         """The schema this model maps, or ``None`` to resolve through the connection.
 
-        Declared by overriding this method; the default is no schema, which
-        lets the backend resolve through its default schema / search_path.
+        Declared by overriding this method; the default is no schema, so SQL
+        object references are qualified using the backend's default schema
+        (see :meth:`effective_schema_name`), or stay unqualified when the
+        connection declares none either.
 
         Schema namespaces:
             On databases that support schemas (PostgreSQL, SQL Server, ...),
             every statement generated for the model uses qualified references:
             ``"tenant"."users"`` on PostgreSQL, ``[tenant].[users]`` on SQL
-            Server. Leave ``__schema_name__`` unset to resolve through the
-            connection's default schema / search_path. Joins across schemas
-            work naturally because each model's columns carry their own full
-            qualifiers.
+            Server. Joins across schemas work naturally because each model's
+            columns carry their own full qualifiers. Schema selection is purely
+            a naming concern in generated SQL; no session setting is changed.
 
         Qualifier binding:
             Like ``table_name()``, this is captured when column expressions
@@ -161,6 +162,44 @@ class ActiveRecordBase(BaseModel, ABC):
             Optional[str]: Schema name, or None if not set
         """
         return None
+
+    @classmethod
+    def effective_schema_name(
+        cls,
+        backend: Optional[Union[StorageBackend, AsyncStorageBackend]] = None,
+    ) -> Optional[str]:
+        """The schema that governs SQL object references for this model.
+
+        Resolution order:
+
+        1. The model's own declaration, :meth:`schema_name`.
+        2. The configured backend's default schema,
+           :meth:`~rhosocial.activerecord.backend.base.StorageBackend.get_default_schema`.
+        3. ``None``: object references stay unqualified and the database
+           resolves them by its own rules.
+
+        This is a resolution over declarations, not a session setting: the
+        returned schema is used to qualify object names in generated SQL. No
+        backend issues ``SET search_path`` on the model's behalf.
+
+        Args:
+            backend: Backend to consult when the model declares no schema.
+                Defaults to the model's configured backend.
+
+        Returns:
+            Optional[str]: Resolved schema name, or ``None``.
+        """
+        declared = cls.schema_name()
+        if declared is not None:
+            return declared
+        if backend is not None:
+            target = backend
+        else:
+            try:
+                target = cls.backend()
+            except DatabaseError:
+                return None
+        return target.get_default_schema() if target is not None else None
 
     @classmethod
     def primary_key(cls) -> PrimaryKeyDef:

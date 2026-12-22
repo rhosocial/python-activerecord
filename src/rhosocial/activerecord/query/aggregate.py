@@ -340,7 +340,7 @@ class AggregateQueryMixin:
                 Table(
                     dialect,
                     self.model_class.table_name(),
-                    schema_name=self.model_class.schema_name(),
+                    schema_name=self.model_class.effective_schema_name(),
                 ),
             )
 
@@ -431,7 +431,7 @@ class AggregateQueryMixin:
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
         subquery = statements.QueryStatement(
@@ -744,7 +744,7 @@ class AsyncAggregateQueryMixin:
                 Table(
                     dialect,
                     self.model_class.table_name(),
-                    schema_name=self.model_class.schema_name(),
+                    schema_name=self.model_class.effective_schema_name(),
                 ),
             )
 
@@ -829,7 +829,7 @@ class AsyncAggregateQueryMixin:
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
         subquery = statements.QueryStatement(

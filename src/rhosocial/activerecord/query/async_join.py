@@ -50,7 +50,7 @@ class AsyncJoinQueryMixin:
                 Table(
                     dialect,
                     right.table_name(),
-                    schema_name=right.schema_name(),
+                    schema_name=right.effective_schema_name(),
                 ),
                 alias=alias,
             )
@@ -109,7 +109,7 @@ class AsyncJoinQueryMixin:
                 Table(
                     dialect,
                     self.model_class.table_name(),
-                    schema_name=self.model_class.schema_name(),
+                    schema_name=self.model_class.effective_schema_name(),
                 ),
             )
             self.join_clause = JoinClause(

@@ -321,7 +321,7 @@ class BaseActiveRecord(
 
         insert_options = InsertOptions(
             table=self.table_name(),
-            schema_name=self.schema_name(),
+            schema_name=self.effective_schema_name(),
             data=prepared_data,
             primary_key=self.primary_key(),
             returning_columns=returning_columns,
@@ -329,7 +329,7 @@ class BaseActiveRecord(
                 model=self.__class__,
                 operation="insert",
                 object_name=self.table_name(),
-                schema=self.schema_name(),
+                schema=self.effective_schema_name(),
             ),
         )
         with self._follow_up_transaction(plan.follow_up):
@@ -502,7 +502,7 @@ class BaseActiveRecord(
             returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
-            schema_name=self.schema_name(),
+            schema_name=self.effective_schema_name(),
             data=mapped_data,
             where=where_predicate,
             returning_columns=returning_columns,
@@ -511,7 +511,7 @@ class BaseActiveRecord(
                 model=self.__class__,
                 operation="update",
                 object_name=self.table_name(),
-                schema=self.schema_name(),
+                schema=self.effective_schema_name(),
             ),
         )
         self.log(
@@ -1114,14 +1114,14 @@ class BaseActiveRecord(
                 data = self.prepare_delete()
                 update_opts = UpdateOptions(
                     table=self.table_name(),
-                    schema_name=self.schema_name(),
+                    schema_name=self.effective_schema_name(),
                     data=data,
                     where=where_predicate,
                     log_context=LogContext(
                         model=self.__class__,
                         operation="soft_delete",
                         object_name=self.table_name(),
-                        schema=self.schema_name(),
+                        schema=self.effective_schema_name(),
                     ),
                 )
                 return backend.update(update_opts)
@@ -1129,14 +1129,14 @@ class BaseActiveRecord(
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
             delete_opts = DeleteOptions(
                 table=self.table_name(),
-                schema_name=self.schema_name(),
+                schema_name=self.effective_schema_name(),
                 where=where_predicate,
                 returning_columns=snapshot_columns,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
                     object_name=self.table_name(),
-                    schema=self.schema_name(),
+                    schema=self.effective_schema_name(),
                 ),
             )
             return backend.delete(delete_opts)
@@ -1511,7 +1511,7 @@ class AsyncBaseActiveRecord(
 
         insert_options = InsertOptions(
             table=self.table_name(),
-            schema_name=self.schema_name(),
+            schema_name=self.effective_schema_name(),
             data=prepared_data,
             primary_key=self.primary_key(),
             returning_columns=returning_columns,
@@ -1519,7 +1519,7 @@ class AsyncBaseActiveRecord(
                 model=self.__class__,
                 operation="insert",
                 object_name=self.table_name(),
-                schema=self.schema_name(),
+                schema=self.effective_schema_name(),
             ),
         )
         async with self._follow_up_transaction(plan.follow_up):
@@ -1690,7 +1690,7 @@ class AsyncBaseActiveRecord(
             returning_columns = list(self.__class__.primary_key_columns())
         update_options = UpdateOptions(
             table=self.table_name(),
-            schema_name=self.schema_name(),
+            schema_name=self.effective_schema_name(),
             data=mapped_data,
             where=where_predicate,
             returning_columns=returning_columns,
@@ -1699,7 +1699,7 @@ class AsyncBaseActiveRecord(
                 model=self.__class__,
                 operation="update",
                 object_name=self.table_name(),
-                schema=self.schema_name(),
+                schema=self.effective_schema_name(),
             ),
         )
         self.log(
@@ -2303,14 +2303,14 @@ class AsyncBaseActiveRecord(
                     data = await data
                 update_opts = UpdateOptions(
                     table=self.table_name(),
-                    schema_name=self.schema_name(),
+                    schema_name=self.effective_schema_name(),
                     data=data,
                     where=where_predicate,
                     log_context=LogContext(
                         model=self.__class__,
                         operation="soft_delete",
                         object_name=self.table_name(),
-                        schema=self.schema_name(),
+                        schema=self.effective_schema_name(),
                     ),
                 )
                 return await backend.update(update_opts)
@@ -2318,14 +2318,14 @@ class AsyncBaseActiveRecord(
             self.log(logging.DEBUG, f"Deleting {self.__class__.__name__}#{pk_value}")
             delete_opts = DeleteOptions(
                 table=self.table_name(),
-                schema_name=self.schema_name(),
+                schema_name=self.effective_schema_name(),
                 where=where_predicate,
                 returning_columns=snapshot_columns,
                 log_context=LogContext(
                     model=self.__class__,
                     operation="delete",
                     object_name=self.table_name(),
-                    schema=self.schema_name(),
+                    schema=self.effective_schema_name(),
                 ),
             )
             return await backend.delete(delete_opts)

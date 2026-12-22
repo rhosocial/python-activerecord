@@ -44,7 +44,7 @@ class User(ActiveRecord):
 | 方法 | 默认 | 说明 |
 |---|---|---|
 | `table_name()` | **无默认** | 未覆盖 → `NotImplementedError`，在第一次读取处响亮失败 |
-| `schema_name()` | `None` | 由连接默认 schema / search_path 解析 |
+| `schema_name()` | `None` | 由连接默认 schema 解析；两边都未配置时 SQL 对象引用不带 schema 限定 |
 | `primary_key()` | `"id"` | 单列；返回 tuple 即复合键；返回 `None` 即声明无键模型 |
 | `pk_auto_generated()` | `True` | 单列代理键由数据库生成 |
 | `partition_key_columns()` | `()` | 见 §3.2 |

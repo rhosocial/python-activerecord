@@ -178,11 +178,11 @@ class FieldAccessor:
 
         Qualifier binding:
             schema/table are captured from the model's CURRENT state at
-            access time. If ``__schema_name__`` / ``__table_name__``
-            change afterwards, rebuild the condition (or build it after
-            the change); already-built expressions keep their original
-            qualifiers. Hand-written ``Column`` objects behave the same
-            way and are never rewritten by the framework.
+            access time. If the effective schema or the model's
+            ``table_name()`` changes afterwards, rebuild the condition (or
+            build it after the change); already-built expressions keep their
+            original qualifiers. Hand-written ``Column`` objects behave the
+            same way and are never rewritten by the framework.
 
         Args:
             field_name: The name of the field to access
@@ -213,9 +213,10 @@ class FieldAccessor:
         # Use table alias (if set) as table name
         table_name = self._table_alias if self._table_alias else self._model_class.table_name()
 
-        # Only pass model's explicit schema_name; do not add default schema.
-        # The backend dialect decides how to format schema references.
-        schema_name = None if self._table_alias else self._model_class.schema_name()
+        # An alias replaces the object reference, so it carries no schema.
+        # Otherwise the model's effective schema (declaration first, then the
+        # backend's default) qualifies the column reference.
+        schema_name = None if self._table_alias else self._model_class.effective_schema_name()
 
         # The model presents the field's column type as a declaration
         # (dialect-free); choosing the class this backend answers is this

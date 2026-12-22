@@ -197,8 +197,10 @@ This section is intentionally explicit — it records what the current definitio
   Treat this as a SQLite limitation rather than a missing ActiveRecord declaration entry point:
   the SQLite backend used in these examples does not render such statements through this path,
   while other backends provide them — other backends are documented separately.
-- **`schema_name()` is not supplied by `ModelDDLDeclarationMixin`** (it comes from the model interface),
-  and `_TableDeriver(Model, dialect).create_statement()` builds an unqualified `Table(dialect, table_name())`.
+- **`schema_name()` is not supplied by `ModelDDLDeclarationMixin`** (it comes from the model interface).
+  The deriver resolves the effective schema (the model declaration first, then the configured
+  backend's default schema) and qualifies the objects it builds with it; when neither is present,
+  object references stay unqualified.
 - **`table_partition()` and `partition_key_columns()` are two independent channels**; the generic
   deriver never synthesizes a `PartitionClause` from the partition key, and consistency is unchecked.
 

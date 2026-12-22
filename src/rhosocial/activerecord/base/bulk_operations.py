@@ -211,7 +211,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
         def _do_batch(batch_rows, batch_records):
             opts = BulkInsertOptions(
                 table=cls.table_name(),
-                schema_name=cls.schema_name(),
+                schema_name=cls.effective_schema_name(),
                 columns=columns,
                 rows=batch_rows,
                 returning_columns=returning_columns,
@@ -358,7 +358,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
             def _do_batch(batch_pk_values, batch_field_values):
                 opts = BulkUpdateOptions(
                     table=cls.table_name(),
-                    schema_name=cls.schema_name(),
+                    schema_name=cls.effective_schema_name(),
                     pk_column=pk_column,
                     pk_values=batch_pk_values,
                     field_values=batch_field_values,
@@ -522,7 +522,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
                 data = chunk[0].prepare_delete()
                 update_opts = UpdateOptions(
                     table=cls.table_name(),
-                    schema_name=cls.schema_name(),
+                    schema_name=cls.effective_schema_name(),
                     data=data,
                     where=where_predicate,
                 )
@@ -530,7 +530,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
             else:
                 delete_opts = DeleteOptions(
                     table=cls.table_name(),
-                    schema_name=cls.schema_name(),
+                    schema_name=cls.effective_schema_name(),
                     where=where_predicate,
                     returning_columns=snapshot_columns,
                 )
@@ -708,7 +708,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         async def _do_batch(batch_rows, batch_records):
             opts = BulkInsertOptions(
                 table=cls.table_name(),
-                schema_name=cls.schema_name(),
+                schema_name=cls.effective_schema_name(),
                 columns=columns,
                 rows=batch_rows,
                 returning_columns=returning_columns,
@@ -853,7 +853,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
             async def _do_batch(batch_pk_values, batch_field_values):
                 opts = BulkUpdateOptions(
                     table=cls.table_name(),
-                    schema_name=cls.schema_name(),
+                    schema_name=cls.effective_schema_name(),
                     pk_column=pk_column,
                     pk_values=batch_pk_values,
                     field_values=batch_field_values,
@@ -1016,7 +1016,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                 data = chunk[0].prepare_delete()
                 update_opts = UpdateOptions(
                     table=cls.table_name(),
-                    schema_name=cls.schema_name(),
+                    schema_name=cls.effective_schema_name(),
                     data=data,
                     where=where_predicate,
                 )
@@ -1024,7 +1024,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
             else:
                 delete_opts = DeleteOptions(
                     table=cls.table_name(),
-                    schema_name=cls.schema_name(),
+                    schema_name=cls.effective_schema_name(),
                     where=where_predicate,
                     returning_columns=snapshot_columns,
                 )

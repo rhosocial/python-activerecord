@@ -142,7 +142,7 @@
 - **字段枚举范围（`UseEnumRange`）尚未实现。** 它已调研并列入计划；当前对取值集合的强制仅限于 Pydantic 对 `Enum` 注解字段的原生构造时检查，以及可选的 DDL `CHECK` 约束。
 - **`object_type()` 在核心库中没有消费者。** 协议、mixin 和再导出都存在，但推导器只构建表语句，从不对 `VIEW` / `MATERIALIZED_VIEW` 做分支处理。
   应将其视为 SQLite 的限制，而非 ActiveRecord 声明入口的缺失：本文示例所使用的 SQLite 后端不会通过这条路径渲染此类语句，而其他后端提供了这类能力——其他后端以各自文档为准。
-- **`schema_name()` 不是由 `ModelDDLDeclarationMixin` 提供的**（它来自模型接口），而 `_TableDeriver(Model, dialect).create_statement()` 构建的是未限定 schema 的 `Table(dialect, table_name())`。
+- **`schema_name()` 不是由 `ModelDDLDeclarationMixin` 提供的**（它来自模型接口）。推导器会解析有效 schema（模型声明优先，其次是所配置后端的默认 schema）并用于限定所构建的对象；两者都没有时，对象引用不带 schema 限定。
 - **`table_partition()` 与 `partition_key_columns()` 是两条独立的通道**；通用推导器从不会根据分区键合成 `PartitionClause`，并且一致性也未受检查。
 
 ---
