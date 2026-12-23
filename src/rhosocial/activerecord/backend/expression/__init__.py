@@ -435,6 +435,7 @@ from .column_types.column_types import (
     IPAddressColumn,
     IntervalColumn,
 )
+from .operators.parenthesized import ParenthesizedExpression
 from .operators.operators import (
     SQLOperation,
     BinaryExpression,
@@ -505,6 +506,7 @@ __all__ = [
     "Identifier",
     "SQLOperation",
     "BinaryExpression",
+    "ParenthesizedExpression",
     "UnaryExpression",
     "RawSQL",
     "RawSQLPredicate",

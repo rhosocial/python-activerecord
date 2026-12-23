@@ -93,6 +93,11 @@ class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregatio
                 return self.format_literal(expr.value), ()
             return self.get_parameter_placeholder(), (expr.value,)
 
+    def format_parenthesized_expression(self, expr) -> Tuple[str, tuple]:
+        """Format a parenthesized expression: ``(child)`` with the child's params."""
+        sql, params = expr.expression.to_sql()
+        return f"({sql})", params
+
     def format_cast_expression(self, expr: CastExpression) -> Tuple[str, tuple]:
             """Format a :class:`~...expression.functions.cast_expression.CastExpression` node.
 
