@@ -74,7 +74,7 @@ class FunctionCallMixin:
         args_sql_str = ", ".join(args_sql)
 
         name = expr.func_name.upper()
-        schema = getattr(expr, "schema_name", None)
+        schema = expr.schema_name
         if schema:
             escaped = schema.replace('"', '""')
             name = f'"{escaped}"."{name}"'
