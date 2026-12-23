@@ -129,7 +129,7 @@ class TestAnyExpression:
         array_expr = Column(dummy_dialect, "array_col")
         any_expr = AnyPredicate(dummy_dialect, expr, "=", array_expr)
         sql, params = any_expr.to_sql()
-        assert "ANY" in sql
+        assert "ANY (" in sql
         assert "=" in sql
 
     def test_any_expression_with_literal_list(self, dummy_dialect: DummyDialect):
@@ -138,7 +138,7 @@ class TestAnyExpression:
         array_expr = Parameter(dummy_dialect, [1, 2, 3])
         any_expr = AnyPredicate(dummy_dialect, expr, ">", array_expr)
         sql, params = any_expr.to_sql()
-        assert "ANY" in sql
+        assert "ANY (" in sql
         assert ">" in sql
         # The list should be treated as a tuple in the parameters
 
@@ -152,7 +152,7 @@ class TestAllExpression:
         array_expr = Column(dummy_dialect, "array_col")
         all_expr = AllPredicate(dummy_dialect, expr, ">", array_expr)
         sql, params = all_expr.to_sql()
-        assert "ALL" in sql
+        assert "ALL (" in sql
         assert ">" in sql
 
     def test_all_expression_with_literal_list(self, dummy_dialect: DummyDialect):
@@ -161,7 +161,7 @@ class TestAllExpression:
         array_expr = Parameter(dummy_dialect, [1, 2, 3])
         all_expr = AllPredicate(dummy_dialect, expr, "=", array_expr)
         sql, params = all_expr.to_sql()
-        assert "ALL" in sql
+        assert "ALL (" in sql
         assert "=" in sql
 
 

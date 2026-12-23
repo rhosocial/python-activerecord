@@ -308,7 +308,7 @@ class PredicateMixin:
             array_params = (tuple(array_expr.value),)
         else:
             array_sql, array_params = array_expr.to_sql()
-        return self._with_predicate_alias(f"({expr_sql} {expr.op} ANY{array_sql})", expr), tuple(
+        return self._with_predicate_alias(f"({expr_sql} {expr.op} ANY ({array_sql}))", expr), tuple(
             list(expr_params) + list(array_params)
         )
 
@@ -333,7 +333,7 @@ class PredicateMixin:
             array_params = (tuple(array_expr.value),)
         else:
             array_sql, array_params = array_expr.to_sql()
-        return self._with_predicate_alias(f"({expr_sql} {expr.op} ALL{array_sql})", expr), tuple(
+        return self._with_predicate_alias(f"({expr_sql} {expr.op} ALL ({array_sql}))", expr), tuple(
             list(expr_params) + list(array_params)
         )
 
