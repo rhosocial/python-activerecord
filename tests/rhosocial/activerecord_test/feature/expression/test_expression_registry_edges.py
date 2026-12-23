@@ -17,6 +17,7 @@ from rhosocial.activerecord.backend.expression_registry import (
     serialize_xml,
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
+from rhosocial.activerecord.backend.expression.bases.bases import RenderDialect
 
 
 def _dialect() -> SQLiteDialect:
@@ -33,7 +34,8 @@ def test_a_function_call_with_varargs_round_trips():
     assert isinstance(restored, FunctionCall)
     assert restored.func_name == "concat"
     assert isinstance(restored.args[1], type(expr.args[1]))
-    assert restored.to_sql(dialect) == expr.to_sql(dialect)
+    with RenderDialect(dialect):
+        assert restored.to_sql() == expr.to_sql()
 
 
 def test_a_mapping_without_a_module_is_refused():

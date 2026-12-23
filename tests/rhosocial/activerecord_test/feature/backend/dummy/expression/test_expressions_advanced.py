@@ -99,8 +99,8 @@ class TestAdvancedExpressions:
     @pytest.mark.parametrize(
         "expr_type, operator, operand_list, expected_keyword, expected_sql_pattern, expected_params",
         [
-            (AnyPredicate, ">", [10, 20, 30], "ANY", '("age" > ANY?)', ((10, 20, 30),)),
-            (AllPredicate, "<", [5, 10], "ALL", '("age" < ALL?)', ((5, 10),)),
+            (AnyPredicate, ">", [10, 20, 30], "ANY", '("age" > ANY (?))', ((10, 20, 30),)),
+            (AllPredicate, "<", [5, 10], "ALL", '("age" < ALL (?))', ((5, 10),)),
         ],
     )
     def test_any_all_expressions(
@@ -126,7 +126,7 @@ class TestAdvancedExpressions:
         subquery = Subquery(dummy_dialect, "SELECT product_id FROM top_sellers WHERE category = ?", ("electronics",))
         any_expr = AnyPredicate(dummy_dialect, Column(dummy_dialect, "item_id"), "=", subquery)
         sql, params = any_expr.to_sql()
-        assert sql == '("item_id" = ANY(SELECT product_id FROM top_sellers WHERE category = ?))'
+        assert sql == '("item_id" = ANY (SELECT product_id FROM top_sellers WHERE category = ?))'
         assert params == ("electronics",)
 
     # --- FunctionCall with a window specification ---

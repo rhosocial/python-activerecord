@@ -297,6 +297,7 @@ class PredicateMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        from ...expression.sources.subquery import Subquery
         from ...expression.value_types.parameter import Parameter
 
         expr_sql, expr_params = expr.expr.to_sql()
@@ -308,7 +309,10 @@ class PredicateMixin:
             array_params = (tuple(array_expr.value),)
         else:
             array_sql, array_params = array_expr.to_sql()
-        return self._with_predicate_alias(f"({expr_sql} {expr.op} ANY ({array_sql}))", expr), tuple(
+        # A subquery renders itself already parenthesised; wrapping it again
+        # would turn ``ANY (SELECT ...)`` into ``ANY ((SELECT ...))``.
+        operand_sql = array_sql if isinstance(array_expr, Subquery) else f"({array_sql})"
+        return self._with_predicate_alias(f"({expr_sql} {expr.op} ANY {operand_sql})", expr), tuple(
             list(expr_params) + list(array_params)
         )
 
@@ -322,6 +326,7 @@ class PredicateMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        from ...expression.sources.subquery import Subquery
         from ...expression.value_types.parameter import Parameter
 
         expr_sql, expr_params = expr.expr.to_sql()
@@ -333,7 +338,10 @@ class PredicateMixin:
             array_params = (tuple(array_expr.value),)
         else:
             array_sql, array_params = array_expr.to_sql()
-        return self._with_predicate_alias(f"({expr_sql} {expr.op} ALL ({array_sql}))", expr), tuple(
+        # A subquery renders itself already parenthesised; wrapping it again
+        # would turn ``ALL (SELECT ...)`` into ``ALL ((SELECT ...))``.
+        operand_sql = array_sql if isinstance(array_expr, Subquery) else f"({array_sql})"
+        return self._with_predicate_alias(f"({expr_sql} {expr.op} ALL {operand_sql})", expr), tuple(
             list(expr_params) + list(array_params)
         )
 

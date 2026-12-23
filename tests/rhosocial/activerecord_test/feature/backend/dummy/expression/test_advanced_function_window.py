@@ -143,7 +143,7 @@ class TestAdvancedFunctionWindow:
             dummy_dialect, Column(dummy_dialect, "value"), ">", Parameter(dummy_dialect, [10, 20, 30])
         )
         sql, params = any_expr.to_sql()
-        expected = '("value" > ANY?)'
+        expected = '("value" > ANY (?))'
         assert sql == expected
         assert params == ((10, 20, 30),)
 
@@ -152,7 +152,7 @@ class TestAdvancedFunctionWindow:
             dummy_dialect, Column(dummy_dialect, "score"), ">=", Parameter(dummy_dialect, [85, 90, 95])
         )
         sql, params = all_expr.to_sql()
-        expected = '("score" >= ALL?)'
+        expected = '("score" >= ALL (?))'
         assert sql == expected
         assert params == ((85, 90, 95),)
 

@@ -25,6 +25,7 @@ import pytest
 from rhosocial.activerecord.backend import expression as expression_package
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.bases.bases import RenderDialect
 from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
 from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.operators.operators import RawSQL
@@ -265,7 +266,8 @@ def test_a_core_artifact_round_trips_and_renders_through_a_dialect():
 
     restored = deserialize(artifact)
     assert isinstance(restored, Column)
-    assert restored.to_sql(_sqlite()) == ('"id"', ())
+    with RenderDialect(_sqlite()):
+        assert restored.to_sql() == ('"id"', ())
     assert isinstance(deserialize_json(serialize_json(Column(None, "id"))), Column)
     assert isinstance(deserialize_xml(serialize_xml(Column(None, "id"))), Column)
 
@@ -281,7 +283,8 @@ def test_a_backend_kind_needs_its_table_explicitly():
 
     restored = deserialize(artifact, registry=SQLITE_EXPRESSION_REGISTRY)
     assert isinstance(restored, SQLiteVacuumStatement)
-    assert restored.to_sql(sqlite) == ("VACUUM", ())
+    with RenderDialect(sqlite):
+        assert restored.to_sql() == ("VACUUM", ())
 
     assert isinstance(
         deserialize_json(

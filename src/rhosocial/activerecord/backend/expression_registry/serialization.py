@@ -369,8 +369,8 @@ def decode_artifact(obj, _depth=0, registry=None, _max_depth=_DEFAULT_MAX_DEPTH)
             :data:`CORE_EXPRESSION_REGISTRY` answers. Pass a backend's table to admit the
             kinds that backend's expression package declares.
 
-    The rebuilt tree is **unbound**: the artifact carries no dialect, so
-    rendering binds one with ``to_sql(dialect)``.
+    The rebuilt tree is **unbound**: the artifact carries no dialect. Render it
+    inside :func:`rendering` to supply one for the whole tree at once.
     """
 
     if _depth > _max_depth:
@@ -464,7 +464,7 @@ def decode_artifact(obj, _depth=0, registry=None, _max_depth=_DEFAULT_MAX_DEPTH)
 
     # Keep the constructor contract: a class whose signature declares
     # ``dialect`` still receives the parameter, but never a real dialect.
-    # Binding happens at render (``to_sql(dialect)``), not on read.
+    # Binding happens at render, not on read.
     if "dialect" in sig.parameters:
         first = next((n for n in sig.parameters if n != "self"), None)
         return cls(None, *args, **kwargs) if first == "dialect" else cls(*args, **kwargs, dialect=None)

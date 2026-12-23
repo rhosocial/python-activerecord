@@ -75,6 +75,28 @@ def current_dialect() -> Optional[Any]:
     return _RENDER_DIALECT.get()
 
 
+class RenderDialect:
+    """Bind one dialect for every expression rendered inside the block.
+
+    The render-time counterpart of the per-node ``dialect`` binding: a tree
+    assembled without a backend (a declaration, a deserialized artifact) is
+    rendered as a whole with one dialect, instead of binding every node by
+    hand. ``to_sql()`` itself never takes a dialect.
+    """
+
+    def __init__(self, dialect: Any) -> None:
+        self._dialect = dialect
+        self._token: Any = None
+
+    def __enter__(self) -> "RenderDialect":
+        self._token = _RENDER_DIALECT.set(self._dialect)
+        return self
+
+    def __exit__(self, *exc_info: Any) -> bool:
+        _RENDER_DIALECT.reset(self._token)
+        return False
+
+
 class QueryWithParams:
     """The shape of a SQL string together with its parameters.
 
@@ -312,8 +334,7 @@ class BaseExpression:
             return active
         raise ValueError(
             f"{type(self).__name__} has no dialect bound. Provide one at "
-            f"construction time (first argument), through the dialect property, "
-            f"or render it with to_sql(dialect)."
+            f"construction time (first argument) or through the dialect property."
         )
 
     @dialect.setter
@@ -363,25 +384,16 @@ class BaseExpression:
             f"method that renders it."
         )
 
-    def to_sql(self, dialect: Optional["SQLDialectBase"] = None) -> "SQLQueryAndParams":
-        """Render this expression, optionally binding the dialect for the tree.
+    def to_sql(self) -> "SQLQueryAndParams":
+        """Render this expression.
 
-        A dialect reaches a node two ways, both valid:
-
-        * bound at construction or through the setter, per node;
-        * passed here once.  That is how a tree assembled for a declaration
-          renders: at assembly time no backend exists, so no node could be
-          bound.  The argument becomes the render's active dialect and the
-          nodes below resolve it from there, instead of every node having to
-          be bound one by one.
+        The dialect is a property of the tree, not of the call: every node is
+        bound at construction time (or through the per-node ``dialect``
+        setter). There is deliberately no dialect argument here -- a tree that
+        cannot render without one is an unbound tree, and binding is the
+        builder's responsibility, not a parameter smuggled into rendering.
         """
-        if dialect is None:
-            return self._render()
-        token = _RENDER_DIALECT.set(dialect)
-        try:
-            return self._render()
-        finally:
-            _RENDER_DIALECT.reset(token)
+        return self._render()
 
     def check_dialect(self, dialect: "SQLDialectBase") -> None:
         """Hook: refuse a dialect this node cannot be rendered against.
