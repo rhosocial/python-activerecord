@@ -29,6 +29,9 @@ class ExpressionSupport(Protocol):
     def format_parameter_expression(self, expr: "bases.Parameter") -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
+    def format_parenthesized_expression(self, expr) -> Tuple[str, tuple]:
+        ...  # pragma: no cover
+
     def format_cast_expression(self, expr: CastExpression) -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
