@@ -1,11 +1,11 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.predicates.predicates import ComparisonPredicate
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import (
     DeleteStatement,
     ReturningClause,
@@ -19,6 +19,7 @@ from rhosocial.activerecord.backend.expression import (  # noqa: E402
 )
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Delete records and return affected row count.
 """
@@ -36,15 +37,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -59,9 +65,9 @@ backend.execute(sql, params)
 
 insert_expr = InsertStatement(
     dialect=dialect,
-    into=Table(dialect, 'users'),
+    into=Table(dialect, "users"),
     columns=["name"],
-    source=ValuesSource(dialect, [[Literal(dialect, "Alice")]]),
+    source=ValuesSource(dialect, [[Parameter(dialect, "Alice")]]),
 )
 sql, params = insert_expr.to_sql()
 backend.execute(sql, params)
@@ -72,11 +78,11 @@ backend.execute(sql, params)
 
 delete_expr = DeleteStatement(
     dialect=dialect,
-    tables=Table(dialect, 'users'),
+    tables=Table(dialect, "users"),
     where=ComparisonPredicate(
         "=",
         Column(dialect, "name"),
-        Literal(dialect, "Alice"),
+        Parameter(dialect, "Alice"),
     ),
     returning=ReturningClause(dialect, [Column(dialect, "id")]),
 )

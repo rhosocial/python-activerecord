@@ -1,30 +1,24 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/ddl_index.py
-"""Dialect mixin for index DDL and full-text search support."""
-from typing import List, Tuple, TYPE_CHECKING
+"""Index DDL: the capability switches, validators, and formatters of one domain."""
 
-from ..exceptions import UnsupportedFeatureError
-from ...expression.bases import ToSQLProtocol
-from ...expression.objects import Index, Table
+from typing import Tuple, TYPE_CHECKING
+
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
+from rhosocial.activerecord.backend.expression.objects import Index, Table
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import (
-        CreateIndexStatement,
-        DropIndexStatement,
-    )
-    from ...expression.statements.ddl_index import (
         CreateFulltextIndexStatement,
+        CreateIndexStatement,
         DropFulltextIndexStatement,
+        DropIndexStatement,
+        FulltextMatch,
     )
-    from ...expression.statements.fulltext_match import FulltextMatch
 
 
 class IndexMixin:
-    """Mixin adding support for index DDL statements.
-
-    Also provides full-text index creation and ``MATCH ... AGAINST`` query
-    rendering; the DDL and query capabilities are probed independently via
-    :meth:`supports_fulltext_index` and :meth:`supports_fulltext_search`.
-    """
+    __capability_kind__ = "container"
 
     def supports_create_index(self) -> bool:
         """Whether CREATE INDEX is supported.
@@ -32,27 +26,6 @@ class IndexMixin:
         Defaults to True.
         """
         return True
-
-    def supports_drop_index(self) -> bool:
-        """Whether DROP INDEX is supported.
-
-        Defaults to True.
-        """
-        return True
-
-    def preferred_create_index_statement(self):
-        """The backend's preferred CREATE INDEX statement class (§5.12).
-
-        Defaults to ``None`` — the generic ``CreateIndexStatement``.
-        """
-        return None
-
-    def preferred_drop_index_statement(self):
-        """The backend's preferred DROP INDEX statement class (§5.12).
-
-        Defaults to ``None`` — the generic ``DropIndexStatement``.
-        """
-        return None
 
     def supports_unique_index(self) -> bool:
         """Whether UNIQUE indexes are supported.
@@ -63,13 +36,6 @@ class IndexMixin:
 
     def supports_index_if_not_exists(self) -> bool:
         """Whether CREATE INDEX IF NOT EXISTS is supported.
-
-        Defaults to False.
-        """
-        return False
-
-    def supports_index_if_exists(self) -> bool:
-        """Whether DROP INDEX IF EXISTS is supported.
 
         Defaults to False.
         """
@@ -110,6 +76,179 @@ class IndexMixin:
         """
         return False
 
+    def supports_concurrent_index(self) -> bool:
+        """Whether CREATE INDEX CONCURRENTLY is supported.
+
+        Defaults to False.
+        """
+        return False
+
+    def validate_create_index_unique_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: UNIQUE indexes are supported. Returns True or raises."""
+        if expr.unique and not self.supports_unique_index():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE UNIQUE INDEX", f"{self.name} does not support UNIQUE indexes."
+            )
+        return True
+
+    def validate_create_index_concurrent_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX CONCURRENTLY is supported. Returns True or raises."""
+        if expr.concurrent and not self.supports_concurrent_index():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE INDEX CONCURRENTLY",
+                f"{self.name} does not support CREATE INDEX CONCURRENTLY.",
+            )
+        return True
+
+    def validate_create_index_if_not_exists_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_index_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE INDEX IF NOT EXISTS",
+                f"{self.name} does not support CREATE INDEX IF NOT EXISTS.",
+            )
+        return True
+
+    def validate_create_index_type_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX USING <type> is supported. Returns True or raises."""
+        if expr.index_type and not self.supports_index_type():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE INDEX USING <type>",
+                f"{self.name} does not support index type specification.",
+            )
+        return True
+
+    def validate_create_index_include_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX INCLUDE is supported. Returns True or raises."""
+        if expr.include and not self.supports_index_include():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE INDEX INCLUDE",
+                f"{self.name} does not support CREATE INDEX INCLUDE.",
+            )
+        return True
+
+    def validate_create_index_partial_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: partial indexes are supported. Returns True or raises."""
+        if expr.where and not self.supports_partial_index():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE INDEX ... WHERE (partial index)",
+                f"{self.name} does not support partial indexes.",
+            )
+        return True
+
+    def validate_create_index_tablespace_supported(self, expr: "CreateIndexStatement") -> bool:
+        """One check: CREATE INDEX TABLESPACE is supported. Returns True or raises."""
+        if expr.tablespace and not self.supports_index_tablespace():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE INDEX TABLESPACE",
+                f"{self.name} does not support CREATE INDEX TABLESPACE.",
+            )
+        return True
+
+    def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
+        """Format CREATE INDEX statement per SQL standard.
+
+        Args:
+            expr: CreateIndexStatement carrying the index definition,
+                including optional unique, index type, include, where, and
+                tablespace clauses.
+
+        Returns:
+            Tuple of (SQL string, parameters tuple) for the statement.
+
+        Raises:
+            TypeError: ``CreateIndexStatement.index`` is not an Index. Another
+            object kind would have had its own name rendered as the index's.
+            TypeError: ``CreateIndexStatement.table`` is not a Table. Another
+            object kind would have had its own name rendered as the table's.
+            UnsupportedFeatureError: If the dialect does not support
+                specific index options.
+        """
+        if not isinstance(expr.index, Index):
+            raise TypeError(
+                f"CreateIndexStatement.index must be an Index, " f"got {type(expr.index).__name__}"
+            )
+
+        if not isinstance(expr.table, Table):
+            raise TypeError(
+                f"CreateIndexStatement.table must be a Table, " f"got {type(expr.table).__name__}"
+            )
+        all_params = []
+        parts = ["CREATE"]
+
+        if expr.unique:
+            self.validate_create_index_unique_supported(expr)
+            parts.append("UNIQUE")
+        parts.append("INDEX")
+
+        # CONCURRENTLY is a PostgreSQL extension gated by
+        # supports_concurrent_index(); it follows the INDEX keyword
+        # (``CREATE [UNIQUE] INDEX CONCURRENTLY ...``).
+        if expr.concurrent:
+            self.validate_create_index_concurrent_supported(expr)
+            parts.append("CONCURRENTLY")
+
+        if expr.if_not_exists:
+            self.validate_create_index_if_not_exists_supported(expr)
+            parts.append("IF NOT EXISTS")
+        parts.append(expr.index.to_sql()[0])
+        parts.append("ON")
+        parts.append(expr.table.to_sql()[0])
+
+        if expr.index_type:
+            self.validate_create_index_type_supported(expr)
+            parts.append(f"USING {expr.index_type}")
+
+        col_parts = []
+        for col in expr.columns:
+            if isinstance(col, ToSQLProtocol):
+                col_sql, col_params = col.to_sql()
+                col_parts.append(col_sql)
+                all_params.extend(col_params)
+            else:
+                col_parts.append(self.format_identifier(str(col)))
+        parts.append(f"({', '.join(col_parts)})")
+
+        if expr.include:
+            self.validate_create_index_include_supported(expr)
+            include_cols = ", ".join(self.format_identifier(c) for c in expr.include)
+            parts.append(f"INCLUDE ({include_cols})")
+
+        if expr.where:
+            self.validate_create_index_partial_supported(expr)
+            # The WHERE of a partial index is a DDL position: the condition
+            # renders inline-only (its literals are lifted to the DDL
+            # literal class by the condition preparer).
+            where_sql, where_params = expr.where.to_sql()
+            parts.append(f"WHERE {where_sql}")
+            all_params.extend(where_params)
+
+        if expr.tablespace:
+            self.validate_create_index_tablespace_supported(expr)
+            parts.append(f"TABLESPACE {self.format_identifier(expr.tablespace)}")
+
+        return " ".join(parts), tuple(all_params)
+
+    def supports_drop_index(self) -> bool:
+        """Whether DROP INDEX is supported.
+
+        Defaults to True.
+        """
+        return True
+
+    def supports_index_if_exists(self) -> bool:
+        """Whether DROP INDEX IF EXISTS is supported.
+
+        Defaults to False.
+        """
+        return False
+
     def supports_drop_index_on_table(self) -> bool:
         """Whether DROP INDEX accepts/requires the ``ON <table>`` clause.
 
@@ -122,20 +261,65 @@ class IndexMixin:
         """
         return True
 
-    def supports_concurrent_index(self) -> bool:
-        """Whether CREATE INDEX CONCURRENTLY is supported.
+    def validate_drop_index_concurrent_supported(self, expr: "DropIndexStatement") -> bool:
+        """One check: DROP INDEX CONCURRENTLY is supported. Returns True or raises."""
+        if expr.concurrent and not self.supports_concurrent_index():
+            raise UnsupportedFeatureError(
+                self.name,
+                "DROP INDEX CONCURRENTLY",
+                f"{self.name} does not support DROP INDEX CONCURRENTLY.",
+            )
+        return True
 
-        Defaults to False.
-        """
-        return False
+    def validate_drop_index_if_exists_supported(self, expr: "DropIndexStatement") -> bool:
+        """One check: DROP INDEX IF EXISTS is supported. Returns True or raises."""
+        if expr.if_exists and not self.supports_index_if_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "DROP INDEX IF EXISTS",
+                f"{self.name} does not support DROP INDEX IF EXISTS.",
+            )
+        return True
 
-    def get_supported_index_types(self) -> List[str]:
-        """Return the list of index types supported by the dialect.
+    def format_drop_index_statement(self, expr: "DropIndexStatement") -> Tuple[str, tuple]:
+        """Format DROP INDEX statement per SQL standard.
+
+        Args:
+            expr: DropIndexStatement carrying the index name, optional
+                ``if_exists`` flag, and optional table name.
 
         Returns:
-            List of index type names, e.g. ``["BTREE"]``.
+            Tuple of (SQL string, parameters tuple) for the statement.
+
+        Raises:
+            TypeError: ``DropIndexStatement.index`` is not an Index. Another object
+            kind would have had its own name rendered as the index's.
+            TypeError: ``DropIndexStatement.table`` is not a Table. Another object
+            kind would have had its own name rendered as the table's.
+            UnsupportedFeatureError: If the dialect does not support
+                DROP INDEX IF EXISTS.
         """
-        return ["BTREE"]
+        if not isinstance(expr.index, Index):
+            raise TypeError(
+                f"DropIndexStatement.index must be an Index, " f"got {type(expr.index).__name__}"
+            )
+
+        if expr.table is not None and not isinstance(expr.table, Table):
+            raise TypeError(
+                f"DropIndexStatement.table must be a Table, " f"got {type(expr.table).__name__}"
+            )
+        self.validate_drop_index_concurrent_supported(expr)
+        self.validate_drop_index_if_exists_supported(expr)
+        parts = ["DROP INDEX"]
+        if expr.concurrent:
+            parts.append("CONCURRENTLY")
+        if expr.if_exists:
+            parts.append("IF EXISTS")
+        parts.append(expr.index.to_sql()[0])
+        if expr.table and self.supports_drop_index_on_table():
+            parts.append("ON")
+            parts.append(expr.table.to_sql()[0])
+        return " ".join(parts), ()
 
     def supports_fulltext_index(self) -> bool:
         """Whether MySQL-style ``CREATE FULLTEXT INDEX`` DDL is supported.
@@ -192,39 +376,9 @@ class IndexMixin:
         """
         return self.supports_fulltext_index()
 
-    def format_fulltext_match(
-        self, expr: "FulltextMatch"
+    def format_create_fulltext_index_statement(
+        self, expr: "CreateFulltextIndexStatement"
     ) -> Tuple[str, tuple]:
-        """Format MATCH ... AGAINST expression.
-
-        Args:
-            expr: FulltextMatch carrying the target ``columns``,
-                ``search_term``, and optional ``mode``.
-
-        Returns:
-            Tuple of (SQL string, parameters tuple) for the MATCH expression.
-
-        Raises:
-            UnsupportedFeatureError: If the dialect does not support full-text
-                indexing.
-        """
-        if not self.supports_fulltext_index():
-            raise UnsupportedFeatureError(self.name, "FULLTEXT search")
-
-        cols_str = ", ".join(self.format_identifier(c) for c in expr.columns)
-
-        ph = self.get_parameter_placeholder()
-        if expr.mode:
-            mode_upper = expr.mode.upper()
-            if mode_upper == "BOOLEAN":
-                return f"MATCH({cols_str}) AGAINST({ph} IN BOOLEAN MODE)", (expr.search_term,)
-            elif mode_upper in ("QUERY EXPANSION", "WITH QUERY EXPANSION"):
-                return f"MATCH({cols_str}) AGAINST({ph} WITH QUERY EXPANSION)", (expr.search_term,)
-
-        # Default: NATURAL LANGUAGE MODE
-        return f"MATCH({cols_str}) AGAINST({ph} IN NATURAL LANGUAGE MODE)", (expr.search_term,)
-
-    def format_create_fulltext_index_statement(self, expr: "CreateFulltextIndexStatement") -> Tuple[str, tuple]:
         """Format CREATE FULLTEXT INDEX statement from expression object.
 
         Args:
@@ -260,8 +414,9 @@ class IndexMixin:
         if expr.if_not_exists:
             if not self.supports_index_if_not_exists():
                 raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX IF NOT EXISTS",
-                    f"{self.name} does not support CREATE INDEX IF NOT EXISTS."
+                    self.name,
+                    "CREATE INDEX IF NOT EXISTS",
+                    f"{self.name} does not support CREATE INDEX IF NOT EXISTS.",
                 )
             parts.append("IF NOT EXISTS")
         parts.append(expr.index.to_sql()[0])
@@ -274,14 +429,17 @@ class IndexMixin:
         if expr.parser:
             if not self.supports_fulltext_parser():
                 raise UnsupportedFeatureError(
-                    self.name, "FULLTEXT INDEX WITH PARSER",
-                    f"{self.name} does not support FULLTEXT INDEX WITH PARSER."
+                    self.name,
+                    "FULLTEXT INDEX WITH PARSER",
+                    f"{self.name} does not support FULLTEXT INDEX WITH PARSER.",
                 )
             parts.append(f"WITH PARSER {self.format_identifier(expr.parser)}")
 
         return " ".join(parts), ()
 
-    def format_drop_fulltext_index_statement(self, expr: "DropFulltextIndexStatement") -> Tuple[str, tuple]:
+    def format_drop_fulltext_index_statement(
+        self, expr: "DropFulltextIndexStatement"
+    ) -> Tuple[str, tuple]:
         """Format DROP FULLTEXT INDEX statement from expression object.
 
         Args:
@@ -317,8 +475,9 @@ class IndexMixin:
         if expr.if_exists:
             if not self.supports_index_if_exists():
                 raise UnsupportedFeatureError(
-                    self.name, "DROP INDEX IF EXISTS",
-                    f"{self.name} does not support DROP INDEX IF EXISTS."
+                    self.name,
+                    "DROP INDEX IF EXISTS",
+                    f"{self.name} does not support DROP INDEX IF EXISTS.",
                 )
             parts.append("IF EXISTS")
         parts.append(expr.index.to_sql()[0])
@@ -327,163 +486,32 @@ class IndexMixin:
 
         return " ".join(parts), ()
 
-    def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
-        """Format CREATE INDEX statement per SQL standard.
+    def format_fulltext_match(self, expr: "FulltextMatch") -> Tuple[str, tuple]:
+        """Format MATCH ... AGAINST expression.
 
         Args:
-            expr: CreateIndexStatement carrying the index definition,
-                including optional unique, index type, include, where, and
-                tablespace clauses.
+            expr: FulltextMatch carrying the target ``columns``,
+                ``search_term``, and optional ``mode``.
 
         Returns:
-            Tuple of (SQL string, parameters tuple) for the statement.
+            Tuple of (SQL string, parameters tuple) for the MATCH expression.
 
         Raises:
-            TypeError: ``CreateIndexStatement.index`` is not an Index. Another
-            object kind would have had its own name rendered as the index's.
-            TypeError: ``CreateIndexStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
-            UnsupportedFeatureError: If the dialect does not support
-                specific index options.
+            UnsupportedFeatureError: If the dialect does not support full-text
+                indexing.
         """
-        if not isinstance(expr.index, Index):
-            raise TypeError(
-                f"CreateIndexStatement.index must be an Index, "
-                f"got {type(expr.index).__name__}"
-            )
+        if not self.supports_fulltext_index():
+            raise UnsupportedFeatureError(self.name, "FULLTEXT search")
 
-        if not isinstance(expr.table, Table):
-            raise TypeError(
-                f"CreateIndexStatement.table must be a Table, "
-                f"got {type(expr.table).__name__}"
-            )
-        from ..exceptions import UnsupportedFeatureError
-        all_params = []
-        parts = ["CREATE"]
+        cols_str = ", ".join(self.format_identifier(c) for c in expr.columns)
 
-        if expr.unique:
-            parts.append("UNIQUE")
-        parts.append("INDEX")
+        ph = self.get_parameter_placeholder()
+        if expr.mode:
+            mode_upper = expr.mode.upper()
+            if mode_upper == "BOOLEAN":
+                return f"MATCH({cols_str}) AGAINST({ph} IN BOOLEAN MODE)", (expr.search_term,)
+            elif mode_upper in ("QUERY EXPANSION", "WITH QUERY EXPANSION"):
+                return f"MATCH({cols_str}) AGAINST({ph} WITH QUERY EXPANSION)", (expr.search_term,)
 
-        # CONCURRENTLY is a PostgreSQL extension gated by
-        # supports_concurrent_index(); it follows the INDEX keyword
-        # (``CREATE [UNIQUE] INDEX CONCURRENTLY ...``).
-        if expr.concurrent:
-            if not self.supports_concurrent_index():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX CONCURRENTLY",
-                    f"{self.name} does not support CREATE INDEX CONCURRENTLY."
-                )
-            parts.append("CONCURRENTLY")
-
-        if expr.if_not_exists:
-            if not self.supports_index_if_not_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX IF NOT EXISTS",
-                    f"{self.name} does not support CREATE INDEX IF NOT EXISTS."
-                )
-            parts.append("IF NOT EXISTS")
-        parts.append(expr.index.to_sql()[0])
-        parts.append("ON")
-        parts.append(expr.table.to_sql()[0])
-
-        if expr.index_type:
-            if not self.supports_index_type():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX USING <type>",
-                    f"{self.name} does not support index type specification.",
-                )
-            parts.append(f"USING {expr.index_type}")
-
-        col_parts = []
-        for col in expr.columns:
-            if isinstance(col, ToSQLProtocol):
-                col_sql, col_params = col.to_sql()
-                col_parts.append(col_sql)
-                all_params.extend(col_params)
-            else:
-                col_parts.append(self.format_identifier(str(col)))
-        parts.append(f"({', '.join(col_parts)})")
-
-        if expr.include:
-            if not self.supports_index_include():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX INCLUDE",
-                    f"{self.name} does not support CREATE INDEX INCLUDE."
-                )
-            include_cols = ", ".join(self.format_identifier(c) for c in expr.include)
-            parts.append(f"INCLUDE ({include_cols})")
-
-        if expr.where:
-            if not self.supports_partial_index():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX ... WHERE (partial index)",
-                    f"{self.name} does not support partial indexes.",
-                )
-            # The WHERE of a partial index is a DDL position: the condition
-            # renders inline-only (its literals are lifted to the DDL
-            # literal class by the condition preparer).
-            where_sql, where_params = expr.where.to_sql()
-            parts.append(f"WHERE {where_sql}")
-            all_params.extend(where_params)
-
-        if expr.tablespace:
-            if not self.supports_index_tablespace():
-                raise UnsupportedFeatureError(
-                    self.name, "CREATE INDEX TABLESPACE",
-                    f"{self.name} does not support CREATE INDEX TABLESPACE."
-                )
-            parts.append(f"TABLESPACE {self.format_identifier(expr.tablespace)}")
-
-        return " ".join(parts), tuple(all_params)
-
-    def format_drop_index_statement(self, expr: "DropIndexStatement") -> Tuple[str, tuple]:
-        """Format DROP INDEX statement per SQL standard.
-
-        Args:
-            expr: DropIndexStatement carrying the index name, optional
-                ``if_exists`` flag, and optional table name.
-
-        Returns:
-            Tuple of (SQL string, parameters tuple) for the statement.
-
-        Raises:
-            TypeError: ``DropIndexStatement.index`` is not an Index. Another object
-            kind would have had its own name rendered as the index's.
-            TypeError: ``DropIndexStatement.table`` is not a Table. Another object
-            kind would have had its own name rendered as the table's.
-            UnsupportedFeatureError: If the dialect does not support
-                DROP INDEX IF EXISTS.
-        """
-        if not isinstance(expr.index, Index):
-            raise TypeError(
-                f"DropIndexStatement.index must be an Index, "
-                f"got {type(expr.index).__name__}"
-            )
-
-        if expr.table is not None and not isinstance(expr.table, Table):
-            raise TypeError(
-                f"DropIndexStatement.table must be a Table, "
-                f"got {type(expr.table).__name__}"
-            )
-        from ..exceptions import UnsupportedFeatureError
-        parts = ["DROP INDEX"]
-        if expr.concurrent:
-            if not self.supports_concurrent_index():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP INDEX CONCURRENTLY",
-                    f"{self.name} does not support DROP INDEX CONCURRENTLY."
-                )
-            parts.append("CONCURRENTLY")
-        if expr.if_exists:
-            if not self.supports_index_if_exists():
-                raise UnsupportedFeatureError(
-                    self.name, "DROP INDEX IF EXISTS",
-                    f"{self.name} does not support DROP INDEX IF EXISTS."
-                )
-            parts.append("IF EXISTS")
-        parts.append(expr.index.to_sql()[0])
-        if expr.table and self.supports_drop_index_on_table():
-            parts.append("ON")
-            parts.append(expr.table.to_sql()[0])
-        return " ".join(parts), ()
+        # Default: NATURAL LANGUAGE MODE
+        return f"MATCH({cols_str}) AGAINST({ph} IN NATURAL LANGUAGE MODE)", (expr.search_term,)

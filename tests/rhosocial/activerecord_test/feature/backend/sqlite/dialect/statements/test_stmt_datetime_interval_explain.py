@@ -6,13 +6,13 @@ import pytest
 from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
-    Literal,
+    Parameter,
     LogicalPredicate,
     QueryStatement,
 )
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.functions import date_add, date_diff, extract
-from rhosocial.activerecord.backend.expression.query_parts import OrderByClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import OrderByClause
 from rhosocial.activerecord.backend.expression.statements import ExplainOptions, ExplainType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.explain import SQLiteExplainQueryPlanResult
@@ -68,8 +68,8 @@ def _range_filter(dialect, column_name: str, start: str, end: str):
     return LogicalPredicate(
         dialect,
         "AND",
-        ComparisonPredicate(dialect, ">=", Column(dialect, column_name), Literal(dialect, start)),
-        ComparisonPredicate(dialect, "<", Column(dialect, column_name), Literal(dialect, end)),
+        ComparisonPredicate(dialect, ">=", Column(dialect, column_name), Parameter(dialect, start)),
+        ComparisonPredicate(dialect, "<", Column(dialect, column_name), Parameter(dialect, end)),
     )
 
 
@@ -77,7 +77,7 @@ def _category_created_filter(dialect):
     return LogicalPredicate(
         dialect,
         "AND",
-        ComparisonPredicate(dialect, "=", Column(dialect, "category"), Literal(dialect, "deploy")),
+        ComparisonPredicate(dialect, "=", Column(dialect, "category"), Parameter(dialect, "deploy")),
         _range_filter(
             dialect,
             "created_at",

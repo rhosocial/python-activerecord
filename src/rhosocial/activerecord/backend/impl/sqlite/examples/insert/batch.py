@@ -1,10 +1,11 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.core import Literal, AllColumnsWildcard
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+from rhosocial.activerecord.backend.expression.value_types.wildcards import AllColumnsWildcard
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
     InsertStatement,
@@ -17,6 +18,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Batch insert with multiple rows.
 """
@@ -34,15 +36,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -63,12 +70,12 @@ backend.execute(sql, params)
 
 insert_expr = InsertStatement(
     dialect=dialect,
-    into=Table(dialect, 'users'),
+    into=Table(dialect, "users"),
     source=ValuesSource(
         [
-            [Literal(dialect, "Alice"), Literal(dialect, "alice@example.com")],
-            [Literal(dialect, "Bob"), Literal(dialect, "bob@example.com")],
-            [Literal(dialect, "Charlie"), Literal(dialect, "charlie@example.com")],
+            [Parameter(dialect, "Alice"), Parameter(dialect, "alice@example.com")],
+            [Parameter(dialect, "Bob"), Parameter(dialect, "bob@example.com")],
+            [Parameter(dialect, "Charlie"), Parameter(dialect, "charlie@example.com")],
         ],
     ),
     columns=["name", "email"],

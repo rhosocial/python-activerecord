@@ -1,0 +1,1 @@
+{"kind":"sqlite_geopoly_contains_expression","params":{"table":{"kind":"table","params":{"name":"t","catalog_name":null,"schema_name":null,"catalog_need_quote":true,"schema_need_quote":true,"name_need_quote":true}},"longitude":1.0,"latitude":2.0}}

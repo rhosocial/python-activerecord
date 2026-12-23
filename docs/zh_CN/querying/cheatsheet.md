@@ -471,4 +471,4 @@ Order.query().aggregate(sum_(Order.c.amount)).scalar()
 
 - [ActiveQuery](./active_query.md) - 完整的 ActiveQuery 文档
 - [查询实战](./recipes.md) - 复杂查询示例
-- [查询优化](./optimization.md) - 性能建议
+- [查询优化](../performance/README.md) - 性能建议

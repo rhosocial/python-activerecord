@@ -1,7 +1,7 @@
 # Named Connection
 
 > **Target Audience**: Application developers, focusing on "why use" and "how to use".
-> **Prerequisite**: Read [Database Configuration](./getting_started/configuration.md) for basic configuration.
+> **Prerequisite**: Read [Database Configuration](../getting_started/configuration.md) for basic configuration.
 
 ---
 

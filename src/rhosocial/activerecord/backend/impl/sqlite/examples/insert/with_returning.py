@@ -1,10 +1,10 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import (
     InsertStatement,
     ValuesSource,
@@ -15,6 +15,7 @@ from rhosocial.activerecord.backend.expression.statements import ColumnDefinitio
 from rhosocial.activerecord.backend.expression import CreateTableStatement
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Insert a record and return the auto-generated ID using RETURNING clause.
 """
@@ -32,15 +33,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="users",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -59,8 +65,8 @@ backend.execute(sql, params)
 
 insert_expr = InsertStatement(
     dialect=dialect,
-    into=Table(dialect, 'users'),
-    source=ValuesSource(dialect, [[Literal(dialect, "Alice")]]),
+    into=Table(dialect, "users"),
+    source=ValuesSource(dialect, [[Parameter(dialect, "Alice")]]),
     columns=["name"],
     returning=ReturningClause(dialect, [Column(dialect, "id")]),
 )

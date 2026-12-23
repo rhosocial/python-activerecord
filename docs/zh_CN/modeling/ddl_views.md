@@ -154,4 +154,4 @@ for v in views:
 
 ## 示例代码
 
-完整示例：[docs/examples/chapter_03_modeling/ddl_views.py](../../../examples/chapter_03_modeling/ddl_views.py)
+完整示例：[docs/examples/chapter_03_modeling/ddl_views.py](../../examples/chapter_03_modeling/ddl_views.py)

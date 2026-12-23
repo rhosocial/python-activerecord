@@ -44,7 +44,7 @@ from .fields import (
     UsePartitionKey,
     UseSqlType,
 )
-from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+from rhosocial.activerecord.backend.expression.statements import (
     ColumnConstraint,
     ColumnDefinition,
     CreateTableOptions,
@@ -52,7 +52,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     StorageOptionsExpression,
     TableConstraint,
 )
-from rhosocial.activerecord.backend.expression.statements.ddl_partition import PartitionClause
+from rhosocial.activerecord.backend.expression.statements import PartitionClause
 
 try:
     from typing import Annotated
@@ -76,13 +76,11 @@ if TYPE_CHECKING:  # pragma: no cover
 
 DDLColumnDataType = Union["UseSqlType", "DataType", Sequence["DataType"]]
 DDLColumnType = Union["UseColumnType", Type["ColumnBase"], Sequence[Type["ColumnBase"]]]
-DDLGeneratedColumn = Union[
-    Callable[["SQLDialectBase"], ColumnGeneratedConstraint],
-]
+DDLGeneratedColumn = Union[Callable[["SQLDialectBase"], ColumnGeneratedConstraint],]
 
 
 class ObjectDeclaration(Enum):
-    """Which kind of database object a :class:`DDLSource` describes.
+    """Which kind of database object a :class:`ModelDDLDeclaration` describes.
 
     A declaration, never a runtime probe: a source answers this from its own
     class definition, and a caller that needs to know whether a database
@@ -94,7 +92,7 @@ class ObjectDeclaration(Enum):
     ``VIEW``
         A plain view -- a stored query with no entity behind it. Prefer
         expressing those as an encapsulated query rather than a model; this
-        member exists so a non-model :class:`DDLSource` can declare one for
+        member exists so a non-model :class:`ModelDDLDeclaration` can declare one for
         migration purposes.
     ``MATERIALIZED_VIEW``
         A stored result set with a refresh cycle. Unlike a view this *is* an
@@ -389,25 +387,30 @@ class DDLAnnotationHandler:
             for marker in getattr(metadata, "indexes", ()) or ():
                 if marker.columns is not None:
                     cls._validate_columns_list(
-                        new_class, "UseIndex", field_name, marker.name,
-                        anchor_column, marker.columns, columns_set,
+                        new_class,
+                        "UseIndex",
+                        field_name,
+                        marker.name,
+                        anchor_column,
+                        marker.columns,
+                        columns_set,
                     )
-                index_name_sources.append(
-                    (marker.name, f"field-level index on '{field_name}'")
-                )
+                index_name_sources.append((marker.name, f"field-level index on '{field_name}'"))
             for marker in getattr(metadata, "constraints", ()) or ():
                 if marker.columns is not None:
                     cls._validate_columns_list(
-                        new_class, "UseConstraint", field_name,
+                        new_class,
+                        "UseConstraint",
+                        field_name,
                         marker.table_constraint.branch.__class__.__name__,
-                        anchor_column, marker.columns, columns_set,
+                        anchor_column,
+                        marker.columns,
+                        columns_set,
                     )
         for index in getattr(new_class, "__table_indexes__", ()) or ():
             name = getattr(index, "name", None)
             if name is not None:
-                index_name_sources.append(
-                    (name, "table-level __table_indexes__ entry")
-                )
+                index_name_sources.append((name, "table-level __table_indexes__ entry"))
         seen: Dict[str, str] = {}
         for name, origin in index_name_sources:
             if name in seen:
@@ -520,12 +523,8 @@ class DDLAnnotationHandler:
                 )
         declared_columns = set(declared)
         model_columns = set()
-        for field_name, metadata in (
-            getattr(new_class, "__table_ddl_fields__", {}) or {}
-        ).items():
-            model_columns.add(
-                DDLAnnotationHandler._resolve_field_column(field_name, metadata)
-            )
+        for field_name, metadata in (getattr(new_class, "__table_ddl_fields__", {}) or {}).items():
+            model_columns.add(DDLAnnotationHandler._resolve_field_column(field_name, metadata))
         unknown = declared_columns - model_columns
         if unknown:
             raise TypeError(
@@ -586,16 +585,14 @@ class DDLAnnotationHandler:
                 f"model fields."
             )
         if len(set(declared)) != len(declared):
-            raise TypeError(
-                f"{new_class.__name__}: natural_key() repeats a field: {declared!r}."
-            )
+            raise TypeError(f"{new_class.__name__}: natural_key() repeats a field: {declared!r}.")
 
 
 @runtime_checkable
-class DDLSource(Protocol):
+class ModelDDLDeclaration(Protocol):
     """Structural contract for an ActiveRecord field-fact source.
 
-    ``DDLSource`` exposes a model's field facts and DDL declarations: the
+    ``ModelDDLDeclaration`` exposes a model's field facts and DDL declarations: the
     Python type of a field (``field_python_type``), the column class its
     expressions use (``column_type``), the declared column data type
     (``column_data_type``), table and field metadata, column constraints and
@@ -610,7 +607,7 @@ class DDLSource(Protocol):
     the source ever needing one.
 
     The protocol is intentionally structural.  ``ActiveRecord`` satisfies it
-    through :class:`DDLSourceMixin`, while integrations may provide their own
+    through :class:`ModelDDLDeclarationMixin`, while integrations may provide their own
     source implementation without inheriting from ActiveRecord.
 
     This contract deliberately excludes the ``ddl()`` factory, backend and
@@ -621,47 +618,33 @@ class DDLSource(Protocol):
     their complete signatures.
     """
 
-    def table_name(self) -> str:
-        ...
+    def table_name(self) -> str: ...
 
-    def schema_name(self) -> Optional[str]:
-        ...
+    def schema_name(self) -> Optional[str]: ...
 
-    def primary_key_columns(self) -> Tuple[str, ...]:
-        ...
+    def primary_key_columns(self) -> Tuple[str, ...]: ...
 
-    def partition_key_columns(self) -> Tuple[str, ...]:
-        ...
+    def partition_key_columns(self) -> Tuple[str, ...]: ...
 
-    def is_composite_pk(self) -> bool:
-        ...
+    def is_composite_pk(self) -> bool: ...
 
-    def ddl_field_names(self) -> Tuple[str, ...]:
-        ...
+    def ddl_field_names(self) -> Tuple[str, ...]: ...
 
-    def is_derived_field(self, field: str) -> bool:
-        ...
+    def is_derived_field(self, field: str) -> bool: ...
 
-    def field_python_type(self, field: str) -> Type[Any]:
-        ...
+    def field_python_type(self, field: str) -> Type[Any]: ...
 
-    def field_is_optional(self, field: str) -> bool:
-        ...
+    def field_is_optional(self, field: str) -> bool: ...
 
-    def column_name(self, field: str) -> str:
-        ...
+    def column_name(self, field: str) -> str: ...
 
-    def column_data_type(self, field: str) -> Optional[DDLColumnDataType]:
-        ...
+    def column_data_type(self, field: str) -> Optional[DDLColumnDataType]: ...
 
-    def column_type(self, field: str) -> Optional[DDLColumnType]:
-        ...
+    def column_type(self, field: str) -> Optional[DDLColumnType]: ...
 
-    def column_constraints(self, field: str) -> Sequence[ColumnConstraint]:
-        ...
+    def column_constraints(self, field: str) -> Sequence[ColumnConstraint]: ...
 
-    def column_attributes(self, field: str) -> Sequence[ColumnAttribute]:
-        ...
+    def column_attributes(self, field: str) -> Sequence[ColumnAttribute]: ...
 
     def column_annotations(self, field: str) -> Tuple[Any, ...]:
         """Every annotation recorded on *field*, exactly as written.
@@ -673,55 +656,55 @@ class DDLSource(Protocol):
         """
         ...
 
-    def column_indexes(self, field: str) -> Sequence[IndexDefinition]:
-        ...
+    def column_indexes(self, field: str) -> Sequence[IndexDefinition]: ...
 
-    def column_comment(self, field: str) -> Optional[str]:
-        ...
+    def column_comment(self, field: str) -> Optional[str]: ...
 
-    def generated_column(self, field: str) -> Optional[DDLGeneratedColumn]:
-        ...
+    def generated_column(self, field: str) -> Optional[DDLGeneratedColumn]: ...
 
     def column_options(
         self, field: str
-    ) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]:
-        ...
+    ) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]: ...
 
     def table_options(
         cls,
-    ) -> Optional[Union[CreateTableOptions, Sequence[CreateTableOptions]]]:
-        ...
+    ) -> Optional[Union[CreateTableOptions, Sequence[CreateTableOptions]]]: ...
+
+    def table_comment(self) -> Optional[str]: ...
 
     def table_storage_options(
         cls,
-    ) -> Optional[Union[StorageOptionsExpression, Sequence[StorageOptionsExpression]]]:
-        ...
+    ) -> Optional[Union[StorageOptionsExpression, Sequence[StorageOptionsExpression]]]: ...
 
     def table_partition(
         cls,
-    ) -> Optional[Union[PartitionClause, Sequence[PartitionClause]]]:
+    ) -> Optional[Union[PartitionClause, Sequence[PartitionClause]]]: ...
+
+    def table_indexes(self) -> Sequence[IndexDefinition]: ...
+
+    def ddl_indexes(self) -> Sequence[IndexDefinition]:
+        """Every declared index: field ``UseIndex`` markers plus table-level ones.
+
+        ``table_indexes()`` answers only ``__table_indexes__``; a model that
+        declares its indexes on fields would otherwise look index-free to a
+        caller asking the obvious question.  Names are deduplicated, with the
+        table-level declaration winning.
+        """
         ...
 
-    def table_indexes(self) -> Sequence[IndexDefinition]:
-        ...
+    def table_constraints(self) -> Sequence[TableConstraint]: ...
 
-    def table_constraints(self) -> Sequence[TableConstraint]:
-        ...
+    def table_inherits(self) -> Optional[List[str]]: ...
 
-    def table_inherits(self) -> Optional[List[str]]:
-        ...
+    def table_tablespace(self) -> Optional[str]: ...
 
-    def table_tablespace(self) -> Optional[str]:
-        ...
-
-    def object_type(self) -> ObjectDeclaration:
-        ...
+    def object_type(self) -> ObjectDeclaration: ...
 
 
-class DDLSourceMixin:
+class ModelDDLDeclarationMixin:
     """Provide overridable DDL parameter defaults for ActiveRecord models.
 
-    This mixin implements the :class:`DDLSource` contract using model field
+    This mixin implements the :class:`ModelDDLDeclaration` contract using model field
     metadata and declaration markers.  It translates ``UseSqlType``,
     ``UseConstraint``, ``UseIndex``, ``UseColumnAttributes``,
     ``UseComment``, and ``UseGeneratedColumn`` markers into dialect-free
@@ -754,6 +737,15 @@ class DDLSourceMixin:
         return None
 
     @classmethod
+    def table_comment(cls) -> Optional[str]:
+        """The declared table comment text, or ``None`` when there is none."""
+        options = cls.table_options()
+        if isinstance(options, (list, tuple)):
+            options = options[0] if options else None
+        comment = options.comment if options is not None else None
+        return comment.comment if comment is not None else None
+
+    @classmethod
     def table_storage_options(
         cls,
     ) -> Optional[Union[StorageOptionsExpression, Sequence[StorageOptionsExpression]]]:
@@ -767,6 +759,18 @@ class DDLSourceMixin:
     def table_indexes(cls) -> Sequence[IndexDefinition]:
         cls._validate_ddl_annotations()
         return list(getattr(cls, "__table_indexes__", ()) or [])
+
+    @classmethod
+    def ddl_indexes(cls) -> Sequence[IndexDefinition]:
+        """Every declared index, deduplicated by name (table-level wins)."""
+        cls._validate_ddl_annotations()
+        indexes: Dict[str, IndexDefinition] = {}
+        for field in cls.ddl_field_names():
+            for index in cls.column_indexes(field):
+                indexes.setdefault(index.name, index)
+        for index in cls.table_indexes():
+            indexes[index.name] = index
+        return list(indexes.values())
 
     @classmethod
     def partition_key_columns(cls) -> Tuple[str, ...]:
@@ -939,9 +943,7 @@ class DDLSourceMixin:
         # surface through table_constraints(); they are not column-level
         # clauses and must not render inside a column definition.
         constraints = [
-            marker.constraint
-            for marker in metadata.constraints
-            if marker.constraint is not None
+            marker.constraint for marker in metadata.constraints if marker.constraint is not None
         ]
         declared_types = {type(constraint.branch) for constraint in constraints}
         explicit_not_null = ColumnNotNullConstraint in declared_types
@@ -950,7 +952,9 @@ class DDLSourceMixin:
         pk_member = cls.column_name(field) in source.primary_key_columns()
         if pk_member and not source.is_composite_pk():
             constraints.append(
-                ColumnConstraint(cast(Any, None), branch=ColumnPrimaryKeyConstraint(cast(Any, None)))
+                ColumnConstraint(
+                    cast(Any, None), branch=ColumnPrimaryKeyConstraint(cast(Any, None))
+                )
             )
         if pk_member:
             if explicit_nullable:
@@ -961,7 +965,9 @@ class DDLSourceMixin:
                 ]
             if not explicit_not_null:
                 constraints.append(
-                    ColumnConstraint(cast(Any, None), branch=ColumnNotNullConstraint(cast(Any, None)))
+                    ColumnConstraint(
+                        cast(Any, None), branch=ColumnNotNullConstraint(cast(Any, None))
+                    )
                 )
         elif not explicit_not_null and not explicit_nullable and not metadata.is_optional:
             constraints.append(
@@ -976,9 +982,7 @@ class DDLSourceMixin:
         if metadata is None:
             return []
         return [
-            attribute
-            for marker in metadata.column_attributes
-            for attribute in marker.attributes
+            attribute for marker in metadata.column_attributes for attribute in marker.attributes
         ]
 
     @classmethod
@@ -1001,10 +1005,7 @@ class DDLSourceMixin:
         metadata = cls._field_metadata(field)
         if metadata is None:
             return []
-        return [
-            cls.index_definition(marker, cls.column_name(field))
-            for marker in metadata.indexes
-        ]
+        return [cls.index_definition(marker, cls.column_name(field)) for marker in metadata.indexes]
 
     @classmethod
     def column_comment(cls, field: str) -> Optional[str]:
@@ -1021,9 +1022,7 @@ class DDLSourceMixin:
         return marker.expression if marker is not None else None
 
     @classmethod
-    def column_options(
-        cls, field: str
-    ) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]:
+    def column_options(cls, field: str) -> Optional[Union[ColumnOptions, Sequence[ColumnOptions]]]:
         cls._validate_ddl_annotations()
         metadata = cls._field_metadata(field)
         if metadata is None or not metadata.column_options:
@@ -1066,9 +1065,7 @@ class DDLSourceMixin:
         return {field: cls.column_indexes(field) for field in cls._batch_fields(fields)}
 
     @classmethod
-    def columns_comment(
-        cls, fields: Optional[List[str]] = None
-    ) -> Dict[str, Optional[str]]:
+    def columns_comment(cls, fields: Optional[List[str]] = None) -> Dict[str, Optional[str]]:
         return {field: cls.column_comment(field) for field in cls._batch_fields(fields)}
 
     @classmethod
@@ -1094,9 +1091,7 @@ class DDLSourceMixin:
         cls._validate_ddl_annotations()
         derived = getattr(cls, "__derived_fields__", {}) or {}
         return tuple(
-            field
-            for field in (getattr(cls, "model_fields", {}) or {})
-            if field not in derived
+            field for field in (getattr(cls, "model_fields", {}) or {}) if field not in derived
         )
 
     @classmethod
@@ -1131,8 +1126,8 @@ __all__ = [
     "DDLColumnType",
     "DDLFieldMetadata",
     "DDLGeneratedColumn",
-    "DDLSource",
-    "DDLSourceMixin",
+    "ModelDDLDeclaration",
+    "ModelDDLDeclarationMixin",
     "ObjectDeclaration",
     "IdentityAttribute",
     "MARKER_REGISTRY",

@@ -1,6 +1,6 @@
 # Connection Management
 
-In [Database Configuration](configuration.md), we covered how to configure database connections for individual models or all models. However, in real-world applications, you may need to manage multiple models sharing the same connection, or connect to multiple different databases. The `rhosocial.activerecord.connection` module provides `BackendGroup` and `BackendManager` to simplify these scenarios.
+In [Database Configuration](../getting_started/configuration.md), we covered how to configure database connections for individual models or all models. However, in real-world applications, you may need to manage multiple models sharing the same connection, or connect to multiple different databases. The `rhosocial.activerecord.connection` module provides `BackendGroup` and `BackendManager` to simplify these scenarios.
 
 > 💡 **AI Prompt Example**: "I have an application that needs to connect to multiple databases (main database and statistics database), how can I elegantly manage these connections?"
 

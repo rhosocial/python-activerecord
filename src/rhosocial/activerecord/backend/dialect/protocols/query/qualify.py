@@ -16,18 +16,25 @@ if TYPE_CHECKING:  # pragma: no cover
 class QualifyClauseSupport(Protocol):
     """Protocol for QUALIFY clause support."""
 
+    __capability_group__ = "qualify_clause"
+    __capability_gate__ = True
+
     def supports_qualify_clause(self) -> bool:
         """Whether QUALIFY clause is supported."""
         ...  # pragma: no cover
 
-    def format_qualify_clause(self, clause: "QualifyClause") -> Tuple[str, tuple]:
+    def validate_qualify_clause_gate(self, expr: "QualifyClause") -> bool:
+        """One check: the QUALIFY clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def format_qualify_clause(self, expr: "QualifyClause") -> Tuple[str, tuple]:
         """
-        Formats a QUALIFY clause.
+        Formats a QUALIFY expr.
 
         Args:
-            clause: QualifyClause object
+            expr: QualifyClause object
 
         Returns:
-            Tuple of (SQL string, parameters tuple) for the formatted clause.
+            Tuple of (SQL string, parameters tuple) for the formatted expr.
         """
         ...  # pragma: no cover

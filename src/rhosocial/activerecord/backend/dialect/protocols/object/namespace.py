@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/namespace.py
 """The namespace levels every named object may carry."""
 
-from typing import Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable, Tuple
 from ....expression.objects import SchemaObject
 
 __all__ = ["NamespaceSupport"]
@@ -40,20 +40,29 @@ class NamespaceSupport(Protocol):
     that cannot resolve it.
     """
 
-    def validate_namespace(self, expr: "SchemaObject") -> None:
+    def validate_catalog_presence(self, expr: "SchemaObject") -> bool:
+        """One check: a catalog qualifier is allowed at all. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_catalog_qualification(self, expr: "SchemaObject") -> bool:
+        """One check: a catalog on the name is rendered. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_schema_qualification(self, expr: "SchemaObject") -> bool:
+        """One check: a schema qualifier is allowed and rendered."""
+        ...  # pragma: no cover
+
+    def validate_namespace(self, expr: "SchemaObject") -> bool:
         """Accept or refuse the namespace levels *expr* carries.
 
-        The single check every named object goes through, and the one place a
-        dialect that cannot express a level says so.
-
-        Raises rather than returning ``False``, so a caller cannot ignore the
-        verdict. Called while rendering rather than while constructing: at
-        construction the dialect may not be settled and the slots may not be
-        complete.
+        A pure composition of one-check validators, each independently
+        overridable. Returns ``True`` when every check passes, raises otherwise.
+        Called while rendering rather than while constructing: at construction
+        the dialect may not be settled and the slots may not be complete.
         """
         ...  # pragma: no cover
 
-    def format_qualified_name(self, expr: "SchemaObject") -> tuple:
+    def format_qualified_name(self, expr: "SchemaObject") -> "Tuple[str, tuple]":
         """Build the qualified name of *expr*, levels joined by the separator.
 
         The spelling half. It assumes the levels have been accepted, so call
@@ -83,20 +92,17 @@ class NamespaceSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def validate_catalog_name(self, expr: "SchemaObject") -> None:
+    def validate_catalog_name(self, expr: "SchemaObject") -> bool:
         """Accept or reject the outer namespace *expr* carries.
 
-        Raises rather than returning ``False``, so a caller cannot ignore the
-        verdict. Called while rendering rather than while constructing: at
-        construction the dialect may not be settled and the slots may not be
-        complete.
+        Returns ``True`` or raises. Called from :meth:`validate_namespace`.
         """
         ...  # pragma: no cover
 
-    def validate_schema_name(self, expr: "SchemaObject") -> None:
+    def validate_schema_name(self, expr: "SchemaObject") -> bool:
         """Accept or reject the inner namespace *expr* carries.
 
-        Raises rather than returning ``False``, for the reason given on
-        :meth:`validate_catalog_name`.
+        Returns ``True`` or raises, like :meth:`validate_catalog_name`.
         """
         ...  # pragma: no cover
+    separator: str

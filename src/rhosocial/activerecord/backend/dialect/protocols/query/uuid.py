@@ -9,7 +9,7 @@ tests enforce.
 from typing import Protocol, TYPE_CHECKING, Tuple, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.uuid import (
+    from ....expression.functions.uuid import (
         UUIDCastFunction,
         UUIDConstantExpression,
         UUIDGenerationExpression,
@@ -82,3 +82,5 @@ class UUIDSupport(Protocol):
             Tuple of (SQL string, parameters tuple).
         """
         ...  # pragma: no cover
+    UUID_SQL: dict
+    UUID_SUGGESTIONS: dict

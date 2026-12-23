@@ -1,9 +1,10 @@
 from .dql import QueryStatement
 from .ddl_partition import PartitionClause
-from ..types import DataType
-from ..objects import Table
-from ..bases import (
+from rhosocial.activerecord.backend.expression.types._base import DataType
+from rhosocial.activerecord.backend.expression.objects.relation import Table
+from ..bases.bases import (
     BaseExpression,
+    CategoryBase,
     SQLPredicate,
     SQLQueryAndParams,
 )
@@ -26,8 +27,8 @@ class DefaultValueClause(BaseExpression):
     A ``DEFAULT`` position accepts no bind parameters -- the statement that
     carries it is DDL, and DDL has no place to put a driver's parameters. So
     the clause states that once, here, at construction: a bare value arrives
-    wrapped in a :class:`~...expression.core.Literal` with ``inline=True``,
-    and a caller who already built a ``Literal`` gets it marked rather than
+    wrapped in a :class:`~...expression.value_types.parameter.Parameter` with ``inline=True``,
+    and a caller who already built a ``Parameter`` gets it marked rather than
     refused, because the position has no other answer to give.
 
     This is the one place the decision is not the caller's to make. A caller
@@ -45,18 +46,18 @@ class DefaultValueClause(BaseExpression):
 
     def __init__(self, dialect: "SQLDialectBase", value: Any):
         super().__init__(dialect)
-        from ..core import Literal
+        from ..value_types.parameter import Parameter
 
-        if isinstance(value, Literal):
+        if isinstance(value, Parameter):
             # A caller who built the literal themselves still said nothing
             # about binding, and this position cannot bind.
             value.inline = True
         elif not isinstance(value, BaseExpression):
-            value = Literal(dialect, value, inline=True)
+            value = Parameter(dialect, value, inline=True)
         self.value = value
 
 
-class ColumnClause(BaseExpression):
+class ColumnClause(CategoryBase, BaseExpression):
     """Base for a clause that rides inside a column definition.
 
     A column definition is a type followed by a sequence of clauses, and these
@@ -67,7 +68,7 @@ class ColumnClause(BaseExpression):
     whether it can spell it.
 
     Naming: this is a **DDL column clause**. It is unrelated to the
-    ``ColumnBase`` family in ``expression.column_types``, which are
+    ``ColumnBase`` family in ``expression.column_types.column_types``, which are
     value-typed column *expressions* (``StringColumn`` and its siblings) and
     live on the query side.
 
@@ -152,8 +153,11 @@ class IdentityClause(BaseExpression):
 
     Each two-spelling option has one parameter per spelling: ``cycle`` /
     ``no_cycle``, ``order`` / ``no_order``, ``cache`` / ``no_cache``. Setting
-    both of a pair raises ``ValueError``; ``cache`` is a positive count and
+    both of a pair is invalid; ``cache`` is a positive count and
     ``no_cache=True`` spells NO CACHE (``cache=0`` is not a spelling).
+    The constructor only collects these values; :meth:`validate` (or any of the
+    ``validate_*`` methods) reports the refusal, and a backend formatter
+    decides whether to call it.
     """
 
     @property
@@ -178,15 +182,6 @@ class IdentityClause(BaseExpression):
         no_cache: bool = False,
     ):
         super().__init__(dialect)
-        self.require_exclusive_options(cycle, no_cycle, "cycle", "no_cycle")
-        if cache is not None and no_cache:
-            raise ValueError("cache and no_cache are mutually exclusive options")
-        if order and no_order:
-            raise ValueError("order and no_order are mutually exclusive options")
-        if cache is not None and cache <= 0:
-            raise ValueError(
-                "cache must be a positive integer; use no_cache=True to spell NO CACHE"
-            )
         self.generation = generation
         self.start = start
         self.increment = increment
@@ -198,6 +193,39 @@ class IdentityClause(BaseExpression):
         self.no_order = no_order
         self.cache = cache
         self.no_cache = no_cache
+
+    def validate_cycle_options(self) -> None:
+        """Refuse CYCLE and NO CYCLE being requested together."""
+        self.require_exclusive_options(self.cycle, self.no_cycle, "cycle", "no_cycle")
+
+    def validate_cache_options(self) -> None:
+        """Refuse CACHE n and NO CACHE being requested together."""
+        self.require_exclusive_options(self.cache is not None, self.no_cache, "cache", "no_cache")
+
+    def validate_order_options(self) -> None:
+        """Refuse ORDER and NO ORDER being requested together."""
+        self.require_exclusive_options(self.order, self.no_order, "order", "no_order")
+
+    def validate_cache_value(self) -> None:
+        """Refuse a non-positive CACHE count; NO CACHE has its own spelling."""
+        if self.cache is not None and self.cache <= 0:
+            raise ValueError(
+                "cache must be a positive integer; use no_cache=True to spell NO CACHE"
+            )
+
+    def validate(self, strict: bool = True) -> None:
+        """Public, opt-in validation; ``_render()`` never calls it.
+
+        A backend formatter may call this (or just the ``validate_*`` method it
+        cares about) before spelling the clause. The order matches the original
+        constructor checks so a malformed combination reports the same error.
+        """
+        if not strict:
+            return
+        self.validate_cycle_options()
+        self.validate_cache_options()
+        self.validate_order_options()
+        self.validate_cache_value()
 
 
 class AutoIncrementClause(BaseExpression):
@@ -372,10 +400,9 @@ class ColumnDefinition(BaseExpression):
         self.constraints = list(constraints or [])
         self.comment = comment
         self.generated_expression = generated_expression
-        # Column clauses, in the order they should be spelled. An AR-layer
-        # ``ColumnAttribute`` is still tolerated here because no deriver
-        # translates a model's declarations into clauses yet; the dialect
-        # adapts it at render time. See ``DDLColumnMixin.translate_ar_attribute``.
+        # Expression-layer column clauses, in the order they should be spelled.
+        # AR-layer attributes are translated by the deriver
+        # (``base.derivation._translated_column_attributes``) before arriving here.
         self.attributes = list(attributes or [])
 
 
@@ -443,7 +470,7 @@ class ForeignKeyMatchType(str, Enum):
     FULL = "FULL"
 
 
-class ColumnConstraintBranch(BaseExpression, ABC):
+class ColumnConstraintBranch(CategoryBase, BaseExpression, ABC):
     """Base class for the branches of a column-level constraint.
 
     A column constraint is a grammar production with one alternative per
@@ -780,7 +807,7 @@ class ColumnConstraint(BaseExpression):
         )
 
 
-class TableConstraintBranch(BaseExpression, ABC):
+class TableConstraintBranch(CategoryBase, BaseExpression, ABC):
     """Base class for the branches of a table-level constraint.
 
     The table counterpart of :class:`ColumnConstraintBranch`: one node per
@@ -1402,8 +1429,11 @@ class CreateTableCloneStatement(BaseExpression):
         copy_grants: bool = False,
     ):
         super().__init__(dialect)
+        # An artifact carries the enum as its string spelling. Coercing here
+        # keeps the wire readable by the same constructor that builds it;
+        # an out-of-domain word still fails with the enum's own ValueError.
         if not isinstance(mode, CreateTableCloneMode):
-            raise TypeError(f"mode must be a CreateTableCloneMode, got {type(mode).__name__}")
+            mode = CreateTableCloneMode(mode)
         self.table = table
         self.source_table = source_table
         self.mode = mode

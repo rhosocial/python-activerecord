@@ -20,7 +20,7 @@ that fits the active backend.
 from typing import Any, Type, TYPE_CHECKING
 
 from ..backend.expression.column_types import ColumnBase
-from ..backend.expression.core import Column
+from ..backend.expression.column_types import Column
 from .annotation_lookup import describe_annotation, entry_name, strip_annotation, table_entry_for
 from .fields import UseColumnType
 
@@ -178,11 +178,11 @@ class FieldAccessor:
 
         Qualifier binding:
             schema/table are captured from the model's CURRENT state at
-            access time. If ``__schema_name__`` / ``__table_name__``
-            change afterwards, rebuild the condition (or build it after
-            the change); already-built expressions keep their original
-            qualifiers. Hand-written ``Column`` objects behave the same
-            way and are never rewritten by the framework.
+            access time. If the effective schema or the model's
+            ``table_name()`` changes afterwards, rebuild the condition (or
+            build it after the change); already-built expressions keep their
+            original qualifiers. Hand-written ``Column`` objects behave the
+            same way and are never rewritten by the framework.
 
         Args:
             field_name: The name of the field to access
@@ -213,9 +213,10 @@ class FieldAccessor:
         # Use table alias (if set) as table name
         table_name = self._table_alias if self._table_alias else self._model_class.table_name()
 
-        # Only pass model's explicit schema_name; do not add default schema.
-        # The backend dialect decides how to format schema references.
-        schema_name = None if self._table_alias else self._model_class.schema_name()
+        # An alias replaces the object reference, so it carries no schema.
+        # Otherwise the model's effective schema (declaration first, then the
+        # backend's default) qualifies the column reference.
+        schema_name = None if self._table_alias else self._model_class.effective_schema_name()
 
         # The model presents the field's column type as a declaration
         # (dialect-free); choosing the class this backend answers is this
@@ -261,7 +262,7 @@ class FieldAccessor:
         if declared is not None:
             return cls._class_from_declaration(declared)
 
-        table = dialect.suggested_column_types()
+        table = dialect.suggest_column_types().table
         entry = cls._table_entry_for(annotation, table)
 
         if entry is not None:
@@ -269,32 +270,32 @@ class FieldAccessor:
                 # Reachable only through the enum branch: the subclass walk
                 # can only return a key the table already has.
                 raise ColumnTypeResolutionError(
-                    f"{type(dialect).__name__}.suggested_column_types() does "
+                    f"{type(dialect).__name__}.suggest_column_types().table does "
                     f"not answer for {cls._entry_name(entry)}, which is one "
                     f"of the framework-modelled types. Every entry must be "
-                    f"answered -- with a column class, or with None when the "
-                    f"backend genuinely has no workaround."
+                    f"answered -- with a column class, or with an explicit "
+                    f"refusal when the backend genuinely has no workaround."
                 )
             suggested = table[entry]
-            if suggested is None:
+            if suggested.value is None:
                 raise ColumnTypeResolutionError(
                     f"{type(dialect).__name__} has no column class for "
-                    f"{cls._entry_name(entry)}. Declare one explicitly with "
-                    f"UseColumnType(SomeColumn) if this field's value supports "
-                    f"operations this backend has no class for."
+                    f"{cls._entry_name(entry)}: {suggested.reason}. Declare one "
+                    f"explicitly with UseColumnType(SomeColumn) if this field's "
+                    f"value supports operations this backend has no class for."
                 )
             return cls._require_column_class(
-                type(dialect).__name__, "suggested_column_types", entry, suggested
+                type(dialect).__name__, "suggest_column_types", entry, suggested.value
             )
 
-        extras = dialect.suggested_extra_column_types()
-        suggested = extras.get(cls._strip_annotation(annotation))
-        if suggested is not None:
+        extras = dialect.suggest_specific_column_types().table
+        extra = extras.get(cls._strip_annotation(annotation))
+        if extra is not None and extra.value is not None:
             return cls._require_column_class(
                 type(dialect).__name__,
-                "suggested_extra_column_types",
+                "suggest_specific_column_types",
                 annotation,
-                suggested,
+                extra.value,
             )
 
         raise ColumnTypeResolutionError(

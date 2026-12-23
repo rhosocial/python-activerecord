@@ -18,6 +18,6 @@ rhosocial-activerecord 的事件系统是实现业务逻辑解耦的关键机制
 
 | 文件 | 说明 |
 |------|------|
-| [01_lifecycle_hooks.py](../../examples/chapter_09_events/01_lifecycle_hooks.py) | 生命周期钩子：before_save、after_save、before_delete、after_delete |
-| [02_event_listeners.py](../../examples/chapter_09_events/02_event_listeners.py) | 事件监听器：on() 方法、多监听器、动态注册 |
-| [03_mixin_pattern.py](../../examples/chapter_09_events/03_mixin_pattern.py) | Mixin 模式：可复用事件逻辑、组合多个 Mixin
+| [01_lifecycle_hooks.py](../../examples/chapter_10_events/01_lifecycle_hooks.py) | 生命周期钩子：before_save、after_save、before_delete、after_delete |
+| [02_event_listeners.py](../../examples/chapter_10_events/02_event_listeners.py) | 事件监听器：on() 方法、多监听器、动态注册 |
+| [03_mixin_pattern.py](../../examples/chapter_10_events/03_mixin_pattern.py) | Mixin 模式：可复用事件逻辑、组合多个 Mixin

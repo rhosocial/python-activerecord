@@ -7,7 +7,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import AutoIncrementClause
 
 
-class AutoIncrementMixin:
+class AutoIncrementColumnMixin:
     """Mixin for the parameterless ``AUTO_INCREMENT`` column marker.
 
     ``AUTO_INCREMENT`` is one mechanism, not three spellings of one thing: it
@@ -26,6 +26,11 @@ class AutoIncrementMixin:
     ``False`` rather than render SQL its server rejects.
     """
 
+    #: The group is addressed by the probe's own name, not by the module's:
+    #: ``supports_auto_increment_column`` is the question the group answers.
+    __capability_group__ = "auto_increment_column"
+    __capability_gate__ = True
+
     def supports_auto_increment_column(self) -> bool:
         """Whether the dialect accepts a bare ``AUTO_INCREMENT`` column marker.
 
@@ -34,6 +39,17 @@ class AutoIncrementMixin:
         rejects it. Dialects that accept the marker declare ``True``.
         """
         return False
+
+    def validate_auto_increment_column_gate(self, expr: "AutoIncrementClause") -> bool:
+        """One check: the dialect accepts a bare ``AUTO_INCREMENT`` marker."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_auto_increment_column():
+            raise UnsupportedFeatureError(
+                self.name, "AUTO_INCREMENT column",
+                f"{self.name} does not support AUTO_INCREMENT columns."
+            )
+        return True
 
     def format_auto_increment_clause(self, expr: "AutoIncrementClause") -> Tuple[str, Tuple]:
         """Format the bare ``AUTO_INCREMENT`` column marker.
@@ -52,11 +68,5 @@ class AutoIncrementMixin:
         Raises:
             UnsupportedFeatureError: If the dialect cannot express the marker.
         """
-        from ..exceptions import UnsupportedFeatureError
-
-        if not self.supports_auto_increment_column():
-            raise UnsupportedFeatureError(
-                self.name, "AUTO_INCREMENT column",
-                f"{self.name} does not support AUTO_INCREMENT columns."
-            )
+        self.validate_auto_increment_column_gate(expr)
         return " AUTO_INCREMENT", ()

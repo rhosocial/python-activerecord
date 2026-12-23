@@ -15,7 +15,7 @@ from .xml_construction import SQLXMLConstructionSupport
 from .xml_aggregation import SQLXMLAggregationSupport
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.xml import (
+    from ....expression.functions.xml import (
         PassingClause,
         XMLExistsPredicate,
         XMLQueryExpression,
@@ -26,6 +26,10 @@ if TYPE_CHECKING:  # pragma: no cover
 @runtime_checkable
 class SQLXMLQueryingSupport(Protocol):
     """Protocol for SQL/XML querying support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_xmlquery(self) -> bool:
         """Whether SQL/XML XMLQUERY is supported."""
@@ -39,8 +43,8 @@ class SQLXMLQueryingSupport(Protocol):
         """Whether SQL/XML XMLTABLE is supported."""
         ...  # pragma: no cover
 
-    def format_passing_clause(self, clause: "PassingClause") -> Tuple[str, tuple]:
-        """Format a SQL/XML ``PASSING`` clause.
+    def format_passing_clause(self, expr: "PassingClause") -> Tuple[str, tuple]:
+        """Format a SQL/XML ``PASSING`` expr.
 
         Public because all three querying expressions compose it: a backend
         that spells ``PASSING`` differently overrides this one formatter
@@ -48,12 +52,24 @@ class SQLXMLQueryingSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def validate_xml_query(self, expr: "XMLQueryExpression") -> bool:
+        """One check: SQL/XML XMLQUERY is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xml_query_expression(self, expr: "XMLQueryExpression") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLQUERY expression."""
         ...  # pragma: no cover
 
+    def validate_xmlexists(self, expr: "XMLExistsPredicate") -> bool:
+        """One check: SQL/XML XMLEXISTS is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
     def format_xmlexists_predicate(self, expr: "XMLExistsPredicate") -> Tuple[str, tuple]:
         """Format a SQL/XML XMLEXISTS predicate."""
+        ...  # pragma: no cover
+
+    def validate_xmltable(self, expr: "XMLTableExpression") -> bool:
+        """One check: SQL/XML XMLTABLE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_xml_table_expression(self, expr: "XMLTableExpression") -> Tuple[str, tuple]:

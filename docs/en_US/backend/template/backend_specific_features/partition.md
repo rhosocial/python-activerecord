@@ -111,7 +111,7 @@ if dialect.supports_hash_table_partitioning():
 
 ## See Also
 
-- [DDL Operations](../ddl/README.md) — schema management
+- [DDL Operations](../../../modeling/ddl.md) — schema management
 - [Dialect Expressions](dialect.md) — feature detection and protocol system
 - [Core: DDL](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/modeling/ddl)
 

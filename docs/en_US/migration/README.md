@@ -45,30 +45,55 @@ migrations** for new work; use class migrations only to maintain existing migrat
 ### 3.1 Writing a migration function
 
 ```python
-from typing import Annotated, Optional
-from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.base import UseSqlType
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+    DropTableStatement,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.migration import migration, MigrationDirection
 
 
-# ActiveRecord already mixes in MigrationMixin, so the statement getters
-# (create_table_statement / drop_table_statement) are available on every model.
-class User(ActiveRecord):
-    @classmethod
-    def table_name(cls) -> str:
-        return "users"
-
-    id: Annotated[Optional[int], UseSqlType(IntegerType())] = None
-    name: Annotated[str, UseSqlType(VarCharType(length=64))]
-
-
 @migration("v001_create_users", description="initial users table")
 def create_users(ctx):
+    dialect = ctx.backend.dialect
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(User.create_table_statement(backend=ctx.backend))
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, "users"),
+                columns=[
+                    ColumnDefinition(
+                        dialect,
+                        name="id",
+                        data_type=IntegerType(dialect),
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                    ),
+                    ColumnDefinition(
+                        dialect,
+                        name="name",
+                        data_type=VarCharType(dialect, length=64),
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnNotNullConstraint(dialect)
+                            )
+                        ],
+                    ),
+                ],
+            )
+        )
     else:
-        ctx.apply(User.drop_table_statement(if_exists=True, backend=ctx.backend))
+        ctx.apply(DropTableStatement(dialect, Table(dialect, "users"), if_exists=True))
 ```
 
 Key rules:
@@ -171,8 +196,9 @@ migration emits statements, and both are captured:
 
 1. **`ctx.apply(...)`** — statements are recorded by the context with a label
    `"<version> <ExpressionClass>"`, landing in `ctx.dry_run_sql`.
-2. **Direct model writes**, e.g. `User.create_table(backend=ctx.backend)` — these call the backend
-   directly. The group wraps the backend in a `DryRunBackend` and temporarily repoints each owner
+2. **Direct backend writes**, e.g.
+   `TableDDLExecutor(ctx.backend).execute(_TableDeriver(User, ctx.backend.dialect).create_plan())`
+   — these call the backend directly. The group wraps the backend in a `DryRunBackend` and temporarily repoints each owner
    model's `__backend__` to that proxy, so even direct writes are recorded (as `backend.execute`) and
    no real SQL runs. All state is restored in a `finally` block.
 
@@ -242,5 +268,4 @@ during DDL), and `MigrationFunctionExecutionError` (wraps a failing function wit
 | Class bases | `NamedMigration`, `AsyncNamedMigration`, `MigrationDirection` | `backend.migration.core` |
 | Records | `MigrationRecord`, `MigrationRecordStore`, `JSONFileMigrationRecordStore` | `backend.migration.record` |
 | Exceptions | `MigrationError` and subclasses, `MigrationFunctionError` | `backend.migration.exceptions`, `functions` |
-| Model DDL | `MigrationMixin`, `AsyncMigrationMixin` | `base.migration_mixin` |
 | CLI | `migrate` (model CLI), `named-migration` (backend CLI) | `cli`, `backend.migration.cli` |

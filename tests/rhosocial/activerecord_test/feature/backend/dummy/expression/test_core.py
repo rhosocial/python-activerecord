@@ -4,40 +4,40 @@ Tests for the core SQL expression components in core.py
 """
 
 import pytest
-from rhosocial.activerecord.backend.expression import Literal, Column, FunctionCall, Subquery, ComparisonPredicate
+from rhosocial.activerecord.backend.expression import Parameter, Column, FunctionCall, Subquery, ComparisonPredicate
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.expression.objects import Table
 
 
 class TestLiteral:
-    """Tests for Literal class."""
+    """Tests for Parameter class."""
 
     def test_literal_basic(self, dummy_dialect: DummyDialect):
-        """Test basic Literal functionality."""
-        literal = Literal(dummy_dialect, "test_value")
+        """Test basic Parameter functionality."""
+        literal = Parameter(dummy_dialect, "test_value")
         assert literal.value == "test_value"
         sql, params = literal.to_sql()
         assert sql == "?"
         assert params == ("test_value",)
 
     def test_literal_repr(self, dummy_dialect: DummyDialect):
-        """Test Literal repr method."""
-        literal = Literal(dummy_dialect, "test_value")
-        assert repr(literal) == "Literal('test_value')"
-        assert repr(Literal(dummy_dialect, "test_value")) == "Literal('test_value')"
+        """Test Parameter repr method."""
+        literal = Parameter(dummy_dialect, "test_value")
+        assert repr(literal) == "Parameter('test_value')"
+        assert repr(Parameter(dummy_dialect, "test_value")) == "Parameter('test_value')"
 
     def test_literal_numeric_values(self, dummy_dialect: DummyDialect):
-        """Test Literal with numeric values."""
+        """Test Parameter with numeric values."""
         for value in [42, 3.14, -5]:
-            literal = Literal(dummy_dialect, value)
+            literal = Parameter(dummy_dialect, value)
             sql, params = literal.to_sql()
             assert sql == "?"
             assert params == (value,)
 
     def test_literal_none_value(self, dummy_dialect: DummyDialect):
-        """Test Literal with None value."""
-        literal = Literal(dummy_dialect, None)
+        """Test Parameter with None value."""
+        literal = Parameter(dummy_dialect, None)
         sql, params = literal.to_sql()
         assert sql == "?"
         assert params == (None,)
@@ -96,7 +96,7 @@ class TestFunctionCall:
             dummy_dialect,
             "CONCAT",
             Column(dummy_dialect, "first_name"),
-            Literal(dummy_dialect, " "),
+            Parameter(dummy_dialect, " "),
             Column(dummy_dialect, "last_name"),
         )
         sql, params = func.to_sql()
@@ -162,7 +162,7 @@ class TestSubquery:
     def test_subquery_from_base_expression(self, dummy_dialect: DummyDialect):
         """Test Subquery initialization with BaseExpression (has to_sql method)."""
         from rhosocial.activerecord.backend.expression.statements import QueryStatement
-        from rhosocial.activerecord.backend.expression.query_parts import WhereClause
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
 
         # Create a simple query expression to use as base expression
         query_expr = QueryStatement(
@@ -172,7 +172,7 @@ class TestSubquery:
             where=WhereClause(
                 dummy_dialect,
         condition=ComparisonPredicate(
-                    dummy_dialect, "=", Column(dummy_dialect, "status"), Literal(dummy_dialect, "pending"),
+                    dummy_dialect, "=", Column(dummy_dialect, "status"), Parameter(dummy_dialect, "pending"),
                 ),
             ),
         )
@@ -210,7 +210,7 @@ class TestSubquery:
         # This simulates a case where the second element of the tuple is None
         # Though in practice, SQLQueryAndParams expects a tuple, not None
         # We'll test the branch by directly checking the QueryWithParams.holds function
-        from rhosocial.activerecord.backend.expression.bases import QueryWithParams
+        from rhosocial.activerecord.backend.expression.bases.bases import QueryWithParams
 
         # Verify that QueryWithParams.holds correctly identifies the tuple format
         valid_tuple = ("SELECT * FROM table", (1, 2, 3))
@@ -299,7 +299,7 @@ class TestTableExpression:
 
     def test_format_join_clause_without_condition_raises_error(self, dummy_dialect: DummyDialect):
         """Tests that format_join_clause raises ValueError for join types that require conditions."""
-        from rhosocial.activerecord.backend.expression.query_parts import JoinClause
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinClause
         from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 
         # Create a JoinClause without using or condition (should raise error for non-CROSS joins)
@@ -320,7 +320,7 @@ class TestTableExpression:
 
     def test_format_join_clause_with_cross_join_without_condition_succeeds(self, dummy_dialect: DummyDialect):
         """Tests that format_join_clause works for CROSS JOIN without condition."""
-        from rhosocial.activerecord.backend.expression.query_parts import JoinClause
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinClause
         from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 
         # Create a JoinClause for CROSS JOIN (doesn't require a condition)
@@ -345,7 +345,7 @@ class TestTableExpression:
 
     def test_format_temporal_options_with_empty_options_raises_error(self, dummy_dialect: DummyDialect):
         """Tests that format_temporal_options_expression raises ValueError when called with empty options."""
-        from rhosocial.activerecord.backend.expression.datetime import TemporalOptionsExpression
+        from rhosocial.activerecord.backend.expression.functions.datetime import TemporalOptionsExpression
         with pytest.raises(
             ValueError,
             match=r"Temporal options cannot be empty. If no temporal options are needed, don't call format_temporal_options_expression.",  # noqa: E501

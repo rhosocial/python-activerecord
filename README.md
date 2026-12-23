@@ -73,7 +73,22 @@ from typing import Annotated, ClassVar
 
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
-from rhosocial.activerecord.backend.expression.types import VarCharType
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint as Constraint,
+    ColumnDefinition as ColumnDef,
+    CreateTableStatement as CreateTable,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint as NotNull,
+    ColumnPrimaryKeyConstraint as PrimaryKey,
+    ColumnUniqueConstraint as Unique,
+)
+from rhosocial.activerecord.backend.expression.types import (
+    IntegerType as Integer,
+    TimestampType as Timestamp,
+    VarCharType as VarChar,
+)
 from rhosocial.activerecord.base import FieldProxy, UseSqlType
 from rhosocial.activerecord.field import DefaultTimestampMixin, IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
@@ -84,8 +99,8 @@ class User(
     DefaultTimestampMixin,  # injects `created_at` / `updated_at` timestamps
     ActiveRecord,           # persistence, query builder, relations
 ):
-    name: Annotated[str, UseSqlType(VarCharType(length=100))]
-    email: Annotated[str, UseSqlType(VarCharType(length=255))]
+    name: Annotated[str, UseSqlType(VarChar(length=100))]
+    email: Annotated[str, UseSqlType(VarChar(length=255))]
     age: int = 0
 
     c: ClassVar[FieldProxy] = FieldProxy()  # enables User.c.<field> expressions
@@ -95,9 +110,28 @@ class User(
         return "users"
 
 
-# Configure the backend and create the table from the model declaration
+def create_users_table(d):
+    """A named expression: `d` is the dialect instance injected when it is executed."""
+    return CreateTable(
+        d,
+        Table(d, "users"),
+        columns=[
+            ColumnDef(d, "id", Integer(d), constraints=[Constraint(d, branch=PrimaryKey(d))]),
+            ColumnDef(d, "name", VarChar(d, length=100), constraints=[Constraint(d, branch=NotNull(d))]),
+            ColumnDef(d, "email", VarChar(d, length=255), constraints=[Constraint(d, branch=NotNull(d)), Constraint(d, branch=Unique(d))]),
+            ColumnDef(d, "age", Integer(d)),
+            ColumnDef(d, "created_at", Timestamp(d)),
+            ColumnDef(d, "updated_at", Timestamp(d)),
+        ],
+    )
+
+
+# Configure the backend, then execute the named expression
 User.configure(SQLiteConnectionConfig(database=":memory:"), SQLiteBackend)
-User.create_table()
+backend = User.__backend__
+create_sql, create_params = create_users_table(backend.dialect).to_sql()
+print(create_sql)
+backend.execute(create_sql, create_params)
 
 # Create
 alice = User(name="Alice", email="alice@example.com", age=30)
@@ -110,7 +144,16 @@ print([user.name for user in adults])
 
 # Inspect the generated SQL without executing it
 sql, params = User.query().where(User.c.age >= 18).to_sql()
-print(sql, params)  # SELECT ... FROM "users" WHERE "users"."age" >= ?   (18,)
+print(sql, params)
+```
+
+Output:
+
+```text
+CREATE TABLE "users" ("id" INTEGER PRIMARY KEY, "name" TEXT NOT NULL, "email" TEXT NOT NULL UNIQUE, "age" INTEGER, "created_at" NUMERIC, "updated_at" NUMERIC)
+1
+['Alice']
+SELECT * FROM "users" WHERE "users"."age" >= ? (18,)
 ```
 
 > **Async parity:** use `AsyncActiveRecord` with `AsyncSQLiteBackend` for the async model — same method names, same patterns, just add `await`.

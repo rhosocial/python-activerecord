@@ -511,13 +511,12 @@ class TestMigrationRunner:
             ColumnConstraint,
         )
         from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
-            PartitionClause,
-            PartitionStrategy,
+            PartitionByRangeClause,
         )
-        from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+        from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
             SQLiteIntegerType,
         )
-        from rhosocial.activerecord.backend.expression.core import Column as ColExpr
+        from rhosocial.activerecord.backend.expression.column_types.column import Column as ColExpr
 
         def unsupported_expr(dialect):
             col_def = ColumnDefinition(dialect, 
@@ -530,11 +529,7 @@ class TestMigrationRunner:
                 dialect,
                 table=Table(dialect, 'test_unsupported'),
                 columns=[col_def],
-                partition=PartitionClause(
-                    dialect,
-                    method=PartitionStrategy.RANGE,
-                    keys=[col_expr],
-                ),
+                partition=PartitionByRangeClause(dialect, [col_expr]),
             )
 
         register_temp_module("dry_unsupported.expressions", {
@@ -590,7 +585,7 @@ class TestMigrationRunnerIntegration:
             ColumnConstraint,
             ColumnPrimaryKeyConstraint,
         )
-        from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+        from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
             SQLiteIntegerType,
             SQLiteTextType,
         )
@@ -802,7 +797,7 @@ class TestMigrationRunnerIntegration:
                     ColumnDefinition,
                     ColumnConstraint,
                 )
-                from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+                from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
                     SQLiteIntegerType,
                     SQLiteTextType,
                 )
@@ -894,7 +889,7 @@ class TestUserParams:
                     ColumnDefinition,
                     ColumnConstraint,
                 )
-                from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+                from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
                     SQLiteIntegerType,
                     SQLiteTextType,
                 )
@@ -1131,7 +1126,7 @@ class TestAsyncMigrationRunnerIntegration:
                         ColumnDefinition,
                         ColumnConstraint,
                     )
-                    from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+                    from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
                         SQLiteIntegerType,
                         SQLiteTextType,
                     )
@@ -1176,7 +1171,7 @@ def _make_create_users_expr_static(dialect):
         ColumnConstraint,
         ColumnPrimaryKeyConstraint,
     )
-    from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+    from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
         SQLiteIntegerType,
         SQLiteTextType,
     )
@@ -1434,7 +1429,7 @@ def _run_create_users(backend, ctx):
         ColumnConstraint,
         ColumnPrimaryKeyConstraint,
     )
-    from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+    from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
         SQLiteIntegerType,
         SQLiteTextType,
     )
@@ -1466,7 +1461,7 @@ def _run_create_posts(backend, ctx):
         ColumnConstraint,
         ColumnPrimaryKeyConstraint,
     )
-    from rhosocial.activerecord.backend.impl.sqlite.expression.types import (
+    from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
         SQLiteIntegerType,
         SQLiteTextType,
     )

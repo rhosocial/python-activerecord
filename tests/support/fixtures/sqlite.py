@@ -10,7 +10,8 @@ The trigger body is a statement list (``UPDATE ... WHERE id = NEW.id``), and
 ``CreateTriggerStatement`` carries it as ``body`` expressions; the view is a
 ``CreateViewStatement`` over a query.  No SQL text is written or parsed here.
 """
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 
 from rhosocial.activerecord.backend.expression import (
     Column as ColumnRef,
@@ -21,11 +22,11 @@ from rhosocial.activerecord.backend.expression import (
     GroupByHavingClause,
     TableConstraint,
 )
-from rhosocial.activerecord.backend.expression.core import FunctionCall
-from rhosocial.activerecord.backend.expression.datetime import CurrentTimestampFunction
+from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
+from rhosocial.activerecord.backend.expression.functions.datetime import CurrentTimestampFunction
 from rhosocial.activerecord.backend.expression.objects import Index, Table, Trigger, View
-from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
-from rhosocial.activerecord.backend.expression.query_parts import JoinClause, JoinType
+from rhosocial.activerecord.backend.expression.predicates.predicates import ComparisonPredicate
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinClause, JoinType
 from rhosocial.activerecord.backend.expression.sources.relation import NamedRelationRef
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnDefaultConstraint as Default,
@@ -74,7 +75,9 @@ class Definition:
         return Column(self.dialect, name, sql_type, constraints=constraints or [])
 
     def auto_pk(self, name="id"):
-        data_type, attributes = auto_increment_parts(self.dialect, Int(self.dialect))
+        data_type, attributes = _TableDeriver.integer_auto_increment_parts(
+            self.dialect, Int(self.dialect)
+        )
         return Column(
             self.dialect,
             name,

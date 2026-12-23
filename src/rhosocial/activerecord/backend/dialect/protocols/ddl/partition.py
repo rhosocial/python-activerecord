@@ -11,7 +11,9 @@ from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import (
         PartitionClause,
-        PartitionDefinition,
+        PartitionDefinitionExpression,
+        PartitionOptionsExpression,
+        SubpartitionDefinitionExpression,
     )
 
 
@@ -26,6 +28,14 @@ class PartitionSupport(Protocol):
 
     def supports_table_partitioning(self) -> bool:
         """Whether table partitioning is supported at the database level."""
+        ...  # pragma: no cover
+
+    def supports_automatic_partitioning(self) -> bool:
+        """Whether the engine partitions and manages storage itself.
+
+        ``True`` means there is no partition DDL to target; consumers derive
+        ``PartitionCapability.AUTOMATIC``. The default is ``False``.
+        """
         ...  # pragma: no cover
 
     def supports_partitioned_table_creation(self) -> bool:
@@ -63,7 +73,7 @@ class PartitionSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_partition_definition(self, definition: "PartitionDefinition") -> Tuple[str, tuple]:
+    def format_partition_definition_expression(self, expr: "PartitionDefinitionExpression") -> Tuple[str, tuple]:
         """Format an inline partition definition from a structural declaration.
 
         Backends that declare partitions inline in CREATE TABLE override this;
@@ -71,9 +81,18 @@ class PartitionSupport(Protocol):
         partition boundary syntax is backend-specific.
 
         Args:
-            definition: PartitionDefinition (or backend subclass) to render.
+            expr: PartitionDefinitionExpression to render.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
+        ...  # pragma: no cover
+
+
+    def format_subpartition_definition_expression(self, expr: "SubpartitionDefinitionExpression") -> Tuple[str, tuple]:
+        """Format a subpartition definition (backend-specific; generic refuses)."""
+        ...  # pragma: no cover
+
+    def format_partition_options_expression(self, expr: "PartitionOptionsExpression") -> Tuple[str, tuple]:
+        """Format partition storage options (backend-specific; generic refuses)."""
         ...  # pragma: no cover

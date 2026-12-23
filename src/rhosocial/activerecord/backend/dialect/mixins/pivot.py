@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/pivot.py
 """Dialect mixin for PIVOT / UNPIVOT clause support.
 
-Provides the capability switches and the core SQL rendering shared by the
+Provides the support switches and the core SQL rendering shared by the
 backends that support PIVOT / UNPIVOT. Dialects override
 :meth:`format_pivot_value` and/or the whole formatter when their value
 semantics or extensions differ.
@@ -9,8 +9,8 @@ semantics or extensions differ.
 from typing import Any, List, Tuple, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.bases import BaseExpression
-    from ...expression.pivot import Pivot, Unpivot
+    from ...expression.bases.bases import BaseExpression
+    from ...expression.query_parts.pivot import Pivot, Unpivot
 
 
 class PivotMixin:
@@ -19,6 +19,10 @@ class PivotMixin:
     ``supports_pivot()`` / ``supports_unpivot()`` default to False; dialects
     that support them (SQL Server, Oracle 11g+, Snowflake, ...) override.
     """
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_pivot(self) -> bool:
         """Whether the PIVOT clause is supported. Defaults to False."""
@@ -27,20 +31,6 @@ class PivotMixin:
     def supports_unpivot(self) -> bool:
         """Whether the UNPIVOT clause is supported. Defaults to False."""
         return False
-
-    def format_pivot_value(self, value: "Union[BaseExpression, str, int, float]") -> Tuple[str, tuple]:
-        """Render a single value in a PIVOT ``IN (...)`` list.
-
-        Strings/numbers are rendered as inline SQL literals; expression
-        instances are rendered through ``to_sql()``. Dialects whose PIVOT
-        values are identifiers (e.g. SQL Server) override this.
-        """
-        from ...expression.bases import BaseExpression
-
-        if isinstance(value, BaseExpression):
-            sql, params = value.to_sql()
-            return sql, tuple(params)
-        return self.format_literal(value), ()
 
     def format_pivot(self, expr: "Pivot") -> Tuple[str, tuple]:
         """Format a PIVOT clause.
@@ -74,6 +64,20 @@ class PivotMixin:
             sql += f" {self.format_identifier(expr.alias)}"
 
         return sql, tuple(all_params)
+
+    def format_pivot_value(self, expr: "Union[BaseExpression, str, int, float]") -> Tuple[str, tuple]:
+        """Render a single expr in a PIVOT ``IN (...)`` list.
+
+        Strings/numbers are rendered as inline SQL literals; expression
+        instances are rendered through ``to_sql()``. Dialects whose PIVOT
+        values are identifiers (e.g. SQL Server) override this.
+        """
+        from ...expression.bases.bases import BaseExpression
+
+        if isinstance(expr, BaseExpression):
+            sql, params = expr.to_sql()
+            return sql, tuple(params)
+        return self.format_literal(expr), ()
 
     def format_unpivot(self, expr: "Unpivot") -> Tuple[str, tuple]:
         """Format an UNPIVOT clause.

@@ -21,7 +21,9 @@
 * [SQLModel](introduction/competitor_analysis/sqlmodel.md)
 * [Peewee](introduction/competitor_analysis/peewee.md)
 * [Tortoise ORM](introduction/competitor_analysis/tortoise_orm.md)
+* [与 Prisma Client Python 对比](introduction/competitor_analysis/prisma.md)
 * [总结](introduction/competitor_analysis/summary.md)
+* [其他 ORM 不具备的独有能力](introduction/competitor_analysis/distinguishing_features.md)
 
 ## 快速入门
 
@@ -50,8 +52,8 @@
 * [并发](modeling/concurrency.md)
 * [配置管理](modeling/configuration_management.md)
 * [DDL](modeling/ddl.md)
-* [DDLSource 声明收集](modeling/ddl_source.md)
-* [DDLSource 使用示例](modeling/ddl_source_examples.md)
+* [ModelDDLDeclaration 声明收集](modeling/ddl_source.md)
+* [ModelDDLDeclaration 使用示例](modeling/ddl_source_examples.md)
 * [DDL 视图](modeling/ddl_views.md)
 
 ## 关联关系
@@ -112,6 +114,11 @@
 
 * [概述](backend/README.md)
 * [架构设计](backend/architecture.md)
+* [通用层与具体层](backend/capability-surface.md)
+* [后端建议](backend/suggestions.md)
+* [DML 写回](backend/dml_returning.md)
+* [跨后端的表重塑](backend/table-reshape.md)
+* [????](examples/partition-recipes.md)
 * [查询解释接口](backend/explain.md)
 * [自定义后端](backend/custom_backend.md)
 
@@ -145,10 +152,24 @@
 ### SQLite 后端
 
 * [概述](backend/sqlite/README.md)
-* [命令行界面](backend/sqlite/cli/README.md)
-* [Pragma](backend/sqlite/backend_specific_features/pragma.md)
-* [FTS5](backend/sqlite/backend_specific_features/fts5.md)
-* [扩展](backend/sqlite/backend_specific_features/extension.md)
+    * [简介](backend/sqlite/introduction/README.md)
+    * [安装与配置](backend/sqlite/installation_and_configuration/README.md)
+    * [SQLite 特有功能](backend/sqlite/backend_specific_features/README.md)
+        * [Pragma](backend/sqlite/backend_specific_features/pragma.md)
+        * [FTS5](backend/sqlite/backend_specific_features/fts5.md)
+        * [扩展](backend/sqlite/backend_specific_features/extension.md)
+    * [事务支持](backend/sqlite/transaction_support/README.md)
+    * [类型适配器](backend/sqlite/type_adapters/README.md)
+    * [测试](backend/sqlite/testing/README.md)
+    * [故障排除](backend/sqlite/troubleshooting/README.md)
+    * [应用场景](backend/sqlite/scenarios/README.md)
+    * [自定义](backend/sqlite/customization/README.md)
+    * [自定义 SQLite 编译用于测试](backend/sqlite/custom-sqlite-build.md)
+    * [命令行界面](backend/sqlite/cli/README.md)
+
+## 迁移
+
+* [后端迁移系统（运行时）](migration/README.md)
 
 ## 命令行工具
 
@@ -167,9 +188,12 @@
 * [测试策略](testing/strategies.md)
 * [Dummy Backend](testing/dummy.md)
 * [测试夹具](testing/fixtures.md)
+* [后端测试指南](testing/backend_testing.md)
+* [Testsuite Provider 指南](testing/provider_guide.md)
 
 ## 场景实战
 
 * [概述](scenarios/README.md)
 * [FastAPI 集成](scenarios/fastapi.md)
 * [GraphQL 集成](scenarios/graphql.md)
+* [并行 Worker 模式](scenarios/parallel_workers.md)

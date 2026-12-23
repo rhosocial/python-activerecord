@@ -19,6 +19,12 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class TimestampSupport(Protocol):
     """Whether an engine's timestamp keeps microseconds."""
+    
+    #: The group is addressed by the name the probe spells.
+    __capability_group__ = "microsecond_timestamp"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_microsecond_timestamp(self) -> bool:
         """Whether a timestamp keeps microseconds.
@@ -27,4 +33,8 @@ class TimestampSupport(Protocol):
         rounds to 100ns increments. An engine that rounds needs the fraction
         formatted to match, so the value is declared rather than assumed.
         """
+        ...  # pragma: no cover
+
+    def validate_microsecond_timestamp_gate(self, expr: object) -> bool:
+        """One check: the engine keeps microsecond precision."""
         ...  # pragma: no cover

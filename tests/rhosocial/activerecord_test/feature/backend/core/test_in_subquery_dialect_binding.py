@@ -2,7 +2,7 @@
 """``in_()`` has to bind the subquery it builds, like every other site does.
 
 ``IN`` predicate construction has three branches, and two of them bind. The
-value-list branch hands the dialect to a ``Literal``; the pass-through branch
+value-list branch hands the dialect to a ``Parameter``; the pass-through branch
 hands back the caller's own expression, already bound by whoever built it. The
 third branch wraps an ActiveQuery-like object in a ``Subquery`` -- and
 constructed it with ``None`` as the dialect.
@@ -10,7 +10,7 @@ constructed it with ``None`` as the dialect.
 Nothing noticed, because a ``Subquery`` computes its ``query_input`` inside its
 own constructor. An unbound node therefore renders perfectly well right up
 until something asks it to ``to_sql()``, and ``format_in_predicate`` does
-exactly that for any ``values`` that is not a ``Literal``. Reading the
+exactly that for any ``values`` that is not a ``Parameter``. Reading the
 validating ``dialect`` property then raised ``ValueError: Subquery has no
 dialect bound`` -- from a path whose only mistake was one word in one line, and
 naming a class the caller never asked for.
@@ -20,7 +20,7 @@ The other construction sites all bind: ``query_sources.py`` builds
 dialect down twice. So the unbound node was an outlier rather than a policy,
 and there is nothing for a dialect to opt out of.
 
-The bare :class:`~...expression.core.Column` is a reference and carries no
+The bare :class:`~...expression.column_types.column.Column` is a reference and carries no
 ``in_()``, so the query layer builds this predicate explicitly -- see
 ``_in_predicate`` in ``rhosocial.activerecord.query.range``, which the helper
 below mirrors branch for branch.
@@ -32,8 +32,11 @@ expression tree having changed in between.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import BaseExpression, Column, Literal, Subquery
-from rhosocial.activerecord.backend.expression.predicates import InPredicate
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
+from rhosocial.activerecord.backend.expression.predicates.predicates import InPredicate
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
@@ -54,7 +57,7 @@ def in_predicate(dialect, expr, values):
         return InPredicate(dialect, expr, Subquery(dialect, to_query_expression()))
     if isinstance(values, BaseExpression):
         return InPredicate(dialect, expr, values)
-    return InPredicate(dialect, expr, Literal(dialect, tuple(values)))
+    return InPredicate(dialect, expr, Parameter(dialect, tuple(values)))
 
 
 def in_subquery(dialect):
@@ -76,7 +79,7 @@ class TestInSubqueryBinding:
         assert predicate.values._dialect is not None
 
     def test_rendering_the_predicate_reaches_the_subquery(self):
-        """``format_in_predicate`` renders any non-``Literal`` through ``to_sql``.
+        """``format_in_predicate`` renders any non-``Parameter`` through ``to_sql``.
 
         This is where the unbound node was finally asked for its dialect.
         """

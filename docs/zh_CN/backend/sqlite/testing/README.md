@@ -89,12 +89,12 @@ SQLite 后端在测试中默认使用内存数据库。Provider 负责：
 - 设置和清理测试数据
 - 为 testsuite 提供模型类
 
-实现细节请参阅 [核心 Testsuite Provider 指南](provider_guide.md)。
+实现细节请参阅 [核心 Testsuite Provider 指南](../../../testing/provider_guide.md)。
 
 ## 另请参阅
 
-- [核心后端测试指南](backend_testing.md)
-- [核心 Testsuite Provider 指南](provider_guide.md)
+- [核心后端测试指南](../../../testing/backend_testing.md)
+- [核心 Testsuite Provider 指南](../../../testing/provider_guide.md)
 - [故障排除](../troubleshooting/README.md)
 
 💡 *AI 提示*："如何为新的后端编写 provider 测试？"

@@ -1,19 +1,19 @@
 # src/rhosocial/activerecord/query/base.py
 """BaseQueryMixin implementation."""
 
-from typing import List, Tuple, Optional, Union, Any, overload
+from typing import Any, List, Optional, Tuple, Union, overload
 
 from ..backend.dialect.exceptions import UnsupportedFeatureError
 from ..backend.expression import (
     BaseExpression,
-    SQLPredicate,
     Column,
-    RawSQLPredicate,
-    WhereClause,
-    GroupByHavingClause,
-    OrderByClause,
-    LimitOffsetClause,
     ForUpdateClause,
+    GroupByHavingClause,
+    LimitOffsetClause,
+    OrderByClause,
+    RawSQLPredicate,
+    SQLPredicate,
+    WhereClause,
 )
 from ..backend.expression.query_parts import SortDirection
 from ..backend.options import LogContext
@@ -107,9 +107,9 @@ class BaseQueryMixin(IQueryBuilding):
             table_name = getattr(model_class, "table_name", None)
             if callable(table_name):
                 object_name = table_name()
-            schema_name = getattr(model_class, "schema_name", None)
-            if callable(schema_name):
-                schema = schema_name()
+            effective_schema = getattr(model_class, "effective_schema_name", None)
+            if callable(effective_schema):
+                schema = effective_schema()
         return LogContext(
             model=model_class,
             operation=operation,
@@ -120,7 +120,9 @@ class BaseQueryMixin(IQueryBuilding):
 
     # region Basic Query Methods
     @overload
-    def where(self, condition: str, params: Optional[Union[tuple, List[Any]]] = None) -> "BaseQueryMixin":
+    def where(
+        self, condition: str, params: Optional[Union[tuple, List[Any]]] = None
+    ) -> "BaseQueryMixin":
         """Add AND condition to the query using a SQL placeholder string.
 
         This requires you to construct SQL condition fragments with question marks as
@@ -128,7 +130,10 @@ class BaseQueryMixin(IQueryBuilding):
         the order of placeholders in the SQL.
 
         Note: User input must absolutely not be directly concatenated here, as it
-        would create SQL injection security vulnerabilities.
+        would create SQL injection security vulnerabilities. This overload exists
+        only for backward compatibility with string parameters; it is unsafe and
+        must be used with caution. Prefer typed field-proxy predicates
+        (e.g. ``User.c.age >= 18``) whenever possible.
 
         Both overloads can be chained together and will be combined into a unified
         WHERE clause with AND logic.
@@ -214,11 +219,12 @@ class BaseQueryMixin(IQueryBuilding):
                     "String condition without parameter placeholders detected. "
                     "If this condition includes user input, use parameterized "
                     "placeholders ('?') to prevent SQL injection. "
-                    "Use RawSQLPredicate directly to suppress this warning.",
+                    "Prefer a typed predicate instead; raw SQL conditions are unsafe.",
                     UserWarning,
                     stacklevel=2,
                 )
-            # Use the new RawSQLPredicate class to handle raw SQL string conditions
+            # Compatibility path for a caller-supplied string condition. The
+            # SQL text is caller-vouched; user input must never be concatenated.
             # Convert '?' placeholders to the dialect's native format
             converted = convert_qmark_placeholder(dialect, condition)
             predicate = RawSQLPredicate(dialect, converted, tuple(params) if params else ())
@@ -231,12 +237,16 @@ class BaseQueryMixin(IQueryBuilding):
         # Use the new and_() method to combine conditions efficiently if where_clause exists,
         # otherwise create new WhereClause
         self.where_clause = (
-            self.where_clause.and_(predicate) if self.where_clause else WhereClause(dialect, condition=predicate)
+            self.where_clause.and_(predicate)
+            if self.where_clause
+            else WhereClause(dialect, condition=predicate)
         )
 
         return self
 
-    def select(self, *columns: Union[str, BaseExpression], append: bool = False) -> "BaseQueryMixin":
+    def select(
+        self, *columns: Union[str, BaseExpression], append: bool = False
+    ) -> "BaseQueryMixin":
         """Select specific columns or expressions to retrieve from the query.
 
         This method accepts both column names (strings) and expression objects.
@@ -466,7 +476,9 @@ class BaseQueryMixin(IQueryBuilding):
         return self
 
     @overload
-    def having(self, condition: str, params: Optional[Union[tuple, List[Any]]] = None) -> "BaseQueryMixin":
+    def having(
+        self, condition: str, params: Optional[Union[tuple, List[Any]]] = None
+    ) -> "BaseQueryMixin":
         """Add HAVING condition using a SQL placeholder string for complex aggregations.
 
         This requires you to construct SQL condition fragments with question marks as
@@ -474,7 +486,9 @@ class BaseQueryMixin(IQueryBuilding):
         the order of placeholders in the SQL.
 
         Note: User input must absolutely not be directly concatenated here, as it
-        would create SQL injection security vulnerabilities.
+        would create SQL injection security vulnerabilities. This overload exists
+        only for backward compatibility with string parameters; it is unsafe and
+        must be used with caution. Prefer typed predicates whenever possible.
 
         Both overloads can be chained together and will be combined into a unified
         HAVING clause with AND logic.
@@ -544,11 +558,12 @@ class BaseQueryMixin(IQueryBuilding):
                     "String condition without parameter placeholders detected. "
                     "If this condition includes user input, use parameterized "
                     "placeholders ('?') to prevent SQL injection. "
-                    "Use RawSQLPredicate directly to suppress this warning.",
+                    "Prefer a typed predicate instead; raw SQL conditions are unsafe.",
                     UserWarning,
                     stacklevel=2,
                 )
-            # Use the new RawSQLPredicate class to handle raw SQL string conditions
+            # Compatibility path for a caller-supplied string condition. The
+            # SQL text is caller-vouched; user input must never be concatenated.
             # Convert '?' placeholders to the dialect's native format
             converted = convert_qmark_placeholder(dialect, condition)
             predicate = RawSQLPredicate(dialect, converted, tuple(params) if params else ())
@@ -565,7 +580,9 @@ class BaseQueryMixin(IQueryBuilding):
         else:
             # Create a new clause with the having condition
             # Since having requires group by, we'll create an empty group by list
-            self.group_by_having_clause = GroupByHavingClause(dialect, group_by=[], having=predicate)
+            self.group_by_having_clause = GroupByHavingClause(
+                dialect, group_by=[], having=predicate
+            )
 
         return self
 
@@ -647,6 +664,9 @@ class BaseQueryMixin(IQueryBuilding):
         Args:
             of_columns: Optional list of columns to lock specifically. If None, all selected
                        rows are locked. Can be column names (str) or expression objects.
+                       Only dialects whose ``supports_for_update_of()`` accepts a
+                       column list (Oracle) honour this; dialects whose OF names
+                       tables or aliases refuse it rather than render invalid SQL.
             nowait: If True, the query will fail immediately if a row is already locked
                    by another transaction, instead of waiting. Default is False.
             skip_locked: If True, locked rows will be skipped instead of waiting for them
@@ -726,6 +746,29 @@ class BaseQueryMixin(IQueryBuilding):
                 "This backend does not support row-level locking with FOR UPDATE. "
                 "Use dialect.supports_for_update() to check support before calling this method. "
                 "For SQLite, use BEGIN IMMEDIATE transactions for write serialization.",
+            )
+
+        # Modifiers are checked here, before the query is rendered or sent: a
+        # dialect that lacks one produces SQL the server rejects at execution,
+        # which is a worse failure than refusing while the caller still holds
+        # the choice. The renderer keeps the same checks as a second line.
+        if nowait and not dialect.supports_for_update_nowait():
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "FOR UPDATE NOWAIT",
+                "This backend does not support FOR UPDATE NOWAIT.",
+            )
+        if skip_locked and not dialect.supports_for_update_skip_locked():
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "FOR UPDATE SKIP LOCKED",
+                "This backend does not support FOR UPDATE SKIP LOCKED.",
+            )
+        if of_columns and not dialect.supports_for_update_of():
+            raise UnsupportedFeatureError(
+                dialect.name,
+                "FOR UPDATE OF",
+                "This backend does not accept a column list in FOR UPDATE OF.",
             )
 
         # Convert string column names to Column objects

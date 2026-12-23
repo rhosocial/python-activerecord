@@ -19,8 +19,9 @@ come back ``REJECTED``, or a null result could be read as acceptance.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column, Literal
-from rhosocial.activerecord.backend.expression.execution_testing import (
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+from rhosocial.activerecord.backend.expression.statements.execution_testing import (
     ExecutionConfirmationError,
     ExecutionOutcome,
     classify_execution,
@@ -98,7 +99,7 @@ class TestDdlConfirmation:
         expression = InsertStatement(
             dialect,
             into=Table(dialect, "missing_table"),
-            source=ValuesSource(dialect, [[Literal(dialect, 1)]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, 1)]]),
         )
 
         with pytest.raises(ExecutionConfirmationError) as exc_info:

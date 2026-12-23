@@ -6,6 +6,7 @@ import importlib
 COMMAND_NAMES = [
     "info",
     "query",
+    "explain",
     "introspect",
     "status",
     "named-expression",
@@ -24,6 +25,7 @@ def register_commands(subparsers):
     """
     from .info import create_parser as info_parser
     from .query import create_parser as query_parser
+    from .explain import create_parser as explain_parser
     from .introspect import create_parser as introspect_parser
     from .status import create_parser as status_parser
     from .named_expression import create_parser as ne_parser
@@ -34,6 +36,7 @@ def register_commands(subparsers):
 
     info_parser(subparsers)
     query_parser(subparsers)
+    explain_parser(subparsers)
     introspect_parser(subparsers)
     status_parser(subparsers)
     ne_parser(subparsers)

@@ -1,10 +1,10 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.predicates import (  # noqa: E402
+from rhosocial.activerecord.backend.expression.predicates.predicates import (  # noqa: E402
     LikeOperator,
     LikePredicate,
     InPredicate,
@@ -12,7 +12,7 @@ from rhosocial.activerecord.backend.expression.predicates import (  # noqa: E402
     IsNullPredicate,
     LogicalPredicate,
 )
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
     QueryStatement,
@@ -30,6 +30,7 @@ from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import FloatType, IntegerType, TextType
+
 """
 Complex predicates: LIKE, IN, BETWEEN, IS NULL.
 """
@@ -47,15 +48,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="products",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -81,9 +87,9 @@ products_data = [
 for row in products_data:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'products'),
+        into=Table(dialect, "products"),
         columns=["name", "price", "category", "description"],
-        source=ValuesSource(dialect, [[Literal(dialect, v) for v in row]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, v) for v in row]]),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)
@@ -96,10 +102,14 @@ for row in products_data:
 # The operator is the *word*, not the SQL keyword: the keyword is a spelling
 # the dialect owns and never reaches the artifact.
 like_pred = LikePredicate(
-    dialect, LikeOperator.LIKE, Column(dialect, "name"), Literal(dialect, "%a%")
+    dialect, LikeOperator.LIKE, Column(dialect, "name"), Parameter(dialect, "%a%")
 )
-in_pred = InPredicate(dialect, Column(dialect, "category"), Literal(dialect, ("Fruit", "Vegetable")))
-between_pred = BetweenPredicate(dialect, Column(dialect, "price"), Literal(dialect, 0.5), Literal(dialect, 2.0))
+in_pred = InPredicate(
+    dialect, Column(dialect, "category"), Parameter(dialect, ("Fruit", "Vegetable"))
+)
+between_pred = BetweenPredicate(
+    dialect, Column(dialect, "price"), Parameter(dialect, 0.5), Parameter(dialect, 2.0)
+)
 not_null_pred = IsNullPredicate(dialect, Column(dialect, "description"), is_not=True)
 
 combined_pred = LogicalPredicate(dialect, "AND", like_pred, in_pred, between_pred, not_null_pred)

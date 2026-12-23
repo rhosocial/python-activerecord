@@ -1,0 +1,39 @@
+# .github/workflows/docs-check.yml
+#
+# Checks the documentation tree without a database: UTF-8 validity, relative
+# Markdown links, SUMMARY registration and compilation of the example scripts.
+# See scripts/check_docs.py for the exact rules.
+
+name: Documentation Check
+
+on:
+  push:
+    branches:
+      - main
+      - 'release/v**'
+      - 'maint/**'
+  pull_request:
+    branches:
+      - main
+      - 'release/v**'
+      - 'maint/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Links, SUMMARY and examples
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check documentation
+        run: python scripts/check_docs.py

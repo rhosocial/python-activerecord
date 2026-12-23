@@ -1,6 +1,6 @@
-# DDLSource 使用示例：默认、注记、跨后端与不兼容表达式
+# ModelDDLDeclaration 使用示例：默认、注记、跨后端与不兼容表达式
 
-本文是 [`ddl_source.md`](ddl_source.md) 的配套示例集。它展示如何阅读 `DDLSourceMixin` 收集到的声明，以及如何由外部消费者把声明绑定到方言并渲染表达式。
+本文是 [`ddl_source.md`](ddl_source.md) 的配套示例集。它展示如何阅读 `ModelDDLDeclarationMixin` 收集到的声明，以及如何由外部消费者把声明绑定到方言并渲染表达式。
 
 这些代码片段是文档示例，不是要加入 `src/` 或 `tests/` 的模块。示例中的 SQL 来自各后端方言的实际 `to_sql()` 探测；没有连接真实数据库。
 
@@ -8,13 +8,13 @@
 
 ```text
 模型声明
-  → DDLSourceMixin 收集
+  → ModelDDLDeclarationMixin 收集
   → 外部消费者读取并选择/绑定候选
   → ColumnDefinition / CreateTableStatement
   → dialect.to_sql()
 ```
 
-`DDLSourceMixin` 只做第一阶段。下面这个辅助函数属于外部消费者，用来复制候选并绑定方言；它不是 `DDLSource` 的 API：
+`ModelDDLDeclarationMixin` 只做第一阶段。下面这个辅助函数属于外部消费者，用来复制候选并绑定方言；它不是 `ModelDDLDeclaration` 的 API：
 
 ```python
 from copy import copy
@@ -219,7 +219,7 @@ CoreDeclared.column_constraints("status")
 SQLite 的专属类型定义在核心包内：
 
 ```python
-from rhosocial.activerecord.backend.impl.sqlite.expression.types import SQLiteTextType
+from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import SQLiteTextType
 
 value: Annotated[str, UseSqlType(SQLiteTextType())]
 ```
@@ -478,14 +478,20 @@ payload: Annotated[str, payload_marker]
 消费者可以查询能力面后显式选择：
 
 ```python
-supported = dialect.supports_data_types()
+def is_supported(dialect, name):
+    # 受支持 = 存在对应的 formatter，并允许探针再否决
+    return hasattr(dialect, f"format_data_type_{name}") and getattr(
+        dialect, f"supports_data_type_{name}", lambda: True
+    )()
+
+
 selected = next(
-    item for item in payload_marker.data_types if item.name in supported
+    item for item in payload_marker.data_types if is_supported(dialect, item.name)
 )
 selected = bind(selected, dialect)
 ```
 
-以下是每个后端使用这类候选时的实测选择结果。表中的“首选支持候选”是消费者选出的结果，不是 `DDLSourceMixin` 自动选出的结果。
+以下是每个后端使用这类候选时的实测选择结果。表中的“首选支持候选”是消费者选出的结果，不是 `ModelDDLDeclarationMixin` 自动选出的结果。
 
 | 后端 | 候选顺序示例 | 首个受支持候选 | 渲染片段 |
 |------|--------------|----------------|----------|
@@ -540,8 +546,8 @@ SQLServerDialect does not support the generic type 'oracle_varchar2'
 
 这个错误说明三件事：
 
-1. `DDLSourceMixin` 不会在模型导入时验证表达式是否属于当前方言。
-2. `supports_data_types()` 和 `substitute_data_types()` 是能力查询，不是自动替换器。
+1. `ModelDDLDeclarationMixin` 不会在模型导入时验证表达式是否属于当前方言。
+2. 类型受支持与否是能力查询（`format_data_type_*` / `supports_data_type_*` 命名族），而 `suggest_substitute_types()` 是建议查询——两者都不会自动替换。
 3. 如果模型只有不兼容的后端表达式，调用方必须明确处理 `TypeError`；不能期待 source 隐式退回 `VARCHAR`、`TEXT` 或其他通用类型。
 
 ## 后端专属选项的额外注意事项
@@ -567,12 +573,12 @@ SQLServerDialect does not support the generic type 'oracle_varchar2'
 
 - 没有 DDL 注记时，source 仍能返回表名、主键、字段集合和自动组合的约束，但不会产生 `DataType`。
 - 通用核心表达式和后端表达式都只是 `UseSqlType` 的候选；source 保留声明顺序，不做选择。
-- 跨后端候选必须由消费者结合 `supports_data_types()` 明确选择。
+- 跨后端候选必须由消费者结合 `format_data_type_*` / `supports_data_type_*` 能力命名族明确选择。
 - 只有不兼容后端表达式时，模型和 source 读取可以成功，错误会延迟到方言绑定/表达式渲染阶段，并以 `TypeError` 暴露。
 - 后端选项属于额外的表达式/方言能力，不是 source 自动推断的结果。
 
 ## 相关文档
 
-- [DDLSource 接口参考](ddl_source.md)
+- [ModelDDLDeclaration 接口参考](ddl_source.md)
 - [DDL 表达式](ddl.md)
 - [数据类型与方言分发](../backend/expression/types.md)

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from rhosocial.activerecord.backend.errors import TransactionError
+from rhosocial.activerecord.backend.errors import TransactionError, UnsupportedIsolationLevelError
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.transaction import SQLiteTransactionManager
 from rhosocial.activerecord.backend.transaction import IsolationLevel
@@ -77,6 +77,12 @@ class TestSQLiteTransactionManager:
         assert manager._logger is not None
         assert isinstance(manager._logger, logging.Logger)
         assert manager._logger.name == "rhosocial.activerecord.transaction"
+
+    def test_backend_transaction_forwards_the_isolation_level(self, backend):
+        """The convenience context manager passes the requested level through."""
+        with backend.transaction(isolation_level=IsolationLevel.SERIALIZABLE):
+            assert backend.in_transaction
+            assert backend.transaction_manager.isolation_level is IsolationLevel.SERIALIZABLE
 
     def test_logger_property(self, transaction_manager, backend):
         """Test logger property"""
@@ -303,14 +309,15 @@ class TestSQLiteTransactionManager:
         """Test unsupported isolation level"""
         with patch.object(transaction_manager._logger, "log") as mock_log:
             # SQLite does not support READ_COMMITTED
-            with pytest.raises(TransactionError) as exc_info:
+            with pytest.raises(
+                UnsupportedIsolationLevelError, match="does not support isolation level"
+            ):
                 transaction_manager.isolation_level = IsolationLevel.READ_COMMITTED
 
-            assert "Unsupported isolation level" in str(exc_info.value)
-
-            # Verify log records
-            mock_log.assert_any_call(logging.DEBUG, "Setting isolation level to IsolationLevel.READ_COMMITTED")
-            mock_log.assert_any_call(logging.DEBUG, "Unsupported isolation level: IsolationLevel.READ_COMMITTED")
+            mock_log.assert_any_call(
+                logging.DEBUG,
+                "Setting isolation level to IsolationLevel.READ_COMMITTED",
+            )
 
     def test_set_isolation_level_during_transaction(self, transaction_manager):
         """Test setting isolation level during transaction"""

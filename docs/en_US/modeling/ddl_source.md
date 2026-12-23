@@ -1,11 +1,11 @@
-# DDLSource: Collecting DDL Declarations from Models
+# ModelDDLDeclaration: Collecting DDL Declarations from Models
 
-`DDLSource` is the structural protocol through which ActiveRecord exposes DDL declarations. `DDLSourceMixin` is its default model implementation. The mixin collects DDL expressions and declarations from a model class and presents them through the protocol. It does not select a backend, generate SQL, create statement plans, or execute database operations.
+`ModelDDLDeclaration` is the structural protocol through which ActiveRecord exposes DDL declarations. `ModelDDLDeclarationMixin` is its default model implementation. The mixin collects DDL expressions and declarations from a model class and presents them through the protocol. It does not select a backend, generate SQL, create statement plans, or execute database operations.
 
 > For the complete capability matrix and design boundaries, see [The ActiveRecord Definition](definition.md).
 
 ```python
-from rhosocial.activerecord.base import DDLSource
+from rhosocial.activerecord.base import ModelDDLDeclaration
 from rhosocial.activerecord.model import ActiveRecord
 
 class User(ActiveRecord):
@@ -16,10 +16,10 @@ class User(ActiveRecord):
     id: int
     name: str
 
-assert isinstance(User, DDLSource)
+assert isinstance(User, ModelDDLDeclaration)
 ```
 
-Both `ActiveRecord` and `AsyncActiveRecord` use the same `DDLSourceMixin`, so their DDL declaration interfaces stay equivalent.
+Both `ActiveRecord` and `AsyncActiveRecord` use the same `ModelDDLDeclarationMixin`, so their DDL declaration interfaces stay equivalent.
 
 ## Boundary: Collect, Do Not Generate
 
@@ -30,7 +30,7 @@ model class definition
   → ActiveRecordMetaclass
   → DDLAnnotationHandler.handle()
   → DDLFieldMetadata in __table_ddl_fields__
-  → DDLSourceMixin methods
+  → ModelDDLDeclarationMixin methods
   → caller receives dialect-independent declarations
 ```
 
@@ -45,7 +45,7 @@ The current implementation does not infer a `DataType` from a plain Python annot
 | Declaration | Reading method | Notes |
 |-------------|----------------|-------|
 | `table_name()` (classmethod override) | `table_name()` | Declared by overriding the classmethod, which returns the table name. No dunder attribute is read; without an override the call raises `NotImplementedError`. |
-| `__schema_name__` | `schema_name()` | Returned unchanged; `None` when unset. |
+| `schema_name()` (classmethod override) | `schema_name()` | Declared by overriding the classmethod; `None` when unset. |
 | `__primary_key__` | `primary_key_columns()` | A string becomes a one-item tuple; a tuple is returned unchanged. |
 | `__primary_key__` | `is_composite_pk()` | Only a tuple denotes a composite primary key. |
 | `__table_indexes__` | `table_indexes()` | Returns a shallow list copy; index objects are not copied. |
@@ -100,12 +100,12 @@ When field-level DDL declarations are read, the mixin checks that every `DDLAnno
 
 ## Protocol Reference
 
-The table below describes the default `DDLSourceMixin` implementation. A custom source may provide the same structured interface.
+The table below describes the default `ModelDDLDeclarationMixin` implementation. A custom source may provide the same structured interface.
 
 | Method | Return value | Collection behavior |
 |--------|---------------|---------------------|
 | `table_name()` | `str` | Declared by the model's classmethod override; no dunder attribute is read. |
-| `schema_name()` | `Optional[str]` | Reads `__schema_name__`. |
+| `schema_name()` | `Optional[str]` | Provided by the model interface (overridden classmethod); not implemented by `DDLSourceMixin`. |
 | `primary_key_columns()` | `Tuple[str, ...]` | Normalizes `__primary_key__`. |
 | `is_composite_pk()` | `bool` | Tests whether the primary-key declaration is a tuple. |
 | `ddl_field_names()` | `Tuple[str, ...]` | Returns `model_fields` in order, excluding `__derived_fields__`; validates annotations first. |
@@ -125,6 +125,7 @@ The table below describes the default `DDLSourceMixin` implementation. A custom 
 | `table_storage_options()` | `None`, expression, or sequence | `None` by default; an override is returned unchanged. |
 | `table_partition()` | `None`, `PartitionClause`, or sequence | `None` by default; an override is returned unchanged. |
 | `table_indexes()` | `Sequence[IndexDefinition]` | Shallow copy of `__table_indexes__`. |
+| `ddl_indexes()` | `Sequence[IndexDefinition]` | Every declared index: field `UseIndex` markers plus `__table_indexes__`, deduplicated by name (the table-level declaration wins). |
 | `create_table_statement_classes()` | `None`, class, or class sequence | `None` by default; returns candidates without instantiating them. |
 | `table_constraints()` | `Sequence[TableConstraint]` | Shallow copy of explicit constraints; a composite primary key is reused or completed according to the source rules. |
 | `table_inherits()` | `Optional[List[str]]` | `None` by default; an override is returned unchanged. |
@@ -164,7 +165,7 @@ They return `{field_name: value}`. With no `fields` argument, they use the `mode
 
 ## Mixin Extension Hooks
 
-The following methods exist on `DDLSourceMixin` but are not part of the current `DDLSource` protocol:
+The following methods exist on `ModelDDLDeclarationMixin` but are not part of the current `ModelDDLDeclaration` protocol:
 
 - `drop_table_statement_classes()`
 - `create_index_statement_classes()`
@@ -177,7 +178,7 @@ Like `create_table_statement_classes()`, they return candidate classes and defau
 `UseSqlType` may contain several `DataType` candidates in priority order. The mechanism is a three-way split:
 
 1. **Declaration** — the field carries the candidates as written; generic types and types owned by a backend may both appear.
-2. **Collection** — `DDLSourceMixin` preserves every candidate and its order; it does not select, substitute, or drop one.
+2. **Collection** — `ModelDDLDeclarationMixin` preserves every candidate and its order; it does not select, substitute, or drop one.
 3. **Consumption** — a DDL consumer holding a concrete dialect selects the first candidate it can render for that backend ("first renderable wins").
 
 The built-in SQLite backend shows the mechanism with generic types:
@@ -206,11 +207,11 @@ column = column_class(dialect, "name", data_type)
 option.apply_to(column)
 ```
 
-This code belongs to the backend expression consumer, not to `DDLSourceMixin`. Other backends are documented separately.
+This code belongs to the backend expression consumer, not to `ModelDDLDeclarationMixin`. Other backends are documented separately.
 
 ## Backend Differences at a Glance
 
-The built-in SQLite backend renders the generic declarations `DDLSourceMixin` collects — generic `DataType`, `ColumnConstraint`, `IndexDefinition`, and `TableConstraint`. SQLite has a smaller capability set than ActiveRecord's declaration surface: when a declaration describes something SQLite does not support natively (for example certain table options, partitions, or storage settings), the source still preserves and returns it unchanged. That is a SQLite limitation, not a gap in ActiveRecord. Other backends provide capabilities beyond SQLite and are documented separately.
+The built-in SQLite backend renders the generic declarations `ModelDDLDeclarationMixin` collects — generic `DataType`, `ColumnConstraint`, `IndexDefinition`, and `TableConstraint`. SQLite has a smaller capability set than ActiveRecord's declaration surface: when a declaration describes something SQLite does not support natively (for example certain table options, partitions, or storage settings), the source still preserves and returns it unchanged. That is a SQLite limitation, not a gap in ActiveRecord. Other backends provide capabilities beyond SQLite and are documented separately.
 
 Backend tests should verify at least three things: the objects and order returned by the source, that backend-specific types/options are not rewritten early, and that collected values can be passed to an existing backend expression construction path. Collection tests do not need a live database; render assertions should use the backend dialect and minimal expressions separately.
 
@@ -275,6 +276,6 @@ This code only reads declarations. `VarCharType`, `IndexDefinition`, and the com
 ## Related Documentation
 
 - [DDL Expressions](ddl.md): explicit expression construction and rendering
-- [DDLSource Examples](ddl_source_examples.md): observed default, annotated, cross-backend, and incompatible examples
+- [ModelDDLDeclaration Examples](ddl_source_examples.md): observed default, annotated, cross-backend, and incompatible examples
 - [Data Types](../backend/expression/types.md): dialect binding and dispatch
 - [Fields](fields.md): fields, column mapping, and declaration markers

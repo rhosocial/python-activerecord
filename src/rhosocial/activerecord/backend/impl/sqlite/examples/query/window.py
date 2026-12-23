@@ -1,10 +1,10 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.advanced_functions import (  # noqa: E402
+from rhosocial.activerecord.backend.expression.functions.advanced_functions import (  # noqa: E402
     WindowSpecification,
 )
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
@@ -15,7 +15,7 @@ from rhosocial.activerecord.backend.expression import (
     OrderByClause,
 )
 from rhosocial.activerecord.backend.expression.statements import ColumnDefinition, ColumnConstraint
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import (  # noqa: E402
     CreateTableStatement,
     InsertStatement,
@@ -26,6 +26,7 @@ from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.expression.types import FloatType, IntegerType, TextType
+
 """
 Window functions: ROW_NUMBER, LAG, LEAD.
 """
@@ -43,15 +44,20 @@ create_table = CreateTableStatement(
     dialect=dialect,
     table_name="sales",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "salesperson",
             TextType(),
             constraints=[
@@ -77,9 +83,9 @@ sales_data = [
 for row in sales_data:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'sales'),
+        into=Table(dialect, "sales"),
         columns=["salesperson", "region", "amount", "sale_date"],
-        source=ValuesSource(dialect, [[Literal(dialect, v) for v in row]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, v) for v in row]]),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)
@@ -110,7 +116,10 @@ query = QueryStatement(
     from_=NamedRelationRef(dialect, Table(dialect, "sales")),
     order_by=OrderByClause(
         dialect,
-        expressions=[(Column(dialect, "salesperson"), "ASC"), (Column(dialect, "sale_date"), "ASC")],
+        expressions=[
+            (Column(dialect, "salesperson"), "ASC"),
+            (Column(dialect, "sale_date"), "ASC"),
+        ],
     ),
 )
 

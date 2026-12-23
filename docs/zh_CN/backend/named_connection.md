@@ -1,7 +1,7 @@
 # 命名连接
 
 > **本文档定位**: 面向应用开发者的实践指南，侧重「为什么用」和「怎么用」。
-> **前置阅读**: 请先阅读 [数据库配置](./getting_started/configuration.md) 了解基础配置。
+> **前置阅读**: 请先阅读 [数据库配置](../getting_started/configuration.md) 了解基础配置。
 
 ---
 

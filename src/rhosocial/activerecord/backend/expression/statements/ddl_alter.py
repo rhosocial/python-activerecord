@@ -5,9 +5,10 @@ from .ddl_table import (
     TableConstraint,
     TableForeignKeyConstraint,
 )
-from ..objects import Index, Table
-from ..bases import BaseExpression
-from typing import Any, List, Optional, Union, TYPE_CHECKING
+from rhosocial.activerecord.backend.expression.objects.index import Index
+from rhosocial.activerecord.backend.expression.objects.relation import Table
+from ..bases.bases import BaseExpression, CategoryBase
+from typing import Any, Optional, Union, TYPE_CHECKING
 from enum import Enum
 # src/rhosocial/activerecord/backend/expression/statements/ddl_alter.py
 """ALTER TABLE DDL statement expressions.
@@ -85,7 +86,7 @@ class AlterTableActionType(str, Enum):
     CHANGE_COLUMN = "CHANGE COLUMN"
 
 
-class AlterTableAction(BaseExpression):
+class AlterTableAction(CategoryBase, BaseExpression):
     """Abstract base class for a single action within an ALTER TABLE statement.
 
     All ALTER TABLE action subclasses inherit from BaseExpression, binding
@@ -262,6 +263,27 @@ class AddTableConstraintAction(AlterTableAction):
 class DropTableConstraintAction(AlterTableAction):
     """SQL standard DROP CONSTRAINT operation.
 
+    A constraint may be addressed in one of two ways:
+
+    * by **name** -- ``constraint_name`` -- rendered as ``DROP CONSTRAINT
+      <name>``; or
+    * by its **declaration** -- ``constraint`` -- which lets a dialect that
+      spells the drop by kind render ``DROP PRIMARY KEY``, ``DROP UNIQUE
+      (<cols>)`` or ``DROP FOREIGN KEY (<cols>)`` instead.
+
+    The action only carries the parameters.  Which spellings a dialect can
+    render is its own business: the core formatter refuses a declaration-only
+    action with ``UnsupportedFeatureError`` naming ``DROP CONSTRAINT by kind``
+    unless the dialect advertises ``supports_drop_constraint_by_kind()``.
+
+    When **both** forms are given, one rule decides the address instead of a
+    preferred spelling: the declaration's name, if it has one, must equal
+    ``constraint_name``.  Equal names mean the declaration merely **confirms**
+    the name, and the drop is rendered by name.  A different name, or an
+    unnamed declaration, is an **ambiguous address** and is refused with
+    ``UnsupportedFeatureError`` naming ``DROP CONSTRAINT address`` -- a formatter
+    never silently picks one of them.
+
     Note:
         ``DROP CONSTRAINT IF EXISTS`` is a vendor extension
         (PostgreSQL, MariaDB, SQL Server 2016+). SQLite has no named
@@ -282,20 +304,23 @@ class DropTableConstraintAction(AlterTableAction):
         return "format_drop_table_constraint_action"
 
     action_type: AlterTableActionType = AlterTableActionType.DROP_TABLE_CONSTRAINT
-    constraint_name: str
+    constraint_name: Optional[str]
+    constraint: Optional[TableConstraint]
     if_exists: Optional[bool]
     cascade: bool
 
     def __init__(
         self,
         dialect: "SQLDialectBase",
-        constraint_name: str,
+        constraint_name: Optional[str] = None,
         *,
+        constraint: Optional[TableConstraint] = None,
         if_exists: Optional[bool] = None,
         cascade: bool = False,
     ) -> None:
         super().__init__(dialect)
-        self.constraint_name: str = constraint_name
+        self.constraint_name: Optional[str] = constraint_name
+        self.constraint: Optional[TableConstraint] = constraint
         self.if_exists: Optional[bool] = if_exists
         self.cascade: bool = cascade
 
@@ -330,44 +355,68 @@ class AlterConstraintAction(AlterTableAction):
         constraint_kind: Union[type, str],
     ) -> None:
         super().__init__(dialect)
-        if enforced and not_enforced:
-            raise ValueError("enforced and not_enforced are mutually exclusive options")
-        if not (enforced or not_enforced):
-            raise ValueError(
-                "AlterConstraintAction requires exactly one of enforced=True or "
-                "not_enforced=True: the enforcement keyword is mandatory"
-            )
+        # Collect only. The grammar this action states -- exactly one enforcement
+        # keyword, a named constraint, a CHECK or FOREIGN KEY -- is checked by
+        # :meth:`check_renderable` at render time, so an action read back from
+        # an artifact always builds and a caller error is reported as one.
         if constraint_name is None:
             constraint_name = name
-        elif name is not None and name != constraint_name:
-            raise ValueError("name and constraint_name must match")
-        if not isinstance(constraint_name, str) or not constraint_name.strip():
-            raise ValueError("constraint_name must be a non-empty string")
-        if isinstance(constraint_kind, str):
-            # The spelling a caller writes ("CHECK", "FOREIGN_KEY"), resolved
-            # to the branch class by name -- the tag enum the branches
-            # replaced is gone, and a spelling is still a kind.
-            normalized = " ".join(constraint_kind.strip().upper().split()).replace(" ", "_")
-            matched = [
-                branch
-                for branch in self.ALLOWED_BRANCHES
-                if branch.__name__.replace("Table", "").upper() == normalized
-            ]
-            if not matched:
-                raise ValueError(
-                    "constraint_kind must name a CHECK or FOREIGN KEY constraint"
-                )
-            constraint_kind = matched[0]
-        if constraint_kind not in self.ALLOWED_BRANCHES:
-            raise ValueError(
-                "constraint_kind must be TableCheckConstraint or TableForeignKeyConstraint"
-            )
         self.constraint_name = constraint_name
         self.name = constraint_name
         self.enforced = enforced
         self.not_enforced = not_enforced
-        #: The branch class whose kind this keyword is spelled on.
-        self.constraint_branch = constraint_kind
+        #: The branch the keyword is spelled on. A spelling is resolved to its
+        #: branch here -- that is normalisation, not judgement -- and anything
+        #: else is carried as given for the render-time check to refuse.
+        self.constraint_branch = self._resolve_kind(constraint_kind)
+
+    def _resolve_kind(self, constraint_kind):
+        """Map a spelling to its branch class; carry anything else unchanged."""
+        if isinstance(constraint_kind, str):
+            normalized = " ".join(constraint_kind.strip().upper().split()).replace(" ", "_")
+            for branch in self.ALLOWED_BRANCHES:
+                if branch.__name__.replace("Table", "").upper() == normalized:
+                    return branch
+        return constraint_kind
+
+    def check_renderable(self) -> None:
+        """The action's grammar: one enforcement keyword, a name, one kind."""
+        if self.enforced and self.not_enforced:
+            raise TypeError(
+                f"{type(self).__name__}: enforced and not_enforced are mutually "
+                "exclusive options; name exactly one enforcement keyword"
+            )
+        if not (self.enforced or self.not_enforced):
+            raise TypeError(
+                f"{type(self).__name__} requires exactly one of enforced=True or "
+                "not_enforced=True: the enforcement keyword is mandatory"
+            )
+        if not isinstance(self.constraint_name, str) or not self.constraint_name.strip():
+            raise TypeError(
+                f"{type(self).__name__}.constraint_name must be a non-empty string, "
+                f"got {self.constraint_name!r}"
+            )
+        if self.constraint_branch not in self.ALLOWED_BRANCHES:
+            raise TypeError(
+                f"{type(self).__name__}.constraint_kind must name a CHECK or FOREIGN "
+                f"KEY constraint, got {self.constraint_branch!r}"
+            )
+
+    @property
+    def constraint_kind(self) -> str:
+        """The kind's spelling, which is what the constructor accepts back.
+
+        The parameter is declared as ``constraint_kind`` and the resolved
+        branch is what the formatter reads, so the two have to stay reachable
+        under their own names. ``get_params`` reads each declared parameter off
+        an attribute of the same name, and a class object is not something any
+        of the three artifact channels can encode -- so the wire form is the
+        spelling the constructor matches against, derived by that same rule.
+        An unresolved spelling is carried as given, so a malformed artifact
+        round-trips far enough to be refused by name.
+        """
+        branch = self.constraint_branch
+        return getattr(branch, "__name__", str(branch)).replace("Table", "")
 
     @property
     def format_method(self) -> str:
@@ -559,89 +608,88 @@ class ChangeColumnAction(AlterTableAction):
 
 class AlterTableStatement(BaseExpression):
     """
-    Represents a comprehensive ALTER TABLE statement supporting SQL standard functionality.
+    One ``ALTER TABLE`` statement, carrying exactly one action.
 
-    The ALTER TABLE statement allows for modification of an existing table's structure,
-    including adding/dropping columns, altering column properties, managing constraints
-    and indexes, and renaming objects per SQL standard. Different SQL databases support
-    different subsets of ALTER TABLE functionality, with variations in syntax.
+    An expression describes one SQL statement (``format : E -> 𝕊``), and that
+    statement carries one action: the action is the unit a caller plans,
+    authorizes and reports, so folding several into one statement would hide
+    every action but the first. A caller with several changes builds one
+    ``AlterTableStatement`` per action and orders them; the migration spec's
+    ``μ.up`` is exactly that sequence.
 
-    This class collects all ALTER TABLE parameters and delegates the actual SQL generation
-    to a backend-specific dialect for database-specific syntax.
+    This class collects the statement's parameters and delegates the actual SQL
+    generation to the backend dialect.
 
     Examples:
         # Add column
         alter_expr = AlterTableStatement(
-            table=Table(dialect, "users"),
-            actions=[AddColumnAction(dialect, column=ColumnDefinition(dialect, "email", "VARCHAR(100)"))]
+            dialect,
+            Table(dialect, "users"),
+            AddColumnAction(
+                dialect,
+                column=ColumnDefinition(dialect, "email", "VARCHAR(100)"),
+            ),
         )
 
         # Drop column
         alter_expr = AlterTableStatement(
-            table=Table(dialect, "products"),
-            actions=[DropColumnAction(dialect, column_name="description")]
-        )
-
-        # Multiple actions in one statement
-        alter_expr = AlterTableStatement(
-            table=Table(dialect, "orders"),
-            actions=[
-                AddColumnAction(dialect, column=ColumnDefinition(dialect, "status", "VARCHAR(20)")),
-                RenameColumnAction(dialect, old_name="id", new_name="order_id")
-            ]
+            dialect,
+            Table(dialect, "products"),
+            DropColumnAction(dialect, column_name="description"),
         )
 
         # Add constraint
         alter_expr = AlterTableStatement(
-            table=Table(dialect, "users"),
-            actions=[
-                AddTableConstraintAction(
-                    constraint=TableConstraint(dialect, 
-                        constraint_kind=TableCheckConstraint,
-                        check_condition=Column(dialect, "age") > Literal(dialect, 0)
-                    )
-                )
-            ]
+            dialect,
+            Table(dialect, "users"),
+            AddTableConstraintAction(
+                dialect,
+                constraint=TableConstraint(
+                    dialect,
+                    constraint_kind=TableCheckConstraint,
+                    check_condition=Column(dialect, "age") > Parameter(dialect, 0),
+                ),
+            ),
         )
 
         # Alter column properties
         alter_expr = AlterTableStatement(
-            table=Table(dialect, "products"),
-            actions=[
-                AlterColumnAction(
-                    column_name="price",
-                    operation=ColumnAlterOperation.SET_DEFAULT,
-                    new_value="0.00"
-                )
-            ]
+            dialect,
+            Table(dialect, "products"),
+            AlterColumnAction(
+                dialect,
+                column_name="price",
+                operation=ColumnAlterOperation.SET_DEFAULT,
+                new_value="0.00",
+            ),
         )
     """
 
     table: "Table"
-    actions: List[AlterTableAction]
+    action: AlterTableAction
 
     def __init__(
         self,
         dialect: "SQLDialectBase",
         table: "Table",
-        actions: List[AlterTableAction],
+        action: AlterTableAction,
     ) -> None:
         """
-        Initialize an ALTER TABLE expression with the specified modifications per SQL standard.
+        Initialize an ALTER TABLE expression carrying one action.
 
         Args:
             dialect: The SQL dialect instance that determines query generation rules
             table: The Table being altered
-            actions: List of actions to perform on the table (per SQL standard)
+            action: The single action the statement performs
 
         Note:
-            The kind of ``table`` and of every entry in ``actions`` is checked by
-            the dialect formatter that consumes them, not here, so that the
-            dialect that would render the wrong thing gets to say so.
+            The kind of ``table`` and of ``action`` is checked by the dialect
+            formatter that consumes them, not here, so that the dialect that
+            would render the wrong thing gets to say so.
         """
         super().__init__(dialect)
         self.table: "Table" = table
-        self.actions: List[AlterTableAction] = list(actions)
+        self.action: AlterTableAction = action
 
     @property
     def format_method(self) -> str:

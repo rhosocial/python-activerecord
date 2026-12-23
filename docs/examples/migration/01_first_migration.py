@@ -8,6 +8,7 @@ Demonstrates the function-style migration API:
   - a real UP with a JSONFileMigrationRecordStore
   - a DOWN that rolls back and clears the applied version
 """
+
 import os
 import tempfile
 from typing import Annotated, Optional
@@ -23,10 +24,10 @@ from rhosocial.activerecord.backend.migration import (
 from rhosocial.activerecord.backend.migration.record import JSONFileMigrationRecordStore
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
+from rhosocial.activerecord.base.derivation import _TableDeriver
 
 
-# ActiveRecord already mixes in MigrationMixin, so create_table_statement() and
-# drop_table_statement() are available on the model.
+# The model declares its facts; _TableDeriver builds the statements.
 class User(ActiveRecord):
     @classmethod
     def table_name(cls) -> str:
@@ -39,9 +40,9 @@ class User(ActiveRecord):
 @migration("v001_create_users", description="create the initial users table")
 def create_users(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(User.create_table_statement(backend=ctx.backend))
+        ctx.apply(_TableDeriver(User, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(User.drop_table_statement(if_exists=True, backend=ctx.backend))
+        ctx.apply(_TableDeriver(User, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 def main():

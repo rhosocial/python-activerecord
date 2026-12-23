@@ -11,7 +11,7 @@ from ..backend.expression import (
     Column,
 )
 from ..backend.expression.objects import Table
-from ..backend.expression.advanced_functions import ExistsPredicate
+from ..backend.expression.functions import ExistsPredicate
 from ..backend.expression.sources import NamedRelationRef
 
 
@@ -340,7 +340,7 @@ class AggregateQueryMixin:
                 Table(
                     dialect,
                     self.model_class.table_name(),
-                    schema_name=self.model_class.schema_name(),
+                    schema_name=self.model_class.effective_schema_name(),
                 ),
             )
 
@@ -355,7 +355,7 @@ class AggregateQueryMixin:
             )
 
             # Create ExplainStatement with the query and options
-            explain_options = statements.ExplainOptions(**self._explain_options)
+            explain_options = statements.ExplainOptions.resolve(dialect, **self._explain_options)
             explain_expr = statements.ExplainStatement(dialect, query_expr, explain_options)
 
             # Generate SQL for the EXPLAIN statement
@@ -431,7 +431,7 @@ class AggregateQueryMixin:
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
         subquery = statements.QueryStatement(
@@ -744,7 +744,7 @@ class AsyncAggregateQueryMixin:
                 Table(
                     dialect,
                     self.model_class.table_name(),
-                    schema_name=self.model_class.schema_name(),
+                    schema_name=self.model_class.effective_schema_name(),
                 ),
             )
 
@@ -759,7 +759,7 @@ class AsyncAggregateQueryMixin:
             )
 
             # Create ExplainStatement with the query and options
-            explain_options = statements.ExplainOptions(**self._explain_options)
+            explain_options = statements.ExplainOptions.resolve(dialect, **self._explain_options)
             explain_expr = statements.ExplainStatement(dialect, query_expr, explain_options)
 
             # Generate SQL for the EXPLAIN statement
@@ -829,7 +829,7 @@ class AsyncAggregateQueryMixin:
             Table(
                 dialect,
                 self.model_class.table_name(),
-                schema_name=self.model_class.schema_name(),
+                schema_name=self.model_class.effective_schema_name(),
             ),
         )
         subquery = statements.QueryStatement(

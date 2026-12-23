@@ -96,4 +96,4 @@ The exact table schemas and model configurations depend on the test cases you ar
 ## See Also
 
 - [Backend Testing Guide](backend_testing.md) — three-tier testing strategy
-- [python-activerecord-testsuite](../../../python-activerecord-testsuite/docs/en_US/README.md) — test suite structure and feature tests
+- [python-activerecord-testsuite](../../../../python-activerecord-testsuite/docs/en_US/README.md) — test suite structure and feature tests

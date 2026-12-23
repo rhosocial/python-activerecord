@@ -77,7 +77,6 @@ class TestDummyProtocolSupport:
     def test_upsert_support_methods(self, dialect):
         """Test UpsertSupport protocol methods."""
         assert dialect.supports_upsert() is True
-        assert dialect.get_upsert_syntax_type() == "ON CONFLICT"
 
     # endregion
 
@@ -101,7 +100,6 @@ class TestDummyProtocolSupport:
     def test_json_support_methods(self, dialect):
         """Test JSONSupport protocol methods."""
         assert dialect.supports_json_type() is True
-        assert dialect.get_json_access_operator() == "->"
         assert dialect.supports_json_table() is True
 
     # endregion
@@ -110,8 +108,8 @@ class TestDummyProtocolSupport:
     def test_explain_support_methods(self, dialect):
         """Test ExplainSupport protocol methods."""
         assert dialect.supports_explain_analyze() is True
-        assert dialect.supports_explain_format("JSON") is True
-        assert dialect.supports_explain_format("TEXT") is True
+        assert dialect.supports_explain_format_json() is True
+        assert dialect.supports_explain_format_text() is True
 
     # endregion
 
@@ -227,7 +225,8 @@ class TestDummyProtocolSupport:
         assert dialect.supports_drop_column() is True
         assert dialect.supports_drop_column_if_exists() is True
         assert dialect.supports_alter_column_type() is True
-        assert dialect.supports_alter_column_properties() is True
+        assert dialect.supports_alter_column_default() is True
+        assert dialect.supports_alter_column_nullability() is True
         assert dialect.supports_alter_table_index_actions() is True
         assert dialect.supports_rename_column() is True
         assert dialect.supports_rename_table() is True
@@ -295,8 +294,8 @@ class TestDummyProtocolSupport:
         assert dialect.supports_index_tablespace() is True
         assert dialect.supports_concurrent_index() is True
         # Check supported index types
-        index_types = dialect.get_supported_index_types()
-        assert isinstance(index_types, list)
+        index_types = dialect.suggest_index_types().types
+        assert isinstance(index_types, tuple)
         assert len(index_types) > 0
         assert "BTREE" in index_types
 
@@ -360,7 +359,7 @@ class TestDummyProtocolSupport:
     def test_auto_increment_support_methods(self, dialect):
         """Test AutoIncrementColumnSupport protocol methods.
 
-        DummyDialect composes AutoIncrementMixin and overrides the probe to
+        DummyDialect composes AutoIncrementColumnMixin and overrides the probe to
         True: the generic mixin fails closed, and Dummy is the switchboard.
         """
         assert dialect.supports_auto_increment_column() is True
@@ -512,7 +511,7 @@ class TestDummyProtocolCompleteness:
             ):
                 if obj is Protocol or name.startswith("_"):
                     continue
-                if name == "DDLTypeSupport":
+                if name == "DataTypeSupport":
                     assert obj is protocols_module.DataTypeSupport
                     continue
                 assert name == obj.__name__, f"unexpected protocol alias: {name}"

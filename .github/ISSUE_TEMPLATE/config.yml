@@ -1,0 +1,20 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Start a discussion
+    url: https://github.com/rhosocial/python-activerecord/discussions/new/choose
+    about: Suspected defects, feature ideas, new backends, and test-case proposals start here.
+  - name: Help debugging
+    url: https://github.com/rhosocial/python-activerecord/discussions/new?category=help-debugging
+    about: Ask for help confirming whether a behavior is a defect.
+  - name: Ideas and feedback
+    url: https://github.com/rhosocial/python-activerecord/discussions/new?category=ideas-feedback
+    about: Propose a feature, a new backend, or a test case.
+  - name: Security vulnerability
+    url: https://github.com/rhosocial/python-activerecord/security/advisories/new
+    about: Report security vulnerabilities privately. Do not open a public issue or discussion.
+  - name: Issue policy and repository routing
+    url: https://github.com/rhosocial/python-activerecord/blob/main/ISSUES.md
+    about: Read the issue scope and find the right repository before opening an issue.
+  - name: Documentation
+    url: https://github.com/rhosocial/python-activerecord/wiki
+    about: Read the documentation and guides.

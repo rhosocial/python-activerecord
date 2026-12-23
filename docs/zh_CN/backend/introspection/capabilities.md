@@ -20,9 +20,9 @@
 
 ### 它不承诺答案的形状
 
-每一个 `True` 都带着一项义务。`supports_runtime_stats()` 要求 `format_runtime_metrics_query_statement()` 能为这个方言渲染；`supports_unused_indexes_detection()` 要求 `format_unused_indexes_query_statement()` 能渲染；这一族其余探针同理。一个背后没有格式化方法的承诺不是能力，而是一个"下一次调用会被拒绝"的声明。
+每一个 `True` 都带着一项义务。`supports_runtime_stats()` 要求 `format_runtime_metrics_query_statement()` 能为这个方言渲染；`supports_unused_indexes_detection()` 要求 `format_unused_indexes_query_statement()` 能渲染；这一族其余探针同理。一个背后没有格式化函数的承诺不是能力，而是一个"下一次调用会被拒绝"的声明。
 
-渲染出来的查询所返回的东西，比探针所承诺的更窄：至少是结果类型能携带的那些地址列，每一族自己的契约写在它的格式化方法被记录的地方。探针从不承诺字段，只承诺可用性。
+渲染出来的查询所返回的东西，比探针所承诺的更窄：至少是结果类型能携带的那些地址列，每一族自己的契约写在它的格式化函数被记录的地方。探针从不承诺字段，只承诺可用性。
 
 ### False 意味着不要问
 
@@ -38,7 +38,7 @@
 
 "探针既不能多声称、也不能少声称"这条规则之所以存在，是因为两种失败在调用点都是安静的。
 
-多声称，是一个背后没有格式化方法的 `True`。调用方被告知"可以"，于是选定报告路径、调用方法，然后被拒绝：方言完全没有声明格式化方法时是 `UnsupportedFeatureError`，回答这次查找的只是协议桩而不是格式化方法时是 `ProtocolNotImplementedError`。异常本身不是伤害。伤害在于调用方已经写好并测试了一条它用不上的分支，而捕获这个拒绝的代码会悄悄偏好一个它本来不需要的回退。一个背后什么都没有、却留在 `True` 的探针，就是一句被打破的承诺。
+多声称，是一个背后没有格式化函数的 `True`。调用方被告知"可以"，于是选定报告路径、调用方法，然后被拒绝：方言完全没有声明格式化函数时是 `UnsupportedFeatureError`，回答这次查找的只是协议桩而不是格式化函数时是 `ProtocolNotImplementedError`。异常本身不是伤害。伤害在于调用方已经写好并测试了一条它用不上的分支，而捕获这个拒绝的代码会悄悄偏好一个它本来不需要的回退。一个背后什么都没有、却留在 `True` 的探针，就是一句被打破的承诺。
 
 少声称，是一个本该是 `True` 的 `False`。什么都不会抛，什么都不会记日志，也没有调用方会知道这个问题本来可以回答。这项能力不只是缺失，它是隐形的，于是每个消费方永远走回退路径。多声称在第一次调用时就被发现，而少声称没有人会发现——这就是规则的后半句比它看起来更重要的原因。
 
@@ -72,15 +72,25 @@ async def table_report(backend):
 
 ## 发现完整集合
 
-探针声明在方言上，而不是收在一个注册表里，所以这个集合可以从对象本身读出来。协议声明了全部，这正是"对内省做内省"不必读源码就能成立的原因：向协议要它的 `supports_` 名字，然后拿每一个去问已经适配的方言。
+探针声明在方言上，而不是收在一个注册表里，所以这个集合可以从对象本身读出来。四族合起来声明了全部，这正是"对内省做内省"不必读源码就能成立的原因：向每一族要它的 `supports_` 名字，然后拿每一个去问已经适配的方言。已经没有哪一个类独自承载整个集合，所以下面用并集替代了旧的单协议枚举。
 
 ```python
-from rhosocial.activerecord.backend.dialect.protocols.introspect.introspection import (
-    IntrospectionSupport,
+from rhosocial.activerecord.backend.dialect.protocols import (
+    StructureIntrospectionSupport,
+    OperationalStatsIntrospectionSupport,
+    DataProfileIntrospectionSupport,
+    DdlExtractionIntrospectionSupport,
+)
+
+FAMILIES = (
+    StructureIntrospectionSupport,
+    OperationalStatsIntrospectionSupport,
+    DataProfileIntrospectionSupport,
+    DdlExtractionIntrospectionSupport,
 )
 
 probe_names = sorted(
-    name for name in dir(IntrospectionSupport) if name.startswith("supports_")
+    {name for family in FAMILIES for name in dir(family) if name.startswith("supports_")}
 )
 answers = {name: getattr(backend.dialect, name)() for name in probe_names}
 
@@ -91,3 +101,13 @@ for name in probe_names:
 这个循环返回的是声明，不是测量：它列出的是这个方言声称能回答的问题。声称是否被兑现，是另一项检验——调用那个方法——所以这个循环是一份支持度报告的起点，而不是它的证书。
 
 > 哪些探针回答 `True` 因后端而异；每个后端自己的文档说明它自己的答案。
+
+## 对象状态不是探针
+
+中立对象状态方法（`get_table_state`、`get_partition_state`、`list_index_states`、
+`list_constraint_states`、`list_sequence_states`、`list_derived_objects`、
+`list_schemas`、`item_exists`）由内省管理器回答，而不是由方言探针声明。它们的
+数据类、`scheme=None` 的答案、按需统计以及拒绝规则记录在
+[中立对象状态](../introspection.md#中立对象状态) 中。特别地，后端回答不了其中
+一个方法时，会抛出 `ProtocolNotImplementedError` 并指明所属家族和方法；空列表或
+`None` 绝不能代替它。

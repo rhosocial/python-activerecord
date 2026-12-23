@@ -124,11 +124,11 @@ with backend.transaction():
     backend.execute("INSERT INTO users (name) VALUES (?)", ("Bob",))
 ```
 
-为了更好的并发性，考虑使用 WAL 模式（请参阅 [Pragma 系统](../pragma.md)）。
+为了更好的并发性，考虑使用 WAL 模式（请参阅 [Pragma 系统](../backend_specific_features/pragma.md)）。
 
 ## 另请参阅
 
-- [Pragma 系统](../pragma.md) — 配置日志模式和锁定行为
+- [Pragma 系统](../backend_specific_features/pragma.md) — 配置日志模式和锁定行为
 - [故障排除](../troubleshooting/README.md) — 数据库锁定错误
 - [核心：并行工作模式](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/scenarios/parallel_workers)
 

@@ -9,15 +9,22 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression import MergeStatement
+    from ....expression import MergeAction, MergeStatement
 
 
 @runtime_checkable
 class MergeSupport(Protocol):
     """Protocol for MERGE statement support."""
 
+    __capability_group__ = "merge_statement"
+    __capability_gate__ = "validate_merge_statement_supported"
+
     def supports_merge_statement(self) -> bool:
         """Whether MERGE statement is supported."""
+        ...  # pragma: no cover
+
+    def validate_merge_statement_supported(self, expr: "MergeStatement") -> bool:
+        """One check: MERGE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_merge_statement(self, expr: "MergeStatement") -> Tuple[str, tuple]:
@@ -30,4 +37,7 @@ class MergeSupport(Protocol):
         Returns:
             Tuple of (SQL string, parameters tuple) for the formatted statement.
         """
+        ...  # pragma: no cover
+
+    def format_merge_action(self, expr: "MergeAction") -> Tuple[str, tuple]:
         ...  # pragma: no cover

@@ -5,8 +5,8 @@ The rule this file enforces (the round's rule 1/2/3/4):
 
 * each spellable alternative has its own parameter;
 * "unspecified" is the state where none of the group's parameters is set;
-* setting more than one of them is API misuse and raises ``ValueError`` at
-  construction time;
+* setting more than one of them is API misuse and raises ``ValueError``
+  (``TypeError`` where the clause moved its judgement to render time);
 * no ``Optional[bool]`` tri-state and no sentinel value.
 
 For every clause pair the four states must be pairwise distinguishable:
@@ -15,7 +15,7 @@ For every clause pair the four states must be pairwise distinguishable:
 neither parameter     neither spelling rendered
 parameter A           A's spelling rendered (and not B's)
 parameter B           B's spelling rendered (and not A's)
-both parameters       ``ValueError``
+both parameters       ``ValueError`` / ``TypeError``
 ====================  =============================================
 
 The guard renders through ``DummyDialect``, the reference switchboard that
@@ -40,7 +40,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-from rhosocial.activerecord.backend.expression.transaction import (
+from rhosocial.activerecord.backend.expression.statements.transaction import (
     BeginTransactionStatement,
     SetTransactionStatement,
 )
@@ -75,10 +75,10 @@ from rhosocial.activerecord.backend.expression.statements.ddl_function import (
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     AlterConstraintAction,
 )
-from rhosocial.activerecord.backend.expression.query_sources import (
+from rhosocial.activerecord.backend.expression.sources.query_sources import (
     CTEClause,
 )
-from rhosocial.activerecord.backend.expression.pivot import Unpivot
+from rhosocial.activerecord.backend.expression.query_parts.pivot import Unpivot
 from rhosocial.activerecord.backend.expression.objects import (
     Function,
     MaterializedView,
@@ -87,7 +87,7 @@ from rhosocial.activerecord.backend.expression.objects import (
     Table,
     View,
 )
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 
@@ -114,7 +114,7 @@ def _fk(d, **kw):
 
 
 def _check(d, **kw):
-    from rhosocial.activerecord.backend.expression.predicates import (
+    from rhosocial.activerecord.backend.expression.predicates.predicates import (
         ComparisonPredicate,
     )
 
@@ -129,7 +129,7 @@ def _check(d, **kw):
 
 
 def _column_check(d, **kw):
-    from rhosocial.activerecord.backend.expression.predicates import (
+    from rhosocial.activerecord.backend.expression.predicates.predicates import (
         ComparisonPredicate,
     )
 
@@ -188,6 +188,8 @@ class PairCase:
         neither_error=None,
         a_value=True,
         b_value=True,
+        error_type=ValueError,
+        validation_based=False,
     ):
         self.case_id = case_id
         self.builder = builder
@@ -198,6 +200,8 @@ class PairCase:
         self.neither_error = neither_error
         self.a_value = a_value
         self.b_value = b_value
+        self.error_type = error_type
+        self.validation_based = validation_based
 
     def render(self, dialect, **kwargs):
         sql, _params = self.builder(dialect, **kwargs).to_sql()
@@ -220,6 +224,7 @@ PAIR_CASES = (
         "no_cycle",
         r"(?<!NO )CYCLE\b",
         r"NO CYCLE\b",
+        validation_based=True,
     ),
     PairCase(
         "CreateSequenceStatement.order",
@@ -228,6 +233,7 @@ PAIR_CASES = (
         "no_order",
         r"(?<!NO )ORDER\b",
         r"NO ORDER\b",
+        validation_based=True,
     ),
     PairCase(
         "CreateSequenceStatement.cache",
@@ -237,6 +243,7 @@ PAIR_CASES = (
         r"CACHE 10\b",
         r"NO CACHE\b",
         a_value=10,
+        validation_based=True,
     ),
     PairCase(
         "AlterSequenceStatement.cycle",
@@ -245,6 +252,7 @@ PAIR_CASES = (
         "no_cycle",
         r"(?<!NO )CYCLE\b",
         r"NO CYCLE\b",
+        validation_based=True,
     ),
     PairCase(
         "AlterSequenceStatement.order",
@@ -253,6 +261,7 @@ PAIR_CASES = (
         "no_order",
         r"(?<!NO )ORDER\b",
         r"NO ORDER\b",
+        validation_based=True,
     ),
     PairCase(
         "AlterSequenceStatement.cache",
@@ -262,6 +271,7 @@ PAIR_CASES = (
         r"CACHE 10\b",
         r"NO CACHE\b",
         a_value=10,
+        validation_based=True,
     ),
     PairCase(
         "IdentityClause.cycle",
@@ -270,6 +280,7 @@ PAIR_CASES = (
         "no_cycle",
         r"(?<!NO )CYCLE\b",
         r"NO CYCLE\b",
+        validation_based=True,
     ),
     PairCase(
         "IdentityClause.order",
@@ -278,6 +289,7 @@ PAIR_CASES = (
         "no_order",
         r"(?<!NO )ORDER\b",
         r"NO ORDER\b",
+        validation_based=True,
     ),
     PairCase(
         "IdentityClause.cache",
@@ -287,6 +299,7 @@ PAIR_CASES = (
         r"CACHE 10\b",
         r"NO CACHE\b",
         a_value=10,
+        validation_based=True,
     ),
     PairCase(
         "DropSchemaStatement.cascade",
@@ -364,6 +377,9 @@ PAIR_CASES = (
         r"(?<!NOT )ENFORCED\b",
         r"NOT ENFORCED\b",
         neither_error="AlterConstraintAction requires exactly one of",
+        # The action judges its grammar at render time: the node always
+        # builds, so a stored artifact can be read back and refused by name.
+        error_type=TypeError,
     ),
     PairCase(
         "CreateMaterializedViewStatement.with_data",
@@ -499,7 +515,7 @@ class TestFourStatesArePairwiseDistinguishable:
     @pytest.mark.parametrize("case", PAIR_CASES, ids=PAIR_IDS)
     def test_neither_set_renders_neither_spelling(self, case):
         if case.neither_error is not None:
-            with pytest.raises(ValueError, match=case.neither_error):
+            with pytest.raises(case.error_type, match=case.neither_error):
                 case.render(_dummy())
             return
         sql = case.render(_dummy())
@@ -530,12 +546,23 @@ class TestFourStatesArePairwiseDistinguishable:
 
     @pytest.mark.parametrize("case", PAIR_CASES, ids=PAIR_IDS)
     def test_both_set_is_refused(self, case):
-        with pytest.raises(
-            ValueError, match=f"{case.a} and {case.b} are mutually exclusive options"
-        ):
-            case.render(
-                _dummy(), **{case.a: case.a_value, case.b: case.b_value}
-            )
+        kwargs = {case.a: case.a_value, case.b: case.b_value}
+        if case.validation_based:
+            # The sequence/identity family validates on demand, never in the
+            # constructor; the generic core formatters opt in at render, but
+            # this case checks the public validate() entry point directly.
+            expr = case.builder(_dummy(), **kwargs)
+            with pytest.raises(
+                case.error_type,
+                match=f"{case.a} and {case.b} are mutually exclusive options",
+            ):
+                expr.validate()
+        else:
+            with pytest.raises(
+                case.error_type,
+                match=f"{case.a} and {case.b} are mutually exclusive options",
+            ):
+                case.render(_dummy(), **kwargs)
 
 
 class TestSentinelIsGone:
@@ -551,8 +578,65 @@ class TestSentinelIsGone:
         ids=["CreateSequenceStatement", "AlterSequenceStatement", "IdentityClause"],
     )
     def test_cache_zero_is_refused(self, factory):
+        expr = factory(_dummy(), cache=0)
         with pytest.raises(ValueError, match="cache must be a positive integer"):
-            factory(_dummy(), cache=0)
+            expr.validate()
+
+
+class TestConstructorsOnlyCollect:
+    """A malformed combination builds; only the public validation reports it."""
+
+    @pytest.mark.parametrize(
+        "factory",
+        [
+            lambda d, **kw: CreateSequenceStatement(d, Sequence(d, "s"), **kw),
+            lambda d, **kw: AlterSequenceStatement(d, Sequence(d, "s"), **kw),
+            lambda d, **kw: IdentityClause(d, **kw),
+        ],
+        ids=["CreateSequenceStatement", "AlterSequenceStatement", "IdentityClause"],
+    )
+    @pytest.mark.parametrize(
+        "kwargs,message",
+        [
+            (
+                {"cycle": True, "no_cycle": True},
+                "cycle and no_cycle are mutually exclusive options",
+            ),
+            (
+                {"cache": 10, "no_cache": True},
+                "cache and no_cache are mutually exclusive options",
+            ),
+            (
+                {"order": True, "no_order": True},
+                "order and no_order are mutually exclusive options",
+            ),
+            ({"cache": 0}, "cache must be a positive integer; use no_cache=True"),
+        ],
+        ids=["cycle-pair", "cache-pair", "order-pair", "cache-zero"],
+    )
+    def test_malformed_combination_constructs_then_validates(self, factory, kwargs, message):
+        expr = factory(_dummy(), **kwargs)
+        with pytest.raises(ValueError, match=message):
+            expr.validate()
+
+    def test_named_validators_are_reusable(self):
+        expr = IdentityClause(
+            _dummy(),
+            cycle=True,
+            no_cycle=True,
+            cache=10,
+            no_cache=True,
+            order=True,
+            no_order=True,
+        )
+        with pytest.raises(ValueError, match="cycle and no_cycle are mutually exclusive"):
+            expr.validate_cycle_options()
+        with pytest.raises(ValueError, match="cache and no_cache are mutually exclusive"):
+            expr.validate_cache_options()
+        with pytest.raises(ValueError, match="order and no_order are mutually exclusive"):
+            expr.validate_order_options()
+        with pytest.raises(ValueError, match="cache must be a positive integer"):
+            IdentityClause(_dummy(), cache=-1).validate_cache_value()
 
 
 class TestShapeERedundantTriStateIsGone:

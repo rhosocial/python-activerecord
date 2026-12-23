@@ -17,7 +17,7 @@ Both methods support synchronous and asynchronous variants with identical APIs.
 
 ```python
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
-from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource, Literal
+from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 
 backend = SQLiteBackend(database=":memory:")
@@ -30,8 +30,8 @@ backend.execute(
 expressions = []
 for i in range(100):
     source = ValuesSource(backend.dialect, values_list=[
-        [Literal(backend.dialect, f"user{i}"),
-         Literal(backend.dialect, f"user{i}@example.com")]
+        [Parameter(backend.dialect, f"user{i}"),
+         Parameter(backend.dialect, f"user{i}@example.com")]
     ])
     expr = InsertStatement(
         backend.dialect,
@@ -97,20 +97,22 @@ for batch in backend.execute_batch_dml(
 
 ### RETURNING Clause Support
 
-For backends that support the RETURNING clause (PostgreSQL, SQLite 3.35+), you can retrieve data from affected rows:
+For a bulk DML operation the dialect answers `suggest_dml_returning(request)` and
+the answer's `scope` decides how the results can be read:
 
-```python
-# Get inserted IDs and names
-for batch in backend.execute_batch_dml(
-    expressions,
-    batch_size=10,
-    returning_columns=["id", "name"]
-):
-    for result in batch.results:
-        print(f"Inserted: id={result.data[0]['id']}, name={result.data[0]['name']}")
-```
+- `PER_ROW` — the mechanism returns one row per affected row (immediate row
+  answers: PostgreSQL/SQLite `RETURNING`, SQL Server `OUTPUT`, Oracle's per-row
+  `RETURNING INTO` loop).
+- `BATCH_SCALAR` — one reported value stands for the whole batch; how the rest
+  follow from it is `BatchKeyLayout` (`FROM_FIRST`, `FROM_LAST`, `NONE`), not a
+  general guarantee.
+- `SINGLE` — the mechanism is defined for one row, not a batch.
+- `NONE` — no per-row backfill.
 
-**Important:** Using `returning_columns` switches the execution path from efficient `executemany()` to individual `execute()` calls per row. Use this feature judiciously for large batches.
+See [DML Write-Back](../backend/dml_returning.md) for the full flow. When a
+mechanism returns rows, requesting `returning_columns` can switch the execution
+path from `executemany()` to per-row `execute()` calls; choose it when the row
+data is needed, not merely to set a single integer key.
 
 ### Expression Requirements
 
@@ -121,7 +123,7 @@ Batch DML requires **homogeneous expressions**:
 
 ```python
 # Valid: All INSERT expressions targeting the same table
-from rhosocial.activerecord.backend.expression import IntegerColumn, Literal
+from rhosocial.activerecord.backend.expression import IntegerColumn, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     InsertStatement,
@@ -137,7 +139,7 @@ def make_insert(name, email):
         columns=["name", "email"],
         source=ValuesSource(
             backend.dialect,
-            values_list=[[Literal(backend.dialect, name), Literal(backend.dialect, email)]],
+            values_list=[[Parameter(backend.dialect, name), Parameter(backend.dialect, email)]],
         ),
     )
 
@@ -146,7 +148,7 @@ def make_update(user_id, name):
     return UpdateStatement(
         backend.dialect,
         Table(backend.dialect, "users"),
-        assignments={"name": Literal(backend.dialect, name)},
+        assignments={"name": Parameter(backend.dialect, name)},
         where=(IntegerColumn(backend.dialect, "id") == user_id),
     )
 
@@ -230,8 +232,8 @@ from rhosocial.activerecord.backend.expression import (
     StringColumn,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.query_parts import WhereClause
-from rhosocial.activerecord.backend.expression.query_sources import CTEClause, WithStatement
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.sources.query_sources import CTEClause, WithStatement
 from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 backend.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)")
@@ -275,7 +277,7 @@ import asyncio
 from rhosocial.activerecord.backend.expression import (
     AllColumnsWildcard,
     InsertStatement,
-    Literal,
+    Parameter,
     NamedRelationRef,
     ValuesSource,
 )
@@ -300,8 +302,8 @@ async def run_async_batches():
             source=ValuesSource(
                 async_dialect,
                 values_list=[[
-                    Literal(async_dialect, f"async{i}"),
-                    Literal(async_dialect, f"async{i}@example.com"),
+                    Parameter(async_dialect, f"async{i}"),
+                    Parameter(async_dialect, f"async{i}@example.com"),
                 ]],
             ),
         )
@@ -369,7 +371,8 @@ except IntegrityError as exc:
 2. **RETURNING Clause Trade-off**:
    - Without RETURNING: Uses efficient `executemany()`
    - With RETURNING: Uses individual `execute()` per row
-   - Consider separate queries if you need RETURNING data
+   - Consider separate queries if you need RETURNING data; do not request it
+     merely to set an identity key
 
 3. **Memory Efficiency**:
    - DQL pagination releases memory after each page
@@ -378,8 +381,15 @@ except IntegrityError as exc:
 
 ## Backend Support
 
-| Backend | Batch DML | Batch DQL | RETURNING |
-|---------|-----------|-----------|-----------|
-| SQLite | Yes | Yes | 3.35+ |
-| MySQL | Yes | Yes | No |
-| PostgreSQL | Yes | Yes | Yes |
+| Backend | Batch DML | Batch DQL | RETURNING / bulk scope |
+|---------|-----------|-----------|-------------------------|
+| SQLite | Yes | Yes | 3.35+ immediate row / `PER_ROW`; earlier immediate scalar identity / `BATCH_SCALAR` |
+| MySQL | Yes | Yes | No immediate row / `BATCH_SCALAR` (`last_insert_id`) |
+| MariaDB | Yes | Yes | 10.5+ INSERT/DELETE immediate row / `PER_ROW`; otherwise `BATCH_SCALAR` |
+| PostgreSQL | Yes | Yes | immediate row / `PER_ROW` |
+| SQL Server | Yes | Yes | immediate row (`OUTPUT`) / `PER_ROW` |
+| Oracle | Yes | Yes | immediate row (`RETURNING INTO`) / `PER_ROW` (backend loops per row) |
+| Firebird | Yes | Yes | 3.0+ immediate row / `PER_ROW` (backend loops per row) |
+| Snowflake | Yes | Yes | No / `SINGLE` follow-up or `NONE` |
+| ClickHouse | Yes | Yes | No immediate row / `BATCH_SCALAR` (backend-generated id) |
+| BigQuery | Yes | Yes | No immediate row / `BATCH_SCALAR` (backend-generated id) |

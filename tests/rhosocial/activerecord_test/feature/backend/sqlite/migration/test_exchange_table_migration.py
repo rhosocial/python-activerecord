@@ -29,12 +29,13 @@ from rhosocial.activerecord.base import (
     UseColumnAttributes,
     UseSqlType,
 )
-from rhosocial.activerecord.base.derivation import build_create_table_statement
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
 class ExchangeLegacy(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "exchange_probe"
@@ -49,6 +50,7 @@ class ExchangeLegacy(ActiveRecord):
 
 class ExchangeNext(ActiveRecord):
     __primary_key__ = "id"
+
     @classmethod
     def table_name(cls):
         return "exchange_probe_next"
@@ -65,9 +67,9 @@ class ExchangeNext(ActiveRecord):
 @migration("x001_create_exchange_probe")
 def create_exchange_probe(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(build_create_table_statement(ExchangeLegacy, ctx.backend.dialect))
+        ctx.apply(_TableDeriver(ExchangeLegacy, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(ExchangeLegacy.drop_table_statement(backend=ctx.backend, if_exists=True))
+        ctx.apply(_TableDeriver(ExchangeLegacy, ctx.backend.dialect).drop_statement(if_exists=True))
 
 
 @migration(
@@ -79,16 +81,16 @@ def swap_exchange_probe(ctx):
     dialect = ctx.backend.dialect
     if ctx.direction == MigrationDirection.UP:
         ctx.apply(
-            build_create_table_statement(ExchangeNext, dialect),
+            _TableDeriver(ExchangeNext, dialect).create_statement(),
             AlterTableStatement(
                 dialect,
                 Table(dialect, "exchange_probe"),
-                [RenameTableAction(dialect, "exchange_probe", "exchange_probe_old")],
+                RenameTableAction(dialect, "exchange_probe", "exchange_probe_old"),
             ),
             AlterTableStatement(
                 dialect,
                 Table(dialect, "exchange_probe_next"),
-                [RenameTableAction(dialect, "exchange_probe_next", "exchange_probe")],
+                RenameTableAction(dialect, "exchange_probe_next", "exchange_probe"),
             ),
         )
     else:
@@ -96,14 +98,14 @@ def swap_exchange_probe(ctx):
             AlterTableStatement(
                 dialect,
                 Table(dialect, "exchange_probe"),
-                [RenameTableAction(dialect, "exchange_probe", "exchange_probe_next")],
+                RenameTableAction(dialect, "exchange_probe", "exchange_probe_next"),
             ),
             AlterTableStatement(
                 dialect,
                 Table(dialect, "exchange_probe_old"),
-                [RenameTableAction(dialect, "exchange_probe_old", "exchange_probe")],
+                RenameTableAction(dialect, "exchange_probe_old", "exchange_probe"),
             ),
-            ExchangeNext.drop_table_statement(backend=ctx.backend, if_exists=True),
+            _TableDeriver(ExchangeNext, ctx.backend.dialect).drop_statement(if_exists=True),
         )
 
 

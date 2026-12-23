@@ -1,4 +1,4 @@
-# Summary
+# Table of Contents
 
 * [rhosocial-activerecord Documentation](README.md)
 
@@ -21,7 +21,9 @@
 * [SQLModel](introduction/competitor_analysis/sqlmodel.md)
 * [Peewee](introduction/competitor_analysis/peewee.md)
 * [Tortoise ORM](introduction/competitor_analysis/tortoise_orm.md)
+* [vs Prisma Client Python](introduction/competitor_analysis/prisma.md)
 * [Summary](introduction/competitor_analysis/summary.md)
+* [Distinguishing Features Not Found in Other ORMs](introduction/competitor_analysis/distinguishing_features.md)
 
 ## Getting Started
 
@@ -50,8 +52,8 @@
 * [Concurrency](modeling/concurrency.md)
 * [Configuration Management](modeling/configuration_management.md)
 * [DDL](modeling/ddl.md)
-* [DDLSource Declarations](modeling/ddl_source.md)
-* [DDLSource Examples](modeling/ddl_source_examples.md)
+* [ModelDDLDeclaration Declarations](modeling/ddl_source.md)
+* [ModelDDLDeclaration Examples](modeling/ddl_source_examples.md)
 * [DDL Views](modeling/ddl_views.md)
 
 ## Relationships
@@ -112,6 +114,11 @@
 
 * [Overview](backend/README.md)
 * [Architecture](backend/architecture.md)
+* [The Generic and Specific Layers](backend/capability-surface.md)
+* [Backend Suggestions](backend/suggestions.md)
+* [DML Write-Back](backend/dml_returning.md)
+* [Table Reshape Across Backends](backend/table-reshape.md)
+* [Partition recipes](examples/partition-recipes.md)
 * [Query Explain](backend/explain.md)
 * [Custom Backend](backend/custom_backend.md)
 
@@ -145,10 +152,20 @@
 ### SQLite Backend
 
 * [Overview](backend/sqlite/README.md)
-* [Command-Line Interface](backend/sqlite/cli/README.md)
-* [Pragma](backend/sqlite/backend_specific_features/pragma.md)
-* [FTS5](backend/sqlite/backend_specific_features/fts5.md)
-* [Extension](backend/sqlite/backend_specific_features/extension.md)
+    * [Introduction](backend/sqlite/introduction/README.md)
+    * [Installation and Configuration](backend/sqlite/installation_and_configuration/README.md)
+    * [SQLite Specific Features](backend/sqlite/backend_specific_features/README.md)
+        * [Pragma](backend/sqlite/backend_specific_features/pragma.md)
+        * [FTS5](backend/sqlite/backend_specific_features/fts5.md)
+        * [Extension](backend/sqlite/backend_specific_features/extension.md)
+    * [Transaction Support](backend/sqlite/transaction_support/README.md)
+    * [Type Adapters](backend/sqlite/type_adapters/README.md)
+    * [Testing](backend/sqlite/testing/README.md)
+    * [Troubleshooting](backend/sqlite/troubleshooting/README.md)
+    * [Scenarios](backend/sqlite/scenarios/README.md)
+    * [Customization](backend/sqlite/customization/README.md)
+    * [Custom SQLite Build](backend/sqlite/custom-sqlite-build.md)
+    * [Command-Line Interface](backend/sqlite/cli/README.md)
 
 ## Migrations
 

@@ -7,11 +7,15 @@ tables. The QUALIFY clause support has been merged into DQLMixin.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.datetime import TemporalOptionsExpression
+    from ...expression.functions.datetime import TemporalOptionsExpression
 
 
 class TemporalTableMixin:
     """Mixin for SYSTEM_TIME temporal table support."""
+
+    #: The group is named for the capability its single probe answers.
+    __capability_group__ = "temporal_tables"
+    __capability_gate__ = True
 
     def supports_temporal_tables(self) -> bool:
         """Whether temporal tables are supported.
@@ -19,6 +23,14 @@ class TemporalTableMixin:
         Defaults to False; dialects that support them override this.
         """
         return False
+
+    def validate_temporal_tables_gate(self, expr: "TemporalOptionsExpression") -> bool:
+        """One check: temporal table queries are supported."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_temporal_tables():
+            raise UnsupportedFeatureError(self.name, "temporal tables")
+        return True
 
     def format_temporal_options_expression(self, expr: "TemporalOptionsExpression") -> Tuple[str, tuple]:
         """Format temporal table options.
@@ -32,6 +44,7 @@ class TemporalTableMixin:
         Raises:
             ValueError: If no temporal options were provided.
         """
+        self.validate_temporal_tables_gate(expr)
         if not expr.options:
             raise ValueError(
                 "Temporal options cannot be empty. If no temporal options are needed, "

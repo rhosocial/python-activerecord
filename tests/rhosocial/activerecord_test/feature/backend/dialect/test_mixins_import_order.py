@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.feature, pytest.mark.backend]
 # deep submodule first is the strictest case: the parent packages execute
 # their ``__init__`` while this module is already on the stack.
 _IMPORT_FIRST_TARGETS = [
-    "rhosocial.activerecord.backend.dialect.mixins.function",
+    "rhosocial.activerecord.backend.dialect.mixins.function_call",
     "rhosocial.activerecord.backend.dialect.mixins.expression",
     "rhosocial.activerecord.backend.dialect.mixins",
     "rhosocial.activerecord.backend.expression.statements.filter_clause",
@@ -55,14 +55,16 @@ def test_format_function_call_filter_path_in_fresh_interpreter():
     AttributeError.
     """
     body = (
-        "import rhosocial.activerecord.backend.dialect.mixins.function  # noqa: F401\n"
+        "import rhosocial.activerecord.backend.dialect.mixins.function_call  # noqa: F401\n"
         "from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect\n"
-        "from rhosocial.activerecord.backend.expression.core import FunctionCall, Column, Literal\n"
-        "from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate\n"
+        "from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall\n"
+        "from rhosocial.activerecord.backend.expression.column_types.column import Column\n"
+        "from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter\n"
+        "from rhosocial.activerecord.backend.expression.predicates.predicates import ComparisonPredicate\n"
         "\n"
         "d = DummyDialect()\n"
         "call = FunctionCall(d, 'SUM', Column(d, 'amount'))\n"
-        "call.filter_predicate = ComparisonPredicate(d, '>', Column(d, 'amount'), Literal(d, 0))\n"
+        "call.filter_predicate = ComparisonPredicate(d, '>', Column(d, 'amount'), Parameter(d, 0))\n"
         "sql, params = d.format_function_call(call)\n"
         "assert 'FILTER (WHERE' in sql, sql\n"
     )

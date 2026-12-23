@@ -2,7 +2,7 @@
 
 `rhosocial-activerecord` 提供了类型安全的、基于表达式的 DDL（Data Definition Language，数据定义语言）API。你可以使用 Python 对象构建表、索引、视图和模式，而无需编写原生 SQL 字符串。
 
-> 本章介绍显式 DDL 表达式的构造和渲染。若要从 ActiveRecord 模型声明中读取 DDL 定义，请参阅 [DDLSource 声明收集](ddl_source.md)。当前 `DDLSourceMixin` 只收集并呈现声明，不自动生成或执行 DDL。
+> 本章介绍显式 DDL 表达式的构造和渲染。若要从 ActiveRecord 模型声明中读取 DDL 定义，请参阅 [ModelDDLDeclaration 声明收集](ddl_source.md)。当前 `ModelDDLDeclarationMixin` 只收集并呈现声明，不自动生成或执行 DDL。
 
 ## 为什么要使用 DDL 表达式？
 

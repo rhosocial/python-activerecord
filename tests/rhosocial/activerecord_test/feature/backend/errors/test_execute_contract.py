@@ -1,5 +1,11 @@
-# tests/rhosocial/activerecord_test/feature/backend/errors/test_execute_contract.py
+﻿# tests/rhosocial/activerecord_test/feature/backend/errors/test_execute_contract.py
 """Core execute contract: phase-specific error types and no swallowed failures."""
+from rhosocial.activerecord.backend.suggestion.definitions import (  # noqa: E402
+    DataAdapterSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+
 
 import logging
 
@@ -67,8 +73,8 @@ class _BaseStub:
         cursor.error = self.execute_error
         return cursor
 
-    def get_default_adapter_suggestions(self):
-        return {}
+    def suggest_data_adapters(self):
+        return DataAdapterSuggestion(SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, table={})
 
     def prepare_parameters(self, params, adapters):
         if self.convert_error is not None:
@@ -198,3 +204,4 @@ async def test_async_handler_none_does_not_return_none():
     backend = _AsyncBackend(execute_error=ValueError("boom"), handler_returns_none=True)
     with pytest.raises(DatabaseError):
         await backend.execute("select 1", options=_options())
+

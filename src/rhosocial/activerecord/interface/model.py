@@ -6,14 +6,16 @@ Core ActiveRecord model interface definition.
 import logging
 from abc import ABC, abstractmethod
 from copy import deepcopy
-from pydantic import BaseModel
-from typing import Any, Dict, ClassVar, Optional, Type, Set, Union, List, Callable, Tuple
+from datetime import datetime, timezone
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Tuple, Type, Union
 
-from .base import ModelEvent
-from ..backend.base import StorageBackend, AsyncStorageBackend
+from pydantic import BaseModel
+
+from ..backend.base import AsyncStorageBackend, StorageBackend
 from ..backend.config import ConnectionConfig
 from ..backend.errors import DatabaseError, ReadOnlyError, RecordNotFound, UnaddressableRecordError
-from ..types import PrimaryKeyDef
+from ..types import PrimaryKeyDef, WriteOperation
+from .base import ModelEvent
 
 
 class ActiveRecordBase(BaseModel, ABC):
@@ -138,17 +140,18 @@ class ActiveRecordBase(BaseModel, ABC):
     def schema_name(cls) -> Optional[str]:
         """The schema this model maps, or ``None`` to resolve through the connection.
 
-        Declared by overriding this method; the default is no schema, which
-        lets the backend resolve through its default schema / search_path.
+        Declared by overriding this method; the default is no schema, so SQL
+        object references are qualified using the backend's default schema
+        (see :meth:`effective_schema_name`), or stay unqualified when the
+        connection declares none either.
 
         Schema namespaces:
             On databases that support schemas (PostgreSQL, SQL Server, ...),
             every statement generated for the model uses qualified references:
             ``"tenant"."users"`` on PostgreSQL, ``[tenant].[users]`` on SQL
-            Server. Leave ``__schema_name__`` unset to resolve through the
-            connection's default schema / search_path. Joins across schemas
-            work naturally because each model's columns carry their own full
-            qualifiers.
+            Server. Joins across schemas work naturally because each model's
+            columns carry their own full qualifiers. Schema selection is purely
+            a naming concern in generated SQL; no session setting is changed.
 
         Qualifier binding:
             Like ``table_name()``, this is captured when column expressions
@@ -159,6 +162,45 @@ class ActiveRecordBase(BaseModel, ABC):
             Optional[str]: Schema name, or None if not set
         """
         return None
+
+    @classmethod
+    def effective_schema_name(
+        cls,
+        backend: Optional[Union[StorageBackend, AsyncStorageBackend]] = None,
+    ) -> Optional[str]:
+        """The schema that governs SQL object references for this model.
+
+        Resolution order:
+
+        1. The model's own declaration, :meth:`schema_name`.
+        2. The configured backend's default schema,
+           :meth:`~rhosocial.activerecord.backend.base.StorageBackend.get_default_schema`.
+        3. ``None``: object references stay unqualified and the database
+           resolves them by its own rules.
+
+        This is a resolution over declarations, not a session setting: the
+        returned schema is used to qualify object names in generated SQL. No
+        backend issues ``SET search_path`` on the model's behalf.
+
+        Args:
+            backend: Backend to consult when the model declares no schema.
+                Defaults to the model's configured backend.
+
+        Returns:
+            Optional[str]: Resolved schema name, or ``None``.
+        """
+        declared = cls.schema_name()
+        if declared is not None:
+            return declared
+        if backend is not None:
+            target = backend
+        else:
+            try:
+                target = cls.backend()
+            except DatabaseError:
+                return None
+        default_schema = getattr(target, "get_default_schema", None)
+        return default_schema() if callable(default_schema) else None
 
     @classmethod
     def primary_key(cls) -> PrimaryKeyDef:
@@ -377,9 +419,7 @@ class ActiveRecordBase(BaseModel, ABC):
         field name against it would under-report, and a query that does
         constrain the key would be warned about for no reason.
         """
-        return tuple(
-            cls.column_name(field) for field in cls.required_pk_fields()
-        )
+        return tuple(cls.column_name(field) for field in cls.required_pk_fields())
 
     @classmethod
     def _unconstrained_key_columns(cls, referenced: Set[str]) -> Tuple[str, ...]:
@@ -573,7 +613,14 @@ class ActiveRecordBase(BaseModel, ABC):
             self._event_handlers[event].remove(handler)
 
     def _trigger_event(self, event: ModelEvent, **kwargs) -> None:
-        """Trigger event (instance level)"""
+        """Trigger event (instance level).
+
+        A write event carries one ``now`` for the whole event: every handler and
+        every timestamp field stamped by this event reads the same value, so
+        fields written by one event can never drift by microseconds.
+        """
+        if ModelEvent.is_write_event(event) and "now" not in kwargs:
+            kwargs["now"] = datetime.now(timezone.utc)
         if hasattr(self, "_event_handlers"):
             for handler in self._event_handlers[event]:
                 handler(self, **kwargs)
@@ -783,7 +830,9 @@ class IActiveRecord(ActiveRecordBase):
 
         if is_new:
             # INSERT operation for new records
-            self._trigger_event(ModelEvent.BEFORE_INSERT, data=data)
+            self._trigger_event(
+                ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
+            )
             result = self._insert_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
@@ -792,13 +841,20 @@ class IActiveRecord(ActiveRecordBase):
         else:
             # UPDATE operation for existing records
             dirty_fields = self.dirty_fields.copy()
-            self._trigger_event(ModelEvent.BEFORE_UPDATE, data=data, dirty_fields=dirty_fields)
+            self._trigger_event(
+                ModelEvent.BEFORE_UPDATE,
+                data=data,
+                dirty_fields=dirty_fields,
+                operation=WriteOperation.UPDATE,
+            )
             result = self._update_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             # Always trigger AFTER_UPDATE to allow mixins to check result
-            self._trigger_event(ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result)
+            self._trigger_event(
+                ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result
+            )
 
         return result.affected_rows if result else 0
 
@@ -857,7 +913,9 @@ class IActiveRecord(ActiveRecordBase):
 
     @classmethod
     @abstractmethod
-    def find_one(cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]) -> Optional["IActiveRecord"]:
+    def find_one(
+        cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]
+    ) -> Optional["IActiveRecord"]:
         """
         Find a single record that matches the specified condition.
 
@@ -913,7 +971,9 @@ class IActiveRecord(ActiveRecordBase):
 
     @classmethod
     @abstractmethod
-    def find_one_or_fail(cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]) -> "IActiveRecord":
+    def find_one_or_fail(
+        cls: Type["IActiveRecord"], condition: Union[Any, Dict[str, Any]]
+    ) -> "IActiveRecord":
         """
         Find a single record that matches the specified condition or raise an exception.
 
@@ -1015,7 +1075,9 @@ class IAsyncActiveRecord(ActiveRecordBase):
 
         if is_new:
             # INSERT operation for new records
-            await self._trigger_event(ModelEvent.BEFORE_INSERT, data=data)
+            await self._trigger_event(
+                ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
+            )
             result = await self._insert_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
@@ -1024,13 +1086,20 @@ class IAsyncActiveRecord(ActiveRecordBase):
         else:
             # UPDATE operation for existing records
             dirty_fields = self.dirty_fields.copy()
-            await self._trigger_event(ModelEvent.BEFORE_UPDATE, data=data, dirty_fields=dirty_fields)
+            await self._trigger_event(
+                ModelEvent.BEFORE_UPDATE,
+                data=data,
+                dirty_fields=dirty_fields,
+                operation=WriteOperation.UPDATE,
+            )
             result = await self._update_internal(data)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             # Always trigger AFTER_UPDATE to allow mixins to check result
-            await self._trigger_event(ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result)
+            await self._trigger_event(
+                ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result
+            )
 
         return result.affected_rows if result else 0
 
@@ -1115,7 +1184,8 @@ class IAsyncActiveRecord(ActiveRecordBase):
     @classmethod
     @abstractmethod
     async def find_all(
-        cls: Type["IAsyncActiveRecord"], condition: Optional[Union[List[Any], Dict[str, Any]]] = None
+        cls: Type["IAsyncActiveRecord"],
+        condition: Optional[Union[List[Any], Dict[str, Any]]] = None,
     ) -> List["IAsyncActiveRecord"]:
         """
         Find all records that match the specified condition asynchronously.

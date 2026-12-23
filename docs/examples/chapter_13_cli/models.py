@@ -19,7 +19,9 @@ from rhosocial.activerecord.query import CTEQuery
 
 
 class User(ActiveRecord):
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     c: ClassVar[FieldProxy] = FieldProxy()
     id: Optional[int] = None
     name: str
@@ -28,7 +30,9 @@ class User(ActiveRecord):
 
 
 class Admin(ActiveRecord):
-    __table_name__ = "admins"
+    @classmethod
+    def table_name(cls):
+        return "admins"
     c: ClassVar[FieldProxy] = FieldProxy()
     id: Optional[int] = None
     name: str
@@ -37,7 +41,9 @@ class Admin(ActiveRecord):
 
 
 class ReadOnlyUser(ActiveRecord, ReadOnlyMixin):
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     c: ClassVar[FieldProxy] = FieldProxy()
     id: Optional[int] = None
     name: str
@@ -46,7 +52,9 @@ class ReadOnlyUser(ActiveRecord, ReadOnlyMixin):
 
 
 class Task(SoftDeleteMixin, ActiveRecord):
-    __table_name__ = "tasks"
+    @classmethod
+    def table_name(cls):
+        return "tasks"
     c: ClassVar[FieldProxy] = FieldProxy()
     id: Optional[int] = None
     title: str

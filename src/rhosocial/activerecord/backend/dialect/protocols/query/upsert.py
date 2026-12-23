@@ -16,17 +16,15 @@ if TYPE_CHECKING:  # pragma: no cover
 class UpsertSupport(Protocol):
     """Protocol for UPSERT operation support."""
 
+    __capability_group__ = "upsert"
+    __capability_gate__ = True
+
     def supports_upsert(self) -> bool:
         """Whether UPSERT is supported."""
         ...  # pragma: no cover
 
-    def get_upsert_syntax_type(self) -> str:
-        """
-        Get UPSERT syntax type.
-
-        Returns:
-            'ON CONFLICT' (PostgreSQL) or 'ON DUPLICATE KEY' (MySQL)
-        """
+    def validate_upsert_gate(self, expr: "OnConflictClause") -> bool:
+        """One check: UPSERT is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def supports_on_conflict_clause(self) -> bool:

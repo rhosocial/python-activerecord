@@ -3,8 +3,9 @@
 
 from typing import List, Optional, Union, TYPE_CHECKING
 
-from ..bases import BaseExpression, SQLPredicate
-from ..objects import Index, Table
+from ..bases.bases import BaseExpression, SQLPredicate
+from rhosocial.activerecord.backend.expression.objects.index import Index
+from rhosocial.activerecord.backend.expression.objects.relation import Table
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
@@ -54,7 +55,7 @@ class CreateIndexStatement(BaseExpression):
             index=Index(dialect, "idx_active_users"),
             table=Table(dialect, "users"),
             columns=["email"],
-            where=Column(dialect, "status") == Literal(dialect, "active")
+            where=Column(dialect, "status") == Parameter(dialect, "active")
         )
 
         # Index with specific type

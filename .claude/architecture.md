@@ -30,7 +30,7 @@ Expression.to_sql() -> Dialect.format_*() -> SQL string and parameters
 > (`functions/` and `statements/`).
 >
 > Full protocol/mixin table, golden rules, and "how to add a protocol" workflow are in the
-> **`dev-expression-dialect`** skill.
+> **`dev-backend-reuse-override`** skill.
 
 #### Important Limitations
 The expression system faithfully builds SQL according to user intent, but **does not validate** whether the generated SQL complies with SQL standards or can be successfully executed in the target database. Semantic validation is the responsibility of the database engine.
@@ -60,7 +60,7 @@ implementations**, decided by the *breadth* of the feature's base:
    The core provides at most an empty marker base; each backend claims its own classes.
 3. **Generic implementation doesn't fit a backend → that backend overrides.** If a generic-layer
    expression is supported but its generic implementation does not satisfy a concrete backend's
-   needs, the backend simply overrides the affected methods (see `dev-expression-dialect` →
+   needs, the backend simply overrides the affected methods (see `dev-backend-reuse-override` →
    "Override Discipline (Generic-First)"). Overriding is the correctness escape hatch; it is not a
    reason to avoid lifting broadly-shared features to the core.
 
@@ -202,7 +202,7 @@ must render (and the dialect), and nothing else. There is no `format_*(..., inli
 no rendering flags, no per-call formatting options on the formatting function either.
 
 **Consequence — every formatting choice is a construction-time (factory) choice.** If an output
-format must differ (e.g. a `Literal` inside a DDL clause that accepts no bind parameters must be
+format must differ (e.g. a `Parameter` inside a DDL clause that accepts no bind parameters must be
 rendered as inline SQL text rather than a placeholder), that choice is **captured when the
 expression is instantiated** — the expression class collects it as a constructor parameter and
 carries it, so both `to_sql()` and `format_*()` are pure reads of already-collected state.
@@ -318,7 +318,7 @@ and the real dialect syntax silently corrupts the statement.
 
 **The single exception — inline literals.** A value can be spliced into the SQL text
 instead of bound, and the call site asks for that per value:
-`Literal(dialect, value, inline=True)`. The dialect then produces **escaped, quoted atoms**
+`Parameter(dialect, value, inline=True)`. The dialect then produces **escaped, quoted atoms**
 (`inline_sql_literal`), concatenated directly during formatting; nothing re-scans the
 assembled SQL.
 
@@ -338,6 +338,67 @@ prefer text — the caller's choice is the contract.
 `?` placeholders) mis-fires on placeholders that appear *inside* string literals, breaks the
 moment a dialect's quoting or placeholder syntax differs, and duplicates knowledge the
 formatter already had — all to solve a problem that pure concatenation never creates.
+
+### 11. Backend Source Discipline — Formal Mechanical Contracts
+
+The rules above are backed by executable source audits in
+`tests/rhosocial/activerecord_test/feature/rules/backend/`. Ownership is split by
+who has to verify what:
+
+- **Shared bans — testsuite-owned.** The `re`, string-SQL-manipulation and
+  reflection bans must hold for both core and every backend, so their tests live
+  in `rhosocial.activerecord.testsuite.feature.rules.backend`, with fixtures
+  supplying the source root of core and of the active backend. Core keeps
+  one-line bridges so the isolated CI gate collects them.
+- **Purely structural core rules — core-owned.** The bare-switch,
+  expression-namespace and formatter/kind declaration-and-signature rules are
+  real tests in core's `tests/rhosocial/activerecord_test/feature/rules/backend/`.
+  Backends trust core for these and do not re-verify them.
+- **Backend-specific rules — testsuite-owned.** Raw SQL, import boundaries,
+  backend expression naming, unconstructible discipline and backend formatter
+  bijection remain bridges to the testsuite's backend rule modules.
+
+Backend source must obey all of the following:
+
+- **No `re` in `src/`.** The standard-library `re` module must not be imported by
+  any file under `src/` (`test_no_regex_in_src`). This is **not** the same rule as
+  §10: §10 forbids inspecting or rewriting *generated SQL* with text machinery
+  (regex included), while this ban forbids `re` anywhere in the source tree, even
+  for text that is not SQL. Both hold; neither implies the other.
+- **No `RawSQL`/`RawSQLPredicate` in backend implementation.** These classes are an
+  unsafe caller-vouched boundary kept only for compatibility; backend source must
+  not construct them internally, and user-supplied values must travel as bound
+  params (`test_no_raw_sql_in_src`). See `code_style.md` for the retained boundary.
+- **Formatters are pure concatenation.** A formatter must not inspect, rewrite or
+  dispatch on the SQL string it is assembling (`test_no_string_sql_manipulation_in_formatters`).
+  This is the source-level enforcement of §10.
+- **No reflection in the expression layer.** `getattr`, `setattr`, `hasattr` and
+  `delattr` must not probe expression objects for fields or methods; read the
+  declared attribute on the annotated class or split the formatter instead
+  (`test_no_reflection_in_expression_layer`).
+- **No string-suffix dispatch for kinds or registry resolution.** A kind or a
+  registry entry is resolved from an explicit declaration or table, never by
+  `endswith`-style name matching. This is enforced by the backend structural
+  audits as a whole (`test_backend_import_boundaries`, `test_unconstructible_discipline`).
+- **Capability switches stay bare.** Every `supports_*` takes no argument beyond
+  `self` and returns one `bool` (`test_support_switches_take_no_args`).
+- **Expression namespaces are closed.** Core's expression vocabulary belongs to
+  the `backend.expression` namespace; a backend's proprietary expressions belong
+  to its own `backend.impl.<name>.expression` namespace. The two sets are
+  disjoint and derivation runs one way — a backend may derive from core, never
+  the reverse, and no backend may add its names to the core namespace
+  (formal §3.1 / §3.2; `test_expression_namespaces`).
+- **Backend expression names are prefixed and unambiguous.** Every expression
+  class a backend declares carries that backend's name as a prefix, and no
+  backend name may collide with a core class name (formal §3.2;
+  `test_backend_expression_naming`).
+- **Formatters and kinds are in bijection, with a fixed signature.** Every
+  expression kind has exactly one formatter and every formatter serves exactly
+  one kind. The check runs on **instantiated dialects**, so a backend that reuses
+  a core dialect cannot hide a missing formatter behind the core class. Each
+  formatter declares exactly `(self, expr)` — no extra parameters or defaults —
+  and has a required, non-Optional `(sql, params)` return (formal §5;
+  `test_formatter_bijection_and_signature`).
 
 ## Package Architecture
 
@@ -402,32 +463,25 @@ rhosocial-activerecord/          # Core package (PEP 420 namespace package - no 
 │       ├── base/               # Backend base classes
 │       │   ├── __init__.py
 │       │   └── base.py         # StorageBackend base class
-│       ├── dialect/            # SQL dialect implementations
+│       ├── dialect/            # SQL dialect system
 │       │   ├── __init__.py
-│       │   └── base.py         # SQLDialect base class
-│       ├── expression/         # Expression system
+│       │   ├── base.py         # SQLDialect base class
+│       │   ├── mixins/         # Dialect feature mixins
+│       │   └── protocols/      # Feature protocol definitions
+│       ├── expression/         # Expression system (subpackages)
 │       │   ├── __init__.py     # Expression system entry point
-│       │   ├── advanced_functions.py # Advanced SQL functions (CASE, CAST, etc.)
-│       │   ├── aggregates.py   # Aggregate function expressions
-│       │   ├── bases.py        # Base expression classes and protocols
-│       │   ├── collation.py    # Collation expressions
-│       │   ├── core.py         # Core expressions (Column, Literal, etc.)
-│       │   ├── datetime.py     # Date/time expressions
-│       │   ├── executable.py   # Executable expression support
-│       │   ├── functions/      # Factory functions (directory package)
-│       │   ├── graph.py        # Graph query expressions
-│       │   ├── introspection.py # Introspection expressions
-│       │   ├── literals.py     # Literal expressions
-│       │   ├── mixins.py       # Expression mixins with operator overloading
-│       │   ├── operators.py    # SQL operation expressions
-│       │   ├── predicates.py   # Predicate expressions
-│       │   ├── query_parts.py  # Query clause expressions
-│       │   ├── query_sources.py # Query source expressions
-│       │   ├── serialization.py # Expression serialization
-│       │   ├── statements/     # SQL statement expressions (directory package)
-│       │   ├── transaction.py  # Transaction-related expressions
-│       │   ├── types/          # Type-related expressions (directory package)
-│       │   └── xml.py          # SQL/XML expressions
+│       │   ├── bases/          # Base expression classes, mixins and protocols
+│       │   ├── column_types/   # Column type expressions
+│       │   ├── functions/      # Function expressions and factory functions
+│       │   ├── introspection/  # Introspection expressions
+│       │   ├── objects/        # Table, column and other schema objects
+│       │   ├── operators/      # Operator expressions
+│       │   ├── predicates/     # Predicate expressions
+│       │   ├── query_parts/    # Query clause expressions
+│       │   ├── sources/        # Query source expressions
+│       │   ├── statements/     # SQL statement expressions
+│       │   ├── types/          # Type-related expressions
+│       │   └── value_types/    # Literal and value expressions
 │       ├── impl/               # Backend implementations
 │       │   ├── dummy/          # Dummy backend for testing
 │       │   │   ├── __init__.py
@@ -805,7 +859,7 @@ BaseModel (Pydantic)
 ```
 
 Note: The actual composition (`model.py`) is `ActiveRecord(RelationManagementMixin,
-QueryMixin, ColumnNameMixin, FieldAdapterMixin, DerivedFieldMixin, DDLSourceMixin, MetaclassMixin,
+QueryMixin, ColumnNameMixin, FieldAdapterMixin, DerivedFieldMixin, ModelDDLDeclarationMixin, MetaclassMixin,
 BaseActiveRecord)`, and a parallel `AsyncActiveRecord` class exists for async support.
 
 ### Backend Hierarchy
@@ -861,7 +915,7 @@ User.configure(config, SQLiteBackend)
 ```
 User.query().where("name = ?", ("John",))
     ↓
-ActiveQuery.where()  # builds a RawSQLPredicate / typed predicate in the WHERE clause
+ActiveQuery.where()  # builds a typed predicate, or a compatibility string condition
     ↓
 ActiveQuery.to_sql()
     ↓

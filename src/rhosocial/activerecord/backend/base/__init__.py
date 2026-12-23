@@ -2,12 +2,17 @@
 from abc import ABC, abstractmethod
 
 from .base import StorageBackendBase
-from .connection import AsyncConnectionMixin, ConnectionMixin
+from .connection import (
+    AsyncConnectionMixin,
+    ConnectionMixin,
+    ensure_reconnect_allowed,
+)
 from .execution import AsyncExecutionMixin, ExecutionMixin
 from .hooks import AsyncExecutionHooksMixin, ExecutionHooksMixin
 from .logging import LoggingMixin
 from .operations import AsyncSQLOperationsMixin, SQLOperationsMixin
 from .result_processing import ResultProcessingMixin
+from .retry import retry_allowed
 from .returning import ReturningClauseMixin
 from .sql_building import SQLBuildingMixin
 from .transaction_management import (
@@ -106,6 +111,8 @@ __all__ = [
     "AsyncExecutionHooksMixin",
     "ConnectionMixin",
     "AsyncConnectionMixin",
+    "ensure_reconnect_allowed",
+    "retry_allowed",
     "TransactionManagementMixin",
     "AsyncTransactionManagementMixin",
 ]

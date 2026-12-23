@@ -151,5 +151,5 @@ class KeylessReadOnly(ActiveRecord, ReadOnlyMixin):
 ## 另请参阅
 
 - [只读模型](readonly_models.md) —— 通过模型 API 拒绝写入
-- [DDLSource 声明收集](ddl_source.md) —— `object_type()` 与 DDL 元数据
+- [ModelDDLDeclaration 声明收集](ddl_source.md) —— `object_type()` 与 DDL 元数据
 - [Active Query](../querying/active_query.md) —— 谓词、排序、聚合

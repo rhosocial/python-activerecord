@@ -30,6 +30,9 @@ class IdentityColumnSupport(Protocol):
     spells it. The hooks default to the SQL-standard spellings, so a dialect
     with a different grammar overrides the hook rather than copying the
     formatter (a copy would duplicate the gating too).
+
+    Each gate is a one-check ``validate_*`` member the formatter calls before
+    spelling. A backend with a different rule overrides that same name.
     """
 
     def supports_identity_column(self) -> bool:
@@ -95,6 +98,46 @@ class IdentityColumnSupport(Protocol):
 
         Defaults to ``False``; a dialect that accepts the option returns ``True``.
         """
+        ...  # pragma: no cover
+
+    def validate_identity_clause(self, expr: "IdentityClause") -> bool:
+        """One check: the dialect accepts the identity clause as a whole."""
+        ...  # pragma: no cover
+
+    def validate_identity_generation_mode(self, expr: "IdentityClause") -> bool:
+        """One check: the requested generation mode can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_start_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``START WITH`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_increment_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``INCREMENT BY`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_minvalue_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``MINVALUE`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_maxvalue_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``MAXVALUE`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_cycle_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``CYCLE`` / ``NO CYCLE`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_cache_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``CACHE n`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_no_cache_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``NO CACHE`` option can be expressed."""
+        ...  # pragma: no cover
+
+    def validate_identity_order_option(self, expr: "IdentityClause") -> bool:
+        """One check: a requested ``ORDER`` / ``NO ORDER`` option can be expressed."""
         ...  # pragma: no cover
 
     def identity_cycle_keyword(self, cycle: bool) -> str:

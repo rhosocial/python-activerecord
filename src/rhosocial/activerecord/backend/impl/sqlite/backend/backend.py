@@ -8,7 +8,6 @@ specific behaviors and SQL dialect.
 """
 
 import logging
-import re
 import sqlite3
 import time
 from datetime import datetime
@@ -17,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from .common import SQLiteBackendMixin, SQLiteConcurrencyMixin, DEFAULT_PRAGMAS
 from ..config import SQLiteConnectionConfig
 from ..dialect import SQLiteDialect
-from ..expression.introspection import SQLitePragmaQueryStatement, SQLitePragmaSetStatement
+from ..expression.introspection.introspection import SQLitePragmaQueryStatement, SQLitePragmaSetStatement
 from ..transaction import SQLiteTransactionManager
 from rhosocial.activerecord.backend.base import StorageBackend
 from rhosocial.activerecord.backend.config import ConnectionConfig
@@ -38,6 +37,7 @@ from rhosocial.activerecord.backend.options import (
 )
 from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.result import QueryResult
+from rhosocial.activerecord.backend.textscan import is_simple_name
 from ..explain import (
     SQLiteExplainRow,
     SQLiteExplainQueryPlanRow,
@@ -48,7 +48,6 @@ from ..explain import (
 # Only alphanumerics, underscore, sign and dot are safe to inline in a PRAGMA
 # value. This accepts valid values (ON/OFF/0/1/True/False/NORMAL/MEMORY/cache
 # sizes) while rejecting anything that could break out of the statement.
-_SAFE_PRAGMA_VALUE_RE = re.compile(r"^[A-Za-z0-9_+\-.\s]+$")
 
 
 class SQLiteBackend(
@@ -77,19 +76,14 @@ class SQLiteBackend(
             raise ValueError("Either connection_config or database must be provided")
 
         if not isinstance(connection_config, SQLiteConnectionConfig):
-            pragmas = {}
-            if hasattr(connection_config, "pragmas"):
-                pragmas = connection_config.pragmas
             connection_config = SQLiteConnectionConfig(
-                host=getattr(connection_config, "host", None),
-                port=getattr(connection_config, "port", None),
+                host=connection_config.host,
+                port=connection_config.port,
                 database=connection_config.database,
-                username=getattr(connection_config, "username", None),
-                password=getattr(connection_config, "password", None),
-                driver_type=getattr(connection_config, "driver_type", None),
-                pragmas=pragmas,
-                delete_on_close=getattr(connection_config, "delete_on_close", False),
-                options=getattr(connection_config, "options", {}),
+                username=connection_config.username,
+                password=connection_config.password,
+                driver_type=connection_config.driver_type,
+                options=connection_config.options,
             )
 
         super().__init__(connection_config=connection_config, logging_config=logging_config)
@@ -163,7 +157,7 @@ class SQLiteBackend(
             raise ValueError(f"Unknown PRAGMA: {pragma_key}")
         if info.read_only:
             raise ValueError(f"PRAGMA {pragma_key} is read-only and cannot be set")
-        if not _SAFE_PRAGMA_VALUE_RE.fullmatch(pragma_value_str):
+        if not is_simple_name(pragma_value_str, extra="+-.", spaces=True):
             raise ValueError(
                 f"Unsafe value for PRAGMA {pragma_key}: {pragma_value_str!r}"
             )
@@ -469,8 +463,7 @@ class SQLiteBackend(
                 self.log(logging.INFO, f"Detected SQLite version (from query): {major}.{minor}.{patch}")
             except Exception as e:
                 error_msg = f"Failed to determine SQLite version: {str(e)}"
-                if hasattr(self, "logger"):
-                    self.logger.error(error_msg)
+                self.logger.error(error_msg)
                 from rhosocial.activerecord.backend.errors import OperationalError
 
                 raise OperationalError(error_msg) from e

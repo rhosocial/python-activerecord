@@ -4,15 +4,15 @@
 Provides :class:`GraphMixin` for graph query MATCH formatting and
 :class:`GraphTableMixin` for GRAPH_TABLE queries and property-graph DDL.
 """
-import re
 from typing import Mapping, Tuple, TYPE_CHECKING
 
 from ..exceptions import UnsupportedFeatureError
 from ...expression.objects import EdgeTable as EdgeTableObject
 from ...expression.objects import NodeTable, PropertyGraph
+from ...textscan import is_simple_name
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.graph import (
+    from ...expression.statements.graph import (
         GraphEdge,
         GraphVertex,
         QuantifiedPath,
@@ -35,6 +35,9 @@ class GraphMixin:
     Capability probes default to ``False`` and are overridden by dialects that
     support graph queries.
     """
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_graph_match(self) -> bool:
         """Whether the graph query MATCH clause is supported (defaults to False)."""
@@ -57,7 +60,7 @@ class GraphMixin:
 
     @staticmethod
     def _validate_graph_path(pattern: "PathPattern") -> None:
-        from ...expression.graph import GraphEdge, GraphVertex, PathPattern, QuantifiedPath
+        from ...expression.statements.graph import GraphEdge, GraphVertex, PathPattern, QuantifiedPath
 
         if not isinstance(pattern, PathPattern):
             raise TypeError("PathPattern must be a PathPattern expression")
@@ -87,160 +90,157 @@ class GraphMixin:
                 "and end with a vertex"
             )
 
-    def format_graph_vertex(self, vertex: "GraphVertex") -> Tuple[str, tuple]:
-        """Format a graph vertex expression.
+    def validate_graph_vertex_support(self, expr: "GraphVertex") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        return True
+
+    def format_graph_vertex(self, expr: "GraphVertex") -> Tuple[str, tuple]:
+        """Format a graph expr expression.
 
         Args:
-            vertex: GraphVertex object, optionally carrying a variable, table
+            expr: GraphVertex object, optionally carrying a variable, table
                 and WHERE condition.
 
         Returns:
-            A ``(sql, params)`` tuple for the formatted vertex.
+            A ``(sql, params)`` tuple for the formatted expr.
 
         Raises:
             TypeError: ``GraphVertex.table`` is not a NodeTable. Another object kind
-            would have had its own name rendered as the vertex's table, and the
+            would have had its own name rendered as the expr's table, and the
             MATCH pattern would read the wrong relation.
             UnsupportedFeatureError: If the dialect does not support MATCH.
-            ValueError: If the vertex variable name contains invalid
+            ValueError: If the expr variable name contains invalid
                 characters.
         """
-        if not isinstance(vertex.table, NodeTable):
+        if not isinstance(expr.table, NodeTable):
             raise TypeError(
                 f"GraphVertex.table must be a NodeTable, "
-                f"got {type(vertex.table).__name__}"
+                f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_graph_vertex_support(expr)
 
-        from ...expression.graph import GraphVertex
+        from ...expression.statements.graph import GraphVertex
 
-        if not isinstance(vertex, GraphVertex):
+        if not isinstance(expr, GraphVertex):
             raise TypeError("GraphVertex must be a GraphVertex expression")
-        if vertex.variable is not None and not isinstance(vertex.variable, str):
+        if expr.variable is not None and not isinstance(expr.variable, str):
             raise ValueError(
-                f"Invalid variable name '{vertex.variable}': "
+                f"Invalid variable name '{expr.variable}': "
                 "must contain only alphanumeric characters and underscores."
             )
 
-        if vertex.variable is None:
+        if expr.variable is None:
             vertex_str = ""
-        elif re.fullmatch(r"[A-Za-z0-9_]+", vertex.variable):
-            vertex_str = f"{vertex.variable} IS "
+        elif is_simple_name(expr.variable):
+            vertex_str = f"{expr.variable} IS "
         else:
             raise ValueError(
-                f"Invalid variable name '{vertex.variable}': "
+                f"Invalid variable name '{expr.variable}': "
                 "must contain only alphanumeric characters and underscores."
             )
 
-        if vertex.where is not None:
-            from ...expression.query_parts import WhereClause
+        if expr.where is not None:
+            from ...expression.query_parts.query_parts import WhereClause
 
-            if not isinstance(vertex.where, WhereClause):
+            if not isinstance(expr.where, WhereClause):
                 raise TypeError("GraphVertex where must be a WhereClause expression")
 
-        if vertex.where is not None:
-            where_sql, where_params = vertex.where.to_sql()
-            sql = f"({vertex_str}{vertex.table.to_sql()[0]} {where_sql})"
+        if expr.where is not None:
+            where_sql, where_params = expr.where.to_sql()
+            sql = f"({vertex_str}{expr.table.to_sql()[0]} {where_sql})"
             return sql, where_params
 
-        sql = f"({vertex_str}{vertex.table.to_sql()[0]})"
+        sql = f"({vertex_str}{expr.table.to_sql()[0]})"
         return sql, ()
 
-    def format_graph_edge(self, edge: "GraphEdge") -> Tuple[str, tuple]:
-        """Format a graph edge expression.
+    def validate_graph_edge_support(self, expr: "GraphEdge") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        return True
+
+    def format_graph_edge(self, expr: "GraphEdge") -> Tuple[str, tuple]:
+        """Format a graph expr expression.
 
         Args:
-            edge: GraphEdge object carrying a direction and optional variable
+            expr: GraphEdge object carrying a direction and optional variable
                 and table.
 
         Returns:
-            A ``(sql, params)`` tuple for the formatted edge.
+            A ``(sql, params)`` tuple for the formatted expr.
 
         Raises:
             TypeError: ``GraphEdge.table`` is not an EdgeTableObject. Another object
-            kind would have had its own name rendered as the edge's.
+            kind would have had its own name rendered as the expr's.
             UnsupportedFeatureError: If the dialect does not support MATCH.
-            ValueError: If the edge variable name contains invalid characters.
+            ValueError: If the expr variable name contains invalid characters.
         """
-        if edge.table is not None and not isinstance(edge.table, EdgeTableObject):
+        if expr.table is not None and not isinstance(expr.table, EdgeTableObject):
             raise TypeError(
                 f"GraphEdge.table must be an EdgeTableObject, "
-                f"got {type(edge.table).__name__}"
+                f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_graph_edge_support(expr)
 
-        from ...expression.graph import GraphEdge, GraphEdgeDirection
+        from ...expression.statements.graph import GraphEdge, GraphEdgeDirection
 
-        if not isinstance(edge, GraphEdge):
+        if not isinstance(expr, GraphEdge):
             raise TypeError("GraphEdge must be a GraphEdge expression")
-        if edge.variable is not None and not isinstance(edge.variable, str):
+        if expr.variable is not None and not isinstance(expr.variable, str):
             raise ValueError(
-                f"Invalid variable name '{edge.variable}': "
+                f"Invalid variable name '{expr.variable}': "
                 "must contain only alphanumeric characters and underscores."
             )
-        if edge.table is not None and edge.variable is None:
+        if expr.table is not None and expr.variable is None:
             raise ValueError("GraphEdge table requires a variable")
-        if not isinstance(edge.direction, GraphEdgeDirection):
-            raise ValueError(f"Invalid graph edge direction: {edge.direction!r}")
-        if edge.direction == GraphEdgeDirection.RIGHT:
+        if not isinstance(expr.direction, GraphEdgeDirection):
+            raise ValueError(f"Invalid graph expr direction: {expr.direction!r}")
+        if expr.direction == GraphEdgeDirection.RIGHT:
             prefix, suffix = "-", "->"
-        elif edge.direction == GraphEdgeDirection.LEFT:
+        elif expr.direction == GraphEdgeDirection.LEFT:
             prefix, suffix = "<-", "-"
-        elif edge.direction == GraphEdgeDirection.ANY:
+        elif expr.direction == GraphEdgeDirection.ANY:
             prefix, suffix = "<-", "->"
-        elif edge.direction == GraphEdgeDirection.NONE:
+        elif expr.direction == GraphEdgeDirection.NONE:
             prefix, suffix = "-", "-"
         else:
-            raise ValueError(f"Invalid graph edge direction: {edge.direction!r}")
+            raise ValueError(f"Invalid graph expr direction: {expr.direction!r}")
 
-        if edge.variable is not None and edge.table is not None:
-            if not re.fullmatch(r"[A-Za-z0-9_]+", edge.variable):
+        if expr.variable is not None and expr.table is not None:
+            if not is_simple_name(expr.variable):
                 raise ValueError(
-                    f"Invalid variable name '{edge.variable}': "
+                    f"Invalid variable name '{expr.variable}': "
                     "must contain only alphanumeric characters and underscores."
                 )
-            edge_body = f"[{edge.variable} IS {edge.table.to_sql()[0]}]"
-        elif edge.variable is not None:
-            if not re.fullmatch(r"[A-Za-z0-9_]+", edge.variable):
+            edge_body = f"[{expr.variable} IS {expr.table.to_sql()[0]}]"
+        elif expr.variable is not None:
+            if not is_simple_name(expr.variable):
                 raise ValueError(
-                    f"Invalid variable name '{edge.variable}': "
+                    f"Invalid variable name '{expr.variable}': "
                     "must contain only alphanumeric characters and underscores."
                 )
-            edge_body = f"[{edge.variable}]"
+            edge_body = f"[{expr.variable}]"
         else:
             edge_body = "[]"
 
         sql = f"{prefix}{edge_body}{suffix}"
         return sql, ()
 
-    def format_quantified_path(self, quantified: "QuantifiedPath") -> Tuple[str, tuple]:
-        """Format a quantified (variable-length) path pattern.
+    def validate_quantified_path_support(self, expr: "QuantifiedPath") -> bool:
+        """One check: quantified (variable-length) paths are supported.
 
-        Args:
-            quantified: QuantifiedPath object exposing the edge and the
-                ``min_repeats`` / ``max_repeats`` bounds.
-
-        Returns:
-            A ``(sql, params)`` tuple; ``params`` is always empty.
-
-        Raises:
-            UnsupportedFeatureError: If the dialect does not support quantified
-                paths.
+        Returns True or raises.
         """
         if not self.supports_quantified_path():
-            raise UnsupportedFeatureError(self.name, "quantified path pattern")
+            raise UnsupportedFeatureError(self.name, "expr path pattern")
+        return True
 
-        from ...expression.graph import GraphEdge, QuantifiedPath
-
-        if not isinstance(quantified, QuantifiedPath):
-            raise TypeError("QuantifiedPath must be a QuantifiedPath expression")
-        if not isinstance(quantified.edge, GraphEdge):
-            raise TypeError("QuantifiedPath edge must be a GraphEdge expression")
-
-        min_repeats = quantified.min_repeats
-        max_repeats = quantified.max_repeats
+    def validate_quantified_repeats_non_negative(self, expr: "QuantifiedPath") -> bool:
+        """One check: repeat bounds are non-negative integers. Returns True or raises."""
+        min_repeats = expr.min_repeats
+        max_repeats = expr.max_repeats
         if min_repeats is not None and (
             type(min_repeats) is not int or min_repeats < 0
         ):
@@ -249,14 +249,62 @@ class GraphMixin:
             type(max_repeats) is not int or max_repeats < 0
         ):
             raise ValueError("QuantifiedPath maximum repeats must be a non-negative integer")
-        if min_repeats is None and max_repeats is not None:
-            raise ValueError("QuantifiedPath maximum repeats require a minimum")
-        if min_repeats is not None and max_repeats is not None and min_repeats > max_repeats:
-            raise ValueError("QuantifiedPath minimum repeats cannot exceed maximum repeats")
+        return True
 
-        edge_sql, edge_params = quantified.edge.to_sql()
+    def validate_quantified_max_requires_min(self, expr: "QuantifiedPath") -> bool:
+        """One check: a maximum repeat requires a minimum. Returns True or raises."""
+        if expr.min_repeats is None and expr.max_repeats is not None:
+            raise ValueError("QuantifiedPath maximum repeats require a minimum")
+        return True
+
+    def validate_quantified_min_not_exceeds_max(self, expr: "QuantifiedPath") -> bool:
+        """One check: minimum repeats do not exceed maximum. Returns True or raises."""
+        if (
+            expr.min_repeats is not None
+            and expr.max_repeats is not None
+            and expr.min_repeats > expr.max_repeats
+        ):
+            raise ValueError("QuantifiedPath minimum repeats cannot exceed maximum repeats")
+        return True
+
+    def validate_quantified_edge_no_params(self, expr: "QuantifiedPath") -> bool:
+        """One check: a quantified edge renders without parameters. Returns True or raises."""
+        _edge_sql, edge_params = expr.edge.to_sql()
         if edge_params:
             raise ValueError("QuantifiedPath edges must render without parameters")
+        return True
+
+    def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:
+        """Format a expr (variable-length) path pattern.
+
+        Args:
+            expr: QuantifiedPath object exposing the edge and the
+                ``min_repeats`` / ``max_repeats`` bounds.
+
+        Returns:
+            A ``(sql, params)`` tuple; ``params`` is always empty.
+
+        Raises:
+            UnsupportedFeatureError: If the dialect does not support expr
+                paths.
+        """
+        self.validate_quantified_path_support(expr)
+
+        from ...expression.statements.graph import GraphEdge, QuantifiedPath
+
+        if not isinstance(expr, QuantifiedPath):
+            raise TypeError("QuantifiedPath must be a QuantifiedPath expression")
+        if not isinstance(expr.edge, GraphEdge):
+            raise TypeError("QuantifiedPath edge must be a GraphEdge expression")
+
+        min_repeats = expr.min_repeats
+        max_repeats = expr.max_repeats
+        self.validate_quantified_repeats_non_negative(expr)
+        self.validate_quantified_max_requires_min(expr)
+        self.validate_quantified_min_not_exceeds_max(expr)
+
+        self.validate_quantified_edge_no_params(expr)
+        edge_sql, _edge_params = expr.edge.to_sql()
 
         if min_repeats is None and max_repeats is None:
             quantifier = "+"
@@ -271,32 +319,55 @@ class GraphMixin:
 
         return f"{edge_sql}{quantifier}", ()
 
-    def format_path_pattern(self, pattern: "PathPattern") -> Tuple[str, tuple]:
-        """Format a single path pattern by joining its elements with spaces.
+    def validate_path_pattern_support(self, expr: "PathPattern") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        return True
+
+    def format_path_pattern(self, expr: "PathPattern") -> Tuple[str, tuple]:
+        """Format a single path expr by joining its elements with spaces.
 
         Args:
-            pattern: PathPattern object exposing a ``path`` iterable of
+            expr: PathPattern object exposing a ``path`` iterable of
                 elements.
 
         Returns:
-            A ``(sql, params)`` tuple for the joined pattern.
+            A ``(sql, params)`` tuple for the joined expr.
 
         Raises:
             UnsupportedFeatureError: If the dialect does not support MATCH.
         """
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_path_pattern_support(expr)
 
-        self._validate_graph_path(pattern)
+        self._validate_graph_path(expr)
         parts_sql, all_params = [], []
-        for element in pattern.path:
+        for element in expr.path:
             sql, params = element.to_sql()
             parts_sql.append(sql)
             all_params.extend(params)
         return " ".join(parts_sql), tuple(all_params)
 
-    def format_match_clause(self, clause: "MatchClause") -> Tuple[str, tuple]:
-        """Format a MATCH clause with one or more patterns.
+    def validate_graph_match(self, expr: "MatchClause") -> bool:
+        """One check: graph MATCH is supported. Returns True or raises."""
+        if not self.supports_graph_match():
+            raise UnsupportedFeatureError(self.name, "graph MATCH expr")
+        return True
+
+    def validate_comma_separated_patterns(self, expr: "MatchClause") -> bool:
+        """One check: multiple comma-separated patterns are allowed here.
+
+        Returns True or raises.
+        """
+        has_multiple = len(expr.patterns) > 1
+        if has_multiple and not self.supports_comma_separated_patterns():
+            raise UnsupportedFeatureError(
+                self.name, "comma-separated patterns in MATCH expr"
+            )
+        return True
+
+    def format_match_clause(self, expr: "MatchClause") -> Tuple[str, tuple]:
+        """Format a MATCH expr with one or more patterns.
 
         When multiple :class:`PathPattern` instances are present they are
         rendered as comma-separated patterns. If the dialect does not support
@@ -304,37 +375,33 @@ class GraphMixin:
         :class:`UnsupportedFeatureError` is raised.
 
         Args:
-            clause: MatchClause object containing the match expression.
+            expr: MatchClause object containing the match expression.
 
         Returns:
-            Tuple of (SQL string, parameters tuple) for the formatted clause.
+            Tuple of (SQL string, parameters tuple) for the formatted expr.
 
         Raises:
             UnsupportedFeatureError: If the dialect does not support MATCH, or
                 does not support multiple comma-separated patterns.
         """
-        if not self.supports_graph_match():
-            raise UnsupportedFeatureError(self.name, "graph MATCH clause")
+        self.validate_graph_match(expr)
 
-        from ...expression.graph import MatchClause, PathPattern
+        from ...expression.statements.graph import MatchClause, PathPattern
 
-        if not isinstance(clause, MatchClause):
+        if not isinstance(expr, MatchClause):
             raise TypeError("MatchClause must be a MatchClause expression")
-        if not isinstance(clause.patterns, (list, tuple)):
+        if not isinstance(expr.patterns, (list, tuple)):
             raise TypeError("MatchClause.patterns must be a sequence")
-        if any(not isinstance(pattern, PathPattern) for pattern in clause.patterns):
+        if any(not isinstance(pattern, PathPattern) for pattern in expr.patterns):
             raise TypeError("MatchClause patterns must be PathPattern instances")
-        if not clause.patterns or any(not pattern.path for pattern in clause.patterns):
+        if not expr.patterns or any(not pattern.path for pattern in expr.patterns):
             raise ValueError("MatchClause must contain at least one path element")
 
-        has_multiple = len(clause.patterns) > 1
-        if has_multiple and not self.supports_comma_separated_patterns():
-            raise UnsupportedFeatureError(
-                self.name, "comma-separated patterns in MATCH clause"
-            )
+        has_multiple = len(expr.patterns) > 1
+        self.validate_comma_separated_patterns(expr)
 
         pattern_sqls, all_params = [], []
-        for pattern in clause.patterns:
+        for pattern in expr.patterns:
             sql, params = self.format_path_pattern(pattern)
             pattern_sqls.append(sql)
             all_params.extend(params)
@@ -361,7 +428,7 @@ class GraphTableMixin:
 
     @classmethod
     def _validate_graph_columns(cls, columns: "ColumnsClause") -> None:
-        from ...expression.graph import ColumnsClause, GraphColumn
+        from ...expression.statements.graph import ColumnsClause, GraphColumn
 
         if not isinstance(columns, ColumnsClause):
             raise TypeError("Graph columns must be a ColumnsClause expression")
@@ -372,7 +439,7 @@ class GraphTableMixin:
             if not isinstance(column, GraphColumn):
                 raise TypeError("ColumnsClause entries must be GraphColumn instances")
             cls._require_graph_string(column.variable, "Graph column variable")
-            if re.fullmatch(r"[A-Za-z0-9_]+", column.variable) is None:
+            if not is_simple_name(column.variable):
                 raise ValueError(
                     f"Invalid graph column variable '{column.variable}': "
                     "must contain only alphanumeric characters and underscores."
@@ -384,6 +451,12 @@ class GraphTableMixin:
     def supports_graph_table(self) -> bool:
         """Whether the GRAPH_TABLE expression is supported (defaults to False)."""
         return False
+
+    def validate_graph_table_support(self, expr: "GraphTableExpression") -> bool:
+        """One check: GRAPH_TABLE is supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE")
+        return True
 
     def format_graph_table_expression(self, expr: "GraphTableExpression") -> Tuple[str, tuple]:
         """Format a GRAPH_TABLE expression with MATCH and COLUMNS clauses.
@@ -406,10 +479,9 @@ class GraphTableMixin:
                 f"GraphTableExpression.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE")
+        self.validate_graph_table_support(expr)
 
-        from ...expression.graph import ColumnsClause, GraphTableExpression, MatchClause
+        from ...expression.statements.graph import ColumnsClause, GraphTableExpression, MatchClause
 
         if not isinstance(expr, GraphTableExpression):
             raise TypeError("GraphTableExpression must be a GraphTableExpression expression")
@@ -429,32 +501,43 @@ class GraphTableMixin:
             sql += f" AS {self.format_identifier(expr.alias)}"
         return sql, match_params + columns_params
 
-    def format_graph_columns_clause(self, columns: "ColumnsClause") -> Tuple[str, tuple]:
+    def validate_graph_columns_clause_support(self, expr: "ColumnsClause") -> bool:
+        """One check: GRAPH_TABLE COLUMNS is supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE COLUMNS clause")
+        return True
+
+    def format_graph_columns_clause(self, expr: "ColumnsClause") -> Tuple[str, tuple]:
         """Format a COLUMNS clause for GRAPH_TABLE.
 
         Args:
-            columns: ColumnsClause object exposing a ``columns`` iterable of
+            expr: ColumnsClause object exposing a ``expr`` iterable of
                 variable/property pairs with optional aliases.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
         """
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "GRAPH_TABLE COLUMNS clause")
-        self._validate_graph_columns(columns)
+        self.validate_graph_columns_clause_support(expr)
+        self._validate_graph_columns(expr)
         parts = []
-        for col in columns.columns:
+        for col in expr.columns:
             col_str = f"{self.format_identifier(col.variable)}.{self.format_identifier(col.property_name)}"
             if col.alias:
                 col_str += f" AS {self.format_identifier(col.alias)}"
             parts.append(col_str)
         return f"COLUMNS ({', '.join(parts)})", ()
 
-    def format_table_properties_clause(self, clause: "TablePropertiesClause") -> Tuple[str, tuple]:
-        """Format a PROPERTIES clause for vertex/edge table definitions.
+    def validate_table_properties_clause_support(self, expr: "TablePropertiesClause") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "PROPERTIES expr")
+        return True
+
+    def format_table_properties_clause(self, expr: "TablePropertiesClause") -> Tuple[str, tuple]:
+        """Format a PROPERTIES expr for vertex/edge table definitions.
 
         Args:
-            clause: TablePropertiesClause whose ``columns`` is ``None`` for ALL
+            expr: TablePropertiesClause whose ``columns`` is ``None`` for ALL
                 COLUMNS, empty for NONE, or a list of column names.
 
         Returns:
@@ -464,21 +547,26 @@ class GraphTableMixin:
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "PROPERTIES clause")
+        self.validate_table_properties_clause_support(expr)
 
-        if clause.columns is None:
+        if expr.columns is None:
             return "PROPERTIES ALL COLUMNS", ()
-        if not clause.columns:
+        if not expr.columns:
             return "PROPERTIES NONE", ()
-        cols = ", ".join(self.format_identifier(c) for c in clause.columns)
+        cols = ", ".join(self.format_identifier(c) for c in expr.columns)
         return f"PROPERTIES ({cols})", ()
 
-    def format_vertex_table(self, vt: "VertexTable") -> Tuple[str, tuple]:
+    def validate_vertex_table_support(self, expr: "VertexTable") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "vertex table definition")
+        return True
+
+    def format_vertex_table(self, expr: "VertexTable") -> Tuple[str, tuple]:
         """Format a vertex table definition for CREATE PROPERTY GRAPH.
 
         Args:
-            vt: VertexTable object exposing table, optional alias, labels, key
+            expr: VertexTable object exposing table, optional alias, labels, key
                 columns and properties.
 
         Returns:
@@ -490,43 +578,48 @@ class GraphTableMixin:
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
-        if not isinstance(vt.table, NodeTable):
+        if not isinstance(expr.table, NodeTable):
             raise TypeError(
                 f"VertexTable.table must be a NodeTable, "
-                f"got {type(vt.table).__name__}"
+                f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "vertex table definition")
+        self.validate_vertex_table_support(expr)
 
-        parts = [vt.table.to_sql()[0]]
-        if vt.alias:
-            parts.append(f"AS {self.format_identifier(vt.alias)}")
+        parts = [expr.table.to_sql()[0]]
+        if expr.alias:
+            parts.append(f"AS {self.format_identifier(expr.alias)}")
 
         # KEY before LABEL: that is the order the grammar wants, and the
         # other order is a parse error rather than a wrong answer --
         # "missing right parenthesis", with the statement rejected whole.
-        if vt.key_columns:
-            keys = ", ".join(self.format_identifier(k) for k in vt.key_columns)
+        if expr.key_columns:
+            keys = ", ".join(self.format_identifier(k) for k in expr.key_columns)
             parts.append(f"KEY ({keys})")
 
-        if vt.labels:
+        if expr.labels:
             labels = " ".join(
-                f"LABEL {self.format_identifier(label)}" for label in vt.labels
+                f"LABEL {self.format_identifier(label)}" for label in expr.labels
             )
             parts.append(labels)
 
-        if vt.properties is not None:
-            sql, _ = vt.properties.to_sql()
+        if expr.properties is not None:
+            sql, _ = expr.properties.to_sql()
             parts.append(sql)
 
         sql = " ".join(parts)
         return sql, ()
 
-    def format_edge_table_definition(self, et: "EdgeTableDefinition") -> Tuple[str, tuple]:
+    def validate_edge_table_definition_support(self, expr: "EdgeTableDefinition") -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "edge table definition")
+        return True
+
+    def format_edge_table_definition(self, expr: "EdgeTableDefinition") -> Tuple[str, tuple]:
         """Format an edge table definition for CREATE PROPERTY GRAPH.
 
         Args:
-            et: EdgeTableDefinition object exposing table, optional alias, key columns,
+            expr: EdgeTableDefinition object exposing table, optional alias, key columns,
                 source/destination keys (with optional references), labels and
                 properties.
 
@@ -539,52 +632,59 @@ class GraphTableMixin:
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
-        if not isinstance(et.table, EdgeTableObject):
+        if not isinstance(expr.table, EdgeTableObject):
             raise TypeError(
                 f"EdgeTableDefinition.table must be an EdgeTableObject, "
-                f"got {type(et.table).__name__}"
+                f"got {type(expr.table).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "edge table definition")
+        self.validate_edge_table_definition_support(expr)
 
-        parts = [et.table.to_sql()[0]]
-        if et.alias:
-            parts.append(f"AS {self.format_identifier(et.alias)}")
+        parts = [expr.table.to_sql()[0]]
+        if expr.alias:
+            parts.append(f"AS {self.format_identifier(expr.alias)}")
 
-        if et.key_columns:
-            keys = ", ".join(self.format_identifier(k) for k in et.key_columns)
+        if expr.key_columns:
+            keys = ", ".join(self.format_identifier(k) for k in expr.key_columns)
             parts.append(f"KEY ({keys})")
 
-        src_keys = ", ".join(self.format_identifier(k) for k in et.source_key)
-        if et.references_source:
-            ref_table, ref_cols = et.references_source
+        src_keys = ", ".join(self.format_identifier(k) for k in expr.source_key)
+        if expr.references_source:
+            ref_table, ref_cols = expr.references_source
             ref_cols_str = ", ".join(self.format_identifier(c) for c in ref_cols)
             src_part = f"SOURCE KEY ({src_keys}) REFERENCES {self.format_identifier(ref_table)} ({ref_cols_str})"
         else:
             src_part = f"SOURCE KEY ({src_keys})"
         parts.append(src_part)
 
-        dst_keys = ", ".join(self.format_identifier(k) for k in et.destination_key)
-        if et.references_destination:
-            ref_table, ref_cols = et.references_destination
+        dst_keys = ", ".join(self.format_identifier(k) for k in expr.destination_key)
+        if expr.references_destination:
+            ref_table, ref_cols = expr.references_destination
             ref_cols_str = ", ".join(self.format_identifier(c) for c in ref_cols)
             dst_part = f"DESTINATION KEY ({dst_keys}) REFERENCES {self.format_identifier(ref_table)} ({ref_cols_str})"
         else:
             dst_part = f"DESTINATION KEY ({dst_keys})"
         parts.append(dst_part)
 
-        if et.labels:
+        if expr.labels:
             labels = " ".join(
-                f"LABEL {self.format_identifier(label)}" for label in et.labels
+                f"LABEL {self.format_identifier(label)}" for label in expr.labels
             )
             parts.append(labels)
 
-        if et.properties is not None:
-            sql, _ = et.properties.to_sql()
+        if expr.properties is not None:
+            sql, _ = expr.properties.to_sql()
             parts.append(sql)
 
         sql = " ".join(parts)
         return sql, ()
+
+    def validate_create_property_graph_statement_support(
+        self, expr: "CreatePropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "CREATE PROPERTY GRAPH")
+        return True
 
     def format_create_property_graph_statement(self, expr: "CreatePropertyGraphStatement") -> Tuple[str, tuple]:
         """Format a CREATE PROPERTY GRAPH DDL statement.
@@ -608,8 +708,7 @@ class GraphTableMixin:
                 f"CreatePropertyGraphStatement.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "CREATE PROPERTY GRAPH")
+        self.validate_create_property_graph_statement_support(expr)
 
         parts = ["CREATE PROPERTY GRAPH"]
         if expr.if_not_exists:
@@ -632,6 +731,14 @@ class GraphTableMixin:
 
         return " ".join(parts), ()
 
+    def validate_drop_property_graph_statement_support(
+        self, expr: "DropPropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "DROP PROPERTY GRAPH")
+        return True
+
     def format_drop_property_graph_statement(self, expr: "DropPropertyGraphStatement") -> Tuple[str, tuple]:
         """Format a DROP PROPERTY GRAPH DDL statement.
 
@@ -653,8 +760,7 @@ class GraphTableMixin:
                 f"DropPropertyGraphStatement.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "DROP PROPERTY GRAPH")
+        self.validate_drop_property_graph_statement_support(expr)
 
         parts = ["DROP PROPERTY GRAPH"]
         if expr.if_exists:
@@ -682,6 +788,14 @@ class GraphTableMixin:
                 return normalized
         raise ValueError(f"Invalid ALTER PROPERTY GRAPH {label}: {value!r}")
 
+    def validate_alter_property_graph_statement_support(
+        self, expr: "AlterPropertyGraphStatement"
+    ) -> bool:
+        """One check: property graph tables are supported. Returns True or raises."""
+        if not self.supports_graph_table():
+            raise UnsupportedFeatureError(self.name, "ALTER PROPERTY GRAPH")
+        return True
+
     def format_alter_property_graph_statement(self, expr: "AlterPropertyGraphStatement") -> Tuple[str, tuple]:
         """Format an ALTER PROPERTY GRAPH DDL statement.
 
@@ -704,10 +818,9 @@ class GraphTableMixin:
                 f"AlterPropertyGraphStatement.graph must be a PropertyGraph, "
                 f"got {type(expr.graph).__name__}"
             )
-        if not self.supports_graph_table():
-            raise UnsupportedFeatureError(self.name, "ALTER PROPERTY GRAPH")
+        self.validate_alter_property_graph_statement_support(expr)
 
-        from ...expression.graph import AlterPropertyGraphStatement, EdgeTableDefinition, VertexTable
+        from ...expression.statements.graph import AlterPropertyGraphStatement, EdgeTableDefinition, VertexTable
 
         if not isinstance(expr, AlterPropertyGraphStatement):
             raise TypeError(

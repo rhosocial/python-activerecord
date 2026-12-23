@@ -23,7 +23,9 @@ from rhosocial.activerecord.model import ActiveRecord
 
 
 class User(ActiveRecord):
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     __logger_name__ = "myapp.models.user"
     id: Optional[int] = None
     username: str
@@ -32,7 +34,9 @@ class User(ActiveRecord):
 
 
 class Order(ActiveRecord):
-    __table_name__ = "orders"
+    @classmethod
+    def table_name(cls):
+        return "orders"
     id: Optional[int] = None
     user_id: int
     total: float

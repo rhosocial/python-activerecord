@@ -252,7 +252,7 @@ class TestAsyncSQLiteIsolationLevel:
             with pytest.raises(Exception) as exc_info:
                 transaction_manager.isolation_level = IsolationLevel.READ_COMMITTED
 
-            assert "Unsupported isolation level" in str(exc_info.value)
+            assert "does not support isolation level" in str(exc_info.value)
 
     async def test_set_isolation_level_during_transaction(self, transaction_manager):
         """Test async setting isolation level during transaction."""

@@ -64,6 +64,8 @@ User.query().where((User.c.role == 'admin') | (User.c.role == 'moderator'))
 User.query().where('status = ?', ('active',))
 ```
 
+> ⚠️ **不安全的逃生口，务必谨慎使用。** `.where()` 的字符串形式嵌入的是调用方担保的 SQL 文本，仅为向后兼容而保留。若把取值拼进字符串，就有 **SQL 注入风险**。请优先使用类型化的 `FieldProxy` 表达式（`User.c.status == "active"`），它会自动参数化取值；绝不要用不可信输入拼接条件字符串。
+
 * **注意事项**：
 * **参数类型**：`.where()` 只接受 `SQLPredicate` 表达式或 SQL 字符串，**不支持字典参数**。
 * **优先级问题**：在使用 `&` (AND) 和 `|` (OR) 时，**务必使用括号**包裹每个子条件，因为 Python 中位运算符的优先级较高。
@@ -354,7 +356,7 @@ User.query().is_not_null(User.c.email)       # WHERE email IS NOT NULL
 
 * **注意事项**：
 * `like` 和 `ilike` 需要自行在 pattern 中包含通配符 `%` 或 `_`。
-* `in_list` 如果传入空列表，可能会生成 `FALSE` 条件（取决于数据库方言）。
+* `in_list` 如果传入空列表，可能会生成 `FALSE` 条件（取决于方言）。
 
 ### NULL 值比较的正确方式
 
@@ -677,7 +679,7 @@ print(sql, params)
 
 为了更好地理解 `ActiveQuery` 是如何工作的，以下展示了 `all()`、`one()` 和 `aggregate()` 方法的执行生命周期。
 
-**重要说明**：`ActiveQuery` 本身并不负责拼接 SQL 字符串，它仅仅是调用底层**表达式系统**（Expression System）来构建查询。所有的 SQL 生成工作都委托给了表达式系统，确保了 SQL 的安全性和对不同数据库方言的兼容性。
+**重要说明**：`ActiveQuery` 本身并不负责拼接 SQL 字符串，它仅仅是调用底层**表达式系统**（Expression System）来构建查询。所有的 SQL 生成工作都委托给了表达式系统，确保了 SQL 的安全性和对不同方言的兼容性。
 
 ### 1. `all()` 和 `one()` 的生命周期
 

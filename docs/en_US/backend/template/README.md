@@ -26,8 +26,8 @@
     *   **[Introspection](backend_specific_features/introspection.md)**: Database metadata queries and schema inspection
     *   **[Partitioning](backend_specific_features/partition.md)**: Table partitioning strategies and lifecycle management
 
-4. **[DDL Operations](ddl/README.md)**
-    *   **[DDL Overview](ddl/README.md)**: Schema management, supported operations, and backend-specific DDL extensions
+4. **[DDL Operations](../../modeling/ddl.md)**
+    *   **[DDL Overview](../../modeling/ddl.md)**: Schema management, supported operations, and backend-specific DDL extensions
 
 5. **[Transaction Support](transaction_support/README.md)**
     *   **[Transaction Overview](transaction_support/README.md)**: Transaction manager API and savepoints

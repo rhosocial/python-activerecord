@@ -9,7 +9,7 @@
 
 | 面 | 形式 | 承载的事实 | 例子 |
 |---|---|---|---|
-| **表级面** | 覆盖 `DDLSource` 类方法 | 表名、schema、主键、分区键、索引、约束、表选项 | `table_name()`、`primary_key()`、`table_indexes()` |
+| **表级面** | 覆盖 `ModelDDLDeclaration` 类方法 | 表名、schema、主键、分区键、索引、约束、表选项 | `table_name()`、`primary_key()`、`table_indexes()` |
 | **字段级面** | 字段注记（`Annotated[T, Marker]`） | 列名、列类型、约束、索引、注释、分区键成员 | `UseColumn("id")`、`UseIndex("idx")`、`UsePartitionKey()` |
 | **运行时面** | 框架管理的私有状态 | 连接、日志、追踪、缓存等运行时事实 | `_dummy_backend`、`_dirty_fields`、`_version_snapshot` |
 
@@ -44,7 +44,7 @@ class User(ActiveRecord):
 | 方法 | 默认 | 说明 |
 |---|---|---|
 | `table_name()` | **无默认** | 未覆盖 → `NotImplementedError`，在第一次读取处响亮失败 |
-| `schema_name()` | `None` | 由连接默认 schema / search_path 解析 |
+| `schema_name()` | `None` | 由连接默认 schema 解析；两边都未配置时 SQL 对象引用不带 schema 限定 |
 | `primary_key()` | `"id"` | 单列；返回 tuple 即复合键；返回 `None` 即声明无键模型 |
 | `pk_auto_generated()` | `True` | 单列代理键由数据库生成 |
 | `partition_key_columns()` | `()` | 见 §3.2 |

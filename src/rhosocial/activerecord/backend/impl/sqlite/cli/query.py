@@ -5,6 +5,7 @@ query requires connection arguments and --log-level (only query uses this argume
 """
 
 import argparse
+import asyncio
 import logging
 import sys
 import time
@@ -16,6 +17,20 @@ from rhosocial.activerecord.backend.schema import StatementType
 
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, RICH_AVAILABLE, create_provider
+
+#: The level names ``--log-level`` accepts, mapped to the constants they name.
+#: Explicit rather than a lookup on the ``logging`` module, so a level is a
+#: declared member and a typo is refused instead of resolving to nothing.
+_LOG_LEVELS = {
+    "CRITICAL": logging.CRITICAL,
+    "FATAL": logging.FATAL,
+    "ERROR": logging.ERROR,
+    "WARNING": logging.WARNING,
+    "WARN": logging.WARN,
+    "INFO": logging.INFO,
+    "DEBUG": logging.DEBUG,
+    "NOTSET": logging.NOTSET,
+}
 
 
 def create_parser(subparsers):
@@ -93,7 +108,7 @@ def create_parser(subparsers):
 def handle(args):
     """Handle the query subcommand."""
     # Set log level (query only)
-    numeric_level = getattr(logging, args.log_level.upper(), None)
+    numeric_level = _LOG_LEVELS.get(args.log_level.upper())
     if not isinstance(numeric_level, int):
         raise ValueError(f"Invalid log level: {args.log_level}")
 
@@ -123,7 +138,7 @@ def handle(args):
         sql_source = args.sql
     elif args.file:
         try:
-            with open(args.file, "r", encoding="utf-8") as f:
+            with open(args.file, "r", encoding="utf-8-sig") as f:
                 sql_source = f.read()
         except FileNotFoundError:
             logging.error(f"Error: File not found at {args.file}")
@@ -137,12 +152,26 @@ def handle(args):
         sys.exit(1)
 
     config = resolve_connection_config_from_args(args)
-    backend = SQLiteBackend(connection_config=config)
 
-    if args.executescript:
-        _execute_script(sql_source, backend, provider)
+    if args.is_async:
+        from rhosocial.activerecord.backend.impl.sqlite.backend.async_backend import (
+            AsyncSQLiteBackend,
+        )
+
+        async_backend = AsyncSQLiteBackend(connection_config=config)
+        if args.executescript:
+            asyncio.run(_execute_script_async(sql_source, async_backend, provider))
+        else:
+            asyncio.run(
+                _execute_query_async(sql_source, async_backend, provider, use_ascii=args.rich_ascii)
+            )
     else:
-        _execute_query(sql_source, backend, provider, use_ascii=args.rich_ascii)
+        backend = SQLiteBackend(connection_config=config)
+
+        if args.executescript:
+            _execute_script(sql_source, backend, provider)
+        else:
+            _execute_query(sql_source, backend, provider, use_ascii=args.rich_ascii)
 
 
 # ---------------------------------------------------------------------------
@@ -220,3 +249,62 @@ def _execute_script(sql_script: str, backend: SQLiteBackend, provider):
         if backend._connection:
             backend.disconnect()
         provider.display_disconnect(is_async=False)
+
+
+async def _execute_query_async(sql_query: str, backend, provider, **kwargs):
+    """Execute a single SQL query asynchronously and display results."""
+    try:
+        await backend.connect()
+        provider.display_query(sql_query, is_async=True)
+
+        stmt_type = _guess_statement_type(sql_query)
+        exec_options = ExecutionOptions(stmt_type=stmt_type)
+
+        result = await backend.execute(sql_query, options=exec_options)
+
+        if not result:
+            provider.display_no_result_object()
+        else:
+            provider.display_success(result.affected_rows, result.duration)
+            if result.data:
+                provider.display_results(result.data, **kwargs)
+            else:
+                provider.display_no_data()
+
+    except ConnectionError as e:
+        provider.display_connection_error(e)
+        sys.exit(1)
+    except QueryError as e:
+        provider.display_query_error(e)
+        sys.exit(1)
+    except Exception as e:
+        provider.display_unexpected_error(e, is_async=True)
+        sys.exit(1)
+    finally:
+        if backend._connection:
+            await backend.disconnect()
+        provider.display_disconnect(is_async=True)
+
+
+async def _execute_script_async(sql_script: str, backend, provider):
+    """Execute a multi-statement SQL script asynchronously."""
+    try:
+        await backend.connect()
+        provider.display_query(sql_script, is_async=True)
+        start_time = time.perf_counter()
+        await backend.executescript(sql_script)
+        duration = time.perf_counter() - start_time
+        provider.display_success(0, duration)
+    except ConnectionError as e:
+        provider.display_connection_error(e)
+        sys.exit(1)
+    except QueryError as e:
+        provider.display_query_error(e)
+        sys.exit(1)
+    except Exception as e:
+        provider.display_unexpected_error(e, is_async=True)
+        sys.exit(1)
+    finally:
+        if backend._connection:
+            await backend.disconnect()
+        provider.display_disconnect(is_async=True)

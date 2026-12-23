@@ -32,30 +32,55 @@
 ### 3.1 编写迁移函数
 
 ```python
-from typing import Annotated, Optional
-from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.base import UseSqlType
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+    DropTableStatement,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.migration import migration, MigrationDirection
 
 
-# ActiveRecord already mixes in MigrationMixin, so the statement getters
-# (create_table_statement / drop_table_statement) are available on every model.
-class User(ActiveRecord):
-    @classmethod
-    def table_name(cls) -> str:
-        return "users"
-
-    id: Annotated[Optional[int], UseSqlType(IntegerType())] = None
-    name: Annotated[str, UseSqlType(VarCharType(length=64))]
-
-
 @migration("v001_create_users", description="initial users table")
 def create_users(ctx):
+    dialect = ctx.backend.dialect
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(User.create_table_statement(backend=ctx.backend))
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, "users"),
+                columns=[
+                    ColumnDefinition(
+                        dialect,
+                        name="id",
+                        data_type=IntegerType(dialect),
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                    ),
+                    ColumnDefinition(
+                        dialect,
+                        name="name",
+                        data_type=VarCharType(dialect, length=64),
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnNotNullConstraint(dialect)
+                            )
+                        ],
+                    ),
+                ],
+            )
+        )
     else:
-        ctx.apply(User.drop_table_statement(if_exists=True, backend=ctx.backend))
+        ctx.apply(DropTableStatement(dialect, Table(dialect, "users"), if_exists=True))
 ```
 
 关键规则：
@@ -123,7 +148,9 @@ run_migration_group(backend, ["app.migrations:create_users"],
 试运行会渲染所有语句，但绝不触碰数据库或记录。迁移产生语句的方式有两种，两者都会被捕获：
 
 1. **`ctx.apply(...)`** —— 语句由上下文记录，并带有标签 `"<version> <ExpressionClass>"`，最终进入 `ctx.dry_run_sql`。
-2. **直接写入模型**，例如 `User.create_table(backend=ctx.backend)` —— 这些调用会直接访问后端。迁移组会将后端包装在一个 `DryRunBackend` 中，并临时把每个所有者模型的 `__backend__` 指向该代理，因此即使是直接写入也会被记录（记为 `backend.execute`），且不会执行任何真实 SQL。所有状态都会在 `finally` 块中恢复。
+2. **直接写入后端**，例如
+   `TableDDLExecutor(ctx.backend).execute(_TableDeriver(User, ctx.backend.dialect).create_plan())`
+   —— 这些调用会直接访问后端。迁移组会将后端包装在一个 `DryRunBackend` 中，并临时把每个所有者模型的 `__backend__` 指向该代理，因此即使是直接写入也会被记录（记为 `backend.execute`），且不会执行任何真实 SQL。所有状态都会在 `finally` 块中恢复。
 
 CLI 将试运行显示上限设为 100 条语句（`--dry-run` 会打印渲染后的 SQL，并附上 "N statement(s) rendered; no changes written" 的汇总信息）。
 
@@ -169,5 +196,4 @@ JSON 模式会输出一个 `{"command": "migrate", ...}` 载荷；失败信息�
 | 类式基类 | `NamedMigration`, `AsyncNamedMigration`, `MigrationDirection` | `backend.migration.core` |
 | 记录 | `MigrationRecord`, `MigrationRecordStore`, `JSONFileMigrationRecordStore` | `backend.migration.record` |
 | 异常 | `MigrationError` 及其子类, `MigrationFunctionError` | `backend.migration.exceptions`, `functions` |
-| 模型 DDL | `MigrationMixin`, `AsyncMigrationMixin` | `base.migration_mixin` |
 | CLI | `migrate`（模型 CLI）, `named-migration`（后端 CLI） | `cli`, `backend.migration.cli` |

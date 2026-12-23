@@ -1,13 +1,13 @@
 # tests/rhosocial/activerecord_test/feature/backend/dummy/expression/test_query_sources_with.py
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     Subquery,
     FunctionCall,
     QueryStatement,
     NumericColumn,)
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
-from rhosocial.activerecord.backend.expression.query_sources import CTEClause, WithStatement
+from rhosocial.activerecord.backend.expression.sources.query_sources import CTEClause, WithStatement
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.expression.objects import Table
 
@@ -174,12 +174,12 @@ class TestCTEAndWithStatements:
         )
 
         # Create the group by having clause
-        from rhosocial.activerecord.backend.expression.query_parts import GroupByHavingClause
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupByHavingClause
 
         group_by_having = GroupByHavingClause(
             dummy_dialect,
             group_by=[Column(dummy_dialect, "category")],
-            having=FunctionCall(dummy_dialect, "COUNT", Column(dummy_dialect, "id")) > Literal(dummy_dialect, 5),
+            having=FunctionCall(dummy_dialect, "COUNT", Column(dummy_dialect, "id")) > Parameter(dummy_dialect, 5),
         )
         complex_query.group_by_having = group_by_having  # Set directly since it's not in constructor
 
@@ -207,11 +207,11 @@ class TestCTEAndWithStatements:
             where=None,  # Will be set properly
         )
 
-        from rhosocial.activerecord.backend.expression.query_parts import WhereClause
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import WhereClause
 
         where_clause = WhereClause(
             dummy_dialect,
-            condition=NumericColumn(dummy_dialect, "id") < Literal(dummy_dialect, 1000),
+            condition=NumericColumn(dummy_dialect, "id") < Parameter(dummy_dialect, 1000),
         )
         main_query.where = where_clause  # Set directly
 

@@ -49,7 +49,7 @@ class LegacyUser(ActiveRecord):
 
 ## Specifying SQL Column Types (UseSqlType)
 
-`ActiveRecord` does not generate a DDL `DataType` from a plain Python annotation. `DDLSourceMixin.column_data_type()` returns `None` when `UseSqlType` is absent; use `UseSqlType` when a SQL type must be declared explicitly. See [DDLSource Declarations](ddl_source.md) for the complete collection rules.
+`ActiveRecord` does not generate a DDL `DataType` from a plain Python annotation. `ModelDDLDeclarationMixin.column_data_type()` returns `None` when `UseSqlType` is absent; use `UseSqlType` when a SQL type must be declared explicitly. See [ModelDDLDeclaration Declarations](ddl_source.md) for the complete collection rules.
 
 `UseSqlType` accepts one or more `DataType` instances:
 
@@ -90,7 +90,7 @@ class User(ActiveRecord):
 
 ### Candidate Order
 
-`UseSqlType` can declare multiple types. `DDLSourceMixin` preserves the candidates and their order; a later DDL consumer must select one explicitly for the active dialect. With the built-in SQLite backend, the first candidate it can render wins:
+`UseSqlType` can declare multiple types. `ModelDDLDeclarationMixin` preserves the candidates and their order; a later DDL consumer must select one explicitly for the active dialect. With the built-in SQLite backend, the first candidate it can render wins:
 
 ```python
 from typing import Annotated

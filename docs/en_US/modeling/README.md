@@ -24,11 +24,11 @@ This chapter details how to define powerful data models.
   - CREATE VIEW, DROP VIEW
   - View with column aliases and OR REPLACE
   - Introspection for views
-- **[DDLSource Declarations](ddl_source.md)**
-  - The `DDLSource` protocol and `DDLSourceMixin`
+- **[ModelDDLDeclaration Declarations](ddl_source.md)**
+  - The `ModelDDLDeclaration` protocol and `ModelDDLDeclarationMixin`
   - Collection rules for model declarations, field markers, and backend expressions
   - Return interfaces, ordering, error boundaries, and backend integration
-- **[DDLSource Examples](ddl_source_examples.md)**
+- **[ModelDDLDeclaration Examples](ddl_source_examples.md)**
   - Default declarations and annotated fields
   - Core, backend-specific, and cross-backend expressions
   - Observed failures when a foreign expression is incompatible
@@ -77,3 +77,6 @@ Additional DDL examples:
 - [docs/examples/chapter_03_modeling/ddl_relationships.py](../../examples/chapter_03_modeling/ddl_relationships.py) — Tables with foreign keys
 - [docs/examples/chapter_03_modeling/ddl_indexes.py](../../examples/chapter_03_modeling/ddl_indexes.py) — Index management
 - [docs/examples/chapter_03_modeling/ddl_views.py](../../examples/chapter_03_modeling/ddl_views.py) — View creation and management
+
+Suggestion resolution:
+- [docs/examples/chapter_03_modeling/suggestion_resolution.py](../../examples/chapter_03_modeling/suggestion_resolution.py) — Type triad, generated key, concatenation suggestion, and an explicit override

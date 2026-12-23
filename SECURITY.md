@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you think you have identified a security issue with a Pydantic project, **do not open a public issue**.
+If you think you have identified a security issue with the rhosocial-activerecord project, **do not open a public issue or discussion**.
 
 To responsibly report a security issue, please navigate to the "[Security](https://github.com/rhosocial/python-activerecord/security)" tab for the repo, and click "Report a vulnerability".
 

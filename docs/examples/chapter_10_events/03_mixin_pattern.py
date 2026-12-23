@@ -147,7 +147,9 @@ class CacheInvalidationMixin:
 class User(TimestampMixin, AuditMixin, ActiveRecord):
     """User model with timestamp and audit support."""
 
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str
@@ -158,7 +160,9 @@ class User(TimestampMixin, AuditMixin, ActiveRecord):
 class Article(TimestampMixin, CacheInvalidationMixin, ActiveRecord):
     """Article model with timestamp and cache invalidation."""
 
-    __table_name__ = "articles"
+    @classmethod
+    def table_name(cls):
+        return "articles"
     id: Optional[int] = None
     title: str
     content: str

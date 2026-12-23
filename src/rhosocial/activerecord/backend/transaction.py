@@ -30,7 +30,11 @@ from contextlib import contextmanager, asynccontextmanager
 from enum import Enum, auto
 from typing import Optional, Generator, AsyncGenerator, Tuple, Callable, Dict, List, TYPE_CHECKING
 
-from .errors import TransactionError, IsolationLevelError
+from .errors import (
+    TransactionError,
+    IsolationLevelError,
+    UnsupportedIsolationLevelError,
+)
 from ..logging.defaults import _LOGGER_TRANSACTION
 from ..logging.events import LogEvent, log_event
 from ..logging.mixin import BackendLoggingMixin
@@ -42,17 +46,22 @@ if TYPE_CHECKING:
 class IsolationLevel(Enum):
     """Database transaction isolation levels.
 
-    Defines standard SQL isolation levels:
+    Defines the standard SQL levels plus ``SNAPSHOT``, the engine-managed
+    snapshot level some servers spell explicitly (Firebird, SQL Server) and
+    others provide as their only transaction behaviour (BigQuery).
+
     - READ_UNCOMMITTED: Lowest isolation, allows dirty reads
     - READ_COMMITTED: Prevents dirty reads
     - REPEATABLE_READ: Prevents non-repeatable reads
     - SERIALIZABLE: Highest isolation, prevents phantom reads
+    - SNAPSHOT: Each transaction reads a consistent snapshot taken at its start
     """
 
     READ_UNCOMMITTED = auto()
     READ_COMMITTED = auto()
     REPEATABLE_READ = auto()
     SERIALIZABLE = auto()
+    SNAPSHOT = auto()
 
 
 class TransactionMode(Enum):
@@ -77,6 +86,11 @@ class TransactionState(Enum):
     ACTIVE = auto()
     COMMITTED = auto()
     ROLLED_BACK = auto()
+    #: A commit/rollback statement failed (typically because the connection
+    #: died). The server has already rolled the old session's work back, so the
+    #: manager must not let the caller continue as if the transaction were
+    #: still open; only an explicit rollback or a new begin clears it.
+    FAILED = auto()
 
 
 class TransactionEvent(Enum):
@@ -142,6 +156,10 @@ class TransactionManagerBase(ABC):
         self._savepoint_count = 0  # Track savepoint count
         self._active_savepoints = []  # Track active savepoints
         self._state = TransactionState.INACTIVE  # Track transaction state
+        # Set when a commit or rollback failed: the connection may be dead and
+        # the server may already have rolled the work back. Cleared by a
+        # successful outermost end or by an explicit reconnect.
+        self._failed = False
         # Per-instance transaction lifecycle event handlers.
         # Lazily initialised on first `on()` registration; absent attribute
         # means "no handlers" so the_hot path (`commit()`/`rollback()`)
@@ -251,6 +269,18 @@ class TransactionManagerBase(ABC):
         return self._transaction_level > 0
 
     @property
+    def is_failed(self) -> bool:
+        """Whether a commit or rollback failed and left the state unresolved.
+
+        A failed manager refuses to begin or commit again: the connection may
+        be dead and the server may already have rolled the work back, so
+        continuing would let a later statement auto-commit outside the
+        caller's transaction. ``rollback()`` (or an explicit reconnect) is the
+        way out.
+        """
+        return self._failed or self._state is TransactionState.FAILED
+
+    @property
     def transaction_level(self) -> int:
         """Get the current transaction nesting level"""
         return self._transaction_level
@@ -264,6 +294,43 @@ class TransactionManagerBase(ABC):
     def isolation_level(self) -> Optional[IsolationLevel]:
         """Get the current transaction isolation level"""
         return self._isolation_level
+
+    def _validate_isolation_level(self, level: Optional[IsolationLevel]) -> None:
+        """Refuse a level the dialect does not claim, instead of downgrading it.
+
+        The check is a capability question, so the dialect answers it; this
+        method only applies the answer. A dialect without the protocol keeps
+        the historical behaviour (no validation).
+        """
+        if level is None:
+            return
+        from .suggestion.definitions.isolation_levels import (
+            IsolationLevelsRequest,
+            IsolationVerdict,
+        )
+        from .suggestion.efficiency_resolution import resolve_isolation_levels
+        from .suggestion.protocols import IsolationLevelsSuggestionSupport
+
+        if not isinstance(self.dialect, IsolationLevelsSuggestionSupport):
+            return
+        resolution = resolve_isolation_levels(
+            self.dialect,
+            IsolationLevelsRequest(preferred=level, strict=True),
+        )
+        if not resolution.implemented:
+            return
+        answer = resolution.answer
+        if answer.verdict(level) is IsolationVerdict.LISTED:
+            return
+        alternatives = ", ".join(item.name for item in answer.alternatives) or "none"
+        raise UnsupportedIsolationLevelError(
+            level.name,
+            type(self.dialect).__name__,
+            message=(
+                f"supported alternatives: {alternatives}; "
+                f"reason: {answer.reason or 'not stated'}"
+            ),
+        )
 
     @isolation_level.setter
     def isolation_level(self, level: Optional[IsolationLevel]):
@@ -279,6 +346,7 @@ class TransactionManagerBase(ABC):
         if self.is_active:
             self.log(logging.DEBUG, "Cannot change isolation level during active transaction")
             raise IsolationLevelError("Cannot change isolation level during active transaction")
+        self._validate_isolation_level(level)
         self._isolation_level = level
 
     @property
@@ -322,7 +390,7 @@ class TransactionManagerBase(ABC):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from .expression.transaction import BeginTransactionStatement
+        from .expression.statements.transaction import BeginTransactionStatement
 
         expr = BeginTransactionStatement(self._backend.dialect)
 
@@ -340,7 +408,7 @@ class TransactionManagerBase(ABC):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from .expression.transaction import CommitStatement
+        from .expression.statements.transaction import CommitStatement
 
         expr = CommitStatement(self._backend.dialect)
         return expr.to_sql()
@@ -354,7 +422,7 @@ class TransactionManagerBase(ABC):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from .expression.transaction import RollbackStatement
+        from .expression.statements.transaction import RollbackStatement
 
         expr = RollbackStatement(self._backend.dialect)
         if savepoint:
@@ -370,7 +438,7 @@ class TransactionManagerBase(ABC):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from .expression.transaction import SavepointStatement
+        from .expression.statements.transaction import SavepointStatement
 
         expr = SavepointStatement(self._backend.dialect, name)
         return expr.to_sql()
@@ -384,7 +452,7 @@ class TransactionManagerBase(ABC):
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        from .expression.transaction import ReleaseSavepointStatement
+        from .expression.statements.transaction import ReleaseSavepointStatement
 
         expr = ReleaseSavepointStatement(self._backend.dialect, name)
         return expr.to_sql()
@@ -529,6 +597,12 @@ class TransactionManager(TransactionManagerBase):
         """
         self.log(logging.DEBUG, f"Committing transaction (level {self._transaction_level})")
 
+        if self._state is TransactionState.FAILED:
+            raise TransactionError(
+                "the transaction has failed after a commit/rollback error; "
+                "roll it back before committing again"
+            )
+
         if not self.is_active:
             error_msg = "No active transaction to commit"
             self.log(logging.DEBUG, error_msg)
@@ -594,6 +668,9 @@ class TransactionManager(TransactionManagerBase):
             self.log(logging.DEBUG, error_msg)
             # Restore transaction level on failure
             self._transaction_level += 1
+            # A failed commit means the session's fate is unknown: mark the
+            # transaction failed so the caller cannot continue silently.
+            self._state = TransactionState.FAILED
             raise TransactionError(error_msg) from e
 
     def rollback(self) -> None:
@@ -669,6 +746,7 @@ class TransactionManager(TransactionManagerBase):
             self.log(logging.DEBUG, error_msg)
             # Restore transaction level on failure
             self._transaction_level += 1
+            self._state = TransactionState.FAILED
             raise TransactionError(error_msg) from e
 
     def savepoint(self, name: Optional[str] = None) -> str:
@@ -801,6 +879,7 @@ class TransactionManager(TransactionManagerBase):
 
         # Apply new settings if provided
         if isolation_level is not None:
+            self._validate_isolation_level(isolation_level)
             self._isolation_level = isolation_level
         if mode is not None:
             self._transaction_mode = mode
@@ -1198,6 +1277,7 @@ class AsyncTransactionManager(TransactionManagerBase):
 
         # Apply new settings if provided
         if isolation_level is not None:
+            self._validate_isolation_level(isolation_level)
             self._isolation_level = isolation_level
         if mode is not None:
             self._transaction_mode = mode

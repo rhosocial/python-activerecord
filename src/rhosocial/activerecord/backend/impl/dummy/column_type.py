@@ -8,7 +8,6 @@ conflate. It is the dialect-less default a unit test reads, not a copy of any
 one backend: where a real backend has stated its own answer (sequences as
 JSONColumn, for instance), the dummy keeps the standard-shaped one.
 """
-
 import datetime
 import decimal
 import enum
@@ -16,14 +15,15 @@ import uuid
 from typing import Any, Dict, Optional, Type
 
 from rhosocial.activerecord.backend.adapters import (
+    AwareDatetime,
     BitString,
     Geometry,
+    IPAddress,
     MacAddress,
     Multirange,
     Range,
     Vector,
 )
-from rhosocial.activerecord.backend.dialect.mixins.column_type import ColumnTypeMixin
 from rhosocial.activerecord.backend.expression.column_types import (
     ArrayColumn,
     BinaryColumn,
@@ -33,6 +33,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
     GeometryColumn,
     IntegerColumn,
     IntervalColumn,
+    IPAddressColumn,
     JSONColumn,
     MacAddressColumn,
     MultirangeColumn,
@@ -60,6 +61,7 @@ DUMMY_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     bytearray: BinaryColumn,
     datetime.date: TimestampColumn,
     datetime.time: TimestampColumn,
+    AwareDatetime: TimestampColumn,
     datetime.datetime: TimestampColumn,
     datetime.timedelta: IntervalColumn,
     uuid.UUID: UUIDColumn,
@@ -75,14 +77,14 @@ DUMMY_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     Range: RangeColumn,
     Multirange: MultirangeColumn,
     MacAddress: MacAddressColumn,
+    IPAddress: IPAddressColumn,
 }
 
 
-class DummyColumnTypeMixin(ColumnTypeMixin):
-    """The dialect-less baseline table, for tests to read."""
-
-    def suggested_column_types(self) -> Dict[Any, Optional[Type[ColumnBase]]]:
-        return dict(DUMMY_COLUMN_TYPES)
-
+# The suggestion answer moved to the fixed suggestion namespace
+# (``.suggestion.column_type_suggestion``); the alias keeps existing imports.
+from .suggestion.column_type_suggestion import (
+    DummyColumnTypeSuggestionMixin as DummyColumnTypeMixin,
+)
 
 __all__ = ["DUMMY_COLUMN_TYPES", "DummyColumnTypeMixin"]

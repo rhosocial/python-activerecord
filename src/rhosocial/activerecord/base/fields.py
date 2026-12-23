@@ -5,7 +5,7 @@ This module provides classes and functions related to field definitions and anno
 
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type, Union, TYPE_CHECKING
 
-from ..backend.expression.statements.ddl_table import (
+from ..backend.expression.statements import (
     ColumnConstraint,
     ColumnConstraintBranch,
     ColumnForeignKeyConstraint,
@@ -22,7 +22,7 @@ from ..backend.type_adapter import SQLTypeAdapter
 if TYPE_CHECKING:
     from ..backend.expression.bases import BaseExpression, SQLDialectBase, SQLPredicate
     from ..backend.expression.column_types import ColumnBase
-    from ..backend.expression.statements.ddl_table import (
+    from ..backend.expression.statements import (
         ReferentialAction,
     )
     from ..backend.expression.types import DataType
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 if TYPE_CHECKING:
     from ..backend.expression.bases import BaseExpression, SQLDialectBase, SQLPredicate
     from ..backend.expression.column_types import ColumnBase
-    from ..backend.expression.statements.ddl_table import (
+    from ..backend.expression.statements import (
         ReferentialAction,
     )
     from ..backend.expression.types import DataType
@@ -135,7 +135,7 @@ class UseSqlType(DDLAnnotation):
     """Marker for ``Annotated[T, UseSqlType(*type_defs)]``.
 
     Declares the SQL ``DataType`` candidates associated with a model field.
-    ``DDLSource`` exposes the candidates in declaration order; dialect binding,
+    ``ModelDDLDeclaration`` exposes the candidates in declaration order; dialect binding,
     capability selection, and fallback policy belong to external consumers.
 
     Each instance may be a core generic type or a backend-specific type such as
@@ -315,7 +315,7 @@ class UseColumnType:
 
     Raises:
         TypeError: No column class was given, or one of them is not a
-            :class:`~...backend.expression.column_types.ColumnBase` subclass.
+            :class:`~...backend.expression.column_types.column_types.ColumnBase` subclass.
     """
 
     def __init__(self, *column_classes: Type["ColumnBase"]):
@@ -357,10 +357,11 @@ class UseColumnType:
                 f"but multi-candidate resolution needs an *operation* capability "
                 f"declaration: choosing among candidates means asking whether a "
                 f"dialect covers every operation of a ColumnBase class, and no "
-                f"such declaration exists. The data-type capability tables "
-                f"(supports_data_types / suggested_data_types / "
-                f"substitute_data_types) answer storage questions, not "
-                f"operation ones, and cannot substitute for it. Declare a "
+                f"such declaration exists. The data-type capability and "
+                f"suggestion protocols (format_data_type_* / "
+                f"suggest_data_types / suggest_substitute_types) answer "
+                f"storage questions, not operation ones, and cannot "
+                f"substitute for it. Declare a "
                 f"single column class for now; the signature stays variadic so "
                 f"declaration order can be honoured when that mechanism lands."
             )
@@ -555,12 +556,12 @@ class UseConstraint(DDLAnnotation):
         # explicit InPredicate node: a bare Column reference offers no
         # operations by design, so the constraint builds the node itself.
         from rhosocial.activerecord.backend.expression import (
-            Column, InPredicate, Literal,
+            Column, InPredicate, Parameter,
         )
 
         status: Annotated[str, UseConstraint(
             condition=lambda d: InPredicate(
-                d, Column(d, "status"), Literal(d, ("open", "paid"))
+                d, Column(d, "status"), Parameter(d, ("open", "paid"))
             ),
         )]
     """
@@ -856,7 +857,7 @@ class DerivedField:
              price: float
              quantity: int
              discounted: ClassVar[Annotated[float, DerivedField(
-                 lambda d: Product.c.price * Literal(d, 0.9),
+                 lambda d: Product.c.price * Parameter(d, 0.9),
              )]]
 
     2. Manual Column construction: use the dialect parameter (d) passed to the
@@ -872,7 +873,7 @@ class DerivedField:
         from the backend:
 
          dialect = Product.backend().dialect
-         expr = Column(dialect, "price") * Literal(dialect, 2)
+         expr = Column(dialect, "price") * Parameter(dialect, 2)
 
     3. When the value needs rows that the model's own table does not hold,
        return a scalar ``Subquery``; a plain expression cannot carry its own

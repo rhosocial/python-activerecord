@@ -15,7 +15,7 @@ reaches the statement again.
 from rhosocial.activerecord.backend.expression.functions import cast
 import pytest
 
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.types import (
     BooleanType,
     CustomType,
@@ -136,7 +136,7 @@ class TestChainedCasts:
 
 class TestCastIsNotLimitedToColumns:
     def test_a_literal(self, dialect):
-        sql, params = cast(dialect, Literal(dialect, 42), IntegerType(dialect)).to_sql()
+        sql, params = cast(dialect, Parameter(dialect, 42), IntegerType(dialect)).to_sql()
         assert "INTEGER" in sql
         assert params == (42,)
 
@@ -195,12 +195,15 @@ class TestCastTakesOnlyAType:
         "value", ["INTEGER", "DECIMAL(10,2)", 123, None, object(), 42]
     )
     def test_refused(self, dialect, value):
-        with pytest.raises(TypeError):
-            column(dialect).cast(value)
+        # Constructors collect; the type-position check is opt-in validation.
+        cast = column(dialect).cast(value)
+        with pytest.raises(TypeError, match="takes a DataType instance"):
+            cast.validate_target_type()
 
     def test_a_string_carrying_an_injection_is_refused(self, dialect):
-        with pytest.raises(TypeError):
-            column(dialect).cast("INTEGER); DROP TABLE users; --")
+        cast = column(dialect).cast("INTEGER); DROP TABLE users; --")
+        with pytest.raises(TypeError, match="takes a DataType instance"):
+            cast.validate_target_type()
 
     @pytest.mark.parametrize(
         "raw",

@@ -15,107 +15,107 @@ The Backend module is the database abstraction layer for rhosocial-activerecord,
 
 ```text
 backend/
-├── __init__.py                  # Public interface exports
-├── config.py                    # Connection configuration base class
-├── errors.py                    # Exception definitions
-├── result.py                    # Query result types
-├── schema.py                    # Database schema and type definitions
-├── helpers.py                   # Common helper functions
-├── options.py                   # Backend options configuration
-├── output.py                    # Output module
-├── output_abc.py                # Output abstract base class
-├── output_rich.py               # Rich library output implementation
-├── type_adapter.py              # Type adapter protocol and presets
-├── type_registry.py             # Type adapter registry
-├── transaction.py               # Transaction management base (sync/async)
-│
-├── named_connection/             # Named connection support
-│   ├── __init__.py           # Public interface exports
-│   ├── resolver.py          # NamedConnectionResolver
-│   ├── exceptions.py        # Exception definitions
-│   ├── validators.py       # Configuration validators
-│   └── cli.py              # CLI integration
-│
-├── base/                        # Backend base classes and Mixins
-│   ├── __init__.py              # StorageBackend and AsyncStorageBackend
-│   ├── base.py                  # Backend base class
-│   ├── connection.py            # Connection management Mixin (sync/async)
-│   ├── execution.py             # Query execution Mixin (sync/async)
-│   ├── hooks.py                 # Execution hooks Mixin (sync/async)
-│   ├── logging.py               # Logging Mixin
-│   ├── operations.py            # SQL operations Mixin (sync/async)
-│   ├── result_processing.py     # Result processing Mixin
-│   ├── returning.py             # RETURNING clause Mixin
-│   ├── sql_building.py          # SQL building Mixin
-│   ├── transaction_management.py # Transaction management Mixin (sync/async)
-│   └── type_adaption.py         # Type adaptation Mixin (sync/async)
-│
-├── dialect/                     # SQL dialect system
-│   ├── __init__.py              # Dialect public interface
-│   ├── base.py                  # SQLDialectBase class
-│   ├── exceptions.py            # Dialect-related exceptions
-│   ├── protocols.py             # Feature protocol definitions
-│   └── mixins.py                # Dialect feature Mixins
-│
-├── expression/                  # SQL expression building blocks
-│   ├── __init__.py              # Expression public interface
-│   ├── bases.py                 # Expression base classes and protocols
-│   ├── literals.py              # Literal expressions
-│   ├── operators.py             # Operator expressions
-│   ├── core.py                  # Core expressions (Column, FunctionCall, etc.)
-│   ├── predicates.py            # Predicate expressions
-│   ├── advanced_functions.py    # Advanced functions (window, JSON, array, etc.)
-│   ├── functions.py             # Function factories
-│   ├── query_parts.py           # Query components
-│   ├── query_sources.py         # Query sources (CTE, subquery, etc.)
-│   ├── statements.py            # SQL statements (DML/DDL)
-│   ├── mixins.py                # Expression Mixins
-│   └── graph.py                 # Graph query expressions
-│
-└── impl/                        # Concrete backend implementations
-    ├── dummy/                   # Dummy backend (SQL generation only)
-    │   ├── __init__.py
-    │   ├── backend.py           # DummyBackend / AsyncDummyBackend
-    │   └── dialect.py           # DummyDialect
-    │
-    └── sqlite/                  # SQLite implementation (built into core)
-        ├── __init__.py
-        ├── __main__.py          # CLI entry point
-        ├── adapters.py          # SQLite type adapters
-        ├── config.py            # SQLite connection configuration
-        ├── dialect.py           # SQLite dialect
-        ├── functions.py         # SQLite-specific function factories
-        ├── mixins.py            # SQLite-specific Mixins
-        ├── protocols.py         # SQLite-specific protocols
-        ├── transaction.py       # Sync transaction management
-        ├── async_transaction.py # Async transaction management
-        │
-        ├── backend/             # Backend implementation
-        │   ├── __init__.py
-        │   ├── common.py        # Shared logic
-        │   ├── sync.py          # SQLiteBackend (sync)
-        │   └── async_backend.py # AsyncSQLiteBackend (async)
-        │
-        ├── extension/           # Extension framework
-        │   ├── __init__.py
-        │   ├── base.py          # Extension base class
-        │   ├── registry.py      # Extension registry
-        │   └── extensions/      # Built-in extensions
-        │       ├── json1.py     # JSON1 extension
-        │       ├── fts3_4.py    # FTS3/FTS4 full-text search
-        │       ├── fts5.py      # FTS5 full-text search
-        │       ├── rtree.py     # R-Tree spatial index
-        │       └── geopoly.py   # Geopoly polygon
-        │
-        └── pragma/              # PRAGMA management
-            ├── __init__.py
-            ├── base.py          # PRAGMA base class
-            ├── compile_time.py  # Compile-time PRAGMAs
-            ├── config.py        # Configuration PRAGMAs
-            ├── debug.py         # Debug PRAGMAs
-            ├── info.py          # Information PRAGMAs
-            ├── performance.py   # Performance PRAGMAs
-            └── wal.py           # WAL-related PRAGMAs
+??? __init__.py                  # Public interface exports
+??? config.py                    # Connection configuration base class
+??? errors.py                    # Exception definitions
+??? helpers.py                   # Common helper functions
+??? options.py                   # Backend options configuration
+??? output.py                    # Output module
+??? output_abc.py                # Output abstract base class
+??? output_rich.py               # Rich library output implementation
+??? output_partition.py          # Partition table output helpers
+??? partition_state.py           # Neutral partition state dataclasses
+??? protocols.py                 # Cross-cutting backend protocols
+??? result.py                    # Query result types
+??? textscan.py                  # Text scanning helpers
+??? transaction.py               # Transaction management base (sync/async)
+??? type_adapter.py              # Type adapter protocol and presets
+??? type_registry.py             # Type adapter registry
+??? warnings.py                  # Warning types
+?
+??? adapters/                    # Driver-level adapter helpers
+??? base/                        # Backend base classes and Mixins
+?   ??? __init__.py              # StorageBackend and AsyncStorageBackend
+?   ??? base.py                  # Backend base class
+?   ??? batch_execution.py       # Batched DML/DQL execution
+?   ??? connection.py            # Connection management Mixin (sync/async)
+?   ??? execution.py             # Query execution Mixin (sync/async)
+?   ??? execution_logging.py     # Execution logging
+?   ??? hooks.py                 # Execution hooks Mixin (sync/async)
+?   ??? logging.py               # Logging Mixin
+?   ??? operations.py            # SQL operations Mixin (sync/async)
+?   ??? result_processing.py     # Result processing Mixin
+?   ??? retry.py                 # Retry policy helpers
+?   ??? returning.py             # RETURNING clause Mixin
+?   ??? sql_building.py          # SQL building Mixin
+?   ??? statement_scale.py       # Statement size/scale advisory
+?   ??? transaction_management.py # Transaction management Mixin (sync/async)
+?   ??? type_adaption.py         # Type adaptation Mixin (sync/async)
+?
+??? cli/                         # Shared CLI commands (info, explain, partition)
+??? dialect/                     # SQL dialect system
+?   ??? __init__.py              # Dialect public interface
+?   ??? base.py                  # SQLDialectBase class
+?   ??? capabilities.py          # Capability declarations
+?   ??? capability_surface.py    # Capability surface helpers
+?   ??? exceptions.py            # Dialect-related exceptions
+?   ??? partition_capability.py  # Partition capability switches
+?   ??? mixins/                  # Dialect feature Mixins
+?   ??? protocols/               # Feature protocol definitions
+?
+??? explain/                     # EXPLAIN plan values and rendering
+??? expression/                  # SQL expression building blocks
+?   ??? __init__.py              # Expression public interface
+?   ??? bases/                   # Expression base classes and protocols
+?   ??? column_types/            # Column type expressions
+?   ??? functions/               # Function expressions and factories
+?   ??? introspection/           # Introspection expressions
+?   ??? objects/                 # Table, column and other objects
+?   ??? operators/               # Operator expressions
+?   ??? predicates/              # Predicate expressions
+?   ??? query_parts/             # Query components
+?   ??? sources/                 # Query sources (CTE, subquery, ...)
+?   ??? statements/              # SQL statements (DML/DDL)
+?   ??? types/                   # Data type expressions
+?   ??? value_types/             # Literal and value expressions
+??? expression_registry/         # Expression serialization registry
+??? introspection/               # Catalogue introspection contracts
+??? migration/                   # Backend migration runtime
+??? named_connection/            # Named connection support
+??? named_expression/            # Named expression support
+??? partition/                   # Partition expressions and plans
+??? schema/                      # Database schema objects
+??? suggestion/                  # Backend suggestion protocols and values
+?   ??? definitions/             # One frozen value per suggest_* method
+?   ??? protocols/               # *SuggestionSupport interfaces
+?
+??? impl/                        # Concrete backend implementations
+    ??? dummy/                   # Dummy backend (SQL generation only)
+    ?   ??? backend.py           # DummyBackend / AsyncDummyBackend
+    ?   ??? dialect.py           # DummyDialect
+    ?   ??? mixins/              # Dialect feature mixins
+    ?   ??? suggestion/          # Suggestion implementations
+    ?
+    ??? sqlite/                  # SQLite implementation (built into core)
+        ??? __init__.py
+        ??? __main__.py          # CLI entry point
+        ??? config.py            # SQLite connection configuration
+        ??? dialect.py           # SQLite dialect
+        ??? protocols.py         # SQLite-specific protocols
+        ??? transaction.py       # Sync transaction management
+        ??? async_transaction.py # Async transaction management
+        ??? adapters/            # SQLite type adapters
+        ??? backend/             # Backend implementation (sync/async)
+        ??? cli/                 # SQLite CLI commands
+        ??? examples/            # Runnable examples
+        ??? explain/             # EXPLAIN rendering
+        ??? expression/          # SQLite expression nodes
+        ??? functions/           # SQLite-specific function factories
+        ??? introspection/       # SQLite introspectors
+        ??? mixins/              # SQLite-specific mixins
+        ??? pragma/              # PRAGMA management
+        ??? schema/              # SQLite schema helpers
+        ??? suggestion/          # Suggestion implementations
 ```
 
 ## Independent Backend Packages
@@ -260,7 +260,7 @@ if isinstance(dialect, WindowFunctionSupport):
 - **Concurrency Control**: `LockingSupport`, `QualifyClauseSupport`, `TransactionControlSupport`
 - **DDL Operations**: `CreateTableSupport`, `DropTableSupport`, `AlterTableSupport`, `CreateViewSupport`, `DropViewSupport`, `MaterializedViewSupport`, `CreateIndexSupport`, `DropIndexSupport`, `FulltextIndexSupport`, `PartitionSupport`, `CreateSequenceSupport`, `CreateTypeSupport`, `CreateDomainSupport`, `CreateRoutineSupport`, `CreateTriggerSupport`, `CreateSchemaSupport`, `CreateDatabaseSupport`, `ConstraintSupport`, `CommentSupport`, `TruncateSupport`
 - **Object Naming**: `TableObjectSupport`, `ViewObjectSupport`, `MaterializedViewObjectSupport`, `ForeignTableObjectSupport`, `IndexObjectSupport`, `SequenceObjectSupport`, `TypeObjectSupport`, `RoutineObjectSupport`, `TriggerObjectSupport`, `SynonymObjectSupport`, `NamespaceSupport`
-- **Advanced Features**: `LateralJoinSupport`, `TemporalTableSupport`, `GraphSupport`, `GraphTableSupport`, `ILIKESupport`, `SQLXMLSupport`, `IntrospectionSupport`
+- **Advanced Features**: `LateralJoinSupport`, `TemporalTableSupport`, `GraphSupport`, `GraphTableSupport`, `ILIKESupport`, `SQLXMLSupport`, `StructureIntrospectionSupport`, `OperationalStatsIntrospectionSupport`, `DataProfileIntrospectionSupport`, `DdlExtractionIntrospectionSupport`
 
 `NamespaceSupport` is the naming protocol, not a DDL one: it answers whether a name may be
 qualified with a catalog or a schema. Whether the engine *has* those objects is a separate
@@ -274,7 +274,7 @@ SQL expression building blocks, following the Expression-Dialect separation patt
 
 ```python
 from rhosocial.activerecord.backend.expression import (
-    Column, Literal, FunctionCall,
+    Column, SQLValue, FunctionCall,
     QueryStatement, InsertStatement, UpdateStatement,
     CTEClause,
     # Function factories

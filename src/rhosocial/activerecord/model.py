@@ -8,7 +8,7 @@ Each mixin contributes a distinct capability:
 - ColumnNameMixin: UseColumn annotation → physical column name mapping
 - FieldAdapterMixin: UseAdapter annotation → per-field type conversion
 - DerivedFieldMixin: DerivedField annotation → database-computed virtual columns
-- DDLSourceMixin: DDL parameter presentation
+- ModelDDLDeclarationMixin: DDL parameter presentation
 - MetaclassMixin: ActiveRecordMetaclass integration and feature handler dispatch
 - BaseActiveRecord / AsyncBaseActiveRecord: CRUD, lifecycle hooks, backend binding
 """
@@ -21,9 +21,7 @@ from .base import (
     ColumnNameMixin,
     FieldAdapterMixin,
     DerivedFieldMixin,
-    DDLSourceMixin,
-    MigrationMixin,
-    AsyncMigrationMixin,
+    ModelDDLDeclarationMixin,
     MetaclassMixin,
 )
 from .relation import RelationManagementMixin
@@ -35,8 +33,7 @@ class ActiveRecord(
     ColumnNameMixin,
     FieldAdapterMixin,
     DerivedFieldMixin,
-    DDLSourceMixin,
-    MigrationMixin,
+    ModelDDLDeclarationMixin,
     MetaclassMixin,
     BaseActiveRecord,
 ):
@@ -49,8 +46,7 @@ class AsyncActiveRecord(
     ColumnNameMixin,
     FieldAdapterMixin,
     DerivedFieldMixin,
-    DDLSourceMixin,
-    AsyncMigrationMixin,
+    ModelDDLDeclarationMixin,
     MetaclassMixin,
     AsyncBaseActiveRecord,
 ):

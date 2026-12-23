@@ -1,15 +1,14 @@
 # src/rhosocial/activerecord/backend/expression/functions/type_conversion.py
 """Type conversion function factories."""
 
+from functools import lru_cache
 from typing import Union, Optional, TYPE_CHECKING
 
-from ..advanced_functions import DeclaredValueType
-from ..bases import BaseExpression, SQLValue
-from ..core import (
-    Column,
-    Literal,
-)
-from ..value_types import (
+from ..functions.advanced_functions import DeclaredValueType
+from ..bases.bases import BaseExpression, SQLValue
+from ..value_types.parameter import Parameter
+from ..column_types.column import Column
+from ..value_types.value_types import (
     NumericValue,
     TemporalValue,
     TextValue,
@@ -39,11 +38,11 @@ class _ConversionOperand:
 
     @staticmethod
     def _operand(dialect: "SQLDialectBase", value):
-        from ..core import Literal
+        from ..value_types.parameter import Parameter
 
         if value is None:
             return None
-        return value if isinstance(value, BaseExpression) else Literal(dialect, value)
+        return value if isinstance(value, BaseExpression) else Parameter(dialect, value)
 
 
 class ToCharFunction(
@@ -147,13 +146,13 @@ def _cast_class_for(annotation):
     ``format_method`` out of reach, which is what a cast wants: it holds a type,
     not a node.
     """
-    from ..core import CastExpression
+    from ..functions.cast_expression import CastExpression
 
     value_type = annotation.value_type_of()
     try:
         return _CAST_ANNOTATION_CLASSES[annotation]
     except KeyError:
-        from ..advanced_functions import DeclaredValueType
+        from ..functions.advanced_functions import DeclaredValueType
 
         combined = type(
             f"Cast{value_type.__name__}",
@@ -186,24 +185,21 @@ def _annotation_for(target_type):
     than saying nothing, so the cast comes back untyped and the caller says what
     they meant with ``as_*``.
     """
-    global _TYPE_ANNOTATIONS
-    if _TYPE_ANNOTATIONS is None:
-        _TYPE_ANNOTATIONS = _type_annotations()
-
     for klass in type(target_type).__mro__:
-        annotation = _TYPE_ANNOTATIONS.get(klass)
+        annotation = _type_annotations().get(klass)
         if annotation is not None:
             return annotation
     return None
 
 
+@lru_cache(maxsize=1)
 def _type_annotations():
     """The ``DataType`` class -> annotation table, built on first use.
 
     Deferred because :mod:`..types` and :mod:`..core` both import from this
     package's expression module, so neither can be imported at module scope here.
     """
-    from ..declared import (
+    from ..column_types.declared import (
         ArrayAnnotation,
         BinaryAnnotation,
         BooleanAnnotation,
@@ -289,7 +285,6 @@ def _type_annotations():
     }
 
 
-_TYPE_ANNOTATIONS = None
 
 
 def cast(
@@ -324,7 +319,8 @@ def cast(
     Raises:
         TypeError: If target_type is not a DataType.
     """
-    from ..core import CastExpression, Column
+    from ..functions.cast_expression import CastExpression
+    from ..column_types.column import Column
 
     target_expr = expr if isinstance(expr, BaseExpression) else Column(dialect, expr)
     node = CastExpression(dialect, target_expr, target_type)
@@ -364,7 +360,7 @@ def to_char(
         A StringValue wrapping TO_CHAR
     """
     target_expr = expr if isinstance(expr, BaseExpression) else Column(dialect, expr)
-    format_expr = Literal(dialect, format) if format is not None else None
+    format_expr = Parameter(dialect, format) if format is not None else None
     return ToCharFunction(dialect, target_expr, format_expr)
 
 
@@ -390,7 +386,7 @@ def to_number(
         A NumericValue wrapping TO_NUMBER
     """
     target_expr = expr if isinstance(expr, BaseExpression) else Column(dialect, expr)
-    format_expr = Literal(dialect, format) if format is not None else None
+    format_expr = Parameter(dialect, format) if format is not None else None
     return ToNumberFunction(dialect, target_expr, format_expr)
 
 
@@ -416,5 +412,5 @@ def to_date(
         A TimestampValue wrapping TO_DATE
     """
     target_expr = expr if isinstance(expr, BaseExpression) else Column(dialect, expr)
-    format_expr = Literal(dialect, format) if format is not None else None
+    format_expr = Parameter(dialect, format) if format is not None else None
     return ToDateFunction(dialect, target_expr, format_expr)

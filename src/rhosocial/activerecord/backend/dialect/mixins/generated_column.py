@@ -4,6 +4,10 @@
 
 class GeneratedColumnMixin:
     """Mixin for generated column (computed column) support."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_generated_columns(self) -> bool:
         """Whether generated columns are supported."""

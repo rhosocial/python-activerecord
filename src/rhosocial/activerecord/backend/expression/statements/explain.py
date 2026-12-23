@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, TYPE_CHECKING
 
-from ..bases import BaseExpression
+from ..bases.bases import BaseExpression
 from ...schema import StatementType
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -69,6 +69,55 @@ class ExplainOptions:
     type: Optional[ExplainType] = None  # Analysis type
     settings: bool = False  # Show settings impact (PostgreSQL)
     wal: bool = False  # Show WAL statistics
+
+    @classmethod
+    def resolve(cls, dialect, **kwargs) -> "ExplainOptions":
+        """Build options, filling in the dialect's recommended format when none was named.
+
+        The recommendation is only consulted when the caller did not choose a
+        ``format``/``format_name``; a backend whose dialect has no suggestion
+        (structural skip) keeps the historical "no FORMAT clause" behaviour.
+        A refusal also keeps the bare ``EXPLAIN``: the caller may read its
+        reason and alternatives, but this layer never raises on its behalf. A
+        suggested format must pass the dialect's per-format switch, otherwise
+        it is ignored rather than rendered and refused later.
+        """
+        if kwargs.get("format") is None and not kwargs.get("format_name"):
+            # Imported here: the suggestion definitions reuse ExplainFormat
+            # from this module, so a module-level import would be a cycle.
+            from ...suggestion import (
+                ExplainFormatRequest,
+                ExplainPlanMode,
+                SuggestionAnswerStatus,
+                resolve_explain_format_suggestion,
+            )
+
+            analyze = bool(kwargs.get("analyze"))
+            request = ExplainFormatRequest(
+                analyze=analyze,
+                plan_mode=ExplainPlanMode.ACTUAL if analyze else ExplainPlanMode.ESTIMATED,
+            )
+            answer = resolve_explain_format_suggestion(dialect, request).answer
+            if (
+                answer is not None
+                and answer.status is SuggestionAnswerStatus.SATISFIED
+                and answer.format is not None
+                and cls._format_is_supported(dialect, answer.format)
+            ):
+                kwargs["format"] = answer.format
+        return cls(**kwargs)
+
+    @staticmethod
+    def _format_is_supported(dialect, fmt: "ExplainFormat") -> bool:
+        probe = {
+            ExplainFormat.TEXT: "supports_explain_format_text",
+            ExplainFormat.JSON: "supports_explain_format_json",
+            ExplainFormat.XML: "supports_explain_format_xml",
+            ExplainFormat.YAML: "supports_explain_format_yaml",
+            ExplainFormat.TREE: "supports_explain_format_tree",
+            ExplainFormat.TRADITIONAL: "supports_explain_format_traditional",
+        }[fmt]
+        return bool(getattr(dialect, probe, lambda: False)())
 
 
 class ExplainStatement(BaseExpression):

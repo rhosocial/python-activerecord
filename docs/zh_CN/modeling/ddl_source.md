@@ -1,11 +1,11 @@
-# DDLSource：从模型声明收集 DDL 定义
+# ModelDDLDeclaration：从模型声明收集 DDL 定义
 
-`DDLSource` 是 ActiveRecord 暴露 DDL 声明的结构化协议，`DDLSourceMixin` 是它在模型上的默认实现。它负责从模型类中收集 DDL 表达式和声明，并把结果呈现出来；它不选择后端、不生成 SQL、不创建语句计划，也不执行数据库操作。
+`ModelDDLDeclaration` 是 ActiveRecord 暴露 DDL 声明的结构化协议，`ModelDDLDeclarationMixin` 是它在模型上的默认实现。它负责从模型类中收集 DDL 表达式和声明，并把结果呈现出来；它不选择后端、不生成 SQL、不创建语句计划，也不执行数据库操作。
 
 > 完整的能力矩阵与设计边界，请参阅 [The ActiveRecord Definition](definition.md)。
 
 ```python
-from rhosocial.activerecord.base import DDLSource
+from rhosocial.activerecord.base import ModelDDLDeclaration
 from rhosocial.activerecord.model import ActiveRecord
 
 class User(ActiveRecord):
@@ -16,10 +16,10 @@ class User(ActiveRecord):
     id: int
     name: str
 
-assert isinstance(User, DDLSource)
+assert isinstance(User, ModelDDLDeclaration)
 ```
 
-同步模型 `ActiveRecord` 和异步模型 `AsyncActiveRecord` 使用同一个 `DDLSourceMixin`，因此 DDL 声明接口对两者保持一致。
+同步模型 `ActiveRecord` 和异步模型 `AsyncActiveRecord` 使用同一个 `ModelDDLDeclarationMixin`，因此 DDL 声明接口对两者保持一致。
 
 ## 边界：收集声明，而不是生成 DDL
 
@@ -30,11 +30,11 @@ assert isinstance(User, DDLSource)
   → ActiveRecordMetaclass
   → DDLAnnotationHandler.handle()
   → __table_ddl_fields__ 中的 DDLFieldMetadata
-  → DDLSourceMixin 的各个接口
+  → ModelDDLDeclarationMixin 的各个接口
   → 调用方读取方言无关的声明
 ```
 
-`DDLSourceMixin` 的返回值可能是 `UseSqlType`、`ColumnConstraint`、`IndexDefinition`、`TableConstraint` 或后端自己的表达式类实例。它们在收集阶段通常不绑定方言；后续如何选择候选类型、绑定方言、检查能力并构造可渲染表达式，属于外部 DDL 消费者和后端方言的职责。
+`ModelDDLDeclarationMixin` 的返回值可能是 `UseSqlType`、`ColumnConstraint`、`IndexDefinition`、`TableConstraint` 或后端自己的表达式类实例。它们在收集阶段通常不绑定方言；后续如何选择候选类型、绑定方言、检查能力并构造可渲染表达式，属于外部 DDL 消费者和后端方言的职责。
 
 当前实现不会根据普通 Python 类型自动生成 `DataType`。没有 `UseSqlType` 时，`column_data_type()` 返回 `None`；有 `UseSqlType` 时，它返回完整的 `UseSqlType` 标记，候选类型位于 `marker.data_types` 中，声明顺序保持不变。
 
@@ -45,7 +45,7 @@ assert isinstance(User, DDLSource)
 | 声明 | 读取接口 | 说明 |
 |------|----------|------|
 | `table_name()`（类方法覆盖） | `table_name()` | 通过覆盖类方法声明并返回表名；框架不读取任何双下划线属性，未覆盖时调用抛出 `NotImplementedError`。 |
-| `__schema_name__` | `schema_name()` | 原样返回；未设置时为 `None`。 |
+| `schema_name()`（classmethod 覆盖） | `schema_name()` | 通过覆盖类方法声明；未设置时为 `None`。 |
 | `__primary_key__` | `primary_key_columns()` | 字符串规范化为单元素 tuple，tuple 原样返回。 |
 | `__primary_key__` | `is_composite_pk()` | 只有 tuple 才表示复合主键。 |
 | `__table_indexes__` | `table_indexes()` | 返回列表的浅拷贝，索引对象本身不复制。 |
@@ -100,12 +100,12 @@ class Report(ActiveRecord):
 
 ## 协议接口参考
 
-下表中的“收集结果”描述的是 `DDLSourceMixin` 的默认实现；自定义 source 可以提供同样的结构化接口。
+下表中的“收集结果”描述的是 `ModelDDLDeclarationMixin` 的默认实现；自定义 source 可以提供同样的结构化接口。
 
 | 接口 | 返回值 | 如何收集及注意事项 |
 |------|--------|------------------|
 | `table_name()` | `str` | 由模型的类方法覆盖提供；不读取 `__table_name__`。 |
-| `schema_name()` | `Optional[str]` | 读取 `__schema_name__`。 |
+| `schema_name()` | `Optional[str]` | 由模型接口提供（覆盖类方法），`DDLSourceMixin` 不实现。 |
 | `primary_key_columns()` | `Tuple[str, ...]` | 规范化 `__primary_key__`。 |
 | `is_composite_pk()` | `bool` | 判断主键声明是否为 tuple。 |
 | `ddl_field_names()` | `Tuple[str, ...]` | 按 `model_fields` 顺序返回普通字段，并排除 `__derived_fields__`；访问前会检查未处理注解。 |
@@ -125,6 +125,7 @@ class Report(ActiveRecord):
 | `table_storage_options()` | `None`、表达式或其序列 | 默认 `None`；覆盖方法的结果原样返回。 |
 | `table_partition()` | `None`、`PartitionClause` 或其序列 | 默认 `None`；覆盖方法的结果原样返回。 |
 | `table_indexes()` | `Sequence[IndexDefinition]` | `__table_indexes__` 的浅拷贝。 |
+| `ddl_indexes()` | `Sequence[IndexDefinition]` | 所有声明的索引：字段 `UseIndex` + `__table_indexes__`，按名称去重（表级声明优先）。 |
 | `create_table_statement_classes()` | `None`、类或类序列 | 默认 `None`；只提供声明候选，不实例化。 |
 | `table_constraints()` | `Sequence[TableConstraint]` | 显式表约束的浅副本；复合主键按规则补充或复用显式定义。 |
 | `table_inherits()` | `Optional[List[str]]` | 默认 `None`；覆盖方法的结果原样返回。 |
@@ -162,9 +163,9 @@ class Report(ActiveRecord):
 
 它们返回 `{字段名: 值}`。不传 `fields` 时使用 `model_fields` 的顺序；传入列表时按传入顺序生成字典。批量接口不会替你过滤后端候选或执行能力检查。
 
-## `DDLSourceMixin` 的扩展 hook
+## `ModelDDLDeclarationMixin` 的扩展 hook
 
-下面三个方法存在于 `DDLSourceMixin`，但不属于当前 `DDLSource` 协议：
+下面三个方法存在于 `ModelDDLDeclarationMixin`，但不属于当前 `ModelDDLDeclaration` 协议：
 
 - `drop_table_statement_classes()`
 - `create_index_statement_classes()`
@@ -177,7 +178,7 @@ class Report(ActiveRecord):
 `UseSqlType` 可以携带多个按优先级排列的 `DataType` 候选。整个机制分为三步：
 
 1. **声明** —— 字段按书写内容携带候选；通用类型和某个后端专属的类型都可以出现。
-2. **收集** —— `DDLSourceMixin` 保留每个候选及其顺序，不选择、不替换、不丢弃。
+2. **收集** —— `ModelDDLDeclarationMixin` 保留每个候选及其顺序，不选择、不替换、不丢弃。
 3. **消费** —— 持有具体方言的 DDL 消费者为该后端选择第一个可渲染的候选（“首个可渲染者胜出”）。
 
 内置 SQLite 后端用通用类型演示了这一机制：
@@ -206,13 +207,13 @@ column = column_class(dialect, "name", data_type)
 option.apply_to(column)
 ```
 
-这段代码属于后端表达式消费者，不属于 `DDLSourceMixin`。其他后端以各自文档为准。
+这段代码属于后端表达式消费者，不属于 `ModelDDLDeclarationMixin`。其他后端以各自文档为准。
 
 ## 后端差异速查
 
-内置 SQLite 后端渲染 `DDLSourceMixin` 收集的通用声明 —— 通用 `DataType`、`ColumnConstraint`、`IndexDefinition` 和 `TableConstraint`。SQLite 的能力集小于 ActiveRecord 的声明面：当某个声明描述了 SQLite 原生不支持的能力（例如某些表选项、分区或存储设置）时，source 仍会原样保留并返回。这是 SQLite 的限制，不是 ActiveRecord 的缺陷。其他后端提供 SQLite 之外的能力，以各自文档为准。
+内置 SQLite 后端渲染 `ModelDDLDeclarationMixin` 收集的通用声明 —— 通用 `DataType`、`ColumnConstraint`、`IndexDefinition` 和 `TableConstraint`。SQLite 的能力集小于 ActiveRecord 的声明面：当某个声明描述了 SQLite 原生不支持的能力（例如某些表选项、分区或存储设置）时，source 仍会原样保留并返回。这是 SQLite 的限制，不是 ActiveRecord 的缺陷。其他后端提供 SQLite 之外的能力，以各自文档为准。
 
-后端测试应至少验证三件事：DDLSource 返回的对象和顺序、后端专属类型/选项没有被提前改写、收集结果可以交给该后端已有的表达式构造路径。收集测试不需要连接真实数据库；SQL 渲染应使用方言和最小表达式单独验证。
+后端测试应至少验证三件事：ModelDDLDeclaration 返回的对象和顺序、后端专属类型/选项没有被提前改写、收集结果可以交给该后端已有的表达式构造路径。收集测试不需要连接真实数据库；SQL 渲染应使用方言和最小表达式单独验证。
 
 ## 读取示例
 
@@ -275,6 +276,6 @@ print(Account.table_indexes())
 ## 相关文档
 
 - [DDL 表达式](ddl.md)：显式构造和渲染 DDL 表达式
-- [DDLSource 使用示例](ddl_source_examples.md)：默认、注记、跨后端和不兼容表达式的实测示例
+- [ModelDDLDeclaration 使用示例](ddl_source_examples.md)：默认、注记、跨后端和不兼容表达式的实测示例
 - [数据类型](../backend/expression/types.md)：`DataType` 的绑定与方言分发
 - [字段定义](fields.md)：字段、列名映射和声明标记

@@ -10,13 +10,18 @@ expression is, not by a DDL statement.
 """
 
 from .collation import CollationSupport
-from .column_type import ColumnTypeSupport
 from .data_type import DataTypeSupport
 from .cte import CTESupport
 from .window import WindowFunctionSupport
 from .wildcard import WildcardSupport
 from .advanced_grouping import AdvancedGroupingSupport
-from .returning import ReturningSupport
+from .returning import (
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
+    ReturningSupport,
+    ReturningUpdateSupport,
+)
 from .upsert import UpsertSupport
 from .lateral_join import LateralJoinSupport
 from .join import JoinSupport
@@ -34,14 +39,19 @@ from .qualify import QualifyClauseSupport
 from .locking import LockingSupport
 from .set_operation import SetOperationSupport
 from .ilike import ILIKESupport
-from .sql_function import SQLFunctionSupport
 
+from .dql_support import DQLSupport
+from .expression_support import ExpressionSupport
+from .lpad_support import LpadSupport
+from .repeat_support import RepeatSupport
+from .rpad_support import RpadSupport
+from .trim_support import TrimSupport
+from .dml_support import DMLSupport
 __all__ = [
     "AdvancedGroupingSupport",
     "ArraySupport",
     "CTESupport",
     "CollationSupport",
-    "ColumnTypeSupport",
     "DataTypeSupport",
     "ExplainSupport",
     "FilterClauseSupport",
@@ -55,12 +65,22 @@ __all__ = [
     "MergeSupport",
     "OrderedSetAggregationSupport",
     "QualifyClauseSupport",
+    "ReturningDeleteSupport",
+    "ReturningInsertSupport",
+    "ReturningOptionsSupport",
     "ReturningSupport",
-    "SQLFunctionSupport",
+    "ReturningUpdateSupport",
     "SetOperationSupport",
     "TemporalTableSupport",
     "UpsertSupport",
     "UUIDSupport",
     "WildcardSupport",
     "WindowFunctionSupport",
+    "DQLSupport",
+    "ExpressionSupport",
+    "LpadSupport",
+    "RepeatSupport",
+    "RpadSupport",
+    "TrimSupport",
+    "DMLSupport",
 ]

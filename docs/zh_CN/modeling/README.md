@@ -24,11 +24,11 @@
   - CREATE VIEW、DROP VIEW
   - 带列别名的视图和 OR REPLACE
   - 视图内省
-- **[DDLSource 声明收集 (DDLSource Declarations)](ddl_source.md)**
-  - `DDLSource` 协议与 `DDLSourceMixin`
+- **[ModelDDLDeclaration 声明收集 (ModelDDLDeclaration Declarations)](ddl_source.md)**
+  - `ModelDDLDeclaration` 协议与 `ModelDDLDeclarationMixin`
   - 模型声明、字段标记和后端表达式的收集规则
   - 返回接口、顺序、错误边界和后端接入
-- **[DDLSource 使用示例 (DDLSource Examples)](ddl_source_examples.md)**
+- **[ModelDDLDeclaration 使用示例 (ModelDDLDeclaration Examples)](ddl_source_examples.md)**
   - 默认声明与局部注记
   - 通用、后端及跨后端表达式
   - 不兼容方言的实际失败边界
@@ -77,3 +77,6 @@
 - [docs/examples/chapter_03_modeling/ddl_relationships.py](../../examples/chapter_03_modeling/ddl_relationships.py) — 带外键的表
 - [docs/examples/chapter_03_modeling/ddl_indexes.py](../../examples/chapter_03_modeling/ddl_indexes.py) — 索引管理
 - [docs/examples/chapter_03_modeling/ddl_views.py](../../examples/chapter_03_modeling/ddl_views.py) — 视图创建和管理
+
+建议解析示例：
+- [docs/examples/chapter_03_modeling/suggestion_resolution.py](../../examples/chapter_03_modeling/suggestion_resolution.py) — 类型三表、生成键、拼接建议，以及一次显式覆盖

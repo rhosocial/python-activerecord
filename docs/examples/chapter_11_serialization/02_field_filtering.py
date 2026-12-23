@@ -22,7 +22,9 @@ import json
 class User(ActiveRecord):
     """User model with sensitive fields."""
 
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str
@@ -35,7 +37,9 @@ class User(ActiveRecord):
 class Profile(ActiveRecord):
     """Profile model with nested structure."""
 
-    __table_name__ = "profiles"
+    @classmethod
+    def table_name(cls):
+        return "profiles"
     id: Optional[int] = None
     user_id: int
     bio: str

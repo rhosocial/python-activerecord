@@ -11,7 +11,7 @@ from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import (
         AlterConstraintAction,
-        ColumnConstraint,
+        ColumnForeignKeyConstraint,
         ReferencesClause,
         TableConstraint,
         ValidateConstraintAction,
@@ -137,6 +137,22 @@ class ConstraintSupport(Protocol):
 
     # FK formatter methods
 
+    def validate_fk_match(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY MATCH is supported."""
+        ...  # pragma: no cover
+
+    def validate_fk_on_delete(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY ON DELETE is supported."""
+        ...  # pragma: no cover
+
+    def validate_fk_on_update(self, expr: "ReferencesClause") -> bool:
+        """One check: FOREIGN KEY ON UPDATE is supported."""
+        ...  # pragma: no cover
+
+    def validate_fk_deferral(self, expr: "ReferencesClause") -> bool:
+        """One check: deferred foreign keys are supported."""
+        ...  # pragma: no cover
+
     def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, tuple]:
         """Format a shared ``REFERENCES`` clause (column/table foreign keys).
 
@@ -149,22 +165,28 @@ class ConstraintSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_foreign_key_constraint(self, t_const: "TableConstraint") -> Tuple[str, tuple]:
+    def format_foreign_key_constraint(self, expr: "TableConstraint") -> Tuple[str, tuple]:
         """Format a table-level FOREIGN KEY constraint, including ON DELETE / ON UPDATE.
 
         Args:
-            t_const: The table constraint to format (may be a ForeignKeyConstraint).
+            expr: The table constraint to format (may be a ForeignKeyConstraint).
 
         Returns:
             Tuple of (SQL string, empty params tuple).
         """
         ...  # pragma: no cover
 
-    def format_column_fk_constraint(self, constraint: "ColumnConstraint") -> Tuple[str, tuple]:
+    def validate_foreign_key_constraint(
+        self, expr: "ColumnForeignKeyConstraint"
+    ) -> bool:
+        """One check: REFERENCES on a column is supported."""
+        ...  # pragma: no cover
+
+    def format_column_fk_constraint(self, expr: "ColumnForeignKeyConstraint") -> Tuple[str, tuple]:
         """Format a column-level FOREIGN KEY reference clause with actions.
 
         Args:
-            constraint: The column constraint with FK reference and actions.
+            expr: The column expr with FK reference and actions.
 
         Returns:
             Tuple of (SQL fragment, empty params tuple).
@@ -197,12 +219,20 @@ class ConstraintSupport(Protocol):
         """Whether VALIDATE CONSTRAINT is supported."""
         ...
 
-    def format_alter_constraint_action(self, action: "AlterConstraintAction") -> Tuple[str, tuple]:
-        """Format an ALTER CONSTRAINT enforcement action."""
+    def validate_alter_constraint_enforced(self, expr: "AlterConstraintAction") -> bool:
+        """One check: ALTER CONSTRAINT enforcement is supported."""
+        ...  # pragma: no cover
+
+    def format_alter_constraint_action(self, expr: "AlterConstraintAction") -> Tuple[str, tuple]:
+        """Format an ALTER CONSTRAINT enforcement expr."""
         ...
 
-    def format_validate_constraint_action(self, action: "ValidateConstraintAction") -> Tuple[str, tuple]:
-        """Format a VALIDATE CONSTRAINT action."""
+    def validate_validate_constraint(self, expr: "ValidateConstraintAction") -> bool:
+        """One check: VALIDATE CONSTRAINT is supported."""
+        ...  # pragma: no cover
+
+    def format_validate_constraint_action(self, expr: "ValidateConstraintAction") -> Tuple[str, tuple]:
+        """Format a VALIDATE CONSTRAINT expr."""
         ...
 
     # ALTER TABLE constraint operations (SQL-92)
@@ -213,4 +243,20 @@ class ConstraintSupport(Protocol):
 
     def supports_drop_constraint(self) -> bool:
         """Whether ALTER TABLE DROP CONSTRAINT is supported."""
+        ...  # pragma: no cover
+
+    def supports_drop_constraint_by_kind(self) -> bool:
+        """Whether a constraint may be dropped by its declaration's kind.
+
+        ``True`` means the dialect renders ``DROP PRIMARY KEY`` /
+        ``DROP UNIQUE (<cols>)`` / ``DROP FOREIGN KEY (<cols>)`` rather than
+        ``DROP CONSTRAINT <name>``.  Defaults to ``False`` so no existing
+        backend changes behaviour.
+
+        When an action carries both a name and a declaration, the declaration
+        only **confirms** the name if it carries that same name; an unequal or
+        unnamed declaration is an **ambiguous address** and is refused, never
+        resolved by preference (see
+        ``ConstraintMixin._resolve_drop_constraint_address``).
+        """
         ...  # pragma: no cover

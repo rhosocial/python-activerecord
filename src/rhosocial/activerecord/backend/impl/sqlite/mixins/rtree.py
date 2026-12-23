@@ -14,7 +14,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from .extension import SQLiteExtensionMixin
 
 if TYPE_CHECKING:
-    from ..expression.rtree import SQLiteRTreeCreateVirtualTable, SQLiteRTreeRangeQuery
+    from ..expression.statements.rtree import SQLiteRTreeCreateVirtualTable, SQLiteRTreeRangeQuery
 
 
 class SQLiteRTreeMixin(SQLiteExtensionMixin):
@@ -23,6 +23,10 @@ class SQLiteRTreeMixin(SQLiteExtensionMixin):
     Provides version-gated capability detection and SQL formatting
     for R-Tree virtual tables and range queries.
     """
+    
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
 
     def supports_rtree(self) -> bool:
         """Whether R-Tree virtual table is supported.
@@ -33,6 +37,12 @@ class SQLiteRTreeMixin(SQLiteExtensionMixin):
         if compile_options:
             return "ENABLE_RTREE" in compile_options
         return self.version_at_least((3, 6, 0))
+
+    def validate_rtree_gate(self, expr: object) -> bool:
+        """One check: R-Tree is available. Returns True or raises."""
+        if not self.supports_rtree():
+            raise UnsupportedFeatureError(self.name, "R-Tree")
+        return True
 
     # ========== SQL Formatting ==========
 
@@ -45,10 +55,8 @@ class SQLiteRTreeMixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
-        if self.version < (3, 6, 0):
-            raise UnsupportedFeatureError(
-                getattr(self, "name", "sqlite"), "R-Tree", "R-Tree requires SQLite 3.6.0 or later."
-            )
+
+        self.validate_rtree_gate(expr)
 
         id_col = self.format_identifier("id")
         cols = [id_col]
@@ -96,6 +104,8 @@ class SQLiteRTreeMixin(SQLiteExtensionMixin):
         Returns:
             Tuple of (SQL string, parameters tuple)
         """
+
+        self.validate_rtree_gate(expr)
         table = expr.table.to_sql()[0]
         conditions = []
         params = []

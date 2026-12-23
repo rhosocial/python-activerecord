@@ -5,6 +5,8 @@ Common base classes and mixins for SQLite backend implementations.
 This module provides shared functionality between sync and async SQLite backends,
 including type adapters, error handling, and common utilities.
 """
+from ..suggestion.data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
+from ..suggestion.specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestionMixin
 
 import logging
 import sqlite3
@@ -15,6 +17,7 @@ from ..adapters import (
     SQLiteBitStringAdapter,
     SQLiteBlobAdapter,
     SQLiteGeometryAdapter,
+    SQLiteIPAddressAdapter,
     SQLiteJSONAdapter,
     SQLiteMacAddressAdapter,
     SQLiteRangeAdapter,
@@ -22,7 +25,6 @@ from ..adapters import (
     SQLiteVectorAdapter,
 )
 from rhosocial.activerecord.backend.base.type_adaption import (
-    merge_adapter_suggestions,
     sort_and_deduplicate_adapters,
 )
 from rhosocial.activerecord.backend.errors import (
@@ -68,7 +70,7 @@ def get_type_mappings():
         Point,
         Polygon,
     )
-    from rhosocial.activerecord.backend.adapters.network import MacAddress
+    from rhosocial.activerecord.backend.adapters.network import IPAddress, MacAddress
     from rhosocial.activerecord.backend.adapters.range import Multirange, Range
     from rhosocial.activerecord.backend.adapters.vector import Vector
 
@@ -87,10 +89,11 @@ def get_type_mappings():
         (Range, str),
         (Multirange, str),
         (MacAddress, str),
+        (IPAddress, str),
     ]
 
 
-class SQLiteBackendMixin:
+class SQLiteBackendMixin(SQLiteDataAdapterSuggestionMixin, SQLiteSpecificDataAdapterSuggestionMixin):
     """Mixin providing common SQLite backend functionality."""
 
     _sqlite_version_cache: Optional[Tuple[int, int, int]] = None
@@ -107,30 +110,13 @@ class SQLiteBackendMixin:
             SQLiteBitStringAdapter(),
             SQLiteRangeAdapter(),
             SQLiteMacAddressAdapter(),
+            SQLiteIPAddressAdapter(),
         ]
         for adapter in sqlite_adapters:
             for py_type, db_types in adapter.supported_types.items():
                 for db_type in db_types:
                     self.adapter_registry.register(adapter, py_type, db_type, allow_override=True)
         self.logger.debug("Registered SQLite-specific type adapters.")
-
-    def get_default_adapter_suggestions(self) -> Dict[Type, Tuple["SQLTypeAdapter", Type]]:
-        """Provides default type adapter suggestions for SQLite.
-
-        The framework defaults are the base; SQLite merges its own pairs
-        (the neutral families it stores as TEXT) on top of them.
-        """
-        if self._default_suggestions_cache is not None:
-            return self._default_suggestions_cache
-
-        base = super().get_default_adapter_suggestions()
-        suggestions = merge_adapter_suggestions(base, get_type_mappings(), self.adapter_registry)
-        for py_type, (adapter, db_type) in suggestions.items():
-            if adapter is None:
-                self.logger.debug(f"No adapter found for ({py_type.__name__}, {db_type.__name__}).")
-
-        self._default_suggestions_cache = suggestions
-        return suggestions
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.
@@ -226,10 +212,10 @@ class SQLiteBackendMixin:
 
         if data is not None:
             affected_rows = len(data) if data else 0
-            last_insert_id = getattr(cursor, "lastrowid", None)
+            last_insert_id = cursor.lastrowid
         else:
             affected_rows = cursor.rowcount
-            last_insert_id = getattr(cursor, "lastrowid", None)
+            last_insert_id = cursor.lastrowid
 
         return QueryResult(data=data, affected_rows=affected_rows, last_insert_id=last_insert_id, duration=duration)
 

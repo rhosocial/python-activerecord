@@ -1,12 +1,13 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
     TableForeignKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Subquery, Literal
+from rhosocial.activerecord.backend.expression.predicates.predicates import ComparisonPredicate
+from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import functions
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
@@ -14,7 +15,11 @@ from rhosocial.activerecord.backend.expression import (
     Column,
     WhereClause,
 )
-from rhosocial.activerecord.backend.expression.statements import ColumnDefinition, ColumnConstraint, TableConstraint
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnDefinition,
+    ColumnConstraint,
+    TableConstraint,
+)
 from rhosocial.activerecord.backend.expression import (  # noqa: E402
     CreateTableStatement,
     InsertStatement,
@@ -24,6 +29,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Subquery in WHERE clause and FROM clause.
 """
@@ -41,15 +47,20 @@ departments_table = CreateTableStatement(
     dialect=dialect,
     table_name="departments",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -66,15 +77,20 @@ employees_table = CreateTableStatement(
     dialect=dialect,
     table_name="employees",
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
-        ColumnDefinition(dialect, 
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
+        ColumnDefinition(
+            dialect,
             "name",
             TextType(),
             constraints=[
@@ -85,7 +101,10 @@ employees_table = CreateTableStatement(
         ColumnDefinition(dialect, "salary", FloatType()),
     ],
     table_constraints=[
-        TableConstraint(dialect, branch=TableForeignKeyConstraint(dialect, ["department_id"], "departments", ["id"])),
+        TableConstraint(
+            dialect,
+            branch=TableForeignKeyConstraint(dialect, ["department_id"], "departments", ["id"]),
+        ),
     ],
     if_not_exists=True,
 )
@@ -96,9 +115,9 @@ departments = [("Engineering",), ("Sales",)]
 for dept in departments:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'departments'),
+        into=Table(dialect, "departments"),
         columns=["name"],
-        source=ValuesSource(dialect, [[Literal(dialect, v) for v in dept]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, v) for v in dept]]),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)
@@ -111,9 +130,9 @@ employees = [
 for emp in employees:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'employees'),
+        into=Table(dialect, "employees"),
         columns=["name", "department_id", "salary"],
-        source=ValuesSource(dialect, [[Literal(dialect, v) for v in emp]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, v) for v in emp]]),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)

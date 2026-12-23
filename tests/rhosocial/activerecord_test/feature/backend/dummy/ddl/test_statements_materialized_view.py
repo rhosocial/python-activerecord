@@ -2,7 +2,7 @@
 import pytest
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     FunctionCall,
     QueryStatement,
     CreateMaterializedViewStatement,
@@ -10,7 +10,7 @@ from rhosocial.activerecord.backend.expression import (
     RefreshMaterializedViewStatement,
 )
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
-from rhosocial.activerecord.backend.expression.query_parts import GroupByHavingClause
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupByHavingClause
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.objects import MaterializedView
@@ -254,7 +254,7 @@ class TestMaterializedViewRoundtrip:
     )
     def test_materialized_view_various_names(self, dummy_dialect: DummyDialect, view_name: str):
         """Tests materialized view statements with various name formats."""
-        query = QueryStatement(dummy_dialect, select=[Literal(dummy_dialect, 1)])
+        query = QueryStatement(dummy_dialect, select=[Parameter(dummy_dialect, 1)])
 
         create_mv = CreateMaterializedViewStatement(
             dummy_dialect,

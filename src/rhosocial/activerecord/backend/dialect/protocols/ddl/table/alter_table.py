@@ -46,14 +46,33 @@ class AlterTableSupport(Protocol):
         ...  # pragma: no cover
 
     def supports_alter_column_type(self) -> bool:
-        """Whether the engine accepts the form ``alter_column_type``.
+        """Whether the shared ``AlterColumnAction(SET DATA TYPE)`` is renderable.
 
-        Defaults to ``False``; a dialect that accepts it returns ``True``.
+        This answers a **spelling** question, not the feature question "can a
+        column's type be changed". The node carries only the new type, so a
+        backend whose grammar needs the complete column definition (MySQL's
+        ``MODIFY COLUMN``, ClickHouse's ``MODIFY COLUMN``, SQLite's rebuild)
+        answers ``False`` and its formatter refuses; the feature is then
+        reached through the backend's own alter-table suggestion. A backend
+        whose formatter does implement the node -- in the standard spelling or
+        its own, like Firebird's ``ALTER COLUMN ... TYPE`` -- answers ``True``.
+
+        Defaults to ``False``; a dialect whose formatter implements it returns
+        ``True``.
         """
         ...  # pragma: no cover
 
-    def supports_alter_column_properties(self) -> bool:
-        """Whether the engine accepts the form ``alter_column_properties``.
+    def supports_alter_column_default(self) -> bool:
+        """Whether the engine accepts ``ALTER COLUMN ... SET/DROP DEFAULT``.
+
+        Defaults to ``False``; a dialect that accepts it returns ``True``.
+        Separate from nullability because the two syntax families are gated
+        independently (e.g. ClickHouse sets defaults but has no NOT NULL clause).
+        """
+        ...  # pragma: no cover
+
+    def supports_alter_column_nullability(self) -> bool:
+        """Whether the engine accepts ``ALTER COLUMN ... SET/DROP NOT NULL``.
 
         Defaults to ``False``; a dialect that accepts it returns ``True``.
         """
@@ -61,13 +80,6 @@ class AlterTableSupport(Protocol):
 
     def supports_alter_table_index_actions(self) -> bool:
         """Whether the engine accepts the form ``alter_table_index_actions``.
-
-        Defaults to ``False``; a dialect that accepts it returns ``True``.
-        """
-        ...  # pragma: no cover
-
-    def supports_multi_action_alter_table(self) -> bool:
-        """Whether the engine accepts the form ``multi_action_alter_table``.
 
         Defaults to ``False``; a dialect that accepts it returns ``True``.
         """

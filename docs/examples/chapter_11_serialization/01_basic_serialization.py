@@ -23,7 +23,9 @@ import json
 class Product(ActiveRecord):
     """Product model with various field types."""
 
-    __table_name__ = "products"
+    @classmethod
+    def table_name(cls):
+        return "products"
     id: Optional[int] = None
     name: str
     price: Decimal
@@ -36,7 +38,9 @@ class Product(ActiveRecord):
 class User(ActiveRecord):
     """User model for serialization examples."""
 
-    __table_name__ = "users"
+    @classmethod
+    def table_name(cls):
+        return "users"
     id: Optional[int] = None
     username: str
     email: str

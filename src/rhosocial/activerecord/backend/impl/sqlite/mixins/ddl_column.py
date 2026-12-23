@@ -1,7 +1,7 @@
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnPrimaryKeyConstraint,
 )
-from rhosocial.activerecord.backend.impl.sqlite.sqlite_auto_increment_clause import (
+from rhosocial.activerecord.backend.impl.sqlite.expression.query_parts import (
     SQLiteAutoIncrementClause,
 )
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -16,7 +16,7 @@ This module provides the SQLiteDDLColumnMixin class.
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+    from rhosocial.activerecord.backend.expression.statements import (
         ColumnPrimaryKeyConstraint,
         ColumnDefinition,
         DefaultValueClause,
@@ -33,24 +33,28 @@ class SQLiteDDLColumnMixin:
     probes default to the answers SQLite gives, so the shared formatters
     refuse those qualifiers without a per-dialect copy.
     """
+    
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
 
     def format_column_primary_key_constraint(
-        self, constraint: "ColumnPrimaryKeyConstraint"
-    ) -> Tuple[str, tuple]:
+        self, expr: "ColumnPrimaryKeyConstraint"
+    ) -> "Tuple[str, tuple]":
         """SQLite's plain ``PRIMARY KEY``.
 
         ``AUTOINCREMENT`` follows ``PRIMARY KEY`` in SQLite's grammar, but it
         comes from the backend's column suggestion as an ``AutoIncrementClause``
-        attribute, not from a flag on this constraint. :meth:`format_column_definition`
+        attribute, not from a flag on this expr. :meth:`format_column_definition`
         places that clause immediately after the primary key.
         """
-        return super().format_column_primary_key_constraint(constraint)
+        return super().format_column_primary_key_constraint(expr)
 
-    def format_sqlite_auto_increment_clause(self, expr) -> Tuple[str, tuple]:
+    def format_sqlite_auto_increment_clause(self, expr) -> "Tuple[str, tuple]":
         """SQLite's rowid-alias ``AUTOINCREMENT`` tail (after PRIMARY KEY)."""
         return " AUTOINCREMENT", ()
 
-    def format_default_value_clause(self, expr: "DefaultValueClause") -> Tuple[str, tuple]:
+    def format_default_value_clause(self, expr: "DefaultValueClause") -> "Tuple[str, tuple]":
         """Format the value clause of a DEFAULT constraint (SQLite).
 
         SQLite does not support parameterized DEFAULT in CREATE TABLE, so
@@ -58,20 +62,20 @@ class SQLiteDDLColumnMixin:
         has no native boolean literal); everything else delegates to the
         generic implementation.
 
-        The value arrives as a ``Literal``, because the clause normalises a
+        The value arrives as a ``Parameter``, because the clause normalises a
         bare scalar at construction, so the bool is read out of the literal
         rather than off the clause.
         """
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.value_types import Parameter
 
         value = expr.value
-        if isinstance(value, Literal):
+        if isinstance(value, Parameter):
             value = value.value
         if isinstance(value, bool):
             return f"{'1' if value else '0'}", ()
         return super().format_default_value_clause(expr)
 
-    def format_column_definition(self, col_def: "ColumnDefinition") -> Tuple[str, tuple]:
+    def format_column_definition(self, expr: "ColumnDefinition") -> "Tuple[str, tuple]":
         """Format a column definition for SQLite.
 
         SQLite needs no column-definition grammar of its own. What it does need
@@ -81,25 +85,25 @@ class SQLiteDDLColumnMixin:
         than in the renderer because both are facts about the column, and this
         override is the only place that sees the column type.
         """
-        if col_def.comment:
+        if expr.comment:
             raise UnsupportedFeatureError(
                 self.name, "COLUMN COMMENT",
                 "SQLite has no column comment mechanism; comments are not supported.",
             )
-        self._check_auto_increment_placement(col_def)
+        self._check_auto_increment_placement(expr)
 
         all_params: list = []
-        type_sql, _ = col_def.data_type.to_sql()
-        sql = f"{self.format_identifier(col_def.name)} {type_sql}"
+        type_sql, _ = expr.data_type.to_sql()
+        sql = f"{self.format_identifier(expr.name)} {type_sql}"
 
-        attributes = tuple(col_def.attributes or ())
+        attributes = tuple(expr.attributes or ())
         increment_attributes = [a for a in attributes if isinstance(a, SQLiteAutoIncrementClause)]
         other_attributes = [a for a in attributes if not isinstance(a, SQLiteAutoIncrementClause)]
         for attr in other_attributes:
             fragment, params = self.format_column_attribute(attr)
             sql += fragment
             all_params.extend(params)
-        for constraint in col_def.constraints:
+        for constraint in expr.constraints:
             fragment, params = self.format_column_constraint(constraint)
             sql += fragment
             all_params.extend(params)
@@ -108,15 +112,15 @@ class SQLiteDDLColumnMixin:
             # right after the primary-key constraint's own fragment.
             if any(
                 isinstance(c.branch, ColumnPrimaryKeyConstraint) and c is constraint
-                for c in col_def.constraints
+                for c in expr.constraints
             ):
                 for attr in increment_attributes:
                     increment_sql, increment_params = self.format_column_attribute(attr)
                     sql += increment_sql
                     all_params.extend(increment_params)
 
-        if col_def.generated_expression is not None:
-            gen_sql, gen_params = col_def.generated_expression.to_sql()
+        if expr.generated_expression is not None:
+            gen_sql, gen_params = expr.generated_expression.to_sql()
             sql += gen_sql
             all_params.extend(gen_params)
         return sql, tuple(all_params)
@@ -129,7 +133,7 @@ class SQLiteDDLColumnMixin:
         constraint. A suggestion applied to any other column used to be dropped
         without a word, leaving a key that does not autoincrement and no trace.
         """
-        from rhosocial.activerecord.backend.expression.types.integer import (
+        from rhosocial.activerecord.backend.expression.types import (
             IntegerType,
         )
 

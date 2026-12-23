@@ -1,13 +1,13 @@
-"""Chapter 3: Modeling Data - Reading DDLSource Declarations
+"""Chapter 3: Modeling Data - Reading ModelDDLDeclaration Declarations
 
 Executable companion to docs/en_US/modeling/ddl_source.md ("Reading Example").
 
-DDLSource reads what a model *declares*. It is dialect-free: it never binds a
+ModelDDLDeclaration reads what a model *declares*. It is dialect-free: it never binds a
 backend, never chooses a candidate, never renders SQL, and never touches a
 database. This example therefore opens no connection at all.
 
 Demonstrated:
-1. isinstance(Model, DDLSource)
+1. isinstance(Model, ModelDDLDeclaration)
 2. table-level accessors (table_name, primary_key_columns, table_indexes, ...)
 3. field-level accessors (python type, optionality, column name, declared type,
    column class, constraints, attributes, annotations, indexes, comment,
@@ -17,7 +17,7 @@ Demonstrated:
 
 from typing import Annotated, Optional
 
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnGeneratedConstraint,
     ColumnNotNullConstraint,
@@ -27,7 +27,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType, VarCharType
 from rhosocial.activerecord.base import (
     CollationAttribute,
-    DDLSource,
+    ModelDDLDeclaration,
     UseColumn,
     UseColumnAttributes,
     UseComment,
@@ -67,7 +67,7 @@ class Account(ActiveRecord):
     computed: Annotated[
         str,
         UseSqlType(TextType()),
-        UseGeneratedColumn(lambda d: ColumnGeneratedConstraint(d, Literal(d, "X", inline=True))),
+        UseGeneratedColumn(lambda d: ColumnGeneratedConstraint(d, Parameter(d, "X", inline=True))),
     ]
 
 
@@ -83,7 +83,7 @@ def show(label: str, value):
 
 def main():
     rule("0. Protocol")
-    show("isinstance(Account, DDLSource)", isinstance(Account, DDLSource))
+    show("isinstance(Account, ModelDDLDeclaration)", isinstance(Account, ModelDDLDeclaration))
 
     rule("1. Table-level accessors")
     show("table_name()", Account.table_name())

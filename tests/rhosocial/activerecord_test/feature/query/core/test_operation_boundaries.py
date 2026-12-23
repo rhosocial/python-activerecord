@@ -10,15 +10,16 @@ refused at construction instead of rendered into whatever the dialect happens
 to do. ``is_distinct_from`` is here too: its spelling varies by backend, so it
 is a dialect hook with a gate, and the gate refuses rather than substitutes a
 different question. So are the function version floors SQLite records: they
-used to be answerable through ``supports_functions()`` and ignorable at render
+used to be answerable through ``suggest_functions()`` and ignorable at render
 time, and now rendering a call the dialect's version predates refuses.
 """
 
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.column_types import NumericColumn, StringColumn
-from rhosocial.activerecord.backend.expression.core import FunctionCall, Literal
+from rhosocial.activerecord.backend.expression.column_types.column_types import NumericColumn, StringColumn
+from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
@@ -181,7 +182,7 @@ SQLITE_FUNCTION_FLOORS = [
 def _gated_call(dialect, func_name):
     """One call to *func_name*, as the renderer meets it: the name the caller
     handed over, spelled upper-case in the SQL."""
-    return FunctionCall(dialect, func_name, Literal(dialect, "x"))
+    return FunctionCall(dialect, func_name, Parameter(dialect, "x"))
 
 
 def _one_patch_below(floor):
@@ -228,9 +229,9 @@ def test_the_refusal_names_the_function_the_floor_and_the_version():
     call = FunctionCall(
         dialect,
         "json_array_insert",
-        Literal(dialect, "[]"),
-        Literal(dialect, "$[0]"),
-        Literal(dialect, 1),
+        Parameter(dialect, "[]"),
+        Parameter(dialect, "$[0]"),
+        Parameter(dialect, 1),
     )
     with pytest.raises(UnsupportedFeatureError) as excinfo:
         call.to_sql()
@@ -241,13 +242,13 @@ def test_the_refusal_names_the_function_the_floor_and_the_version():
 
 
 def test_the_query_surface_and_the_gate_answer_the_same_thing():
-    """``supports_functions`` keeps its shape and stays the query surface; what
+    """``suggest_functions`` keeps its shape and stays the query surface; what
     changed is that a False in it is no longer advisory. Below the floor both
     answer no, at it both answer yes."""
     for version, expected in ((3, 52, 0), False), ((3, 53, 0), True):
         dialect = SQLiteDialect()
         dialect.version = version
-        assert dialect.supports_functions()["json_array_insert"] is expected
+        assert ("json_array_insert" in dialect.suggest_functions().functions) is expected
         call = _gated_call(dialect, "json_array_insert")
         if expected:
             assert call.to_sql() == ("JSON_ARRAY_INSERT(?)", ("x",))

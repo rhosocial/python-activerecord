@@ -1,6 +1,6 @@
-# DDLSource Examples: Default, Annotated, Cross-Backend, and Incompatible Expressions
+# ModelDDLDeclaration Examples: Default, Annotated, Cross-Backend, and Incompatible Expressions
 
-This companion to [`ddl_source.md`](ddl_source.md) shows how to read the declarations collected by `DDLSourceMixin` and how an external consumer binds those declarations to a dialect before rendering them.
+This companion to [`ddl_source.md`](ddl_source.md) shows how to read the declarations collected by `ModelDDLDeclarationMixin` and how an external consumer binds those declarations to a dialect before rendering them.
 
 These snippets are documentation examples, not modules to add under `src/` or `tests/`. The SQL shown below was produced by actual `to_sql()` probes against each backend dialect; no live database was used.
 
@@ -8,13 +8,13 @@ These snippets are documentation examples, not modules to add under `src/` or `t
 
 ```text
 model declaration
-  → DDLSourceMixin collection
+  → ModelDDLDeclarationMixin collection
   → external consumer selects/binds candidates
   → ColumnDefinition / CreateTableStatement
   → dialect.to_sql()
 ```
 
-`DDLSourceMixin` performs only the first phase. The helper below belongs to the external consumer. It copies a candidate before binding a dialect so that a shared model declaration is not mutated.
+`ModelDDLDeclarationMixin` performs only the first phase. The helper below belongs to the external consumer. It copies a candidate before binding a dialect so that a shared model declaration is not mutated.
 
 ```python
 from copy import copy
@@ -215,7 +215,7 @@ The following snippets show the source declaration and a minimal dialect-bound r
 SQLite's dedicated types live in the core package:
 
 ```python
-from rhosocial.activerecord.backend.impl.sqlite.expression.types import SQLiteTextType
+from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import SQLiteTextType
 
 value: Annotated[str, UseSqlType(SQLiteTextType())]
 ```
@@ -442,7 +442,7 @@ Observed fragment:
 
 ## Scenario 3: Cross-Backend Candidates in One Field
 
-The important point of a cross-backend declaration is not automatic selection. It is to make the candidate order explicit and let the consumer select using the dialect's capability map.
+The important point of a cross-backend declaration is not automatic selection. It is to make the candidate order explicit and let the consumer select using the dialect's `format_data_type_*` / `supports_data_type_*` capability naming family (there is no aggregate capability map).
 
 ```python
 from typing import Annotated
@@ -474,14 +474,20 @@ The source preserves the same ordered candidates regardless of the eventual dial
 A consumer can select explicitly:
 
 ```python
-supported = dialect.supports_data_types()
+def is_supported(dialect, name):
+    # Support is the presence of a formatter, optionally gated by a probe.
+    return hasattr(dialect, f"format_data_type_{name}") and getattr(
+        dialect, f"supports_data_type_{name}", lambda: True
+    )()
+
+
 selected = next(
-    item for item in payload_marker.data_types if item.name in supported
+    item for item in payload_marker.data_types if is_supported(dialect, item.name)
 )
 selected = bind(selected, dialect)
 ```
 
-The following results were observed for each backend. The "first supported candidate" is selected by the consumer; it is not selected by `DDLSourceMixin`.
+The following results were observed for each backend. The "first supported candidate" is selected by the consumer; it is not selected by `ModelDDLDeclarationMixin`.
 
 | Backend | Example candidate order | First supported candidate | Rendered fragment |
 |---------|--------------------------|---------------------------|-------------------|
@@ -536,8 +542,8 @@ SQLServerDialect does not support the generic type 'oracle_varchar2'
 
 This demonstrates three rules:
 
-1. `DDLSourceMixin` does not validate a backend expression against the active dialect at model import time.
-2. `supports_data_types()` and `substitute_data_types()` are capability queries, not automatic substitution mechanisms.
+1. `ModelDDLDeclarationMixin` does not validate a backend expression against the active dialect at model import time.
+2. Type support is a capability query (`format_data_type_*` / `supports_data_type_*` naming family), and `suggest_substitute_types()` is a suggestion query — neither performs automatic substitution.
 3. If a model has only an incompatible backend expression, the consumer must handle `TypeError`; the source will not silently fall back to `VARCHAR`, `TEXT`, or another core type.
 
 ## Backend-Specific Options
@@ -563,12 +569,12 @@ Applying one backend's `ColumnOptions` to another backend's core `ColumnDefiniti
 
 - Without DDL annotations, the source still exposes table, key, field, and composed constraint metadata, but it does not create a `DataType`.
 - Core and backend expressions are both candidates in `UseSqlType`; the source preserves order and does not select.
-- Cross-backend candidates must be selected explicitly with the dialect capability map.
+- Cross-backend candidates must be selected explicitly using the dialect's `format_data_type_*` / `supports_data_type_*` capability family.
 - With only an incompatible backend expression, model declaration and source reading can succeed; binding/rendering raises `TypeError`.
 - Backend options are additional expression/dialect capabilities, not automatically inferred source results.
 
 ## Related Documentation
 
-- [DDLSource Interface Reference](ddl_source.md)
+- [ModelDDLDeclaration Interface Reference](ddl_source.md)
 - [DDL Expressions](ddl.md)
 - [Data Types and Dialect Dispatch](../backend/expression/types.md)

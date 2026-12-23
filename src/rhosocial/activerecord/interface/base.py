@@ -6,7 +6,7 @@ This module defines the base types and enums used across the interface package.
 """
 
 from enum import Enum, auto
-from typing import TypeVar, Any, Dict, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, TypeVar
 
 if TYPE_CHECKING:  # pragma: no cover
     from .query import IQuery
@@ -44,3 +44,18 @@ class ModelEvent(Enum):
     # Delete events
     BEFORE_DELETE = auto()
     AFTER_DELETE = auto()
+
+    @classmethod
+    def is_write_event(cls, event: "ModelEvent") -> bool:
+        """Whether *event* is part of an INSERT or UPDATE write.
+
+        Soft delete and restore are update-family sub-operations, so they use
+        ``BEFORE_UPDATE`` with an ``operation`` discriminator rather than
+        introducing top-level events.
+        """
+        return event in (
+            cls.BEFORE_INSERT,
+            cls.AFTER_INSERT,
+            cls.BEFORE_UPDATE,
+            cls.AFTER_UPDATE,
+        )

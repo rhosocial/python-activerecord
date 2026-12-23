@@ -16,11 +16,11 @@ A model is defined in four layers. Each layer has one job, and the layers never 
 ```text
 1. Annotations (Annotated[T, ...])   — say WHAT the model declares
         ↓
-2. DDLSource                          — reads WHAT was declared (24 methods, dialect-free)
+2. ModelDDLDeclaration                          — reads WHAT was declared (24 methods, dialect-free)
         ↓
 3. derivation (build_*_statement)     — turns declarations into generic statement expressions
         ↓
-4. migration (MigrationMixin / @migration / Runner) — executes or previews those statements
+4. execution (TableDDLExecutor / @migration / Runner)  — executes or previews those statements
 ```
 
 **The governing rule:** a declaration answers only *"what does the model declare?"* It never builds
@@ -78,7 +78,7 @@ Key value classes used through `UseColumnAttributes`: `IdentityAttribute` (gener
 `ALWAYS` or `BY DEFAULT`), `CollationAttribute`, `CharacterSetAttribute`. `ObjectDeclaration`
 (`TABLE` / `VIEW` / `MATERIALIZED_VIEW`) is the value behind `object_type()`.
 
-### 1.2 Table-level declarations (`DDLSource` methods)
+### 1.2 Table-level declarations (`ModelDDLDeclaration` methods)
 
 | Method | Returns | Produced by | Note |
 |---|---|---|---|
@@ -90,7 +90,7 @@ Key value classes used through `UseColumnAttributes`: `IdentityAttribute` (gener
 | `table_inherits()` | list of table names | classmethod override | `INHERITS` clause (not available in SQLite; backend-provided) |
 | `table_tablespace()` | string | classmethod override | — |
 | `object_type()` | `ObjectDeclaration` | classmethod override | a declaration, never an introspection probe |
-| `schema_name()` | string or `None` | model interface | not implemented by `DDLSourceMixin` |
+| `schema_name()` | string or `None` | model interface | not implemented by `ModelDDLDeclarationMixin` |
 
 Related field-level facts on the same protocol: `table_name()`, `schema_name()`,
 `primary_key_columns()`, `partition_key_columns()`, `is_composite_pk()`, `ddl_field_names()`
@@ -148,11 +148,11 @@ inject columns into DDL. A custom column name declared via `UseColumn` is honore
 
 ### 2.3 Declaration, derivation, execution are separate
 
-- `DDLSource` **reads** declarations and presents them (dialect-free).
+- `ModelDDLDeclaration` **reads** declarations and presents them (dialect-free).
 - `base/derivation.py` `build_*` functions **derive** generic statement expressions; the deriver
   never imports a backend and never decides policy (e.g. inline vs standalone indexes is an
   explicit `include_indexes` argument, and column order is owned and fully specified by the caller).
-- `MigrationMixin` **executes** statements via a backend; function-style migrations
+- `TableDDLExecutor` **executes** derived statement plans via a backend; function-style migrations
   (`@migration` + `MigrationContext.apply`) **orchestrate** them, with dependency/version/record
   handling and `--dry-run` preview.
 
@@ -162,7 +162,7 @@ inject columns into DDL. A custom column name declared via `UseColumn` is honore
 > separately.
 >
 > 💡 **AI Prompt**: "Using the built-in SQLite backend, trace how a declaration flows from
-> `DDLSource` through derivation to migration, and identify exactly where the dialect is bound and
+> `ModelDDLDeclaration` through derivation to migration, and identify exactly where the dialect is bound and
 > where SQLite gates a capability."
 
 ---
@@ -197,8 +197,10 @@ This section is intentionally explicit — it records what the current definitio
   Treat this as a SQLite limitation rather than a missing ActiveRecord declaration entry point:
   the SQLite backend used in these examples does not render such statements through this path,
   while other backends provide them — other backends are documented separately.
-- **`schema_name()` is not supplied by `DDLSourceMixin`** (it comes from the model interface),
-  and `build_create_table_statement()` builds an unqualified `Table(dialect, table_name())`.
+- **`schema_name()` is not supplied by `ModelDDLDeclarationMixin`** (it comes from the model interface).
+  The deriver resolves the effective schema (the model declaration first, then the configured
+  backend's default schema) and qualifies the objects it builds with it; when neither is present,
+  object references stay unqualified.
 - **`table_partition()` and `partition_key_columns()` are two independent channels**; the generic
   deriver never synthesizes a `PartitionClause` from the partition key, and consistency is unchecked.
 
@@ -206,7 +208,7 @@ This section is intentionally explicit — it records what the current definitio
 
 ## 5. Verification status
 
-- The shared contract suite `feature/ddl/core` covers most `DDLSource` methods, but as of this
+- The shared contract suite `feature/ddl/core` covers most `ModelDDLDeclaration` methods, but as of this
   writing it has **zero bridges in all 11 repositories** — the contract has never run in a backend
   CI pipeline. The core repository has its own inline `feature/basic/ddl` tests covering part of it.
 - Two protocol methods are **not mentioned by the shared contract**: `partition_key_columns()` and
@@ -220,8 +222,8 @@ This section is intentionally explicit — it records what the current definitio
 | To learn about… | See |
 |---|---|
 | Field declarations, column names, proxies | [Fields & Proxies](fields.md) |
-| The `DDLSource` protocol in detail | [DDLSource Declarations](ddl_source.md) |
-| DDL declaration examples | [DDLSource Examples](ddl_source_examples.md) |
+| The `ModelDDLDeclaration` protocol in detail | [ModelDDLDeclaration Declarations](ddl_source.md) |
+| DDL declaration examples | [ModelDDLDeclaration Examples](ddl_source_examples.md) |
 | Generated DDL and statements | [DDL](ddl.md) |
 | Behavior mixins and their fields | [Mixins](mixins.md) |
 | Derived fields | [Derived Fields](derived_fields.md) |

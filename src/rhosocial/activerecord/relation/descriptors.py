@@ -11,8 +11,8 @@ from .cache import CacheConfig, InstanceCache
 from .interfaces import IRelationValidation, IRelationManagement, IRelationLoader
 from .ordering import apply_order_to_query, normalize_order_by
 from .type_resolver import evaluate_annotation, resolve_relation_type
-from ..backend.expression.core import Column
-from ..backend.expression import ComparisonPredicate, Literal
+from ..backend.expression.column_types import Column
+from ..backend.expression import ComparisonPredicate, Parameter
 from ..interface import IActiveRecord, IActiveQuery
 
 T = TypeVar("T", bound=IActiveRecord)
@@ -324,9 +324,14 @@ class RelationDescriptor(Generic[T]):
                     if hasattr(instance, fk_col):
                         fk_value = getattr(instance, fk_col)
                         if fk_value is not None:
-                            pk_column = Column(backend.dialect, pk_col, table=related_model.table_name())
+                            pk_column = Column(
+                                backend.dialect,
+                                pk_col,
+                                table=related_model.table_name(),
+                                schema_name=related_model.effective_schema_name(),
+                            )
                             query = query.where(
-                                ComparisonPredicate(backend.dialect, "=", pk_column, Literal(backend.dialect, fk_value))
+                                ComparisonPredicate(backend.dialect, "=", pk_column, Parameter(backend.dialect, fk_value))
                             )
             else:
                 pk_cols = instance.primary_key_columns()
@@ -339,9 +344,14 @@ class RelationDescriptor(Generic[T]):
                 for pk_col, fk_col in zip(pk_cols, fk_cols):
                     pk_value = getattr(instance, pk_col)
                     if pk_value is not None:
-                        fk_column = Column(backend.dialect, fk_col, table=related_model.table_name())
+                        fk_column = Column(
+                            backend.dialect,
+                            fk_col,
+                            table=related_model.table_name(),
+                            schema_name=related_model.effective_schema_name(),
+                        )
                         query = query.where(
-                            ComparisonPredicate(backend.dialect, "=", fk_column, Literal(backend.dialect, pk_value))
+                            ComparisonPredicate(backend.dialect, "=", fk_column, Parameter(backend.dialect, pk_value))
                         )
 
             query = self.apply_order(query, related_model)
@@ -835,9 +845,15 @@ class DefaultIRelationLoader(IRelationLoader[R]):
 
             # Build WHERE predicate
             if not is_composite:
-                from ..backend.expression import Literal, InPredicate
-                pk_column = Column(query.backend().dialect, model_class.primary_key())
-                values_literal = Literal(query.backend().dialect, list(foreign_keys))
+                from ..backend.expression import Parameter, InPredicate
+                schema_name = model_class.effective_schema_name()
+                pk_column = Column(
+                    query.backend().dialect,
+                    model_class.primary_key(),
+                    table=model_class.table_name() if schema_name else None,
+                    schema_name=schema_name,
+                )
+                values_literal = Parameter(query.backend().dialect, list(foreign_keys))
                 in_predicate = InPredicate(query.backend().dialect, pk_column, values_literal)
                 query = query.where(in_predicate)
             else:
@@ -845,10 +861,16 @@ class DefaultIRelationLoader(IRelationLoader[R]):
                 for fk_values in foreign_keys:
                     and_pred = None
                     for pk_col, fk_val in zip(pk_cols, fk_values if isinstance(fk_values, tuple) else (fk_values,)):
-                        col_expr = Column(query.backend().dialect, pk_col)
-                        from ..backend.expression import Literal
+                        schema_name = model_class.effective_schema_name()
+                        col_expr = Column(
+                            query.backend().dialect,
+                            pk_col,
+                            table=model_class.table_name() if schema_name else None,
+                            schema_name=schema_name,
+                        )
+                        from ..backend.expression import Parameter
                         from ..backend.expression import ComparisonPredicate
-                        pred = ComparisonPredicate(query.backend().dialect, "=", col_expr, Literal(query.backend().dialect, fk_val))
+                        pred = ComparisonPredicate(query.backend().dialect, "=", col_expr, Parameter(query.backend().dialect, fk_val))
                         and_pred = pred if and_pred is None else and_pred & pred
                     if and_pred is not None:
                         predicates.append(and_pred)
@@ -907,9 +929,15 @@ class DefaultIRelationLoader(IRelationLoader[R]):
 
             # Build WHERE predicate
             if not is_composite:
-                from ..backend.expression import Literal, InPredicate
-                fk_column = Column(query.backend().dialect, self.descriptor.foreign_key)
-                values_literal = Literal(query.backend().dialect, list(primary_keys))
+                from ..backend.expression import Parameter, InPredicate
+                schema_name = model_class.effective_schema_name()
+                fk_column = Column(
+                    query.backend().dialect,
+                    self.descriptor.foreign_key,
+                    table=model_class.table_name() if schema_name else None,
+                    schema_name=schema_name,
+                )
+                values_literal = Parameter(query.backend().dialect, list(primary_keys))
                 in_predicate = InPredicate(query.backend().dialect, fk_column, values_literal)
                 query = query.where(in_predicate)
             else:
@@ -917,10 +945,16 @@ class DefaultIRelationLoader(IRelationLoader[R]):
                 for pk_values in primary_keys:
                     and_pred = None
                     for fk_col, pk_val in zip(fk_cols, pk_values if isinstance(pk_values, tuple) else (pk_values,)):
-                        col_expr = Column(query.backend().dialect, fk_col)
-                        from ..backend.expression import Literal
+                        schema_name = model_class.effective_schema_name()
+                        col_expr = Column(
+                            query.backend().dialect,
+                            fk_col,
+                            table=model_class.table_name() if schema_name else None,
+                            schema_name=schema_name,
+                        )
+                        from ..backend.expression import Parameter
                         from ..backend.expression import ComparisonPredicate
-                        pred = ComparisonPredicate(query.backend().dialect, "=", col_expr, Literal(query.backend().dialect, pk_val))
+                        pred = ComparisonPredicate(query.backend().dialect, "=", col_expr, Parameter(query.backend().dialect, pk_val))
                         and_pred = pred if and_pred is None else and_pred & pred
                     if and_pred is not None:
                         predicates.append(and_pred)

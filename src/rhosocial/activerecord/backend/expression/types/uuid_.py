@@ -12,7 +12,7 @@ class UUIDType(DataType):
     A *semantic* type: the value means "a UUID" on every backend, while the
     storage is each backend's own choice. Backends that can render this type
     directly implement ``format_data_type_uuid``; the rest declare a
-    substitute through ``substitute_data_types()``.
+    substitute through ``suggest_substitute_types()``.
 
     Storage by backend, for reference when reading a DDL diff. Where a row
     names a spelling the dialect does not actually write, that is said in
@@ -65,7 +65,7 @@ class UUIDType(DataType):
 
     This is a *documentation* table, not a contract: a backend whose entry is
     missing has not implemented the type, and one whose row disagrees with its
-    ``substitute_data_types()`` has a defect worth reporting. A row that
+    ``suggest_substitute_types()`` has a defect worth reporting. A row that
     contradicts the vendor's own documentation is a defect *here* — that is the
     rule this table is checked against, row by row.
 
@@ -100,7 +100,7 @@ class UUIDType(DataType):
       https://www.firebirdsql.org/file/documentation/chunk/en/refdocs/fblangref50/fblangref50-datatypes-chartypes.html
 
     Generating a UUID is a separate concern and lives in the expression layer
-    (:mod:`...expression.uuid`) — see ``UUIDSupport``. Storage says nothing
+    (:mod:`...expression.functions.uuid`) — see ``UUIDSupport``. Storage says nothing
     about whether the database can produce a value: Oracle and Firebird both
     ship UUID *functions* and no UUID *type*.
     """

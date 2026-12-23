@@ -1,21 +1,26 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/trim.py
 """Dialect mixin for the TRIM family of string expressions.
 
-One node, one formatter: :class:`~...expression.advanced_functions.TrimExpression`
+One node, one formatter: :class:`~...expression.functions.advanced_functions.TrimExpression`
 renders through :meth:`format_trim_expression`, and the default is the standard
 ``TRIM([BOTH|LEADING|TRAILING] [chars] FROM expr)`` form. A dialect that spells
 it differently overrides the formatter rather than assembling SQL by hand --
 SQLite does exactly that, because it parses no ``trim(... from ...)`` syntax
 at all.
 """
+
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.advanced_functions import TrimExpression
+    from ...expression.functions.advanced_functions import TrimExpression
 
 
-class TrimMixin:
+class TrimMixin():
     """Mixin rendering the standard TRIM expression."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, Tuple]:
         """Format a ``TRIM`` node in the standard SQL form.

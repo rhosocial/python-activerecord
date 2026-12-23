@@ -28,12 +28,12 @@ from rhosocial.activerecord.backend.migration.record import (
     MigrationRecordStore,
 )
 
+from ..errors import EXIT_USAGE, CLIError
+
 #: The default output format. A signature default repeated under one name is a
 #: value written in several places with nothing tying them together; naming it
 #: once is what the constant-discipline rule asks for.
 OUTPUT_FORMAT_TEXT = "text"
-
-from ..errors import EXIT_USAGE, CLIError
 
 #: How many rendered statements a dry run prints before summarising the rest.
 DRY_RUN_DISPLAY_LIMIT = 100

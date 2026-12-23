@@ -86,7 +86,7 @@ policy; skills are loaded on demand when a matching task starts.
 
 | File | When to use |
 |------|-------------|
-| [code_style.md](.claude/code_style.md) | Code style, naming, typing, docs, security (incl. RawSQLPredicate rules) |
+| [code_style.md](.claude/code_style.md) | Code style, naming, typing, docs, security (RawSQL/RawSQLPredicate: explicit unsafe boundary, internal use forbidden) |
 | [architecture.md](.claude/architecture.md) | System architecture, design patterns, module organization |
 | [version_control.md](.claude/version_control.md) | Versioning policy, branching strategy, commit/changelog standards (policy only — runbooks in skill) |
 | [testing.md](.claude/testing.md) | How to set up and run the test suite (PYTHONPATH, dependencies, commands) |
@@ -110,9 +110,10 @@ policy; skills are loaded on demand when a matching task starts.
 ### User skills (`.claude/skills/user-*`)
 
 `user-getting-started`, `user-modeling-guide`, `user-activerecord-pattern`,
-`user-query-advanced`, `user-relationships`, `user-enterprise-features`,
+`user-query-advanced`, `user-avoid-raw-sql`, `user-relationships`, `user-enterprise-features`,
 `user-performance-tuning`, `user-testing-guide`, `user-troubleshooting` — for application
-developers using the library.
+developers using the library. `user-avoid-raw-sql` also documents the internal boundary rules
+for framework contributors.
 
 ## Test Execution
 

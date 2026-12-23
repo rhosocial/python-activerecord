@@ -6,14 +6,14 @@ from unittest.mock import MagicMock
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import Column, Literal
-from rhosocial.activerecord.backend.expression.advanced_functions import (
+from rhosocial.activerecord.backend.expression import Column, Parameter
+from rhosocial.activerecord.backend.expression.functions.advanced_functions import (
     JSONDocumentValue,
     TrimExpression,
 )
-from rhosocial.activerecord.backend.expression.predicates import DistinctFromPredicate
-from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
-from rhosocial.activerecord.backend.expression.query_sources import ValuesExpression
+from rhosocial.activerecord.backend.expression.predicates.predicates import DistinctFromPredicate
+from rhosocial.activerecord.backend.expression.query_parts.query_parts import GroupingClause
+from rhosocial.activerecord.backend.expression.sources.query_sources import ValuesExpression
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 LOW = (3, 8, 0)
@@ -148,9 +148,8 @@ def test_declared_version_and_backend_helpers():
     assert _dialect()._declared_version() == tuple(__import__("sqlite3").sqlite_version_info[:3])
     differ = _dialect().create_schema_differ()
     assert differ.__class__.__name__ == "SQLiteSchemaDiffer"
-    suggested = _dialect().substitute_data_types()
+    suggested = _dialect().suggest_substitute_types().mapping
     assert set(suggested) == {"uuid", "enum", "xml", "array", "binary", "varbinary"}
-    assert _dialect().get_json_access_operator() == "->"
 
 
 def test_lateral_probe_caches_both_outcomes(monkeypatch):
@@ -191,7 +190,7 @@ def test_json_function_expression_string_column_and_alias():
 
 def test_distinct_from_formatter_and_refusal():
     dialect = _dialect((3, 39, 0))
-    expr = DistinctFromPredicate(dialect, Column(dialect, "a"), Literal(dialect, 1), is_not=True)
+    expr = DistinctFromPredicate(dialect, Column(dialect, "a"), Parameter(dialect, 1), is_not=True)
     sql, params = dialect.format_distinct_from_predicate(expr)
     assert "IS NOT DISTINCT FROM" in sql
     assert params == (1,)
@@ -199,18 +198,18 @@ def test_distinct_from_formatter_and_refusal():
     old = _dialect((3, 38, 0))
     with pytest.raises(UnsupportedFeatureError):
         old.format_distinct_from_predicate(
-            DistinctFromPredicate(old, Column(old, "a"), Literal(old, 1))
+            DistinctFromPredicate(old, Column(old, "a"), Parameter(old, 1))
         )
 
 
 def test_trim_expression_with_and_without_chars_and_alias():
     dialect = _dialect()
-    expr = TrimExpression(dialect, Literal(dialect, "  x  "), Literal(dialect, "x"), alias="t")
+    expr = TrimExpression(dialect, Parameter(dialect, "  x  "), Parameter(dialect, "x"), alias="t")
     sql, params = dialect.format_trim_expression(expr)
     assert sql == 'TRIM(?, ?) AS "t"'
     assert params == ("  x  ", "x")
 
-    bare = TrimExpression(dialect, Literal(dialect, "  x  "))
+    bare = TrimExpression(dialect, Parameter(dialect, "  x  "))
     sql, params = dialect.format_trim_expression(bare)
     assert sql == "TRIM(?)"
     assert params == ("  x  ",)

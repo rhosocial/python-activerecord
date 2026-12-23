@@ -124,11 +124,11 @@ with backend.transaction():
     backend.execute("INSERT INTO users (name) VALUES (?)", ("Bob",))
 ```
 
-For better concurrency, consider using WAL mode (see [Pragma System](../pragma.md)).
+For better concurrency, consider using WAL mode (see [Pragma System](../backend_specific_features/pragma.md)).
 
 ## See Also
 
-- [Pragma System](../pragma.md) — Configure journal mode and locking behavior
+- [Pragma System](../backend_specific_features/pragma.md) — Configure journal mode and locking behavior
 - [Troubleshooting](../troubleshooting/README.md) — Database locked errors
 - [Core: Parallel Worker Patterns](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US/scenarios/parallel_workers)
 

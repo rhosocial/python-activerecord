@@ -46,13 +46,13 @@
 
 命名约定保障了可读性、可发现性与隔离性：用户一眼即可分辨「这是通用能力还是某后端的私有能力」，且不同后端的扩展不会相互冲突。
 
-> **相关约定**：方言协议的命名遵循相同原则——通用协议（如 `WindowFunctionSupport`）无前缀，后端特定协议（如 `PostgresPartitionSupport`、`MySQLFullTextSearchSupport`）必须有后端前缀。详见[自定义后端](custom_backend.md)。
+> **相关约定**：方言协议的命名遵循相同原则——通用协议（如 `WindowFunctionSupport`）无前缀，后端特定协议（如 `PostgresPartitionSupport`、`MySQLFullTextSearchSupport`）必须有后端前缀。详见[自定义后端](../custom_backend.md)。
 
 ## 主要特性
 
 - **逐节点方言绑定**: 每个表达式单独绑定方言——方言是约定俗成的第一个构造参数（可选，默认 `None`，允许推迟赋值）。`dialect` setter 只影响被赋值的节点本身，不会向子表达式传播
 - **无状态渲染**: `to_sql()` 无参数，读取节点自身绑定的方言、就地渲染现有的树——没有重建、没有副本。未绑定方言即渲染会抛出 `ValueError`（fail-fast 护栏）
-- **直接 SQL 生成**: 从表达式到 SQL 只需 2 步——在绑定的方言上解析该类声明的 `format_method` 并调用格式化器——避免了多层编译架构
+- **直接 SQL 生成**: 从表达式到 SQL 只需 2 步——在绑定的方言上解析该类声明的 `format_method` 并调用格式化函数——避免了多层编译架构
 - **灵活的片段生成**: 任何表达式都可以独立调用 `to_sql()` 生成 SQL 片段，不像某些系统需要完整查询编译
 - **用户控制**: 用户完全控制何时以及如何生成 SQL，没有隐藏的自动行为
 - **显式优于隐式**: 没有隐藏的状态管理、自动编译或复杂的对象生命周期跟踪
@@ -66,17 +66,32 @@
 
 | 形态 | 入口 | 说明 |
 |------|------|------|
-| 字典（spec） | `serialize(expr)` / `deserialize(spec, dialect)` | JSON 兼容字典结构 |
-| JSON 字符串 | `serialize_json(expr)` / `deserialize_json(s, dialect)` | 便于网络传输与存储 |
-| XML | `serialize_xml(expr)` / `deserialize_xml(x, dialect)` | 便于跨语言系统互操作 |
+| 字典（spec） | `serialize(expr)` / `deserialize(spec)` | JSON 兼容字典结构 |
+| JSON 字符串 | `serialize_json(expr, default=None)` / `deserialize_json(s, registry=None, object_hook=None)` | 便于网络传输与存储 |
+| XML | `serialize_xml(expr)` / `deserialize_xml(payload)` | 便于跨语言系统互操作 |
 
 要点：
 
-- **方言不参与序列化**：方言必须在反序列化时提供（`dialect` 参数），因为 SQL 生成取决于方言
-- 工件里的一切都是普通 JSON：节点是 `{kind, params}`，参数是标量、数组或对象。**没有任何标记**——读方不需要被告知该对什么派发，而这正是同一份工件能在各语言间逐字节一致的原因。JSON 唯一拼不出的值——`bytes`、`timedelta`、`Decimal`——是由 `Literal` 包裹的绑定值，以其 kind 所命名的文本形式出行
+- **方言不参与序列化**：方言属于渲染，不属于读取——重建出的树在调用 `to_sql(dialect)` 之前不绑定方言。读侧接收的是**注册表**（`ExpressionRegistry`，一张 `kind -> 全限定类名` 的表）：`registry=None` 表示 `CORE_EXPRESSION_REGISTRY`，后端自有的 kind 需要该后端发布的常量（如 `SQLITE_EXPRESSION_REGISTRY`）
+- 工件里的一切都是普通 JSON：节点是 `{kind, params}`，`params` 里的取值是标量、数组、对象或嵌套节点。**没有任何标记**——读方不需要被告知该对什么派发，而这正是同一份工件能在各语言间逐字节一致的原因。`Parameter` 承载的值原样出行（`{"kind": "parameter", "params": {"value": <宿主值>, "inline": false}}`），不加类型名；能否被 `json.dumps` 写出是值类型自己的契约，不是序列化器规则
+- JSON 钩子是可选且归调用方所有：`serialize_json(expr, default=...)` 把 `default` 转发给 `json.dumps`，`deserialize_json(text, object_hook=...)` 把 `object_hook` 转发给 `json.loads`；编解码器本身不用钩子，裸 `{kind, params}` 节点凭形状被认出
 - 序列化使表达式可以**跨进程、跨机器、跨语言**传递，为查询模板化、缓存与分布式场景提供基础
 
-> 序列化的完整规范（spec 格式、嵌套/元组标记、安全考虑与注册表机制）见 [表达式序列化](serialization.md)，自定义表达式接入序列化见[扩展指南](extending.md)。
+> 序列化的完整规范（工件格式、值原样携带的契约、安全考虑与注册表机制）见 [表达式序列化](serialization.md)，自定义表达式接入序列化见[扩展指南](extending.md)。
+
+## 源码布局：规范命名空间
+
+核心与每个具体后端都把表达式定义放在同一组一级名字之下。命名空间可以是目录，也可以是同名文件——只约束一级名字——且同名不得同时以目录和文件出现：
+
+```
+functions      objects        sources        statements      types
+predicates     query_parts    operators      value_types     column_types
+introspection
+```
+
+`bases/` 与它们并列，属于基础设施：里面是抽象基类和混入，不是具体表达式节点，因此不算第十二个族。新节点按**族**归位——某个方言专属函数进 `functions/`，元数据查询进 `introspection/`——不要按特性新建顶层名字（如 `json`、`vector`）。重导出保证 `from rhosocial.activerecord.backend.expression import X` 继续可用；**使用**表达式的代码应从命名空间包导入（`from ...expression.statements import X`），而不是具体模块路径，这样族内文件移动不会波及调用方。
+
+想知道到底有哪些表达式——也就是编解码器承诺能往返的 kind——打印注册表即可，见[有哪些表达式](serialization.md#有哪些表达式)。
 
 ## 模块 (Modules)
 

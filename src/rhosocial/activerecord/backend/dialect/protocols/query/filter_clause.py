@@ -16,16 +16,23 @@ if TYPE_CHECKING:  # pragma: no cover
 class FilterClauseSupport(Protocol):
     """Protocol for aggregate FILTER clause support."""
 
+    __capability_group__ = "filter_clause"
+    __capability_gate__ = True
+
     def supports_filter_clause(self) -> bool:
         """Whether FILTER (WHERE ...) clause is supported in aggregate functions."""
         ...  # pragma: no cover
 
-    def format_filter_clause(self, expr: "FilterClause") -> Tuple[str, tuple]:
+    def validate_filter_clause_gate(self, expr: "FilterClause") -> bool:
+        """One check: the FILTER clause is supported. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def format_filter_clause(self, expr: "FilterClause") -> "Tuple[str, tuple]":
         """
         Format a FILTER (WHERE ...) clause.
 
         Args:
-            expr: FilterClause wrapping the condition.
+            expr: "FilterClause" wrapping the condition.
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the formatted clause.

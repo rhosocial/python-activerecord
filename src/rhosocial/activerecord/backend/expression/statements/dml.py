@@ -3,20 +3,27 @@
 
 import abc
 from enum import Enum
-from typing import Dict, List, Optional, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from ..bases import BaseExpression, SQLPredicate
-from ..core import Subquery
-from ..query_parts import WhereClause
+from rhosocial.activerecord.backend.expression.objects.relation import Table
+from rhosocial.activerecord.backend.expression.sources.relation import NamedRelationRef
+
 from ...schema import StatementType
-from ..objects import Table
-from ..sources import NamedRelationRef
+from ..bases.bases import BaseExpression, CategoryBase, SQLPredicate
+from ..query_parts.query_parts import WhereClause
+from ..sources.subquery import Subquery
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
+    from ..query_parts.partition_selection import PartitionSelection
+    from ..query_parts.query_parts import JoinClause
+    from ..sources.query_sources import (
+        LateralExpression,
+        SetOperation,
+        TableFunctionExpression,
+        ValuesExpression,
+    )
     from .dql import QueryStatement
-    from ..query_sources import ValuesExpression, TableFunctionExpression, LateralExpression, SetOperation
-    from ..query_parts import JoinClause
 
 
 # region Merge Statement
@@ -106,12 +113,17 @@ class MergeStatement(BaseExpression):
         dialect: "SQLDialectBase",
         target_table: "Table",
         source: Union[
-            "Subquery", "NamedRelationRef", "ValuesExpression", "TableFunctionExpression", "LateralExpression"
+            "Subquery",
+            "NamedRelationRef",
+            "ValuesExpression",
+            "TableFunctionExpression",
+            "LateralExpression",
         ],
         on_condition: "SQLPredicate",  # The main matching condition
         when_matched: Optional[List[MergeAction]] = None,  # WHEN MATCHED THEN ...
         when_not_matched: Optional[List[MergeAction]] = None,  # WHEN NOT MATCHED THEN ...
         when_not_matched_by_source: Optional[List[MergeAction]] = None,
+        partition: Optional["PartitionSelection"] = None,
     ):  # WHEN NOT MATCHED BY SOURCE THEN ... (not supported by all DBs)
         super().__init__(dialect)
         self.target_table = target_table
@@ -120,6 +132,7 @@ class MergeStatement(BaseExpression):
         self.when_matched = when_matched or []
         self.when_not_matched = when_not_matched or []
         self.when_not_matched_by_source = when_not_matched_by_source or []
+        self.partition = partition
 
     @property
     def format_method(self) -> str:
@@ -160,7 +173,7 @@ class ReturningClause(BaseExpression):
             expressions=[
                 Column(dialect, "id"),
                 FunctionCall(dialect, "NOW"),
-                Literal(dialect, "updated")  # Constant value
+                Parameter(dialect, "updated")  # Constant value
             ],
             alias="modified_rows"
         )
@@ -168,7 +181,7 @@ class ReturningClause(BaseExpression):
         # RETURNING * to return all columns
         returning_clause = ReturningClause(
             dialect,
-            expressions=[RawSQL(dialect, "*")]  # Use RawSQL for asterisk
+            expressions=[AllColumnsWildcard(dialect)]
         )
     """
 
@@ -224,8 +237,11 @@ class DeleteStatement(BaseExpression):
                 ],
             ]
         ] = None,
-        where: Optional[Union["SQLPredicate", "WhereClause"]] = None,  # WHERE condition or clause object
+        where: Optional[
+            Union["SQLPredicate", "WhereClause"]
+        ] = None,  # WHERE condition or clause object
         returning: Optional["ReturningClause"] = None,  # RETURNING clause object
+        partition: Optional["PartitionSelection"] = None,  # partition selection object
     ):
         super().__init__(dialect)
 
@@ -253,6 +269,7 @@ class DeleteStatement(BaseExpression):
             self.where = None
 
         self.returning = returning  # RETURNING clause object
+        self.partition = partition  # partition selection object or None
 
     def validate(self, strict: bool = True) -> None:
         """Validate DeleteStatement parameters according to SQL standard.
@@ -301,6 +318,15 @@ class DeleteStatement(BaseExpression):
         # Validate returning parameter
         if self.returning is not None and not isinstance(self.returning, ReturningClause):
             raise TypeError(f"returning must be ReturningClause, got {type(self.returning)}")
+
+        # Validate partition parameter
+        if self.partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(self.partition, PartitionSelection):
+                raise TypeError(
+                    f"partition must be PartitionSelection, got {type(self.partition)}"
+                )
 
     @property
     def format_method(self) -> str:
@@ -355,8 +381,11 @@ class UpdateStatement(BaseExpression):
                 ],
             ]
         ] = None,
-        where: Optional[Union["SQLPredicate", "WhereClause"]] = None,  # WHERE condition or clause object
+        where: Optional[
+            Union["SQLPredicate", "WhereClause"]
+        ] = None,  # WHERE condition or clause object
         returning: Optional["ReturningClause"] = None,  # RETURNING clause object
+        partition: Optional["PartitionSelection"] = None,  # partition selection object
     ):
         super().__init__(dialect)
 
@@ -381,6 +410,7 @@ class UpdateStatement(BaseExpression):
             self.where = None
 
         self.returning = returning  # RETURNING clause object
+        self.partition = partition  # partition selection object or None
 
     def validate(self, strict: bool = True) -> None:
         """Validate UpdateStatement parameters according to SQL standard.
@@ -431,6 +461,15 @@ class UpdateStatement(BaseExpression):
         if self.returning is not None and not isinstance(self.returning, ReturningClause):
             raise TypeError(f"returning must be ReturningClause, got {type(self.returning)}")
 
+        # Validate partition parameter
+        if self.partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(self.partition, PartitionSelection):
+                raise TypeError(
+                    f"partition must be PartitionSelection, got {type(self.partition)}"
+                )
+
     @property
     def format_method(self) -> str:
         """The dialect formatting method that renders this expression."""
@@ -446,7 +485,7 @@ class UpdateStatement(BaseExpression):
 
 
 # region Insert Statement
-class InsertDataSource(BaseExpression, abc.ABC):
+class InsertDataSource(CategoryBase, BaseExpression, abc.ABC):
     """
     Abstract base class for an INSERT statement's data source.
     Implementations represent the source of data, such as a VALUES clause,
@@ -454,7 +493,7 @@ class InsertDataSource(BaseExpression, abc.ABC):
 
     **A source is a value object inside an expression tree, so it is a
     :class:`BaseExpression`** — the same standing every other value object in
-    a tree has (``DataType``, ``TableExpression``, ``Literal``). That is what
+    a tree has (``DataType``, ``TableExpression``, ``Parameter``). That is what
     gives it a serialization contract: ``get_params()`` reads the constructor
     signature and the serializer encodes any ``BaseExpression`` it finds, so a
     source survives ``serialize()`` / ``serialize_json()`` / ``serialize_xml()``
@@ -485,8 +524,8 @@ class ValuesSource(InsertDataSource):
     and each element within a row list must be an expression.
 
     Currently, the type hint for these expressions is `BaseExpression`.
-    This generic type allows for various expression types (e.g., `Literal`, `Column`,
-    `RawSQL`, scalar `QueryStatement` as subqueries) to be used as values.
+    This generic type allows for various expression types (e.g., `Parameter`, `Column`,
+    scalar `QueryStatement` as subqueries) to be used as values.
     It is a pragmatic choice given the current stage of framework development.
 
     However, it's important to note that statement-level expressions (such as
@@ -496,7 +535,7 @@ class ValuesSource(InsertDataSource):
 
     In future iterations, as the framework matures, the type hint may be refined
     to a more specific `Union` of supported `BaseExpression` derived classes
-    (e.g., `Union[Literal, Column, ScalarSubquery]`) to provide stricter type checking
+    (e.g., `Union[Parameter, Column, ScalarSubquery]`) to provide stricter type checking
     and clearer developer guidance on what constitutes a valid value expression.
     """
 
@@ -553,9 +592,13 @@ class OnConflictClause(BaseExpression):
     ):
         super().__init__(dialect)
         if do_nothing and (update_assignments is not None):
-            raise ValueError("Cannot specify both 'do_nothing=True' and 'update_assignments' for ON CONFLICT.")
+            raise ValueError(
+                "Cannot specify both 'do_nothing=True' and 'update_assignments' for ON CONFLICT."
+            )
         if not do_nothing and update_assignments is None:
-            raise ValueError("Must specify either 'do_nothing=True' or 'update_assignments' for ON CONFLICT.")
+            raise ValueError(
+                "Must specify either 'do_nothing=True' or 'update_assignments' for ON CONFLICT."
+            )
 
         self.conflict_target = conflict_target
         self.do_nothing = do_nothing
@@ -589,9 +632,12 @@ class InsertStatement(BaseExpression):
         columns: Optional[List[str]] = None,
         *,
         on_conflict: Optional[Union[OnConflictClause, List[OnConflictClause]]] = None,
-        returning: Optional["ReturningClause"] = None,  # Using ReturningClause instead of list of expressions
+        returning: Optional[
+            "ReturningClause"
+        ] = None,  # Using ReturningClause instead of list of expressions
         or_replace: bool = False,
         or_ignore: bool = False,
+        partition: Optional["PartitionSelection"] = None,
     ):
         super().__init__(dialect)
 
@@ -602,6 +648,7 @@ class InsertStatement(BaseExpression):
         self.returning = returning  # ReturningClause object or None
         self.or_replace = or_replace
         self.or_ignore = or_ignore
+        self.partition = partition
 
         if self.or_replace and self.or_ignore:
             raise ValueError("Cannot specify both 'or_replace' and 'or_ignore'.")
@@ -637,9 +684,7 @@ class InsertStatement(BaseExpression):
             )
         for idx, item in enumerate(on_conflict):
             if not isinstance(item, OnConflictClause):
-                raise TypeError(
-                    f"on_conflict[{idx}] must be OnConflictClause, got {type(item)}"
-                )
+                raise TypeError(f"on_conflict[{idx}] must be OnConflictClause, got {type(item)}")
         return on_conflict
 
     def validate(self, strict: bool = True) -> None:
@@ -669,7 +714,9 @@ class InsertStatement(BaseExpression):
         # Validate on_conflict parameter
         if self.on_conflict is not None:
             if not isinstance(self.on_conflict, list):
-                raise TypeError(f"on_conflict must be OnConflictClause or list, got {type(self.on_conflict)}")
+                raise TypeError(
+                    f"on_conflict must be OnConflictClause or list, got {type(self.on_conflict)}"
+                )
             for idx, item in enumerate(self.on_conflict):
                 if not isinstance(item, OnConflictClause):
                     raise TypeError(
@@ -679,6 +726,15 @@ class InsertStatement(BaseExpression):
         # Validate returning parameter
         if self.returning is not None and not isinstance(self.returning, ReturningClause):
             raise TypeError(f"returning must be ReturningClause, got {type(self.returning)}")
+
+        # Validate partition parameter
+        if self.partition is not None:
+            from ..query_parts.partition_selection import PartitionSelection
+
+            if not isinstance(self.partition, PartitionSelection):
+                raise TypeError(
+                    f"partition must be PartitionSelection, got {type(self.partition)}"
+                )
 
     @property
     def format_method(self) -> str:

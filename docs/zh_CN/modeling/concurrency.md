@@ -433,7 +433,7 @@ assert_all_configured()
 
 ## 可运行示例
 
-参见 [`docs/examples/chapter_03_modeling/concurrency.py`](../../../examples/chapter_03_modeling/concurrency.py)，
+参见 [`docs/examples/chapter_03_modeling/concurrency.py`](../../examples/chapter_03_modeling/concurrency.py)，
 该脚本自包含，完整演示了上述四种模式。
 
 ---

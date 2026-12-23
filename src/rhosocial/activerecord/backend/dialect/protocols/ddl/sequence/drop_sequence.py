@@ -22,7 +22,10 @@ class DropSequenceSupport(Protocol):
 
     One protocol per statement expression: the ``format_*`` methods below are
     the counterparts of the ``format_method`` those expressions declare.
+    All three sequence protocols share the stable group id ``sequence``.
     """
+
+    __capability_group__ = "sequence"
 
     def supports_drop_sequence(self) -> bool:
         """Whether the engine accepts the form ``drop_sequence``.
@@ -36,6 +39,23 @@ class DropSequenceSupport(Protocol):
 
         Defaults to ``False``; a dialect that accepts it returns ``True``.
         """
+        ...  # pragma: no cover
+
+    def drops_owned_sequence_with_table(self) -> bool:
+        """Whether DROP TABLE also drops sequences owned by its columns.
+
+        Defaults to ``False``: most engines keep a sequence alive after the
+        table it served, so a caller that wants it gone drops it explicitly.
+        A caller must never infer the answer from the model.
+        """
+        ...  # pragma: no cover
+
+    def validate_drop_sequence_supported(self, expr: "DropSequenceStatement") -> bool:
+        """One check: the dialect has a sequence object to drop. Returns True or raises."""
+        ...  # pragma: no cover
+
+    def validate_drop_sequence_if_exists_supported(self, expr: "DropSequenceStatement") -> bool:
+        """One check: DROP SEQUENCE IF EXISTS is supported. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_drop_sequence_statement(self, expr: "DropSequenceStatement") -> Tuple[str, tuple]:

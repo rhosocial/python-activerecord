@@ -1,10 +1,11 @@
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from .....expression.objects import Table
-from rhosocial.activerecord.backend.expression.core import Column, AllColumnsWildcard
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.wildcards import AllColumnsWildcard
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression import (
     QueryStatement,
@@ -12,7 +13,7 @@ from rhosocial.activerecord.backend.expression import (
     OrderByClause,
 )
 from rhosocial.activerecord.backend.expression.statements import ColumnDefinition, ColumnConstraint
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import (  # noqa: E402
     CreateTableStatement,
     InsertStatement,
@@ -23,6 +24,7 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+
 """
 Pagination using LIMIT/OFFSET - SQLite.
 
@@ -43,16 +45,20 @@ dialect = backend.dialect
 
 create_table = CreateTableStatement(
     dialect=dialect,
-    table=Table(dialect, 'articles'),
+    table=Table(dialect, "articles"),
     columns=[
-        ColumnDefinition(dialect, 
+        ColumnDefinition(
+            dialect,
             "id"[0],
-            auto_increment_parts(dialect, IntegerType())[0],
+            _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ],
-         attributes=auto_increment_parts(dialect, IntegerType())[1]),
+            attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[
+                1
+            ],
+        ),
         ColumnDefinition(dialect, "title", TextType()),
         ColumnDefinition(dialect, "author", TextType()),
     ],
@@ -76,9 +82,9 @@ articles = [
 for title, author in articles:
     insert_expr = InsertStatement(
         dialect=dialect,
-        into=Table(dialect, 'articles'),
+        into=Table(dialect, "articles"),
         columns=["title", "author"],
-        source=ValuesSource(dialect, [[Literal(dialect, title), Literal(dialect, author)]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, title), Parameter(dialect, author)]]),
     )
     sql, params = insert_expr.to_sql()
     backend.execute(sql, params)
@@ -155,7 +161,7 @@ for page in range(1, total_pages + 1):
 # ============================================================
 # SECTION: Teardown (necessary for execution, reference only)
 # ============================================================
-drop_expr = DropTableStatement(dialect=dialect, table=Table(dialect, 'articles'), if_exists=True)
+drop_expr = DropTableStatement(dialect=dialect, table=Table(dialect, "articles"), if_exists=True)
 sql, params = drop_expr.to_sql()
 backend.execute(sql, params)
 backend.disconnect()

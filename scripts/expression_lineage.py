@@ -3,9 +3,9 @@
 """
 List the expression kinds: what core ships, and what a backend adds.
 
-Read off the default registry, which is the authority on what exists -- the
-same source the artifact whitelist is built from, so this cannot enumerate a
-different set.
+Read off core's registry and each backend's own, which are the authority on
+what exists -- the same tables the artifact whitelists are built from, so this
+cannot enumerate a different set.
 
 A backend kind is an **override** when the kind already exists in core, and
 **custom** when core has no kind of that name. Classification is by kind, not by
@@ -58,7 +58,7 @@ def _declares_a_formatter(cls: type) -> bool:
     sentinel on the root base means "none", and that class is not a node, so it
     is not a kind.
     """
-    from rhosocial.activerecord.backend.expression.core import BaseExpression
+    from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
     for klass in cls.__mro__:
         if "format_method" in vars(klass):
@@ -72,7 +72,7 @@ def _walk(pkgname: str):
     A module that fails to import is skipped rather than fatal: a backend that
     is not installed is not an error.
     """
-    from rhosocial.activerecord.backend.expression.core import BaseExpression
+    from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
     try:
         pkg = importlib.import_module(pkgname)
@@ -107,12 +107,12 @@ def _walk(pkgname: str):
 
 def core_kinds() -> dict[str, str]:
     """Map kind -> class name for everything core ships."""
-    from rhosocial.activerecord.backend.expression.core import Literal
+    from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
     out: dict[str, str] = {}
     for pkgname in CORE_PACKAGES:
         for _modname, name, cls in _walk(pkgname):
-            if issubclass(cls, Literal):
+            if issubclass(cls, Parameter):
                 continue  # one class carries every value kind
             out[cls.kind()] = name
     return out
@@ -120,14 +120,14 @@ def core_kinds() -> dict[str, str]:
 
 def backend_kinds(name: str) -> dict[str, dict]:
     """Map kind -> its relation to core, for one backend."""
-    from rhosocial.activerecord.backend.expression.core import Literal
+    from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
     spec = BACKENDS[name]
     core = core_kinds()
     out: dict[str, dict] = {}
     for pkgname in spec["expression"]:
         for modname, cls_name, cls in _walk(pkgname):
-            if issubclass(cls, Literal):
+            if issubclass(cls, Parameter):
                 continue
             kind = cls.kind()
             if kind in out:

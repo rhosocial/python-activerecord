@@ -11,6 +11,13 @@ A backend that *can* render the type renders the values through its own literal
 formatter, because that is where each dialect's escaping lives: a value holding
 a quote is the case where a hand-rolled f-string of quotes goes wrong.
 """
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    SubstituteTypeEntry,
+    SubstituteTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)  # noqa: E402
+
 
 # tests/rhosocial/activerecord_test/feature/backend/dummy/types/test_data_type_enum_contract.py
 import pytest
@@ -76,7 +83,9 @@ def test_a_value_containing_a_quote_is_escaped(dialect):
 def test_a_rendered_enum_is_an_advertised_type(dialect):
     """A formatter the dialect does not advertise would be a capability
     claimed in one place and absent in the other."""
-    assert "enum" in dialect.supports_data_types()
+    import re as _re
+    assert "enum" in {m.group(1) for n in dir(type(dialect))
+                      if (m := _re.match(r"^format_data_type_([a-z][a-z0-9_]*)$", n))}
 
 
 # ---------------------------------------------------------------------------
@@ -94,31 +103,41 @@ class Narrow(DataTypeMixin):
     def format_data_type_varchar(self, data_type):
         return f"VARCHAR({data_type.length})", ()
 
-    def substitute_data_types(self):
-        return {}
+    def suggest_data_types(self):
+        from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion
+
+        return DataTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, table={}
+        )
+
+    def suggest_specific_data_types(self):
+        from rhosocial.activerecord.backend.suggestion.definitions import (
+            SpecificDataTypeSuggestion,
+        )
+
+        return SpecificDataTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, table={}
+        )
+
+    def suggest_substitute_types(self):
+        return SubstituteTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT, mapping={}
+        )
 
 
 class Suggester(Narrow):
     """A dialect that cannot render it but knows what it stores instead."""
 
-    def substitute_data_types(self):
+    def suggest_substitute_types(self):
         from rhosocial.activerecord.backend.expression.types import VarCharType
 
-        return {"enum": VarCharType}
-
-
-class Lossy(Suggester):
-    """A dialect whose substitute does *not* hold the same meaning.
-
-    Modelled on Firebird, whose ``timetz`` concept stands in for ``TimeType``:
-    Firebird's own reference says ``TIME`` and ``TIMESTAMP`` are synonyms of
-    their WITHOUT TIME ZONE types, so the substitution drops the zone. That is
-    a different value, not another way of writing one, and the caller has to be
-    told so in the error they are already reading.
-    """
-
-    def substitute_advice(self, name):
-        return "Note that this drops the zone."
+        return SubstituteTypeSuggestion(
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+            mapping={
+                "enum": SubstituteTypeEntry.for_concept("enum", VarCharType)
+            },
+        )
 
 
 def test_an_unrenderable_type_is_a_type_error(dialect):
@@ -134,8 +153,8 @@ def test_the_refusal_names_the_substitute(dialect):
     is true for most entries and false for a lossy one -- Firebird's ``timetz``
     stands in for ``TimeType``, which drops the zone -- and a message that is
     usually right is worse than one that never says it, because the caller
-    reads it and stops looking. A backend with something to add puts it in
-    ``substitute_advice``; the mechanism is exercised below.
+    reads it and stops looking. Whether a substitution is lossy is a fact about
+    the backend, so the message deliberately cannot say it either way.
     """
     with pytest.raises(TypeError) as excinfo:
         Suggester().format_data_type(EnumType(dialect, values=["a"]))
@@ -144,16 +163,6 @@ def test_the_refusal_names_the_substitute(dialect):
     assert "what this backend uses" in message, message
     assert "the same meaning" not in message, (
         "the advice must not claim the substitute is equivalent:\n" + message)
-
-
-def test_a_lossy_substitute_can_say_so(dialect):
-    """The caveat a backend supplies lands in the error the caller reads."""
-    with pytest.raises(TypeError) as excinfo:
-        Lossy().format_data_type(EnumType(dialect, values=["a"]))
-    message = str(excinfo.value)
-    assert "VarCharType" in message, message
-    assert "drops the zone" in message, message
-    assert "the same meaning" not in message, message
 
 
 def test_no_substitute_means_no_advice(dialect):

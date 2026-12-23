@@ -19,6 +19,10 @@ class GeneratedColumnSupport(Protocol):
     - PostgreSQL: STORED only (via GENERATED ALWAYS AS)
     - MySQL: STORED and VIRTUAL since 5.7
     """
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_generated_columns(self) -> bool:
         """Whether generated columns are supported."""

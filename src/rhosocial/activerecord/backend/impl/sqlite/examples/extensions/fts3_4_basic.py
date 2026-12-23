@@ -34,17 +34,17 @@ from rhosocial.activerecord.backend.expression import (
     FunctionCall,
 )
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
-from rhosocial.activerecord.backend.expression.core import Literal  # noqa: E402
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.impl.sqlite.expression import (
     SQLiteMatchPredicate,  # noqa: E402
-    CreateVirtualTableStatement,  # noqa: E402
+    SQLiteCreateVirtualTableStatement,  # noqa: E402
 )
 from .....expression.objects import Table
 
 # Create FTS4 virtual table using the dialect's generic virtual table
 # formatting method. For FTS4, module='fts4' and tokenizer options
 # are passed via the options dict.
-create_expr = CreateVirtualTableStatement(
+create_expr = SQLiteCreateVirtualTableStatement(
     dialect=dialect,
     module="fts4",
     table_name="documents",
@@ -72,8 +72,8 @@ for title, content in documents:
             dialect,
             [
                 [
-                    Literal(dialect, title),
-                    Literal(dialect, content),
+                    Parameter(dialect, title),
+                    Parameter(dialect, content),
                 ]
             ],
         ),

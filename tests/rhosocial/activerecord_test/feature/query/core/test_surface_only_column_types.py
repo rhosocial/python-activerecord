@@ -1,4 +1,4 @@
-# tests/rhosocial/activerecord_test/feature/query/core/test_surface_only_column_types.py
+﻿# tests/rhosocial/activerecord_test/feature/query/core/test_surface_only_column_types.py
 """The seven surface-only column classes and the tables that answer them.
 
 These families have no operation the framework can promise on every backend --
@@ -10,8 +10,10 @@ follows from:
 2. it offers the column surface (alias, null tests, casting) and no family
    operation, in particular no comparison;
 3. every dialect table that names it -- SQLite and the dummy baseline -- stays
-   complete (all twenty-four entries) and answers nothing with ``None``.
+   complete (all framework-committed entries) and answers nothing with ``None``.
 """
+from rhosocial.activerecord.backend.suggestion.definitions import ColumnTypeSuggestion, SpecificColumnTypeSuggestion  # noqa: E402
+
 
 import datetime
 import inspect
@@ -21,26 +23,33 @@ import pytest
 from rhosocial.activerecord.backend.adapters import (
     BitString,
     Geometry,
+    IPAddress,
     MacAddress,
     Multirange,
     Range,
     Vector,
 )
-from rhosocial.activerecord.backend.dialect.mixins import ColumnTypeMixin
+class ColumnTypeMixin:
+    """Minimal host: only the no-extras default the removed core mixin supplied."""
+    def suggest_column_types(self):
+        raise NotImplementedError("no inherited table")
+    def suggest_specific_column_types(self): return SpecificColumnTypeSuggestion.from_table({})
+
 from rhosocial.activerecord.backend.expression import (
     BitStringColumn,
     ColumnBase,
     GeometryColumn,
+    IPAddressColumn,
     IntervalColumn,
     MacAddressColumn,
     MultirangeColumn,
     RangeColumn,
     VectorColumn,
 )
-from rhosocial.activerecord.backend.expression.column_types import annotation_for
-from rhosocial.activerecord.backend.expression.declared import SurfaceOnlyAnnotation
-from rhosocial.activerecord.backend.expression.mixins import ComparisonMixin
-from rhosocial.activerecord.backend.expression.value_types import SurfaceOnlyValue
+from rhosocial.activerecord.backend.expression.column_types.column_types import annotation_for
+from rhosocial.activerecord.backend.expression.column_types.declared import SurfaceOnlyAnnotation
+from rhosocial.activerecord.backend.expression.bases.mixins import ComparisonMixin
+from rhosocial.activerecord.backend.expression.value_types.value_types import SurfaceOnlyValue
 from rhosocial.activerecord.backend.impl.dummy.column_type import DUMMY_COLUMN_TYPES
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
@@ -61,6 +70,7 @@ SURFACE_ONLY = [
     (RangeColumn, Range),
     (MultirangeColumn, Multirange),
     (MacAddressColumn, MacAddress),
+    (IPAddressColumn, IPAddress),
     (IntervalColumn, datetime.timedelta),
 ]
 
@@ -143,13 +153,13 @@ def test_the_annotation_renders_its_source():
 def test_the_annotation_renders_an_aliasless_source():
     """The wrapped node need not expose an ``alias`` slot at all.
 
-    A Literal renders a value and has no column-like surface, so reading
+    A Parameter renders a value and has no column-like surface, so reading
     ``source.alias`` unconditionally raised AttributeError here.
     """
-    from rhosocial.activerecord.backend.expression import Literal
+    from rhosocial.activerecord.backend.expression import Parameter
 
     dialect = sqlite_dialect()
-    annotated = SurfaceOnlyAnnotation(dialect, Literal(dialect, 1))
+    annotated = SurfaceOnlyAnnotation(dialect, Parameter(dialect, 1))
     assert annotated.to_sql() == ("?", (1,))
 
 
@@ -197,4 +207,5 @@ def test_the_base_mixin_still_states_no_table():
     class Bare(ColumnTypeMixin):
         pass
 
-    assert Bare().suggested_extra_column_types() == {}
+    assert Bare().suggest_specific_column_types().table == {}
+

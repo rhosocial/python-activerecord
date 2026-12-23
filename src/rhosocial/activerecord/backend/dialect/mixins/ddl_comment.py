@@ -4,7 +4,7 @@
 ``COMMENT ON`` is a standalone statement that annotates an existing schema
 object — it is *not* an inline CREATE TABLE clause.  Backends whose only
 comment mechanism is the standalone statement (PostgreSQL / Oracle /
-Firebird / Snowflake) advertise :meth:`CommentOnMixin.supports_comment_on`
+Firebird / Snowflake) advertise :meth:`CommentMixin.supports_comment_on`
 and inherit the generic rendering here, overriding only when their grammar
 differs (version gates, parameter binding, extra object kinds).
 """
@@ -17,8 +17,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements.ddl_comment import CommentOnStatement
 
 
-class CommentOnMixin:
+class CommentMixin:
     """Standalone ``COMMENT ON`` capability check and generic formatter."""
+
+    __capability_kind__ = "container"
 
     def supports_comment_on(self) -> bool:
         """Whether standalone ``COMMENT ON`` statements are supported.
@@ -27,6 +29,14 @@ class CommentOnMixin:
         override to True.
         """
         return False
+
+    def validate_comment_on(self, expr: "CommentOnStatement") -> bool:
+        """One check: standalone ``COMMENT ON`` is supported. Returns True or raises."""
+        from ..exceptions import UnsupportedFeatureError
+
+        if not self.supports_comment_on():
+            raise UnsupportedFeatureError(self.name, "COMMENT ON")
+        return True
 
     def format_comment_on_statement(
         self, expr: "CommentOnStatement"
@@ -61,10 +71,8 @@ class CommentOnMixin:
                 f"CommentOnStatement.object must be a SchemaObject, "
                 f"got {type(expr.object).__name__}"
             )
-        from ..exceptions import UnsupportedFeatureError
 
-        if not self.supports_comment_on():
-            raise UnsupportedFeatureError(self.name, "COMMENT ON")
+        self.validate_comment_on(expr)
 
         from enum import Enum
 
@@ -83,4 +91,4 @@ class CommentOnMixin:
         return f"{head} '{escaped}'", object_params
 
 
-__all__ = ["CommentOnMixin"]
+__all__ = ["CommentMixin"]

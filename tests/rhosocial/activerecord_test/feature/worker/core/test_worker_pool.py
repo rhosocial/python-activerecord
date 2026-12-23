@@ -569,9 +569,12 @@ class TestWorkerPool:
             results = [f.result(timeout=10) for f in futures]
             elapsed = time.perf_counter() - start
 
-            # 4 x 0.1s tasks in parallel should complete in ~0.1s, not 0.4s
+            # 4 x 0.1s tasks in parallel should complete in ~0.1s, not 0.4s.
+            # Free-threaded and CI runners add substantial IPC/scheduling
+            # overhead (2s+ observed), so keep a generous ceiling: this test
+            # checks parallel execution, not wall-clock precision.
             assert all(r == 0.1 for r in results)
-            assert elapsed < 1.5  # Allow overhead for IPC and OS scheduling
+            assert elapsed < 5.0
 
     def test_worker_crash_and_restart(self):
         """

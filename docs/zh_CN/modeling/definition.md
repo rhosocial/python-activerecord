@@ -13,11 +13,11 @@
 ```text
 1. Annotations (Annotated[T, ...])   — 声明模型「声明了什么」
         ↓
-2. DDLSource                          — 读取「声明了什么」（24 个方法，与方言无关）
+2. ModelDDLDeclaration                          — 读取「声明了什么」（24 个方法，与方言无关）
         ↓
 3. derivation (build_*_statement)     — 把声明转换为通用语句表达式
         ↓
-4. migration (MigrationMixin / @migration / Runner) — 执行或预览这些语句
+4. execution (TableDDLExecutor / @migration / Runner)  — 执行或预览这些语句
 ```
 
 **核心准则：** 声明只回答*「模型声明了什么？」*。它从不构建 SQL、从不绑定方言、从不执行任何操作。方言绑定与能力门控属于第 3、4 层的消费者。
@@ -58,7 +58,7 @@
 
 通过 `UseColumnAttributes` 使用的关键值类：`IdentityAttribute`（生成方式必须是 `ALWAYS` 或 `BY DEFAULT`）、`CollationAttribute`、`CharacterSetAttribute`。`ObjectDeclaration`（`TABLE` / `VIEW` / `MATERIALIZED_VIEW`）是 `object_type()` 背后的值。
 
-### 1.2 表级声明（`DDLSource` 方法）
+### 1.2 表级声明（`ModelDDLDeclaration` 方法）
 
 | 方法 | 返回 | 产生方式 | 备注 |
 |---|---|---|---|
@@ -70,7 +70,7 @@
 | `table_inherits()` | 表名列表 | classmethod 覆盖 | `INHERITS` 子句(SQLite 不支持,由后端提供) |
 | `table_tablespace()` | 字符串 | classmethod 覆盖 | — |
 | `object_type()` | `ObjectDeclaration` | classmethod 覆盖 | 是一个声明，而非内省探测 |
-| `schema_name()` | 字符串或 `None` | 模型接口 | 不由 `DDLSourceMixin` 实现 |
+| `schema_name()` | 字符串或 `None` | 模型接口 | 不由 `ModelDDLDeclarationMixin` 实现 |
 
 同一协议上的相关字段级事实：`table_name()`、`schema_name()`、`primary_key_columns()`、`partition_key_columns()`、`is_composite_pk()`、`ddl_field_names()`（排除派生字段）、`is_derived_field()`，以及第 1.1 节中的 `field_*` / `column_*` 访问器。
 
@@ -115,13 +115,13 @@
 
 ### 2.3 声明、推导、执行三者分离
 
-- `DDLSource` **读取**声明并呈现它们（与方言无关）。
+- `ModelDDLDeclaration` **读取**声明并呈现它们（与方言无关）。
 - `base/derivation.py` 中的 `build_*` 函数**推导**通用语句表达式；推导器从不导入后端，也从不决定策略（例如内联索引与独立索引由显式的 `include_indexes` 参数决定，列顺序由调用方掌握并完全指定）。
-- `MigrationMixin` 通过后端**执行**语句；函数式迁移（`@migration` + `MigrationContext.apply`）负责**编排**它们，处理依赖/版本/记录，并提供 `--dry-run` 预览。
+- `TableDDLExecutor` 通过后端**执行**推导出的语句计划；函数式迁移（`@migration` + `MigrationContext.apply`）负责**编排**它们，处理依赖/版本/记录，并提供 `--dry-run` 预览。
 
 > **后端集成边界**：这里推导出的通用语句是与方言无关的，但当后端在第 3、4 层消费它们时，方言绑定与能力门控就会生效。本文档示例使用内置的 SQLite 后端；其他后端以各自文档为准。
 >
-> 💡 **AI 提示词**："使用内置的 SQLite 后端，追踪一个声明如何从 `DDLSource` 经过推导流向迁移，并指出方言在何处绑定，以及 SQLite 在何处对某项能力进行门控。"
+> 💡 **AI 提示词**："使用内置的 SQLite 后端，追踪一个声明如何从 `ModelDDLDeclaration` 经过推导流向迁移，并指出方言在何处绑定，以及 SQLite 在何处对某项能力进行门控。"
 
 ---
 
@@ -142,14 +142,14 @@
 - **字段枚举范围（`UseEnumRange`）尚未实现。** 它已调研并列入计划；当前对取值集合的强制仅限于 Pydantic 对 `Enum` 注解字段的原生构造时检查，以及可选的 DDL `CHECK` 约束。
 - **`object_type()` 在核心库中没有消费者。** 协议、mixin 和再导出都存在，但推导器只构建表语句，从不对 `VIEW` / `MATERIALIZED_VIEW` 做分支处理。
   应将其视为 SQLite 的限制，而非 ActiveRecord 声明入口的缺失：本文示例所使用的 SQLite 后端不会通过这条路径渲染此类语句，而其他后端提供了这类能力——其他后端以各自文档为准。
-- **`schema_name()` 不是由 `DDLSourceMixin` 提供的**（它来自模型接口），而 `build_create_table_statement()` 构建的是未限定 schema 的 `Table(dialect, table_name())`。
+- **`schema_name()` 不是由 `ModelDDLDeclarationMixin` 提供的**（它来自模型接口）。推导器会解析有效 schema（模型声明优先，其次是所配置后端的默认 schema）并用于限定所构建的对象；两者都没有时，对象引用不带 schema 限定。
 - **`table_partition()` 与 `partition_key_columns()` 是两条独立的通道**；通用推导器从不会根据分区键合成 `PartitionClause`，并且一致性也未受检查。
 
 ---
 
 ## 5. 验证状态
 
-- 共享契约测试套件 `feature/ddl/core` 覆盖了大多数 `DDLSource` 方法，但截至本文撰写时，它在**全部 11 个仓库中的桥接数为零**——该契约从未在后端的 CI 流水线中运行过。核心仓库有自己的内联 `feature/basic/ddl` 测试，覆盖了其中一部分。
+- 共享契约测试套件 `feature/ddl/core` 覆盖了大多数 `ModelDDLDeclaration` 方法，但截至本文撰写时，它在**全部 11 个仓库中的桥接数为零**——该契约从未在后端的 CI 流水线中运行过。核心仓库有自己的内联 `feature/basic/ddl` 测试，覆盖了其中一部分。
 - 有两个协议方法**共享契约中未提及**：`partition_key_columns()` 与 `object_type()`；不过 core 仓自身的内联测试已覆盖它们（分别为 partition-key 测试与只读/视图测试）。
 
 ---
@@ -159,8 +159,8 @@
 | 想了解…… | 参见 |
 |---|---|
 | 字段声明、列名、代理 | [字段与代理（Fields & Proxies）](fields.md) |
-| `DDLSource` 协议详解 | [DDLSource 声明收集（DDLSource Declarations）](ddl_source.md) |
-| DDL 声明示例 | [DDLSource 示例（DDLSource Examples）](ddl_source_examples.md) |
+| `ModelDDLDeclaration` 协议详解 | [ModelDDLDeclaration 声明收集（ModelDDLDeclaration Declarations）](ddl_source.md) |
+| DDL 声明示例 | [ModelDDLDeclaration 示例（ModelDDLDeclaration Examples）](ddl_source_examples.md) |
 | 生成的 DDL 与语句 | [DDL](ddl.md) |
 | 行为 mixin 及其字段 | [Mixin（Mixins）](mixins.md) |
 | 派生字段 | [派生字段（Derived Fields）](derived_fields.md) |

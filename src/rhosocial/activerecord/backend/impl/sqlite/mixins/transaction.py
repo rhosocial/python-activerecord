@@ -8,13 +8,25 @@ This module provides the SQLiteTransactionMixin class.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.transaction import BeginTransactionStatement
+    from rhosocial.activerecord.backend.expression.statements import BeginTransactionStatement
 
 class SQLiteTransactionMixin:
     """SQLite transaction control formatting."""
+    
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
 
     def supports_transaction_mode(self) -> bool:
         """SQLite does not support READ ONLY transactions."""
+        return False
+
+    def supports_isolation_level_read_committed(self) -> bool:
+        """SQLite has no READ COMMITTED level; its reads are serializable or dirty."""
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """SQLite has no REPEATABLE READ level."""
         return False
 
     def supports_isolation_level_in_begin(self) -> bool:

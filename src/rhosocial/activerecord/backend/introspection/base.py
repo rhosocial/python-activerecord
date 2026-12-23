@@ -37,6 +37,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 from .cache import InMemoryIntrospectionCache, IntrospectionCache
 from .defaults import VALUE_SAMPLE_LIMIT
 from .types import (
+    ConstraintState,
+    DerivedObjectState,
+    IndexState,
+    ItemKind,
+    PartitionState,
+    SequenceState,
+    TableState,
     IntrospectionDatabaseInfo,
     IntrospectionTableInfo,
     IntrospectionColumnInfo,
@@ -59,7 +66,7 @@ from .types import (
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..dialect.base import SQLDialectBase
-    from ..expression.introspection import (
+    from ..expression.introspection.introspection import (
         ColumnDataProfileQueryStatement,
         ColumnInfoQueryStatement,
         ColumnValueSampleQueryStatement,
@@ -133,6 +140,17 @@ class IntrospectorMixin:
         return ""
 
 
+    def _refuse(self, protocol_name: str, method_name: str) -> None:
+        """Refuse a family this backend has not implemented.
+
+        Imported here rather than at module scope: ``dialect.exceptions``
+        pulls in the dialect package, which imports ``schema``, which imports
+        this module.
+        """
+        from ..dialect.exceptions import ProtocolNotImplementedError
+
+        raise ProtocolNotImplementedError(self.dialect.name, protocol_name, method_name)
+
 class IntrospectorBase(IntrospectorMixin, ABC):
     """What every introspection manager is: owns the cache, provides the
     statement factories, and contracts the parsing of database rows.
@@ -166,7 +184,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
 
     def database_info_statement(self) -> "DatabaseInfoQueryStatement":
         """Return the statement that asks for database information."""
-        from ..expression.introspection import DatabaseInfoQueryStatement
+        from ..expression.introspection.introspection import DatabaseInfoQueryStatement
 
         # Databases that identify themselves by schema (MySQL's database
         # name, for one) need the default schema on the statement. Every
@@ -185,7 +203,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         table_type: Optional[str] = None,
     ) -> "TableListQueryStatement":
         """Return the statement that lists tables, views and system tables."""
-        from ..expression.introspection import TableListQueryStatement
+        from ..expression.introspection.introspection import TableListQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return TableListQueryStatement(
@@ -213,7 +231,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         cannot be answered without them says so at its call site rather than
         changing the default for everyone.
         """
-        from ..expression.introspection import ColumnInfoQueryStatement
+        from ..expression.introspection.introspection import ColumnInfoQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ColumnInfoQueryStatement(
@@ -230,7 +248,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         schema: Optional[str],
     ) -> "IndexInfoQueryStatement":
         """Return the statement that asks for a table's indexes."""
-        from ..expression.introspection import IndexInfoQueryStatement
+        from ..expression.introspection.introspection import IndexInfoQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return IndexInfoQueryStatement(
@@ -244,7 +262,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         schema: Optional[str],
     ) -> "ForeignKeyQueryStatement":
         """Return the statement that asks for a table's foreign keys."""
-        from ..expression.introspection import ForeignKeyQueryStatement
+        from ..expression.introspection.introspection import ForeignKeyQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ForeignKeyQueryStatement(
@@ -258,7 +276,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         include_system: bool,
     ) -> "ViewListQueryStatement":
         """Return the statement that lists views."""
-        from ..expression.introspection import ViewListQueryStatement
+        from ..expression.introspection.introspection import ViewListQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ViewListQueryStatement(
@@ -272,7 +290,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         schema: Optional[str],
     ) -> "ViewInfoQueryStatement":
         """Return the statement that asks for one view's information."""
-        from ..expression.introspection import ViewInfoQueryStatement
+        from ..expression.introspection.introspection import ViewInfoQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ViewInfoQueryStatement(
@@ -286,7 +304,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         table_name: Optional[str] = None,
     ) -> "TriggerListQueryStatement":
         """Return the statement that lists triggers, optionally one table's."""
-        from ..expression.introspection import TriggerListQueryStatement
+        from ..expression.introspection.introspection import TriggerListQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return TriggerListQueryStatement(
@@ -304,7 +322,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         filter by table would have to invent a filter its statistics cannot
         honour.
         """
-        from ..expression.introspection import UnusedIndexesQueryStatement
+        from ..expression.introspection.introspection import UnusedIndexesQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return UnusedIndexesQueryStatement(self.dialect, schema=target_schema)
@@ -319,7 +337,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         answer: a per-table form would invite looping the catalogue one table
         at a time.
         """
-        from ..expression.introspection import TableUsageStatsQueryStatement
+        from ..expression.introspection.introspection import TableUsageStatsQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return TableUsageStatsQueryStatement(self.dialect, schema=target_schema)
@@ -333,7 +351,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         the server, so a filter that does not apply to them is worse than no
         filter.
         """
-        from ..expression.introspection import RuntimeMetricsQueryStatement
+        from ..expression.introspection.introspection import RuntimeMetricsQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return RuntimeMetricsQueryStatement(self.dialect, schema=target_schema)
@@ -347,7 +365,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         all at once and the shape of "is this index worth its space" is a
         question about the set of them.
         """
-        from ..expression.introspection import IndexUsageStatsQueryStatement
+        from ..expression.introspection.introspection import IndexUsageStatsQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return IndexUsageStatsQueryStatement(self.dialect, schema=target_schema)
@@ -361,7 +379,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         breaks if I drop this" question and the reason the parameter exists;
         omitted, the answer is the whole graph.
         """
-        from ..expression.introspection import ObjectDependencyQueryStatement
+        from ..expression.introspection.introspection import ObjectDependencyQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ObjectDependencyQueryStatement(
@@ -380,7 +398,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         Always about one object: a DDL text is large, and the question "what
         did this get created as" is always asked of a specific thing.
         """
-        from ..expression.introspection import DDLStatementQueryStatement
+        from ..expression.introspection.introspection import DDLStatementQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return DDLStatementQueryStatement(
@@ -404,7 +422,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         than read a catalogue -- see the expression's own docstring for why
         those cannot do without it.
         """
-        from ..expression.introspection import ColumnDataProfileQueryStatement
+        from ..expression.introspection.introspection import ColumnDataProfileQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ColumnDataProfileQueryStatement(
@@ -426,7 +444,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         is the expression's own; see
         :data:`~...introspection.defaults.VALUE_SAMPLE_LIMIT`.
         """
-        from ..expression.introspection import ColumnValueSampleQueryStatement
+        from ..expression.introspection.introspection import ColumnValueSampleQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return ColumnValueSampleQueryStatement(
@@ -452,7 +470,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
         objects rather than a fact about one -- the only family here of that
         shape.
         """
-        from ..expression.introspection import JoinCoverageQueryStatement
+        from ..expression.introspection.introspection import JoinCoverageQueryStatement
 
         target_schema = schema if schema is not None else self.default_schema
         return JoinCoverageQueryStatement(
@@ -1475,6 +1493,95 @@ class AbstractIntrospector(IntrospectorBase, ABC):
         )
 
 
+
+    # -- neutral object state -------------------------------------------------
+    #
+    # These answer "what does the server hold right now", in shapes the caller
+    # owns. A backend that cannot answer raises ProtocolNotImplementedError
+    # rather than returning an empty value that reads as a real answer.
+
+    def get_table_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> TableState:
+        """Read the table's kind, storage options, comment and partition scheme."""
+        self._refuse("StructureIntrospectionSupport", "get_table_state")
+
+    def get_partition_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+        include_stats: bool = False,
+    ) -> PartitionState:
+        """Read the table's partition scheme and bounds.
+
+        The returned ``PartitionState.scheme`` is ``None`` -- the single
+        neutral answer -- when the table is not partitioned. ``include_stats``
+        asks for per-partition row counts and sizes; leaving it False must not
+        run a statistics query.
+        """
+        self._refuse("StructureIntrospectionSupport", "get_partition_state")
+
+    def list_index_states(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> List[IndexState]:
+        """Read every index on the table, including usability and visibility."""
+        self._refuse("StructureIntrospectionSupport", "list_index_states")
+
+    def list_constraint_states(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> List[ConstraintState]:
+        """Read every constraint on the table, including its validation state."""
+        self._refuse("StructureIntrospectionSupport", "list_constraint_states")
+
+    def list_sequence_states(
+        self,
+        schema: Optional[str] = None,
+    ) -> List[SequenceState]:
+        """Read the sequences this schema holds, with their owning columns."""
+        self._refuse("StructureIntrospectionSupport", "list_sequence_states")
+
+    def list_schemas(self) -> List[str]:
+        """Read the schema/namespace names the server exposes."""
+        self._refuse("StructureIntrospectionSupport", "list_schemas")
+
+    def list_derived_objects(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> List[DerivedObjectState]:
+        """Read the objects the engine created for a declaration on this table."""
+        self._refuse("StructureIntrospectionSupport", "list_derived_objects")
+
+    def item_exists(
+        self,
+        kind: ItemKind,
+        name: str,
+        schema: Optional[str] = None,
+    ) -> bool:
+        """Whether a shared object of this kind exists.
+
+        Answer for every kind, with one rule:
+
+        1. the engine has no objects of this kind -> ``False`` (a definite
+           "there is none", not "cannot tell");
+        2. the engine has them and the catalogue query is implemented ->
+           query and answer;
+        3. the engine has them but this backend has no query for the kind ->
+           refuse: that is an implementation gap, and a ``False`` there would
+           disguise it as absence.
+
+        Shared objects outlive a table: sequences, types, functions, partition
+        functions/schemes, extensions, tablespaces, full-text catalogues.
+        """
+        self._refuse("StructureIntrospectionSupport", "item_exists")
+
+
 class AsyncAbstractIntrospector(IntrospectorBase, ABC):
     """Abstract base class for asynchronous database introspectors.
 
@@ -1898,3 +2005,70 @@ class AsyncAbstractIntrospector(IntrospectorBase, ABC):
             (t for t in await self.list_triggers(schema=schema) if t.name == trigger_name),
             None,
         )
+
+    # -- neutral object state (async twins) -----------------------------------
+
+    async def get_table_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> TableState:
+        """Read the table's kind, storage options, comment and partition scheme."""
+        self._refuse("StructureIntrospectionSupport", "get_table_state")
+
+    async def get_partition_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+        include_stats: bool = False,
+    ) -> PartitionState:
+        """Read the table's partition scheme and bounds."""
+        self._refuse("StructureIntrospectionSupport", "get_partition_state")
+
+    async def list_index_states(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> List[IndexState]:
+        """Read every index on the table, including usability and visibility."""
+        self._refuse("StructureIntrospectionSupport", "list_index_states")
+
+    async def list_constraint_states(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> List[ConstraintState]:
+        """Read every constraint on the table, including its validation state."""
+        self._refuse("StructureIntrospectionSupport", "list_constraint_states")
+
+    async def list_sequence_states(
+        self,
+        schema: Optional[str] = None,
+    ) -> List[SequenceState]:
+        """Read the sequences this schema holds, with their owning columns."""
+        self._refuse("StructureIntrospectionSupport", "list_sequence_states")
+
+    async def list_schemas(self) -> List[str]:
+        """Read the schema/namespace names the server exposes."""
+        self._refuse("StructureIntrospectionSupport", "list_schemas")
+
+    async def list_derived_objects(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> List[DerivedObjectState]:
+        """Read the objects the engine created for a declaration on this table."""
+        self._refuse("StructureIntrospectionSupport", "list_derived_objects")
+
+    async def item_exists(
+        self,
+        kind: ItemKind,
+        name: str,
+        schema: Optional[str] = None,
+    ) -> bool:
+        """Whether a shared object of this kind exists.
+
+        Same three-case rule as the sync twin: no such objects -> ``False``,
+        query implemented -> answer, no query -> refuse.
+        """
+        self._refuse("StructureIntrospectionSupport", "item_exists")

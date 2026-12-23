@@ -6,9 +6,11 @@ see that package for the full protocol surface and the rules the conformance
 tests enforce.
 """
 
-from typing import Tuple, Protocol, runtime_checkable
+from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
-from ....expression import bases
+if TYPE_CHECKING:  # pragma: no cover
+    from ....expression.sources.query_sources import SetOperation
+    from ....expression.statements.dql import SetOperationStatement
 
 @runtime_checkable
 class SetOperationSupport(Protocol):
@@ -31,13 +33,13 @@ class SetOperationSupport(Protocol):
         ...  # pragma: no cover
 
     def format_set_operation(
-        self, expr: "bases.BaseExpression"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "SetOperation"
+    ) -> "Tuple[str, tuple]":
         """Format a SetOperation node (UNION, INTERSECT, EXCEPT)."""
         ...  # pragma: no cover
 
     def format_set_operation_statement(
-        self, expr: "bases.BaseExpression"
-    ) -> Tuple[str, Tuple]:
+        self, expr: "SetOperationStatement"
+    ) -> "Tuple[str, tuple]":
         """Format a SetOperationStatement node (a compound SELECT)."""
         ...  # pragma: no cover

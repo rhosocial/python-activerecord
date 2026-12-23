@@ -6,7 +6,15 @@ import io as _io
 import logging
 from unittest.mock import MagicMock
 from rhosocial.activerecord.backend.output import JsonOutputProvider, CsvOutputProvider, TsvOutputProvider
-from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+except ImportError:  # rich is optional; without it the CLI falls back to JSON
+    RichOutputProvider = None
+
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the rich provider does not exist",
+)
 
 
 def _capture_output_logger(func, logger_name="rhosocial.activerecord.backend.output"):
@@ -82,6 +90,9 @@ class TestCsvOutputProvider:
         assert len(rows) == 2
         assert rows[0] == ["1", "Alice", "alice@example.com"]
         assert rows[1] == ["2", "Bob", "bob@example.com"]
+        # The writer must not emit its own CRLF; text stdout already adds the
+        # platform newline, and a second CR produced blank CSV records.
+        assert "\r" not in captured.out
 
     def test_display_no_data(self):
         provider = CsvOutputProvider()
@@ -108,6 +119,9 @@ class TestTsvOutputProvider:
         assert len(rows) == 2
         assert rows[0] == ["1", "Alice", "alice@example.com"]
         assert rows[1] == ["2", "Bob", "bob@example.com"]
+        # The writer must not emit its own CRLF; text stdout already adds the
+        # platform newline, and a second CR produced blank CSV records.
+        assert "\r" not in captured.out
 
     def test_display_no_data(self):
         provider = TsvOutputProvider()
@@ -115,6 +129,7 @@ class TestTsvOutputProvider:
         assert "No data returned for TSV output." in output
 
 
+@requires_rich
 class TestRichOutputProvider:
     @pytest.fixture
     def mock_console(self):

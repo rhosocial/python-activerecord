@@ -49,7 +49,7 @@ class LegacyUser(ActiveRecord):
 
 ## 指定 SQL 列类型 (UseSqlType)
 
-`ActiveRecord` 不会因为 Python 字段类型而自动生成 DDL `DataType`。`DDLSourceMixin.column_data_type()` 在没有 `UseSqlType` 时返回 `None`；需要声明 SQL 类型时，请显式使用 `UseSqlType`。完整的收集规则见 [DDLSource 声明收集](ddl_source.md)。
+Python 字段类型本身不会由 `ModelDDLDeclarationMixin` 转成 DDL `DataType`：字段未用 `UseSqlType` 声明时，`column_data_type()` 返回 `None`。但 DDL 推导是两段式的——显式声明优先；裸字段在生成 DDL 时由消费方按字段的 Python 类型查询方言的 `suggest_data_types().table`（必要时再查 `suggest_specific_data_types().table`）得到默认声明。若要覆盖该默认值，请用 `UseSqlType` 显式声明。完整的收集规则见 [ModelDDLDeclaration 声明收集](ddl_source.md)。
 
 `UseSqlType` 接受一个或多个 `DataType` 实例：
 
@@ -90,7 +90,7 @@ class User(ActiveRecord):
 
 ### 候选顺序
 
-`UseSqlType` 可以同时声明多个类型。`DDLSourceMixin` 只保留候选及其声明顺序；后续消费者必须根据当前方言明确选择，不能把 source 的收集结果理解为已经完成类型选择。以内置 SQLite 后端为例，第一个可渲染的候选胜出：
+`UseSqlType` 可以同时声明多个类型。`ModelDDLDeclarationMixin` 只保留候选及其声明顺序；后续消费者必须根据当前方言明确选择，不能把 source 的收集结果理解为已经完成类型选择。以内置 SQLite 后端为例，第一个可渲染的候选胜出：
 
 ```python
 from typing import Annotated

@@ -17,7 +17,7 @@ import aiosqlite
 from .common import SQLiteBackendMixin, SQLiteConcurrencyMixin, DEFAULT_PRAGMAS
 from ..config import SQLiteConnectionConfig
 from ..dialect import SQLiteDialect
-from ..expression.introspection import SQLitePragmaQueryStatement, SQLitePragmaSetStatement
+from ..expression.introspection.introspection import SQLitePragmaQueryStatement, SQLitePragmaSetStatement
 from ..async_transaction import AsyncSQLiteTransactionManager
 from rhosocial.activerecord.backend.base import AsyncStorageBackend
 from rhosocial.activerecord.backend.config import ConnectionConfig
@@ -67,19 +67,14 @@ class AsyncSQLiteBackend(
             raise ValueError("Either connection_config or database must be provided")
 
         if not isinstance(connection_config, SQLiteConnectionConfig):
-            pragmas = {}
-            if hasattr(connection_config, "pragmas"):
-                pragmas = connection_config.pragmas
             connection_config = SQLiteConnectionConfig(
-                host=getattr(connection_config, "host", None),
-                port=getattr(connection_config, "port", None),
+                host=connection_config.host,
+                port=connection_config.port,
                 database=connection_config.database,
-                username=getattr(connection_config, "username", None),
-                password=getattr(connection_config, "password", None),
-                driver_type=getattr(connection_config, "driver_type", None),
-                pragmas=pragmas,
-                delete_on_close=getattr(connection_config, "delete_on_close", False),
-                options=getattr(connection_config, "options", {}),
+                username=connection_config.username,
+                password=connection_config.password,
+                driver_type=connection_config.driver_type,
+                options=connection_config.options,
             )
 
         super().__init__(connection_config=connection_config, logging_config=logging_config)
@@ -196,15 +191,10 @@ class AsyncSQLiteBackend(
                 if self._transaction_manager is not None and self._transaction_manager.is_active:
                     self.logger.warning("Active transaction detected during disconnect, rolling back")
                     await self._transaction_manager.rollback()
-                # Save reference before closing — aiosqlite.Connection inherits
-                # from threading.Thread with daemon=False.  close() only signals
-                # the background thread to stop; it does NOT join() it.  If we
-                # don't join, the non-daemon thread keeps running and prevents
-                # the process from exiting.
+                # Save reference before closing; aiosqlite.Connection.close()
+                # stops its own worker thread.
                 conn = self._connection
                 await conn.close()
-                if hasattr(conn, "join"):
-                    conn.join(timeout=5.0)
                 self._connection = None
                 self._cursor = None
                 self._transaction_manager = None
@@ -436,8 +426,7 @@ class AsyncSQLiteBackend(
             return version
         except Exception as e:
             error_msg = f"Failed to determine SQLite version: {str(e)}"
-            if hasattr(self, "logger"):
-                self.logger.error(error_msg)
+            self.logger.error(error_msg)
             from rhosocial.activerecord.backend.errors import OperationalError
 
             raise OperationalError(error_msg) from e

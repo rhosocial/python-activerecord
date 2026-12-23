@@ -3,7 +3,7 @@
 Executable companion to docs/en_US/modeling/ddl_source.md
 ("Backend Expression Integration") and definition.md Section 1.1.
 
-A UseSqlType marker carries ordered DataType candidates. DDLSource preserves
+A UseSqlType marker carries ordered DataType candidates. ModelDDLDeclaration preserves
 all of them; a consumer holding a concrete dialect selects the first one it can
 render ("first renderable wins"). Only core/generic types are used here -- the
 built-in SQLite backend is the only backend involved.
@@ -20,10 +20,15 @@ from typing import Annotated
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedDataTypeError
 from rhosocial.activerecord.backend.expression.statements import ColumnDefinition
-from rhosocial.activerecord.backend.expression.types import IntegerType, TextType, VarCharType, XmlType
+from rhosocial.activerecord.backend.expression.types import (
+    IntegerType,
+    TextType,
+    VarCharType,
+    XmlType,
+)
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.base import UseSqlType
-from rhosocial.activerecord.base.derivation import build_create_table_statement
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -97,23 +102,26 @@ def main():
     print("  The deriver would stop at the first one that renders: TextType.")
     print(
         "  SQL:",
-        build_create_table_statement(Candidates, dialect).to_sql()[0],
+        _TableDeriver(Candidates, dialect).create_statement().to_sql()[0],
     )
 
     rule("3. An incompatible candidate is skipped, not rewritten")
     skipped = SkippingFirst.column_data_type("identifier")
     print("  candidates:", [type(t).__name__ for t in skipped.data_types])
-    sql = build_create_table_statement(SkippingFirst, dialect).to_sql()[0]
+    sql = _TableDeriver(SkippingFirst, dialect).create_statement().to_sql()[0]
     print("  SQL:", sql)
     print("  XmlType has no SQLite formatter, so the next renderable candidate won.")
 
     rule("4. An incompatible-only field is refused at consumption")
     print("  declaration still reads:", IncompatibleOnly.column_data_type("value"))
     try:
-        build_create_table_statement(IncompatibleOnly, dialect)
+        _TableDeriver(IncompatibleOnly, dialect).create_statement()
     except (ValueError, UnsupportedDataTypeError, TypeError) as exc:
         print("  refused:", str(exc).splitlines()[0])
-        print("           ", str(exc).splitlines()[1].strip() if len(str(exc).splitlines()) > 1 else "")
+        print(
+            "           ",
+            str(exc).splitlines()[1].strip() if len(str(exc).splitlines()) > 1 else "",
+        )
     print("  Source collection succeeded; the consumer reported why each candidate")
     print("  failed instead of silently falling back to TEXT.")
     print()
