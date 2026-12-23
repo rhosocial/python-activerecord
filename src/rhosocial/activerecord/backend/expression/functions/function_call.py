@@ -72,9 +72,11 @@ class FunctionCall(
         filter_predicate: Optional["SQLPredicate"] = None,
         window_spec: Optional[Union["WindowSpecification", str]] = None,
         is_aggregate: bool = False,
+        schema_name: Optional[str] = None,
     ):
         super().__init__(dialect)
         self.func_name = func_name
+        self.schema_name = schema_name
         self.args = [value_expression(dialect, arg) for arg in args]
         self.is_distinct = is_distinct
         self.alias = alias

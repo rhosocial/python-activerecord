@@ -73,10 +73,16 @@ class FunctionCallMixin:
         distinct = "DISTINCT " if expr.is_distinct else ""
         args_sql_str = ", ".join(args_sql)
 
+        name = expr.func_name.upper()
+        schema = getattr(expr, "schema_name", None)
+        if schema:
+            escaped = schema.replace('"', '""')
+            name = f'"{escaped}"."{name}"'
+
         if expr.niladic and not args_sql and not distinct:
-            func_call_sql = expr.func_name.upper()
+            func_call_sql = name
         else:
-            func_call_sql = f"{expr.func_name.upper()}({distinct}{args_sql_str})"
+            func_call_sql = f"{name}({distinct}{args_sql_str})"
 
         all_params: List[Any] = []
         for param_tuple in args_params:
