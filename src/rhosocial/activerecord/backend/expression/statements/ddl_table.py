@@ -446,6 +446,38 @@ class ConstraintValidation(str, Enum):
     VALIDATE = "VALIDATE"
     NOVALIDATE = "NOT VALID"
 
+    @classmethod
+    def from_caller_value(cls, value: Any) -> Optional["ConstraintValidation"]:
+        """Read a caller-supplied validation as the member it names.
+
+        A constraint keeps the caller's value exactly as given -- the field
+        records what was asked, and the constraint tests pin that -- so the
+        typed reading belongs to this closed value set, not to a formatter.
+        Whitespace and case are this enum's business: the two spellings it
+        answers to are a member's value (``NOT VALID``) and its name
+        (``NOVALIDATE``).
+
+        Args:
+            value: A member, a string spelling, or anything else.
+
+        Returns:
+            The member the value names, ``None`` when it is absent, or ``None``
+            when the spelling names no member. The trait formatter then refuses
+            the latter for not being a ``ConstraintValidation``.
+        """
+        if value is None:
+            return None
+        if isinstance(value, cls):
+            return value
+        if not isinstance(value, str):
+            return None
+        spellings = {
+            "".join(text.strip().upper().split()): member
+            for member in cls
+            for text in (member.value, member.name)
+        }
+        return spellings.get("".join(value.strip().upper().split()))
+
 
 class ForeignKeyMatchType(str, Enum):
     """The MATCH type of a foreign key (SQL:1999).
@@ -1045,6 +1077,18 @@ class TableConstraint(BaseExpression):
             f"TableConstraint.constraint_type is gone; the kind is the branch "
             f"({type(self.branch).__name__}, which is a {kind} constraint)"
         )
+
+    @property
+    def validation_state(self) -> Optional[ConstraintValidation]:
+        """The validation this constraint asks for, read as a typed member.
+
+        ``validation`` is kept as the caller stored it; this property is the
+        typed reading of that field, so a formatter compares a member instead
+        of inspecting a string's shape. A value naming no member reads as
+        ``None`` -- the trait formatter then refuses it for not being a
+        ``ConstraintValidation``.
+        """
+        return ConstraintValidation.from_caller_value(self.validation)
 
 
 class ForeignKeyConstraint(TableConstraint):

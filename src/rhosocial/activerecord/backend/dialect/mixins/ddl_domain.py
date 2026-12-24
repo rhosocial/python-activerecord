@@ -184,12 +184,11 @@ class DomainMixin:
             type_sql,
         ]
         params = list(type_params)
-        if expr.collation is not None:
+        if expr.collation_identifier is not None:
             self.validate_create_domain_collation_supported(expr)
-            collation_parts = expr.collation.split(".")
-            if any(not part.strip() for part in collation_parts):
-                raise ValueError("collation must contain non-empty identifier segments")
-            collation_sql = ".".join(self.format_identifier(part) for part in collation_parts)
+            # The parts were read where the value arrived; rendering only
+            # quotes what the carrier already holds.
+            collation_sql, _ = expr.collation_identifier.to_sql()
             parts.append(f"COLLATE {collation_sql}")
         if expr.default is not None:
             self.validate_create_domain_default_supported(expr)

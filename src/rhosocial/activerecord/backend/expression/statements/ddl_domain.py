@@ -11,6 +11,9 @@ from ..bases.mixins import (
     StringPatternPredicateMixin,
     TypeCastingMixin,
 )
+from rhosocial.activerecord.backend.expression.objects.qualified_identifier import (
+    QualifiedIdentifier,
+)
 from rhosocial.activerecord.backend.expression.objects.type_ import Domain
 from rhosocial.activerecord.backend.expression.types._base import DataType
 from .ddl_table import DefaultValueClause
@@ -232,8 +235,25 @@ class CreateDomainStatement(DDLStatement):
             )
         if collation is not None:
             _validate_name(collation, "collation")
-            if any(not part.strip() for part in collation.split(".")):
+            # A collation is a schema-qualified object at most (PostgreSQL's
+            # ``schema.collation``); the parts are read here, where the value
+            # arrives, so the formatter renders a structural carrier instead
+            # of re-parsing a dotted string.
+            collation_parts = collation.split(".")
+            if any(not part.strip() for part in collation_parts):
                 raise ValueError("collation must contain non-empty identifier segments")
+            if len(collation_parts) > 2:
+                raise ValueError(
+                    f"collation must be a name or a schema-qualified name, got {collation!r}"
+                )
+            if len(collation_parts) == 2:
+                collation_identifier = QualifiedIdentifier(
+                    dialect, schema=collation_parts[0], name=collation_parts[1]
+                )
+            else:
+                collation_identifier = QualifiedIdentifier(dialect, name=collation_parts[0])
+        else:
+            collation_identifier = None
         check_items: List[Any]
         if checks is None:
             check_items = []
@@ -252,6 +272,7 @@ class CreateDomainStatement(DDLStatement):
         self.nullability = nullability
         self.checks = normalized_checks
         self.collation = collation
+        self.collation_identifier = collation_identifier
 
     @property
     def name(self) -> str:

@@ -216,15 +216,11 @@ class CreateTableMixin:
             # NOT VALID only means something when the constraint is *added*;
             # CREATE TABLE validates as it goes, so it is refused here. The
             # guard is about the trait alone: a constraint without one is
-            # rendered like any other.
-            if t_const.validation is not None and isinstance(
-                t_const.branch, (TableCheckConstraint, TableForeignKeyConstraint)
-            ):
-                validation = t_const.validation
-                value = (
-                    validation.value if isinstance(validation, ConstraintValidation) else validation
-                )
-                if "".join(str(value).strip().upper().split()) in {"NOTVALID", "NOVALIDATE"}:
+            # rendered like any other. What the stored value spells is the
+            # constraint's own business (``validation_state`` reads it as a
+            # member), so this branch compares members, not text.
+            if isinstance(t_const.branch, (TableCheckConstraint, TableForeignKeyConstraint)):
+                if t_const.validation_state is ConstraintValidation.NOVALIDATE:
                     raise ValueError("NOT VALID is only valid when adding a constraint")
             const_sql, const_params = self.format_table_constraint(t_const)
             if const_sql:
