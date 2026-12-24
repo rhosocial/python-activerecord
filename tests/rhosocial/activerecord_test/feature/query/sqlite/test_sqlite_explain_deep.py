@@ -11,8 +11,8 @@ The shared testsuite contracts only assert that EXPLAIN *can run*. This file
   ``Count`` for ``COUNT(*)``, ``SeekRowid`` for an index-backed join, and one
   ``OpenRead`` per scanned table.
 
-SQLite ignores the ``analyze`` / ``format`` options in its renderer; those are
-checked here only for "accepted without error", while ``type`` is the option
+SQLite has no ``EXPLAIN ANALYZE``, so an ``analyze`` request is refused rather
+than dropped, while ``format`` is accepted and ignored: ``type`` is the option
 that actually changes the output form. Other backends should substitute their
 own interpretable plan evidence (e.g. Postgres ``Seq Scan`` / ``Index Scan``,
 partition-pruning evidence) following the same split.
@@ -21,6 +21,7 @@ from typing import Any, Dict, List
 
 import pytest
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import ExplainType
 
 
@@ -62,10 +63,16 @@ class TestSqliteExplainDeep:
         assert plan and "detail" in plan[0], "last explain(type=QUERY_PLAN) must take effect"
         assert "opcode" not in plan[0]
 
-    def test_explain_analyze_and_format_accepted(self, order_fixtures):
-        """Options SQLite ignores (analyze/format) are accepted without error."""
+    def test_explain_analyze_is_refused(self, order_fixtures):
+        """SQLite has no EXPLAIN ANALYZE; the request is an error, not ignored."""
         User, _, _ = order_fixtures
-        plan = User.query().explain(analyze=True, format="TEXT").aggregate()
+        with pytest.raises(UnsupportedFeatureError):
+            User.query().explain(analyze=True).aggregate()
+
+    def test_explain_format_is_accepted_and_ignored(self, order_fixtures):
+        """A format request is accepted: SQLite has one text form."""
+        User, _, _ = order_fixtures
+        plan = User.query().explain(format="TEXT").aggregate()
         assert plan and "opcode" in plan[0], "default bytecode plan still returned"
 
     def test_bytecode_count_uses_count_opcode(self, order_fixtures):
@@ -123,10 +130,16 @@ class TestAsyncSqliteExplainDeep:
         assert plan and "detail" in plan[0], "last explain(type=QUERY_PLAN) must take effect"
         assert "opcode" not in plan[0]
 
-    async def test_explain_analyze_and_format_accepted(self, async_order_fixtures):
-        """Options SQLite ignores (analyze/format) are accepted without error."""
+    async def test_explain_analyze_is_refused(self, async_order_fixtures):
+        """SQLite has no EXPLAIN ANALYZE; the request is an error, not ignored."""
         User, _, _ = async_order_fixtures
-        plan = await User.query().explain(analyze=True, format="TEXT").aggregate()
+        with pytest.raises(UnsupportedFeatureError):
+            await User.query().explain(analyze=True).aggregate()
+
+    async def test_explain_format_is_accepted_and_ignored(self, async_order_fixtures):
+        """A format request is accepted: SQLite has one text form."""
+        User, _, _ = async_order_fixtures
+        plan = await User.query().explain(format="TEXT").aggregate()
         assert plan and "opcode" in plan[0], "default bytecode plan still returned"
 
     async def test_bytecode_count_uses_count_opcode(self, async_order_fixtures):

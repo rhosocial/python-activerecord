@@ -46,11 +46,11 @@ ALWAYS_TRUE = (
     "supports_union_all",
     "supports_intersect",
     "supports_except",
-    "supports_explain_analyze",
     "supports_on_conflict_clause",
 )
 
 ALWAYS_FALSE = (
+    "supports_explain_analyze",
     "supports_drop_table_cascade",
     "supports_drop_table_restrict",
     "supports_table_partitioning",

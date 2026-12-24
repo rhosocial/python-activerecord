@@ -1,4 +1,7 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/dialect/statements/test_stmt_explain.py
+import pytest
+
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import ExplainType, ExplainOptions, ExplainStatement
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
@@ -119,6 +122,42 @@ def test_format_explain_with_options():
     explain_expr = ExplainStatement(dialect, statement=query_expr, options=options)
     explain_sql, params = dialect.format_explain_statement(explain_expr)
     assert "EXPLAIN" in explain_sql
+
+
+def test_format_explain_analyze_is_refused():
+    """An ANALYZE request is refused, not silently dropped.
+
+    SQLite has only ``EXPLAIN`` and ``EXPLAIN QUERY PLAN``; neither executes
+    the statement, so there is no measured plan to return.
+    """
+    dialect = SQLiteDialect()
+
+    from rhosocial.activerecord.backend.expression import Parameter
+    from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+    from rhosocial.activerecord.backend.expression.statements import QueryStatement
+
+    query_expr = QueryStatement(
+        dialect=dialect,
+        select=[Parameter(dialect, "*")],
+        from_=NamedRelationRef(dialect, Table(dialect, "users")),
+    )
+
+    requested = (
+        ExplainOptions(analyze=True),
+        ExplainOptions(type=ExplainType.ANALYZE),
+        ExplainOptions(analyze=True, type=ExplainType.QUERY_PLAN),
+    )
+    for options in requested:
+        explain_expr = ExplainStatement(dialect, statement=query_expr, options=options)
+        with pytest.raises(UnsupportedFeatureError) as excinfo:
+            dialect.format_explain_statement(explain_expr)
+        assert "EXPLAIN ANALYZE" in str(excinfo.value)
+        assert "QUERY PLAN" in str(excinfo.value), "the refusal names the alternative"
+
+
+def test_explain_analyze_probe_is_false():
+    """The capability probe agrees with the formatter."""
+    assert SQLiteDialect().supports_explain_analyze() is False
 
 
 def test_format_explain_integration():

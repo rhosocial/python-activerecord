@@ -182,13 +182,28 @@ The most important opcodes for query analysis:
 
 | Opcode | Meaning |
 |--------|---------|
-| `OpenRead` | Opens a cursor on a B-tree (table or index) |
-| `Rewind` | Moves cursor to the first row (beginning of a full scan) |
-| `Next` | Advances cursor to the next row |
-| `SeekGE` / `SeekGT` / `SeekLE` / `SeekLT` / `SeekEQ` | Positions cursor on index using a key comparison |
+| `OpenRead` | Opens a cursor on a B-tree (table or index) for reading |
+| `OpenWrite` | Opens a cursor on a B-tree for writing; an UPDATE still reads through it |
+| `Rewind` / `Last` | Moves cursor to the first / last row (beginning of a full scan) |
+| `Next` / `Prev` | Advances the cursor one row |
+| `SeekRowid` | Positions a *table* cursor on a rowid (equality) |
+| `SeekGE` / `SeekGT` / `SeekLE` / `SeekLT` / `SeekEQ` | Positions a cursor on a key (an index seek, or a rowid range on a table cursor) |
+| `Count` | Reads a B-tree's entry count directly (`COUNT(*)` over a table or a covering index) |
 | `DeferredSeek` | Defers moving the table cursor until a column is actually needed |
 | `IdxRowid` | Reads the rowid from the current index cursor |
 | `Column` | Reads a column value from a cursor |
+| `OpenAutoindex` | Builds the planner's transient index; not a persistent index cursor |
+
+The P4 operand is what says *which B-tree* a cursor is on, and P5 is only a
+flags operand:
+
+| Cursor | P4 | Example |
+|--------|----|---------|
+| Table (rowid B-tree) | The table's field count, or absent (older output) | `'4'`, `NULL` |
+| Index B-tree | The index's `KeyInfo` record, starting with `k(` | `'k(2,,)'` |
+
+P5 cannot stand in for P4: a `DISTINCT` index scan opens the index with
+`P5=0`, while an `UPDATE` opens the table for writing with `P5=8`.
 
 ### SQLiteExplainQueryPlanResult (Query Plan)
 
@@ -231,7 +246,7 @@ string value is one of four labels:
 | `IndexUsage.FULL_SCAN` (`"full_scan"`) | No index used; all rows are examined |
 | `IndexUsage.INDEX_WITH_LOOKUP` (`"index_with_lookup"`) | Index used to locate rows, but the table is still accessed for non-index columns |
 | `IndexUsage.COVERING_INDEX` (`"covering_index"`) | A covering index satisfies the query without any table access |
-| `IndexUsage.UNKNOWN` (`"unknown"`) | The plan cannot be classified (complex multi-table query or future SQLite version) |
+| `IndexUsage.UNKNOWN` (`"unknown"`) | The evidence does not settle the question: an empty plan, a rowid/primary-key access (not a secondary index), or a plan element this classifier cannot read |
 
 Because `IndexUsage` inherits from `str`, comparisons against the historical
 string labels keep working.
@@ -307,37 +322,129 @@ for label, query in queries.items():
         print(f"  plan: {row.detail}")
 ```
 
-#### Reading the Bytecode Patterns
+#### How the Bytecode Verdict Is Reached
 
-**Full table scan** — single `OpenRead` cursor on the main table, no seek opcode:
+The classifier reads the program as **cursors**, not as a count of `OpenRead`
+rows. It asks what each cursor is on (`OpenRead`/`OpenWrite` + P4), whether the
+program navigates it (a seek or `Rewind`/`Next` naming its P1), and whether a
+table is read end to end.
+
+Rules, in precedence order:
+
+1. **No cursor rows** — `UNKNOWN`. An empty program, or a plan that only writes
+   rows (a plain `INSERT`), carries no evidence; absence of a scan is not a scan.
+2. **A fully scanned table** — `FULL_SCAN`. A table cursor is scanned when it is
+   stepped without being seeked, or when `Count` reads its entry count. This
+   outranks an index access elsewhere, because the verdict answers whether the
+   plan avoids full scans at all.
+3. **An unrecognised cursor** (P4 is neither `k(...)` nor the field count) —
+   `UNKNOWN`.
+4. **Index access, no table cursor** — `COVERING_INDEX`. A full index scan
+   (`DISTINCT` / `ORDER BY` over the index) counts here: no table cursor at all.
+5. **Index access, table cursor present** — `INDEX_WITH_LOOKUP`.
+6. **Anything else** — `UNKNOWN`: a rowid access, or a write-only plan.
+
+An index cursor opened by `OpenWrite` counts as index *access* only when the
+program seeks or steps it. An index opened merely to record a changed row
+(`IdxInsert`) is written, not read, so `UPDATE t SET c = 1` over a table with an
+index stays a full scan instead of claiming an index lookup.
+
+**Rowid access is not a secondary index.** `SeekRowid` (equality) and
+`SeekGE`/`SeekGT` (range) on a *table* cursor position the table's own rowid
+B-tree. That B-tree is the table, so the verdict is `UNKNOWN` — never
+`COVERING_INDEX` and never `INDEX_WITH_LOOKUP`:
 
 ```
-OpenRead  p1=0  p2=<table root>   # opens the table B-tree
-Rewind    p1=0                     # start from beginning
-Ne        ...                      # compare each row
-Next      p1=0                     # move to next row
+OpenRead   p1=0  p2=<table root>  p4='4'   # table cursor
+SeekRowid  p1=0  ...                        # rowid equality: not an index
 ```
 
-**Index with table lookup** — two `OpenRead` cursors (table + index), seek opcode present:
+**Patterns:**
 
 ```
-OpenRead  p1=0  p2=<table root>         # table cursor
-OpenRead  p1=1  p2=<index root>  p5=2   # index cursor (OPFLAG_SEEKEQ)
-SeekGE    p1=1  ...                      # seek on index
-IdxGT     p1=1  ...                      # range boundary check
-DeferredSeek p1=1                        # defer table access
-IdxRowid  p1=1                           # retrieve rowid from index
-Column    p1=0  ...                      # read remaining columns from table
+# Full scan: the table cursor is stepped without a seek
+OpenRead  p1=0  p2=<table root>  p4='4'
+Rewind    p1=0
+Next      p1=0
+
+# Index with table lookup: an index cursor is seeked, a table cursor is open
+OpenRead  p1=0  p2=<table root>  p4='4'
+OpenRead  p1=1  p2=<index root>  p4='k(2,,)'
+SeekGE    p1=1  ...
+Next      p1=1
+DeferredSeek p1=1
+Column    p1=0  ...             # the table read that makes this a lookup
+
+# Covering: only an index cursor is opened (here a DISTINCT index scan)
+OpenRead  p1=2  p2=<index root>  p4='k(2,,)'  p5=0
+Rewind    p1=2
+Next      p1=2
 ```
 
-**Covering index** — single `OpenRead` cursor pointing to the index only; all `Column` reads use the index cursor:
+**Limits.** Cursor numbers are matched across the whole program. `OpenAutoindex`
+is the planner's transient index and is not a cursor open the classifier reads,
+so an automatic-index plan is classified by its persistent cursors only. A
+`WITHOUT ROWID` table's primary-key B-tree *is* an index B-tree, and bytecode
+cannot tell it from a secondary index; the query-plan text can (see below).
 
+#### How the Query-Plan Verdict Is Reached
+
+Each `SCAN`/`SEARCH` row is read per relation:
+
+| Detail row | Access |
+|---|---|
+| `SEARCH <rel> USING COVERING INDEX <idx>` / `SCAN <rel> USING COVERING INDEX <idx>` | covering |
+| `SEARCH <rel> USING INDEX <idx>` / `SCAN <rel> USING INDEX <idx>` | lookup (a search, or a full index scan plus table reads) |
+| `SCAN <rel>` (no `USING` clause) | full scan |
+| `SEARCH <rel> USING INTEGER PRIMARY KEY (...)` | **no secondary index** (rowid) |
+| `SEARCH <rel> USING PRIMARY KEY (...)` | **no secondary index** (`WITHOUT ROWID` PK B-tree, which is the table's storage) |
+| `USING AUTOMATIC COVERING INDEX` / `USING AUTOMATIC INDEX` | covering / lookup of a **transient** planner-made index |
+| `VIRTUAL TABLE INDEX ...`, `(UNINDEXED)` | unclassified (not a B-tree index access) |
+
+Every other row is structural and decides nothing: `MULTI-INDEX OR` and its
+`INDEX 1`/`INDEX 2` children (the `SEARCH` rows beneath them carry the access),
+`SCALAR SUBQUERY`, `LIST SUBQUERY`, `CORRELATED SCALAR SUBQUERY`, `COMPOUND
+QUERY`, `LEFT-MOST SUBQUERY`, `MATERIALIZE`, `CO-ROUTINE`, `BLOOM FILTER ON ...`,
+and `USE TEMP B-TREE FOR ORDER BY` / `FOR GROUP BY` / `FOR DISTINCT` — a
+temporary sort B-tree is not index access.
+
+Verdict precedence, per relation and then across relations:
+
+1. any relation fully scanned → `FULL_SCAN`;
+2. otherwise any relation read with a lookup → `INDEX_WITH_LOOKUP`;
+3. otherwise, when every relation is covering → `COVERING_INDEX`;
+4. otherwise → `UNKNOWN`.
+
+A single covering row no longer decides a join or a subquery plan — the outer
+`SCAN` does. An unclassified access does not outrank a classified one on the
+same relation, so a `MULTI-INDEX OR` plan that seeks a secondary index for one
+branch and the rowid for another is still `INDEX_WITH_LOOKUP`.
+
+**Automatic indexes** are marked transient on purpose: `AUTOMATIC COVERING
+INDEX` means the planner built an index for *this* execution. The verdict
+describes that access path, not the schema — no index exists for the caller to
+reuse, add to, or drop.
+
+### `EXPLAIN ANALYZE` Is Not Available on SQLite
+
+SQLite has exactly two explain forms: `EXPLAIN` (bytecode) and `EXPLAIN QUERY
+PLAN` (strategy text). Neither executes the statement, so there is no measured
+plan to return. The capability probe says so, and an `analyze` request raises
+`UnsupportedFeatureError` instead of being silently dropped:
+
+```python
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+assert backend.dialect.supports_explain_analyze() is False
+
+try:
+    backend.explain(query, ExplainOptions(analyze=True))
+except UnsupportedFeatureError as error:
+    print(error)  # 'sqlite' dialect does not support EXPLAIN ANALYZE. Suggestion: ...
 ```
-OpenRead  p1=1  p2=<index root>  p4=k(n,,)  # only index cursor opened
-SeekGE    p1=1  ...                           # seek on index
-IdxGT     p1=1  ...                           # range boundary
-Column    p1=1  p2=<col>                      # read directly from index
-```
+
+Request `ExplainType.QUERY_PLAN` for the strategy text; drop `analyze` and keep
+`format` (SQLite has a single text form and ignores format requests).
 
 ## Protocol Checking
 
@@ -407,7 +514,14 @@ You also need to override `format_explain_statement()` in your dialect if your d
 |-------|------|---------|-------------|
 | `type` | `ExplainType \| None` | `None` | `ExplainType.QUERY_PLAN` for query plan mode |
 | `format` | `ExplainFormat \| None` | `None` | Output format (backend-specific) |
-| `analyze` | `bool` | `False` | Execute the query and include runtime stats (PostgreSQL) |
+| `analyze` | `bool` | `False` | Execute the query and include runtime stats (PostgreSQL); SQLite refuses it with `UnsupportedFeatureError` |
+
+### Capability probes
+
+| Probe | SQLite answer | Meaning |
+|-------|---------------|---------|
+| `supports_explain_plan()` | `True` | `EXPLAIN` / `EXPLAIN QUERY PLAN` both return rows |
+| `supports_explain_analyze()` | `False` | SQLite has no statement that executes and measures the plan |
 
 ### `SQLiteExplainResult` Methods
 

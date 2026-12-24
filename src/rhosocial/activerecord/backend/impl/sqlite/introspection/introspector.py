@@ -521,6 +521,110 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
                 )
         return list(idx_map.values())
 
+    @staticmethod
+    def parse_index_columns(xinfo_rows: List[Dict[str, Any]]) -> List[IndexColumnInfo]:
+        """Turn ``PRAGMA index_xinfo`` rows into column records.
+
+        ``index_xinfo`` reports one row per entry the index stores, with three
+        discriminators that are easy to read wrong:
+
+        * ``cid``: the table column the entry indexes; ``-1`` for the table
+          rowid SQLite appends to every ordinary index, and ``-2`` for an
+          expression key. An expression key has no column name -- the pragma
+          reports neither the name nor the expression text, which lives only in
+          the index's DDL -- so the entry keeps an empty ``name`` and an empty
+          ``expression``. That marks it as an expression key without inventing
+          either the column it is not or the text nobody read.
+        * ``key``: ``1`` for a key entry, ``0`` for a payload entry stored after
+          the key. A ``WITHOUT ROWID`` primary-key b-tree stores the table's
+          non-key columns that way, and they are included entries rather than
+          key columns. The rowid an ordinary index appends is also ``key=0``,
+          but it has no column name and is storage rather than a column, so it
+          is not reported.
+        * ``seqno``: the entry's position. Key ordering is this value plus one,
+          and it is kept for payload entries too so their storage order stays
+          visible.
+
+        ``desc`` becomes ``is_descending`` for every entry, expression keys
+        included.
+        """
+        columns: List[IndexColumnInfo] = []
+        for row in xinfo_rows:
+            ordinal = row.get("seqno", 0) + 1
+            is_descending = bool(row.get("desc", 0))
+            cid = row.get("cid")
+            name = row.get("name")
+            if cid == -2:
+                columns.append(
+                    IndexColumnInfo(
+                        name="",
+                        ordinal_position=ordinal,
+                        is_descending=is_descending,
+                        expression="",
+                    )
+                )
+                continue
+            if not name:
+                continue
+            columns.append(
+                IndexColumnInfo(
+                    name=str(name),
+                    ordinal_position=ordinal,
+                    is_descending=is_descending,
+                    is_included=row.get("key", 1) == 0,
+                )
+            )
+        return columns
+
+    @staticmethod
+    def parse_index_filter_condition(ddl: Optional[str]) -> Optional[str]:
+        """The ``WHERE`` predicate of a partial index, read from its DDL.
+
+        ``PRAGMA index_list`` reports *that* an index is partial; the predicate
+        itself exists only in the stored ``CREATE INDEX`` text. ``None`` means
+        the DDL carried no ``WHERE``, not that the index is not partial.
+        """
+        if not ddl:
+            return None
+        where_at = find_word(ddl, "WHERE", ignore_case=True)
+        if where_at == -1:
+            return None
+        start = where_at + len("WHERE")
+        return ddl[start:].strip().rstrip(";")
+
+    @classmethod
+    def parse_index_info(
+        cls,
+        index_row: Dict[str, Any],
+        xinfo_rows: List[Dict[str, Any]],
+        table_name: str,
+        schema: str,
+        filter_condition: Optional[str] = None,
+    ) -> IndexInfo:
+        """Build one ``IndexInfo`` from ``index_list`` and ``index_xinfo``.
+
+        ``PRAGMA index_list`` answers the index's own facts: whether it is
+        unique (its ``unique`` column), what created it (``origin``: ``c`` for
+        CREATE INDEX, ``u`` for a UNIQUE constraint, ``pk`` for a primary key),
+        and whether it is partial (its ``partial`` column). Partiality comes
+        from that column and not from the shape of the ``index_xinfo`` rows:
+        every ordinary index has a trailing rowid entry with no name, so
+        treating a nameless entry as a partial-index marker classifies every
+        index as partial.
+        """
+        origin = index_row.get("origin", "c")
+        return IndexInfo(
+            name=index_row.get("name", ""),
+            table_name=table_name,
+            schema=schema,
+            is_unique=bool(index_row.get("unique", 0)) or origin == "u",
+            is_primary=origin == "pk",
+            index_type=IndexType.BTREE,
+            columns=cls.parse_index_columns(xinfo_rows),
+            filter_condition=filter_condition,
+            extra={"origin": origin},
+        )
+
     def parse_foreign_keys(
         self, rows: List[Dict[str, Any]], table_name: str, schema: str
     ) -> List[IntrospectionForeignKeyInfo]:
@@ -1381,61 +1485,23 @@ class SQLiteIntrospector(SQLiteIntrospectorMixin, AbstractIntrospector):
 
         indexes: List[IndexInfo] = []
         for idx_row in index_rows:
-            idx_name = idx_row.get("name", "")
-            is_unique = bool(idx_row.get("unique", 0))
-            is_primary = False  # Will be set based on origin below
-            origin = idx_row.get("origin", "c")
-
-            # Map origin to index type
-            if origin == "pk":
-                is_primary = True
-                idx_type = IndexType.BTREE
-            elif origin == "u":
-                is_unique = True
-                idx_type = IndexType.BTREE
-            else:
-                idx_type = IndexType.BTREE
-
+            idx_name = idx_row.get("name")
+            if not idx_name:
+                continue
             # Step 2: Get column info for this index
             col_rows = self.pragma.index_xinfo(idx_name, target_db)
-            columns: List[IndexColumnInfo] = []
-            is_partial = False
-            for col_row in col_rows:
-                col_name = col_row.get("name")
-                if col_name:
-                    columns.append(
-                        IndexColumnInfo(
-                            name=col_name,
-                            ordinal_position=col_row.get("seqno", 0) + 1,
-                            is_descending=bool(col_row.get("desc", 0)),
-                        )
-                    )
-                else:
-                    is_partial = True
 
-            # For partial indexes, extract filter_condition from DDL
+            # Only a partial index has a predicate, and only a partial index
+            # needs its DDL read: PRAGMA index_list answers that much itself.
             filter_condition: Optional[str] = None
-            if is_partial:
+            if idx_row.get("partial"):
                 index_ddl, index_params = SQLiteIndexDdlStatement(self.dialect, idx_name).to_sql()
                 ddl_result = self._executor.execute(index_ddl, index_params)
-                if ddl_result and ddl_result[0].get("sql"):
-                    ddl_sql = ddl_result[0]["sql"]
-                    where_at = find_word(ddl_sql, "WHERE", ignore_case=True)
-                    if where_at != -1:
-                        filter_condition = ddl_sql[where_at + len("WHERE"):].strip().rstrip(';')
+                ddl = ddl_result[0].get("sql") if ddl_result else None
+                filter_condition = self.parse_index_filter_condition(ddl)
 
             indexes.append(
-                IndexInfo(
-                    name=idx_name,
-                    table_name=table_name,
-                    schema=target_db,
-                    is_unique=is_unique,
-                    is_primary=is_primary,
-                    index_type=idx_type,
-                    columns=columns,
-                    filter_condition=filter_condition,
-                    extra={"origin": origin},
-                )
+                self.parse_index_info(idx_row, col_rows, table_name, target_db, filter_condition)
             )
 
         self._cache.set(key, indexes)
@@ -1910,61 +1976,23 @@ class AsyncSQLiteIntrospector(SQLiteIntrospectorMixin, AsyncAbstractIntrospector
 
         indexes: List[IndexInfo] = []
         for idx_row in index_rows:
-            idx_name = idx_row.get("name", "")
-            is_unique = bool(idx_row.get("unique", 0))
-            is_primary = False  # Will be set based on origin below
-            origin = idx_row.get("origin", "c")
-
-            # Map origin to index type
-            if origin == "pk":
-                is_primary = True
-                idx_type = IndexType.BTREE
-            elif origin == "u":
-                is_unique = True
-                idx_type = IndexType.BTREE
-            else:
-                idx_type = IndexType.BTREE
-
+            idx_name = idx_row.get("name")
+            if not idx_name:
+                continue
             # Step 2: Get column info for this index
             col_rows = await self.pragma.index_xinfo(idx_name, target_db)
-            columns: List[IndexColumnInfo] = []
-            is_partial = False
-            for col_row in col_rows:
-                col_name = col_row.get("name")
-                if col_name:
-                    columns.append(
-                        IndexColumnInfo(
-                            name=col_name,
-                            ordinal_position=col_row.get("seqno", 0) + 1,
-                            is_descending=bool(col_row.get("desc", 0)),
-                        )
-                    )
-                else:
-                    is_partial = True
 
-            # For partial indexes, extract filter_condition from DDL
+            # Only a partial index has a predicate, and only a partial index
+            # needs its DDL read: PRAGMA index_list answers that much itself.
             filter_condition: Optional[str] = None
-            if is_partial:
+            if idx_row.get("partial"):
                 index_ddl, index_params = SQLiteIndexDdlStatement(self.dialect, idx_name).to_sql()
                 ddl_result = await self._executor.execute(index_ddl, index_params)
-                if ddl_result and ddl_result[0].get("sql"):
-                    ddl_sql = ddl_result[0]["sql"]
-                    where_at = find_word(ddl_sql, "WHERE", ignore_case=True)
-                    if where_at != -1:
-                        filter_condition = ddl_sql[where_at + len("WHERE"):].strip().rstrip(';')
+                ddl = ddl_result[0].get("sql") if ddl_result else None
+                filter_condition = self.parse_index_filter_condition(ddl)
 
             indexes.append(
-                IndexInfo(
-                    name=idx_name,
-                    table_name=table_name,
-                    schema=target_db,
-                    is_unique=is_unique,
-                    is_primary=is_primary,
-                    index_type=idx_type,
-                    columns=columns,
-                    filter_condition=filter_condition,
-                    extra={"origin": origin},
-                )
+                self.parse_index_info(idx_row, col_rows, table_name, target_db, filter_condition)
             )
 
         self._cache.set(key, indexes)

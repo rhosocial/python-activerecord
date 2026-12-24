@@ -23,9 +23,9 @@ class TestSQLiteDialectOtherFeatures:
         assert dialect.get_server_version() == (3, 25, 1)
 
     def test_supports_explain_analyze(self):
-        """Test EXPLAIN ANALYZE support"""
+        """SQLite has no EXPLAIN ANALYZE: its explain forms never execute."""
         dialect = SQLiteDialect()
-        assert dialect.supports_explain_analyze()
+        assert dialect.supports_explain_analyze() is False
 
     def test_supports_explain_format(self):
         """Test EXPLAIN format support is one switch per format"""
