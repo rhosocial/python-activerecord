@@ -55,7 +55,9 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional, Union
+from typing import (
+    Any, AsyncIterator, Callable, Dict, Iterator, List, Optional, Union, get_type_hints,
+)
 
 from .defaults import (
     DEFAULT_DIAGRAM_KIND,
@@ -83,6 +85,11 @@ def _coerce_param_value(value: Any, annotation: Any) -> Any:
         args = [a for a in getattr(target, "__args__", ()) if a is not type(None)]
         target = args[0] if args else None
     if target is None or target is Any:
+        return value
+    if not isinstance(target, type) and origin is None:
+        # An annotation that never resolved to a type (a raw string under
+        # PEP 563, or an exotic construct) must not reach isinstance(); the
+        # documented fallback is the untouched raw value.
         return value
     if isinstance(value, target) and not isinstance(value, str):
         return value
@@ -1082,12 +1089,20 @@ class Procedure:
             Dict mapping parameter names to type annotations and defaults.
         """
         params = {}
-        for name, annotation in getattr(cls, "__annotations__", {}).items():
+        annotations = getattr(cls, "__annotations__", {})
+        # A procedure module usually imports `from __future__ import annotations`,
+        # which leaves the raw annotations as strings; `--param key=value`
+        # coercion needs a real type or it would call isinstance(value, "str").
+        try:
+            resolved = get_type_hints(cls)
+        except Exception:
+            resolved = {}
+        for name, annotation in annotations.items():
             if name == "run":
                 continue
             default = getattr(cls, name, inspect.Parameter.empty)
             params[name] = {
-                "annotation": annotation,
+                "annotation": resolved.get(name, annotation),
                 "default": default,
                 "has_default": default is not inspect.Parameter.empty,
             }
@@ -1219,12 +1234,20 @@ class AsyncProcedure:
     @classmethod
     def get_parameters(cls) -> Dict[str, Any]:
         params = {}
-        for name, annotation in getattr(cls, "__annotations__", {}).items():
+        annotations = getattr(cls, "__annotations__", {})
+        # A procedure module usually imports `from __future__ import annotations`,
+        # which leaves the raw annotations as strings; `--param key=value`
+        # coercion needs a real type or it would call isinstance(value, "str").
+        try:
+            resolved = get_type_hints(cls)
+        except Exception:
+            resolved = {}
+        for name, annotation in annotations.items():
             if name == "run":
                 continue
             default = getattr(cls, name, inspect.Parameter.empty)
             params[name] = {
-                "annotation": annotation,
+                "annotation": resolved.get(name, annotation),
                 "default": default,
                 "has_default": default is not inspect.Parameter.empty,
             }
