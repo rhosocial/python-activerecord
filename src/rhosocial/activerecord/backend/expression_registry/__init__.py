@@ -11,11 +11,7 @@ This namespace is independent of both the backends and the dialects:
 * :data:`~.core_registry.CORE_EXPRESSIONS` and
   :data:`~.core_registry.CORE_EXPRESSION_REGISTRY` are core's own;
 * :mod:`.serialization` turns a tree into a ``{kind, params}`` artifact and
-  back, resolving kinds through whichever table the caller supplies;
-* :mod:`.query_kinds` publishes the read-only query preset
-  (:data:`~.query_kinds.QUERY_KINDS`, derived from the registered kinds by the
-  family rule) that an untrusted channel hands to the codec as
-  ``allowed_types=``.
+  back, resolving kinds through whichever table the caller supplies.
 
 A backend publishes ``<NAME>_EXPRESSIONS`` (its own mapping) and
 ``<NAME>_EXPRESSION_REGISTRY`` (core's mapping merged with its own) in
@@ -30,7 +26,6 @@ vary with the dialect's version (SQLite's RETURNING clause, for instance).
 """
 
 from .core_registry import CORE_EXPRESSIONS, CORE_EXPRESSION_REGISTRY
-from .query_kinds import QUERY_KINDS, QueryExpressionKinds
 from .registration import collect_expressions, merge_expressions
 from .registry import ExpressionRegistry, RegistryError, RegistryReason
 from .serialization import (
@@ -55,8 +50,6 @@ __all__ = [
     "merge_expressions",
     "CORE_EXPRESSIONS",
     "CORE_EXPRESSION_REGISTRY",
-    "QueryExpressionKinds",
-    "QUERY_KINDS",
     "ExpressionSerializer",
     "ExpressionDeserializationError",
     "ArtifactError",
