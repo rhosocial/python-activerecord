@@ -556,6 +556,14 @@ class SQLiteDialect(
         # UPSERT (ON CONFLICT) is supported since SQLite 3.24.0
         return self.version_at_least((3, 24, 0))
 
+    def supports_insert_or_ignore(self) -> bool:
+        """Whether ``INSERT OR IGNORE`` can be spelled by this dialect."""
+        return True
+
+    def supports_insert_or_replace(self) -> bool:
+        """Whether ``INSERT OR REPLACE`` can be spelled by this dialect."""
+        return True
+
     def supports_on_conflict_clause(self) -> bool:
         """Whether the ON CONFLICT clause form is supported in INSERT."""
         return True

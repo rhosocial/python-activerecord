@@ -10,6 +10,7 @@ was unreachable when nothing ever set the attribute.
 
 import pytest
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.bases.mixins import AliasableMixin
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -68,15 +69,30 @@ class TestDeclaredInsertModifiers:
         )
         assert stmt.to_sql()[0].startswith("INSERT OR IGNORE INTO")
 
-    def test_a_dialect_that_spells_neither_ignores_the_modifiers(self, dummy_dialect):
-        """The core spelling is unaffected: the fields default to False."""
+    def test_a_dialect_that_spells_neither_refuses_instead_of_degrading(self, dummy_dialect):
+        """A plain INSERT does not mean the same thing, so it is not rendered.
+
+        Silently dropping the modifier would change the statement's meaning;
+        the formatter refuses and names the portable alternative.
+        """
         stmt = InsertStatement(
             dummy_dialect,
             Table(dummy_dialect, "users"),
             self._values_source(dummy_dialect),
             or_ignore=True,
         )
-        assert stmt.to_sql()[0].startswith("INSERT INTO")
+        with pytest.raises(UnsupportedFeatureError, match="INSERT OR IGNORE"):
+            stmt.to_sql()
+
+    def test_a_dialect_that_spells_neither_refuses_replacement_too(self, dummy_dialect):
+        stmt = InsertStatement(
+            dummy_dialect,
+            Table(dummy_dialect, "users"),
+            self._values_source(dummy_dialect),
+            or_replace=True,
+        )
+        with pytest.raises(UnsupportedFeatureError, match="INSERT OR REPLACE"):
+            stmt.to_sql()
 
     def test_the_two_modifiers_are_mutually_exclusive(self, dummy_dialect):
         with pytest.raises(ValueError, match="both"):

@@ -97,6 +97,7 @@ from .query.graph_table import GraphTableSupport
 from .query.ilike import ILIKESupport
 from .query.join import JoinSupport
 from .query.json import JSONSupport
+from .query.insert_or_clause import InsertOrClauseSupport
 from .query.lateral_join import LateralJoinSupport
 from .query.locking import LockingSupport
 from .query.merge import MergeSupport
@@ -219,6 +220,7 @@ __all__ = [
     "DdlExtractionIntrospectionSupport",
     "JSONSupport",
     "JoinSupport",
+    "InsertOrClauseSupport",
     "LateralJoinSupport",
     "LockingSupport",
     "MaterializedViewObjectSupport",
