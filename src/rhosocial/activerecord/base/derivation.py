@@ -271,10 +271,10 @@ def _resolved_schema_name(source: ModelDDLDeclaration) -> Optional[str]:
 def _translated_column_attributes(source: ModelDDLDeclaration, field: str, dialect: Any) -> list:
     """Translate AR-layer column attributes into expression-layer clauses.
 
-    Translation is the deriver's job. The dialect's ``translate_ar_attribute``
-    is deprecated: doing this at render time left AR-layer objects leaking into
-    ``ColumnDefinition.attributes`` and forced every dialect to accommodate
-    them. Here the model declaration is resolved once, up front.
+    Translation is the deriver's job: doing it at render time would leave
+    AR-layer objects leaking into ``ColumnDefinition.attributes`` and force
+    every dialect to accommodate them. Here the model declaration is resolved
+    once, up front.
 
     ``IdentityAttribute`` is a marker — the generated-value suggestion decides
     the actual mechanism — so it is consumed here rather than rendered.

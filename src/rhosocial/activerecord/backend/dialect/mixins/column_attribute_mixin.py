@@ -2,7 +2,7 @@
 """Mixin for ColumnAttributeSupport. Members/order/signature mirror the protocol."""
 from ...expression.bases.bases import BaseExpression
 
-from typing import Any, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements.ddl_table import ColumnClause
@@ -22,8 +22,8 @@ class ColumnAttributeMixin:
 
             AR-layer ``ColumnAttribute`` objects are translated by the deriver
             (``base.derivation._translated_column_attributes``) before they reach
-            ``ColumnDefinition.attributes``. The old render-time translation via
-            ``translate_ar_attribute`` is deprecated and no longer invoked here.
+            ``ColumnDefinition.attributes``; render-time translation no longer
+            exists.
             """
             from ..exceptions import UnsupportedFeatureError
             from ...expression.statements.ddl_table import (
@@ -56,50 +56,3 @@ class ColumnAttributeMixin:
                     f"support it.",
                 )
             return formatter(expr)
-
-    def translate_ar_attribute(self, attr: Any) -> Any:
-            """DEPRECATED — AR-layer attribute translation now lives in the deriver.
-
-            Core no longer calls this. ``base.derivation._translated_column_attributes``
-            turns model declarations into expression-layer clauses before they reach
-            ``ColumnDefinition.attributes``. Kept only for external callers that may
-            still reach here; it will be removed in a future release.
-            """
-            import warnings
-
-            warnings.warn(
-                "translate_ar_attribute is deprecated; AR-layer column attributes "
-                "are translated in base.derivation before reaching the dialect.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
-            from ....base.ddl import (
-                CharacterSetAttribute,
-                CollationAttribute,
-                IdentityAttribute,
-            )
-            from ...expression.statements.ddl_table import (
-                CharacterSetClause,
-                CollationClause,
-                IdentityClause,
-            )
-
-            if isinstance(attr, IdentityAttribute):
-                # The AR-layer IdentityAttribute keeps its tri-state until the AR
-                # layer's exposure of the split is decided (out of scope for this
-                # round); translate it to the expression layer's two parameters.
-                return IdentityClause(
-                    self,
-                    attr.generation,
-                    start=attr.start,
-                    increment=attr.increment,
-                    minvalue=attr.minvalue,
-                    maxvalue=attr.maxvalue,
-                    cycle=attr.cycle is True,
-                    no_cycle=attr.cycle is False,
-                )
-            if isinstance(attr, CollationAttribute):
-                return CollationClause(self, attr.name)
-            if isinstance(attr, CharacterSetAttribute):
-                return CharacterSetClause(self, attr.name)
-            return None
