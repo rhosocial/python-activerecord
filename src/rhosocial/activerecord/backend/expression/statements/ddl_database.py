@@ -4,7 +4,7 @@
 from enum import Enum
 from typing import Any, Dict, Optional, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.namespace import Database
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -29,7 +29,7 @@ class AlterDatabaseAction(str, Enum):
     DISABLE_FAILOVER = "DISABLE FAILOVER"
 
 
-class CreateDatabaseStatement(BaseExpression):
+class CreateDatabaseStatement(DDLStatement):
     """Represents a CREATE DATABASE statement.
 
     Supports common parameters across multiple database backends.
@@ -69,7 +69,7 @@ class CreateDatabaseStatement(BaseExpression):
         self.or_replace = or_replace
 
 
-class DropDatabaseStatement(BaseExpression):
+class DropDatabaseStatement(DDLStatement):
     """Represents a DROP DATABASE statement.
 
     Supports common parameters across multiple database backends.
@@ -95,7 +95,7 @@ class DropDatabaseStatement(BaseExpression):
         self.force = force
 
 
-class AlterDatabaseStatement(BaseExpression):
+class AlterDatabaseStatement(DDLStatement):
     """Represents an ALTER DATABASE statement.
 
     Uses an action-based pattern similar to ALTER TABLE.

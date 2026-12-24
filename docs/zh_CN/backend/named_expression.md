@@ -27,7 +27,7 @@ flowchart TB
 
 | 特性 | 用途 | 典型场景 |
 |------|------|---------|
-| **命名查询** | 将 SQL 查询封装为函数 | 单条 SELECT/UPDATE/DELETE |
+| **命名查询** | 将 SQL 语句封装为函数 | 单条 SELECT / INSERT / UPDATE / DELETE，或一条 DDL 语句（CREATE/ALTER/DROP） |
 | **命名过程** | 多步骤业务流程编排 | 批量归档、跨表操作 |
 | **命名连接** | 数据库配置外部化 | 环境切换、多租户 |
 
@@ -120,6 +120,10 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
 ```
 这将执行命名查询并返回结果。`--param` 标志可以重复使用以传递多个参数。
 
+命名查询之所以执行，是因为**你点名了它**，与语句类型无关：DQL、DML 与 DDL 都无需额外标志即可执行，
+表达式自身的语句类型随调用一起传递（`ExecutionOptions(stmt_type=...)`）。`--force` 只保留给报告
+`StatementType.OTHER`（没有任何地方分类）的表达式，除此之外不使用。
+
 **Dry-run 模式（预览 SQL 但不执行）：**
 ```bash
 python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
@@ -128,10 +132,34 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
 ```
 输出示例：
 ```
-[DRY RUN] SELECT "id", "name" FROM "users" WHERE "status" = ? LIMIT ?
+[DRY RUN] SQL:
+  SELECT "id", "name" FROM "users" WHERE "status" = ? LIMIT ?
 Params: ('active', 100)
 ```
 这对于 CI/CD 验证或检查生成的 SQL 非常有用。
+
+`--dry-run` 是**离线**的：它用 `--dialect-version` 构造方言，不打开连接，因此 `--db-file` 可以省略，
+也可以指向不存在的路径。（若适配层没有提供离线方言，会给出明确的拒绝信息，而不是为了渲染而连接数据库。）
+
+**DDL 命名查询**用同样的方式验证——渲染它就是 DDL 的预检：
+
+```bash
+python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
+    myapp.queries.schema.create_users --dry-run
+```
+输出示例：
+```
+[DRY RUN] SQL:
+  CREATE TABLE "users" ("name" VARCHAR(64))
+Params: ()
+```
+
+真正执行它只需要连接，不需要 `--force`：
+
+```bash
+python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
+    myapp.queries.schema.create_users --db-file mydb.sqlite
+```
 
 **描述查询（查看签名但不执行）：**
 ```bash
@@ -145,7 +173,11 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
 python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
     myapp.queries.users --list
 ```
-可用于发现模块中可用的命名查询。
+可用于发现模块中可用的命名查询。点分名称优先按模块解析：即使父模块恰好暴露了同名属性，
+包子模块仍会作为模块列出；只有无法作为模块导入的名称才会被当作 `<模块>.<可调用对象>`，
+并显示该表达式的详细信息。`--describe` 描述的是*可调用对象*，传入模块会被拒绝并提示改用
+`--list`。`Tags` 列报告语句类型（`DQL`、`DML`、`DDL`、`EXPLAIN` 等）；`CLAUSE` 表示该表达式
+是无法独立执行的片段。
 
 **执行 EXPLAIN 计划：**
 ```bash

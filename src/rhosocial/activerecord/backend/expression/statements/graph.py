@@ -11,6 +11,7 @@ from enum import Enum
 from typing import List, Optional, Tuple, Union, TYPE_CHECKING
 
 from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.relation import EdgeTable
 from rhosocial.activerecord.backend.expression.objects.graph import PropertyGraph
 from rhosocial.activerecord.backend.expression.objects.relation import NodeTable
@@ -316,7 +317,7 @@ class EdgeTableDefinition(BaseExpression):
         return "format_edge_table_definition"
 
 
-class CreatePropertyGraphStatement(BaseExpression):
+class CreatePropertyGraphStatement(DDLStatement):
     """Represents a CREATE PROPERTY GRAPH DDL statement."""
 
     def __init__(self, dialect: "SQLDialectBase", graph: "PropertyGraph",
@@ -336,7 +337,7 @@ class CreatePropertyGraphStatement(BaseExpression):
         return "format_create_property_graph_statement"
 
 
-class DropPropertyGraphStatement(BaseExpression):
+class DropPropertyGraphStatement(DDLStatement):
     """Represents a DROP PROPERTY GRAPH DDL statement."""
 
     def __init__(self, dialect: "SQLDialectBase", graph: "PropertyGraph",
@@ -353,7 +354,7 @@ class DropPropertyGraphStatement(BaseExpression):
         return "format_drop_property_graph_statement"
 
 
-class AlterPropertyGraphStatement(BaseExpression):
+class AlterPropertyGraphStatement(DDLStatement):
     """Represents an ALTER PROPERTY GRAPH DDL statement."""
 
     def __init__(self, dialect: "SQLDialectBase", graph: "PropertyGraph",

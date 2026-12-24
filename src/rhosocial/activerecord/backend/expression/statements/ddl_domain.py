@@ -14,6 +14,7 @@ from ..bases.mixins import (
 from rhosocial.activerecord.backend.expression.objects.type_ import Domain
 from rhosocial.activerecord.backend.expression.types._base import DataType
 from .ddl_table import DefaultValueClause
+from .executable import DDLStatement
 
 if TYPE_CHECKING:
     from ...dialect import SQLDialectBase
@@ -198,7 +199,7 @@ class RenameDomainAction(DomainAlterAction):
         self.new_name = new_name
 
 
-class CreateDomainStatement(BaseExpression):
+class CreateDomainStatement(DDLStatement):
     """Expression for ``CREATE DOMAIN``."""
 
     def __init__(
@@ -265,7 +266,7 @@ class CreateDomainStatement(BaseExpression):
         return "format_create_domain_statement"
 
 
-class AlterDomainStatement(BaseExpression):
+class AlterDomainStatement(DDLStatement):
     """One ``ALTER DOMAIN`` statement carrying exactly one action.
 
     One expression renders one statement, and that statement carries one action;
@@ -292,7 +293,7 @@ class AlterDomainStatement(BaseExpression):
         return "format_alter_domain_statement"
 
 
-class DropDomainStatement(BaseExpression):
+class DropDomainStatement(DDLStatement):
     """Expression for ``DROP DOMAIN``."""
 
     def __init__(

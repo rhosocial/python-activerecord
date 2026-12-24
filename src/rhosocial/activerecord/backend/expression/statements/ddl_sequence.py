@@ -3,14 +3,14 @@
 
 from typing import Optional, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.sequence import Sequence
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
 
-class CreateSequenceStatement(BaseExpression):
+class CreateSequenceStatement(DDLStatement):
     """
     Represents a CREATE SEQUENCE statement.
 
@@ -128,7 +128,7 @@ class CreateSequenceStatement(BaseExpression):
         return "format_create_sequence_statement"
 
 
-class DropSequenceStatement(BaseExpression):
+class DropSequenceStatement(DDLStatement):
     """
     Represents a DROP SEQUENCE statement.
 
@@ -163,7 +163,7 @@ class DropSequenceStatement(BaseExpression):
         return "format_drop_sequence_statement"
 
 
-class AlterSequenceStatement(BaseExpression):
+class AlterSequenceStatement(DDLStatement):
     """
     Represents an ALTER SEQUENCE statement.
 

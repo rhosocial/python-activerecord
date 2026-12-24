@@ -70,6 +70,7 @@ _EXPORTS = {
     'CreateTriggerStatement': 'rhosocial.activerecord.backend.expression.statements.ddl_trigger',
     'CreateTypeStatement': 'rhosocial.activerecord.backend.expression.statements.ddl_type',
     'CreateViewStatement': 'rhosocial.activerecord.backend.expression.statements.ddl_view',
+    'DDLStatement': 'rhosocial.activerecord.backend.expression.statements.executable',
     'DataType': 'rhosocial.activerecord.backend.expression.statements.ddl_domain',
     'Database': 'rhosocial.activerecord.backend.expression.statements.ddl_database',
     'DefaultValueClause': 'rhosocial.activerecord.backend.expression.statements.ddl_domain',

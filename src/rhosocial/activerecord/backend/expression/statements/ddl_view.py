@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, List, Optional, Union, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.relation import MaterializedView, View
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -59,7 +59,7 @@ class ViewOptions:
     check_option: Optional[ViewCheckOption] = None  # WITH CHECK OPTION variants
 
 
-class CreateViewStatement(BaseExpression):
+class CreateViewStatement(DDLStatement):
     """
     Represents a CREATE VIEW statement supporting full SQL standard features and extensions.
 
@@ -130,7 +130,7 @@ class CreateViewStatement(BaseExpression):
         return "format_create_view_statement"
 
 
-class DropViewStatement(BaseExpression):
+class DropViewStatement(DDLStatement):
     """
     Represents a DROP VIEW statement supporting standard and extended features.
 
@@ -183,7 +183,7 @@ class DropViewStatement(BaseExpression):
         return "format_drop_view_statement"
 
 
-class CreateMaterializedViewStatement(BaseExpression):
+class CreateMaterializedViewStatement(DDLStatement):
     """
     Represents a CREATE MATERIALIZED VIEW statement.
 
@@ -255,7 +255,7 @@ class CreateMaterializedViewStatement(BaseExpression):
         return "format_create_materialized_view_statement"
 
 
-class DropMaterializedViewStatement(BaseExpression):
+class DropMaterializedViewStatement(DDLStatement):
     """
     Represents a DROP MATERIALIZED VIEW statement.
 
@@ -309,7 +309,7 @@ class DropMaterializedViewStatement(BaseExpression):
         return "format_drop_materialized_view_statement"
 
 
-class RefreshMaterializedViewStatement(BaseExpression):
+class RefreshMaterializedViewStatement(DDLStatement):
     """
     Represents a REFRESH MATERIALIZED VIEW statement.
 

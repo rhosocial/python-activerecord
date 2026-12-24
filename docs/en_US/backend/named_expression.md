@@ -29,7 +29,7 @@ flowchart TB
 
 | Feature | Use Case | Typical Scenario |
 |---------|---------|---------------|
-| **Named Expression** | Encapsulate SQL queries as functions | Single SELECT/UPDATE/DELETE |
+| **Named Expression** | Encapsulate SQL statements as functions | Single SELECT / INSERT / UPDATE / DELETE, or a DDL statement (CREATE/ALTER/DROP) |
 | **Named Procedure** | Multi-step business process orchestration | Batch archiving, cross-table operations |
 | **Named Connection** | Externalize database configuration | Environment switching, multi-tenancy |
 
@@ -122,6 +122,11 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
 ```
 This executes the named query and returns results. The `--param` flag can be repeated to pass multiple parameters.
 
+A named query runs because **you named it**, whatever its statement type: DQL, DML and DDL all
+execute without an extra flag, and the expression's own statement type travels with the call
+(`ExecutionOptions(stmt_type=...)`). `--force` is reserved for an expression that reports
+`StatementType.OTHER` — a type nothing classified — and for nothing else.
+
 **Dry-run mode (preview SQL without execution):**
 ```bash
 python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
@@ -130,10 +135,35 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
 ```
 Output example:
 ```
-[DRY RUN] SELECT "id", "name" FROM "users" WHERE "status" = ? LIMIT ?
+[DRY RUN] SQL:
+  SELECT "id", "name" FROM "users" WHERE "status" = ? LIMIT ?
 Params: ('active', 100)
 ```
 This is useful for CI/CD validation or inspecting the generated SQL.
+
+`--dry-run` is **offline**: it builds the dialect from `--dialect-version` and does not open a
+connection, so `--db-file` may be omitted or name a path that does not exist. (An adapter that
+supplies no offline dialect refuses with an explicit message instead of connecting just to render.)
+
+A **DDL named query** is validated the same way — rendering it is the DDL pre-flight check:
+
+```bash
+python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
+    myapp.queries.schema.create_users --dry-run
+```
+Output example:
+```
+[DRY RUN] SQL:
+  CREATE TABLE "users" ("name" VARCHAR(64))
+Params: ()
+```
+
+Executing it only needs the connection, not `--force`:
+
+```bash
+python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
+    myapp.queries.schema.create_users --db-file mydb.sqlite
+```
 
 **Describe query (view signature without execution):**
 ```bash
@@ -147,7 +177,13 @@ Shows the function signature, parameter types, and docstring without connecting 
 python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
     myapp.queries.users --list
 ```
-Useful for discovering available named queries in a module.
+Useful for discovering available named queries in a module. A dotted name is read as a module
+first, so a package submodule is listed as a module even when its parent exposes an attribute of
+the same name; only a name that is not importable as a module is read as `<module>.<callable>`
+and shown as one expression's detail. `--describe` describes a *callable*, so naming a module
+is refused with a pointer to `--list`. The `Tags` column reports the statement type (`DQL`,
+`DML`, `DDL`, `EXPLAIN`, ...); `CLAUSE` means the expression is a fragment that cannot execute
+on its own.
 
 **EXPLAIN plan:**
 ```bash

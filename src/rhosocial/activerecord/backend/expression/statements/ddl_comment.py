@@ -16,7 +16,7 @@ object; it is deliberately distinct from the inline comment *clauses* of
 from enum import Enum
 from typing import Optional, TYPE_CHECKING, Union
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.base import SchemaObject
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -50,7 +50,7 @@ class CommentObjectType(str, Enum):
     TABLESPACE = "TABLESPACE"
 
 
-class CommentOnStatement(BaseExpression):
+class CommentOnStatement(DDLStatement):
     """Standalone ``COMMENT ON <object> IS '<text>'`` statement.
 
     This is an independent DDL statement, deliberately distinct from the

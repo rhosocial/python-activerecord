@@ -1,5 +1,6 @@
 from .dql import QueryStatement
 from .ddl_partition import PartitionClause
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.types._base import DataType
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 from ..bases.bases import (
@@ -1244,7 +1245,7 @@ class CreateTableOptions(BaseExpression):
         self.comment = comment
 
 
-class CreateTableStatement(BaseExpression):
+class CreateTableStatement(DDLStatement):
     """Represents a comprehensive CREATE TABLE statement supporting full SQL standard features."""
 
     def __init__(
@@ -1290,7 +1291,7 @@ class CreateTableStatement(BaseExpression):
         return "format_create_table_statement"
 
 
-class CreateTableAsStatement(BaseExpression):
+class CreateTableAsStatement(DDLStatement):
     """Represents ``CREATE TABLE ... AS <query>`` (CTAS).
 
     The table's structure is derived from the result of a query.  Unlike the
@@ -1339,7 +1340,7 @@ class CreateTableAsStatement(BaseExpression):
         return self.table.name
 
 
-class CreateTableLikeStatement(BaseExpression):
+class CreateTableLikeStatement(DDLStatement):
     """Represents ``CREATE TABLE ... LIKE <source_table>``.
 
     Creates a new empty table copying the *definition* (column attributes,
@@ -1397,7 +1398,7 @@ class CreateTableCloneMode(str, Enum):
     COPY = "COPY"
 
 
-class CreateTableCloneStatement(BaseExpression):
+class CreateTableCloneStatement(DDLStatement):
     """Represents ``CREATE TABLE ... CLONE/COPY <source_table>``.
 
     Zero-copy (or metadata/data copy) creation from an existing table:
@@ -1449,7 +1450,7 @@ class CreateTableCloneStatement(BaseExpression):
         return self.table.name
 
 
-class CreateTableFromTemplateStatement(BaseExpression):
+class CreateTableFromTemplateStatement(DDLStatement):
     """Represents Snowflake ``CREATE TABLE ... USING TEMPLATE <query>``.
 
     Derives the table's column definitions from staged files described by a
@@ -1486,7 +1487,7 @@ class CreateTableFromTemplateStatement(BaseExpression):
         return self.table.name
 
 
-class DropTableStatement(BaseExpression):
+class DropTableStatement(DDLStatement):
     """Represents a DROP TABLE statement conforming to SQL standard.
 
     SQL Standard Syntax:

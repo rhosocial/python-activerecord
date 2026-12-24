@@ -3,14 +3,14 @@
 
 from typing import TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
 
-class TruncateStatement(BaseExpression):
+class TruncateStatement(DDLStatement):
     """
     Represents a TRUNCATE TABLE statement supporting SQL standard and database-specific features.
 

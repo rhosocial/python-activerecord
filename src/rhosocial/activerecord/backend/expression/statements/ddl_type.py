@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.type_ import Type
 
 if TYPE_CHECKING:
@@ -37,7 +38,7 @@ class TypeAlterAction(BaseExpression, ABC):
         return "format_type_alter_action"
 
 
-class CreateTypeStatement(BaseExpression):
+class CreateTypeStatement(DDLStatement):
     """Expression for ``CREATE TYPE``."""
 
     def __init__(
@@ -62,7 +63,7 @@ class CreateTypeStatement(BaseExpression):
         return "format_create_type_statement"
 
 
-class AlterTypeStatement(BaseExpression):
+class AlterTypeStatement(DDLStatement):
     """One ``ALTER TYPE`` statement carrying exactly one action.
 
     One expression renders one statement, and that statement carries one action;
@@ -88,7 +89,7 @@ class AlterTypeStatement(BaseExpression):
         return "format_alter_type_statement"
 
 
-class DropTypeStatement(BaseExpression):
+class DropTypeStatement(DDLStatement):
     """Expression for ``DROP TYPE``."""
 
     def __init__(

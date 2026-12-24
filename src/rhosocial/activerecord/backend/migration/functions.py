@@ -7,9 +7,18 @@ itself receives one :class:`MigrationContext` argument and decides what to do
 for ``ctx.direction``.  Functions may be:
 
 * a ``classmethod`` or ``staticmethod`` on an ActiveRecord model, in which
-case the model supplies the connection and the statement builders;
+case the model supplies the connection and the declaration the statements
+are derived from;
 * a module-level function decorated with :func:`migration`, in which case the
 caller supplies the connection explicitly.
+
+Statements are derived per backend at run time, never from a cross-backend
+model helper: ``TableDeriver(model, ctx.backend.dialect).create_statement()``
+returns the typed DDL statement for the dialect in force, and ``ctx.apply()``
+executes it (or records it during a dry run).  The model-level
+``create_table``/``drop_table``/``create_table_statement`` helpers do not
+exist, and a cross-backend DDL shortcut at the ActiveRecord level is not
+offered by design.
 
 The CLI resolves only function FQNs.  ``NamedMigration`` classes keep their
 existing meaning and are still run by the backend ``named-migration`` command;
@@ -70,14 +79,25 @@ def migration(
 
     Usage::
 
+        from rhosocial.activerecord.base.derivation import TableDeriver
+
         class User(ActiveRecord):
+            @classmethod
+            def table_name(cls) -> str:
+                return "users"
+
             @classmethod
             @migration("v001_create_user_table")
             def create_user_table(cls, ctx):
+                dialect = ctx.backend.dialect
                 if ctx.direction is MigrationDirection.UP:
-                    ctx.apply(cls.create_table_statement(backend=ctx.backend))
+                    ctx.apply(TableDeriver(cls, dialect).create_statement())
                 else:
-                    ctx.apply(cls.drop_table_statement(backend=ctx.backend))
+                    ctx.apply(TableDeriver(cls, dialect).drop_statement(if_exists=True))
+
+    The statements are typed DDL nodes bound to ``ctx.backend.dialect``, not a
+    cross-backend model helper: each backend renders the declaration in its own
+    dialect, and a dry run records the SQL instead of executing it.
 
     ``@migration`` without a version falls back to the function name, which is
     allowed but rarely unique enough to record reliably; pass a version.

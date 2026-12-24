@@ -4,6 +4,7 @@
 from typing import List, Optional, Union, TYPE_CHECKING
 
 from ..bases.bases import BaseExpression, SQLPredicate
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.index import Index
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 
@@ -11,7 +12,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
 
-class CreateIndexStatement(BaseExpression):
+class CreateIndexStatement(DDLStatement):
     """
     Represents a CREATE INDEX statement for standalone index creation.
 
@@ -101,7 +102,7 @@ class CreateIndexStatement(BaseExpression):
         return "format_create_index_statement"
 
 
-class DropIndexStatement(BaseExpression):
+class DropIndexStatement(DDLStatement):
     """
     Represents a DROP INDEX statement.
 
@@ -147,7 +148,7 @@ class DropIndexStatement(BaseExpression):
         return "format_drop_index_statement"
 
 
-class CreateFulltextIndexStatement(BaseExpression):
+class CreateFulltextIndexStatement(DDLStatement):
     """
     Represents a CREATE FULLTEXT INDEX statement.
 
@@ -208,7 +209,7 @@ class CreateFulltextIndexStatement(BaseExpression):
         return "format_create_fulltext_index_statement"
 
 
-class DropFulltextIndexStatement(BaseExpression):
+class DropFulltextIndexStatement(DDLStatement):
     """
     Represents a DROP FULLTEXT INDEX statement.
 

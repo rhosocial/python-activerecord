@@ -8,6 +8,7 @@ from .ddl_table import (
 from rhosocial.activerecord.backend.expression.objects.index import Index
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 from ..bases.bases import BaseExpression, CategoryBase
+from .executable import DDLStatement
 from typing import Any, Optional, Union, TYPE_CHECKING
 from enum import Enum
 # src/rhosocial/activerecord/backend/expression/statements/ddl_alter.py
@@ -606,7 +607,7 @@ class ChangeColumnAction(AlterTableAction):
         self.after_column: Optional[str] = after_column
 
 
-class AlterTableStatement(BaseExpression):
+class AlterTableStatement(DDLStatement):
     """
     One ``ALTER TABLE`` statement, carrying exactly one action.
 

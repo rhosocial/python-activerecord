@@ -349,7 +349,12 @@ class TestHandleNamedExpressionDescribe:
 
         module.active_users = active_users
 
-        with patch("importlib.import_module", return_value=module):
+        def import_module(name):
+            if name == "test_queries":
+                return module
+            raise ModuleNotFoundError(name)
+
+        with patch("importlib.import_module", side_effect=import_module):
             handle_named_expression(
                 args,
                 _PROVIDER,
@@ -421,6 +426,7 @@ class TestHandleNamedExpressionExecute:
                 _PROVIDER,
                 backend_factory=lambda: SimpleNamespace(dialect=_DIALECT),
                 get_dialect=lambda b: b.dialect,
+                create_dialect=lambda: _DIALECT,
                 execute_query=lambda s, p, st: None,
             )
         captured = capsys.readouterr()
@@ -453,6 +459,7 @@ class TestHandleNamedExpressionExecute:
                 _PROVIDER,
                 backend_factory=lambda: SimpleNamespace(dialect=_DIALECT),
                 get_dialect=lambda b: b.dialect,
+                create_dialect=lambda: _DIALECT,
                 execute_query=lambda s, p, st: None,
             )
         captured = capsys.readouterr()
@@ -672,7 +679,8 @@ class TestCliErrorHandling:
 class TestCliForceMode:
     """Tests for --force mode."""
 
-    def test_force_allows_non_select_dry_run(self, capsys):
+    def test_dry_run_needs_no_force(self, capsys):
+        """Previewing never needs --force: nothing is executed."""
         import types
         import sys
 
@@ -704,6 +712,7 @@ class TestCliForceMode:
                 _PROVIDER,
                 backend_factory=lambda: SimpleNamespace(dialect=_DIALECT),
                 get_dialect=lambda b: b.dialect,
+                create_dialect=lambda: _DIALECT,
                 execute_query=lambda s, p, st: _make_result(data=[], affected_rows=1),
             )
             captured = capsys.readouterr()
@@ -914,7 +923,12 @@ class TestHandleNamedExpressionWithCreateDialect:
             called = True
             return _DIALECT
 
-        with patch("importlib.import_module", return_value=module):
+        def import_module(name):
+            if name == "test_queries":
+                return module
+            raise ModuleNotFoundError(name)
+
+        with patch("importlib.import_module", side_effect=import_module):
             handle_named_expression(
                 args,
                 _PROVIDER,
@@ -955,10 +969,39 @@ class TestExecuteExpression:
         with pytest.raises(SystemExit):
             _execute_expression(expr, args, lambda s, p, st: None, _PROVIDER)
 
-    def test_non_select_without_force_exits(self):
+    def test_known_statement_type_needs_no_force(self):
+        """A DML statement with a known type executes: the operator named it."""
         from rhosocial.activerecord.backend.named_expression.cli import _execute_expression
+        from rhosocial.activerecord.backend.schema import StatementType
 
-        expr = DeleteStatement(_DIALECT, Table(_DIALECT, 't'))
+        expr = DeleteStatement(_DIALECT, Table(_DIALECT, "t"))
+        args = Namespace(
+            dry_run=False,
+            force=False,
+            explain=False,
+            rich_ascii=False,
+        )
+        executed = []
+
+        _execute_expression(
+            expr,
+            args,
+            lambda s, p, st: executed.append(st) or _make_result(affected_rows=1),
+            _PROVIDER,
+        )
+        assert executed == [StatementType.DELETE]
+
+    def test_unclassified_statement_without_force_exits(self):
+        """``StatementType.OTHER`` is the one type --force is reserved for."""
+        from rhosocial.activerecord.backend.named_expression.cli import _execute_expression
+        from rhosocial.activerecord.backend.schema import StatementType
+
+        class Unclassified:
+            statement_type = StatementType.OTHER
+
+            def to_sql(self):
+                return "SELECT 1", ()
+
         args = Namespace(
             dry_run=False,
             force=False,
@@ -966,7 +1009,7 @@ class TestExecuteExpression:
             rich_ascii=False,
         )
         with pytest.raises(SystemExit):
-            _execute_expression(expr, args, lambda s, p, st: None, _PROVIDER)
+            _execute_expression(Unclassified(), args, lambda s, p, st: None, _PROVIDER)
 
     def test_execute_success(self):
         from rhosocial.activerecord.backend.named_expression.cli import _execute_expression

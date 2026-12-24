@@ -3,14 +3,14 @@
 
 from typing import Optional, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.namespace import Schema
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
 
-class CreateSchemaStatement(BaseExpression):
+class CreateSchemaStatement(DDLStatement):
     """
     Represents a CREATE SCHEMA statement.
 
@@ -60,7 +60,7 @@ class CreateSchemaStatement(BaseExpression):
         return "format_create_schema_statement"
 
 
-class DropSchemaStatement(BaseExpression):
+class DropSchemaStatement(DDLStatement):
     """
     Represents a DROP SCHEMA statement.
 

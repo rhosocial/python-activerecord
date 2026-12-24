@@ -390,13 +390,12 @@ class TestClassifyProbeUtilities:
         result = _classify(expr)
         assert result == ["DML"]
 
-    def test_classify_create_table_is_clause(self):
-        """A DDL expression carries no statement_type, so it is a CLAUSE.
+    def test_classify_create_table_is_ddl(self):
+        """A DDL statement reports DDL: the family declares its statement_type.
 
-        _classify returns CLAUSE for anything that is not Executable, and no
-        core DDL expression implements Executable. The "DDL" arm of its tag
-        map is therefore only reachable from a dialect-level Executable,
-        which test_classify_ddl_by_stubbed_statement_type covers.
+        Every standalone DDL statement inherits the declaration from the family
+        base (``expression/statements/executable.py``), so the "DDL" arm of the
+        tag map is reached by a real core expression.
         """
         from rhosocial.activerecord.backend.expression import CreateTableStatement
         from rhosocial.activerecord.backend.named_expression.resolver import _classify
@@ -404,13 +403,14 @@ class TestClassifyProbeUtilities:
         d = self._dialect()
         expr = CreateTableStatement(d, Table(d, "t"), [])
         result = _classify(expr)
-        assert result == ["CLAUSE"]
+        assert result == ["DDL"]
 
     def test_classify_begin_transaction_is_clause(self):
         """A TCL expression carries no statement_type, so it is a CLAUSE.
 
-        See test_classify_create_table_is_clause; the "TCL" arm of the tag map
-        has no core expression reaching it either.
+        See test_classify_create_table_is_ddl for the counterpart that does
+        declare a type; the "TCL" arm of the tag map still has no core
+        expression reaching it.
         """
         from rhosocial.activerecord.backend.expression import BeginTransactionStatement
         from rhosocial.activerecord.backend.named_expression.resolver import _classify
@@ -423,7 +423,7 @@ class TestClassifyProbeUtilities:
     def test_classify_function_call_is_clause(self):
         """A CALL expression carries no statement_type, so it is a CLAUSE.
 
-        See test_classify_create_table_is_clause; the "CALL" arm of the tag map
+        See test_classify_create_table_is_ddl; the "CALL" arm of the tag map
         has no core expression reaching it either.
         """
         from rhosocial.activerecord.backend.expression import FunctionCall

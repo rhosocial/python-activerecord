@@ -460,7 +460,7 @@ from .bases.mixins import (
     TranscendentalMixin,
     build_json_path,
 )
-from .statements.executable import Executable
+from .statements.executable import DDLStatement, Executable
 from .bases.bases import (
     ToSQLProtocol,
     BaseExpression,
@@ -493,6 +493,7 @@ __all__ = [
     "SQLQueryAndParams",
     "QueryWithParams",
     "Executable",
+    "DDLStatement",
     "AliasableMixin",
     "ArrayMixin",
     "StringPatternPredicateMixin",

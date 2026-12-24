@@ -10,7 +10,7 @@ Features:
     - Execute named expressions by qualified name
     - List all expressions in a module
     - Show expression description and parameters
-    - Dry-run mode to preview SQL
+    - Offline dry-run: render the SQL without opening a connection
     - EXPLAIN query plan execution
 
 Named Expression CLI Subcommand:
@@ -23,10 +23,17 @@ Named Expression CLI Subcommand:
         -e, --example: Show detailed info for specific expression
         --param KEY=VALUE: Expression parameter (repeatable)
         --describe: Show signature without executing
-        --dry-run: Print SQL without executing
+        --dry-run: Print SQL without executing (and without connecting)
         --list: List all expressions in module
-        --force: Force non-SELECT execution
+        --force: Force a statement whose type is unclassified (OTHER)
         --explain: Execute EXPLAIN plan
+
+    Execution rule:
+        A named query is run because the operator named it: an expression that
+        reports a known ``statement_type`` (DQL, DML, DDL, TCL, CALL, EXPLAIN)
+        needs no extra confirmation. ``--force`` is reserved for an expression
+        that reports ``StatementType.OTHER`` -- the type nobody classified --
+        and for nothing else.
 
 Usage Example:
     >>> # Execute a named expression
@@ -50,7 +57,7 @@ Warning:
 import argparse
 import importlib
 import sys
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Tuple
 
 from rhosocial.activerecord.backend.expression.statements import Executable
 from rhosocial.activerecord.backend.named_expression import (
@@ -160,7 +167,8 @@ def create_named_expression_parser(
     ne_parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Print the rendered SQL and params without executing.",
+        help="Print the rendered SQL and params without executing and without "
+        "opening a connection (the dialect is built from --dialect-version).",
     )
     ne_parser.add_argument(
         "--list",
@@ -172,7 +180,9 @@ def create_named_expression_parser(
     ne_parser.add_argument(
         "--force",
         action="store_true",
-        help="Force execution even for non-SELECT statements (DML/DDL).",
+        help="Force execution of a statement whose type is unclassified "
+        "(StatementType.OTHER). A statement with a known type needs no flag: "
+        "the operator named the query explicitly.",
     )
     ne_parser.add_argument(
         "--explain",
@@ -204,6 +214,91 @@ def parse_params(params: list) -> dict:
     return result
 
 
+def _locate_module_or_expression(qualified_name: str) -> Tuple[str, Optional[str]]:
+    """Where a dotted name points for the read-only modes (module or callable).
+
+    A module path is tried first, as a whole: importing ``pkg.mod`` also sets
+    ``mod`` as an attribute of ``pkg``, so probing the parent's attributes first
+    reads every package submodule as a callable of its parent and ``--list``
+    then enumerates the wrong module. Only a name that is not importable as a
+    module is read as ``<module>.<callable>``.
+
+    Returns:
+        ``(module, None)`` when the name is a module, ``(module, callable)``
+        when it is a named expression inside that module. An unresolvable name
+        is returned unchanged so the caller's own error names it.
+    """
+    try:
+        importlib.import_module(qualified_name)
+    except (ModuleNotFoundError, ImportError):
+        pass
+    else:
+        return qualified_name, None
+
+    parts = qualified_name.rsplit(".", 1)
+    if len(parts) == 2:
+        parent_name, leaf = parts
+        try:
+            parent = importlib.import_module(parent_name)
+        except (ModuleNotFoundError, ImportError):
+            parent = None
+        if parent is not None and hasattr(parent, leaf):
+            return parent_name, leaf
+    return qualified_name, None
+
+
+def _preview_expression(expression: Any) -> None:
+    """Print the rendered SQL and params for ``--dry-run``.
+
+    Previewing is rendering, so it is the same for the offline and the connected
+    routes and for sync/async callers alike: nothing here is awaited.
+    """
+    if not isinstance(expression, Executable):
+        print(f"[DRY RUN] Expression type: {type(expression).__name__} (not executable)")
+        print(f"Tags: {_classify_expression(expression)}")
+        return
+    sql, params = expression.to_sql()
+    print("[DRY RUN] SQL:")
+    print(f"  {sql}")
+    print(f"Params: {params}")
+
+
+def _preview_named_expression(
+    qualified_name: str,
+    user_params: dict,
+    create_dialect: Optional[Callable[[], Any]],
+) -> None:
+    """Resolve and render one named expression without opening a connection.
+
+    Rendering needs a dialect, and a dialect is not a connection: the adapter's
+    ``create_dialect`` callable builds one from the CLI flags (``--dialect-version``
+    included). When an adapter supplies none, the only route to a dialect would
+    be a live backend, so the refusal says exactly that instead of connecting
+    silently.
+    """
+    if create_dialect is None:
+        print(
+            "Error: --dry-run renders SQL and needs a dialect, but this backend's "
+            "named-expression adapter supplies no create_dialect callable. Opening "
+            "a connection only to obtain a dialect is refused: add create_dialect "
+            "to the adapter (every shipped backend CLI passes one).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    try:
+        dialect = create_dialect()
+    except Exception as e:
+        print(f"Error: could not build a dialect for --dry-run: {e}", file=sys.stderr)
+        sys.exit(1)
+    try:
+        resolver = NamedExpressionResolver(qualified_name).load()
+        expression = resolver.execute(dialect, user_params)
+    except NamedExpressionError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    _preview_expression(expression)
+
+
 def _execute_expression(
     expression: Any,
     args: Any,
@@ -221,12 +316,9 @@ def _execute_expression(
         sys.exit(1)
 
     stmt_type = expression.statement_type
-    sql, params = expression.to_sql()
 
     if args.dry_run:
-        print("[DRY RUN] SQL:")
-        print(f"  {sql}")
-        print(f"Params: {params}")
+        _preview_expression(expression)
         return
 
     if stmt_type == StatementType.EXPLAIN and not args.explain:
@@ -236,14 +328,15 @@ def _execute_expression(
         )
         sys.exit(1)
 
-    if stmt_type not in (StatementType.DQL, StatementType.SELECT) and not args.force:
+    if stmt_type is StatementType.OTHER and not args.force:
         print(
-            f"[WARN] expression is a {stmt_type.name} statement, not a SELECT query.",
+            "Error: the expression reports an unclassified statement type "
+            "(StatementType.OTHER); use --force to execute it anyway.",
             file=sys.stderr,
         )
-        print("This may modify data. Use --force to proceed.", file=sys.stderr)
         sys.exit(1)
 
+    sql, params = expression.to_sql()
     result = execute_query(sql, params, stmt_type)
 
     if not result:
@@ -273,12 +366,9 @@ async def _execute_expression_async(
         sys.exit(1)
 
     stmt_type = expression.statement_type
-    sql, params = expression.to_sql()
 
     if args.dry_run:
-        print("[DRY RUN] SQL:")
-        print(f"  {sql}")
-        print(f"Params: {params}")
+        _preview_expression(expression)
         return
 
     if stmt_type == StatementType.EXPLAIN and not args.explain:
@@ -288,14 +378,15 @@ async def _execute_expression_async(
         )
         sys.exit(1)
 
-    if stmt_type not in (StatementType.DQL, StatementType.SELECT) and not args.force:
+    if stmt_type is StatementType.OTHER and not args.force:
         print(
-            f"[WARN] expression is a {stmt_type.name} statement, not a SELECT query.",
+            "Error: the expression reports an unclassified statement type "
+            "(StatementType.OTHER); use --force to execute it anyway.",
             file=sys.stderr,
         )
-        print("This may modify data. Use --force to proceed.", file=sys.stderr)
         sys.exit(1)
 
+    sql, params = expression.to_sql()
     result = await execute_query(sql, params, stmt_type)
 
     if not result:
@@ -339,9 +430,9 @@ def handle_named_expression(
         execute_query_async: Optional async query executor.
         disconnect_async: Optional async disconnect.
         create_dialect: Optional callable to create a dialect standalone without
-            connecting to a database. Used for tag probing in --list mode.
-            The closure may read ``args.dialect_version`` for version-specific
-            probing; backends that do not support versioning ignore it.
+            connecting to a database. Used for tag probing in ``--list`` mode and
+            for rendering in ``--dry-run`` mode; when it is absent, ``--dry-run``
+            refuses rather than opening a connection only to obtain a dialect.
 
     Returns:
         None. This function handles all output and exit codes.
@@ -366,17 +457,8 @@ def handle_named_expression(
                 )
                 sys.exit(1)
 
-            if not example_name and qualified_name and "." in qualified_name:
-                parts = qualified_name.rsplit(".", 1)
-                potential_module = parts[0]
-                potential_example = parts[1]
-                try:
-                    test_module = importlib.import_module(potential_module)
-                    if hasattr(test_module, potential_example):
-                        module_name = potential_module
-                        example_name = potential_example
-                except (ModuleNotFoundError, ImportError):
-                    pass
+            if example_name is None and qualified_name:
+                module_name, example_name = _locate_module_or_expression(qualified_name)
 
             dialect = None
             if create_dialect:
@@ -468,8 +550,16 @@ def handle_named_expression(
         if not qualified_name:
             print("Error: qualified name required for --describe.", file=sys.stderr)
             sys.exit(1)
+        module_name, expression_name = _locate_module_or_expression(qualified_name)
+        if expression_name is None:
+            print(
+                f"Error: '{qualified_name}' is a module, not a named expression; "
+                "use --list to enumerate it, or name '<module>.<callable>'.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
         try:
-            resolver = NamedExpressionResolver(qualified_name).load()
+            resolver = NamedExpressionResolver(f"{module_name}.{expression_name}").load()
             info = resolver.describe()
             print(f"Expression: {info['qualified_name']}")
             print(f"Docstring: {info['docstring']}")
@@ -495,6 +585,11 @@ def handle_named_expression(
         sys.exit(1)
 
     user_params = parse_params(args.params)
+
+    if args.dry_run:
+        _preview_named_expression(qualified_name, user_params, create_dialect)
+        return
+
     backend = None
     is_async = getattr(args, "is_async", False)
 
@@ -512,17 +607,6 @@ def handle_named_expression(
             dialect = await get_dialect_async(backend)
             resolver = NamedExpressionResolver(qualified_name).load()
             expression = resolver.execute(dialect, user_params)
-
-            if args.dry_run:
-                if not isinstance(expression, Executable):
-                    print(f"[DRY RUN] Expression type: {type(expression).__name__} (not executable)")
-                    print(f"Tags: {_classify_expression(expression)}")
-                else:
-                    sql, params = expression.to_sql()
-                    print("[DRY RUN] SQL:")
-                    print(f"  {sql}")
-                    print(f"Params: {params}")
-                return
 
             await _execute_expression_async(
                 expression,
@@ -559,16 +643,6 @@ def handle_named_expression(
         dialect = get_dialect(backend)
         resolver = NamedExpressionResolver(qualified_name).load()
         expression = resolver.execute(dialect, user_params)
-
-        if args.dry_run:
-            if not isinstance(expression, Executable):
-                print(f"[DRY RUN] Expression type: {type(expression).__name__} (not executable)")
-            else:
-                sql, params = expression.to_sql()
-                print("[DRY RUN] SQL:")
-                print(f"  {sql}")
-                print(f"Params: {params}")
-            return
 
         _execute_expression(expression, args, execute_query, provider)
 

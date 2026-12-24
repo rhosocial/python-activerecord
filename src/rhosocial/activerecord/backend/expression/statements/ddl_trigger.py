@@ -5,6 +5,7 @@ from enum import Enum
 from typing import List, Optional, TYPE_CHECKING
 
 from ..bases.bases import BaseExpression, SQLPredicate
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 from rhosocial.activerecord.backend.expression.objects.routine import Function
 from rhosocial.activerecord.backend.expression.objects.trigger import Trigger
@@ -46,7 +47,7 @@ class TriggerLevel(str, Enum):
     STATEMENT = "FOR EACH STATEMENT"
 
 
-class CreateTriggerStatement(BaseExpression):
+class CreateTriggerStatement(DDLStatement):
     """SQL:1999 standard CREATE TRIGGER statement.
 
     :attr:`function` is required but may be ``None``: a trigger body is either a
@@ -142,7 +143,7 @@ class CreateTriggerStatement(BaseExpression):
         return "format_create_trigger_statement"
 
 
-class DropTriggerStatement(BaseExpression):
+class DropTriggerStatement(DDLStatement):
     """SQL:1999 standard DROP TRIGGER statement.
 
     Examples:

@@ -3,14 +3,14 @@
 
 from typing import Dict, List, Optional, TYPE_CHECKING
 
-from ..bases.bases import BaseExpression
+from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.routine import Function
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
 
 
-class CreateFunctionStatement(BaseExpression):
+class CreateFunctionStatement(DDLStatement):
     """SQL/PSM standard CREATE FUNCTION statement.
 
     Examples:
@@ -51,7 +51,7 @@ class CreateFunctionStatement(BaseExpression):
         return "format_create_function_statement"
 
 
-class DropFunctionStatement(BaseExpression):
+class DropFunctionStatement(DDLStatement):
     """SQL/PSM standard DROP FUNCTION statement.
 
     Examples:
