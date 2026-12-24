@@ -46,6 +46,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
 
     TemporalTableMixin,
     UpsertMixin,
+    InsertOrClauseMixin,
     LateralJoinMixin,
     JoinMixin,
     # DDL Mixins
@@ -229,6 +230,7 @@ class SQLiteDialect(
 
     TemporalTableMixin,
     UpsertMixin,
+    InsertOrClauseMixin,
     LateralJoinMixin,
     JoinMixin,
     # DDL Mixins (without SQLite overrides)

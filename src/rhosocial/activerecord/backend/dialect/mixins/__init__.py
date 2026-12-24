@@ -18,6 +18,7 @@ from .collation import CollationMixin
 from .window import WindowFunctionMixin
 from .cte import CTEMixin
 from .upsert import UpsertMixin
+from .insert_or_clause import InsertOrClauseMixin
 from .join import LateralJoinMixin, JoinMixin
 from .array import ArrayMixin
 from .trim import TrimMixin
@@ -127,6 +128,7 @@ __all__ = [
     "WindowFunctionMixin",
     "CTEMixin",
     "UpsertMixin",
+    "InsertOrClauseMixin",
     "LateralJoinMixin",
     "JoinMixin",
     "ArrayMixin",
