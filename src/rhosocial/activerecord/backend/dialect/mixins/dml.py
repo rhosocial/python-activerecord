@@ -46,31 +46,6 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             from ..exceptions import UnsupportedFeatureError
             if self.strict_validation:
                 expr.validate(strict=True)
-            # ``or_replace`` / ``or_ignore`` are spellings of a semantic, not
-            # decoration: a plain ``INSERT`` does not mean the same thing. A
-            # dialect that cannot spell the requested modifier refuses the
-            # statement here instead of rendering a statement the caller did
-            # not ask for.
-            if expr.or_replace or expr.or_ignore:
-                modifier = "INSERT OR REPLACE" if expr.or_replace else "INSERT OR IGNORE"
-                support = self if isinstance(self, InsertOrClauseSupport) else None
-                supported = bool(
-                    support is not None
-                    and (
-                        support.supports_insert_or_replace()
-                        if expr.or_replace
-                        else support.supports_insert_or_ignore()
-                    )
-                )
-                if not supported:
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        modifier,
-                        suggestion=(
-                            "Use OnConflictClause for the portable "
-                            "insert-if-absent / upsert form."
-                        ),
-                    )
             all_params: List[Any] = []
             table_sql, table_params = expr.into.to_sql()
             all_params.extend(table_params)

@@ -668,6 +668,41 @@ class InsertStatement(BaseExpression):
         if isinstance(source, DefaultValuesSource) and columns:
             raise ValueError("'DEFAULT VALUES' source cannot be used with 'columns'.")
 
+    def check_dialect(self, dialect: "SQLDialectBase") -> None:
+        """Refuse a modifier the dialect cannot spell.
+
+        ``or_replace`` / ``or_ignore`` are spellings of a semantic: replacing
+        or ignoring a conflicting row is not what a plain ``INSERT`` does. A
+        dialect that renders neither would silently change the statement's
+        meaning, so the node refuses here -- once, for every backend, whether
+        or not that backend overrides the insert formatter.
+        """
+        from ...dialect.exceptions import UnsupportedFeatureError
+        from ...dialect.protocols.query.insert_or_clause import InsertOrClauseSupport
+
+        if not (self.or_replace or self.or_ignore):
+            return
+        modifier = "INSERT OR REPLACE" if self.or_replace else "INSERT OR IGNORE"
+        support = dialect if isinstance(dialect, InsertOrClauseSupport) else None
+        supported = bool(
+            support is not None
+            and (
+                support.supports_insert_or_replace()
+                if self.or_replace
+                else support.supports_insert_or_ignore()
+            )
+        )
+        if supported:
+            return
+        raise UnsupportedFeatureError(
+            dialect.name,
+            modifier,
+            suggestion=(
+                "Use OnConflictClause for the portable "
+                "insert-if-absent / upsert form."
+            ),
+        )
+
     @staticmethod
     def _normalize_on_conflict(
         on_conflict: Optional[Union[OnConflictClause, List[OnConflictClause]]],
