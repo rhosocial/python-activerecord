@@ -105,12 +105,32 @@ class IntrospectionDatabaseInfo:
 
 @dataclass
 class IndexColumnInfo:
-    """Index column information."""
+    """Index column information.
+
+    A key column stores the value it is indexed on.  A non-key column can be
+    an INCLUDE column stored in the index leaf instead of the key, which can
+    satisfy output-only references without changing key order.
+
+    ``prefix_length`` is the leading bytes/characters stored when the index
+    indexes only a prefix of the value (MySQL ``SUB_PART`` and equivalents).
+    ``None`` means the whole value is stored.  ``expression`` is set when the
+    key is an expression rather than a plain column; an expression alias in
+    ``name`` is not a column name and cannot be matched as one.
+    """
 
     name: str
     ordinal_position: int = 0
     is_descending: bool = False
     is_nulls_first: Optional[bool] = None
+    #: Prefix length indexed when only part of the value is stored; None means
+    #: the full column value is indexed.
+    prefix_length: Optional[int] = None
+    #: Key expression when this entry is an expression key rather than a plain
+    #: column; None means a plain column reference.
+    expression: Optional[str] = None
+    #: True for an INCLUDE (non-key) column stored in the index leaf, not part
+    #: of the key or its ordering.
+    is_included: bool = False
 
 
 @dataclass
@@ -171,7 +191,14 @@ class IntrospectionColumnInfo:
 
 @dataclass
 class IndexInfo:
-    """Index information."""
+    """Index information.
+
+    ``filter_condition`` marks a partial index (the index contains only rows
+    satisfying the condition).  ``is_visible`` records whether the optimizer
+    is allowed to choose the index on its own -- MySQL's invisible index is
+    the canonical ``False`` value.  Visibility is separate from whether the
+    index could cover a query; a hidden index still has a static shape.
+    """
 
     name: str
     table_name: str
@@ -183,6 +210,9 @@ class IndexInfo:
     filter_condition: Optional[str] = None
     comment: Optional[str] = None
     size_bytes: Optional[int] = None
+    #: Whether the optimizer may choose the index automatically; False marks an
+    #: invisible/hidden index.
+    is_visible: bool = True
     extra: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -600,6 +630,7 @@ class JoinCoverage:
     #: Share of the right column's distinct values that also occur on the left.
     right_coverage: Optional[float] = None
     extra: Dict[str, Any] = field(default_factory=dict)
+
 
 # ---------------------------------------------------------------------------
 # Neutral object state

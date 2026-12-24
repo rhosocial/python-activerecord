@@ -1,11 +1,13 @@
 # src/rhosocial/activerecord/backend/explain/__init__.py
 """
-Backend EXPLAIN support — protocols, mixins, and result base class.
+Backend EXPLAIN support — protocols, mixins, usage vocabulary, and result base class.
 
 Quick start::
 
     from rhosocial.activerecord.backend.explain import (
         BaseExplainResult,
+        ExplainIndexUsage,
+        IndexUsage,
         SyncExplainBackendProtocol,
         AsyncExplainBackendProtocol,
         SyncExplainBackendMixin,
@@ -14,6 +16,7 @@ Quick start::
 """
 
 from .types import BaseExplainResult
+from .usage import ExplainIndexUsage, IndexUsage
 from .protocols import SyncExplainBackendProtocol, AsyncExplainBackendProtocol
 from .backend_mixin import (
     _ExplainMixinBase,
@@ -24,6 +27,9 @@ from .backend_mixin import (
 __all__ = [
     # Result base class
     "BaseExplainResult",
+    # Shared plan-level index-usage vocabulary
+    "IndexUsage",
+    "ExplainIndexUsage",
     # Protocols (sync / async — strictly separated)
     "SyncExplainBackendProtocol",
     "AsyncExplainBackendProtocol",
