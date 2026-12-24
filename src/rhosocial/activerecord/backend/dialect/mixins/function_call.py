@@ -76,8 +76,14 @@ class FunctionCallMixin:
         name = expr.func_name.upper()
         schema = expr.schema_name
         if schema:
-            escaped = schema.replace('"', '""')
-            name = f'"{escaped}"."{name}"'
+            # A schema-qualified name is quoted, so its case becomes literal.
+            # Function names are created unquoted (Postgres folds them to
+            # lower case), so the quoted spelling must be the folded one --
+            # ``"cms"."SEARCH_LANG"(...)`` would address a function that does
+            # not exist, however the caller spelled the name.
+            escaped_schema = schema.replace('"', '""')
+            escaped_name = expr.func_name.lower().replace('"', '""')
+            name = f'"{escaped_schema}"."{escaped_name}"'
 
         if expr.niladic and not args_sql and not distinct:
             func_call_sql = name

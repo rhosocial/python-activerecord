@@ -23,6 +23,26 @@ class TestFunctionExpressions:
         assert sql == "NOW()"
         assert params == ()
 
+    @pytest.mark.parametrize("written", ["search_lang", "SEARCH_LANG", "Search_Lang"])
+    def test_a_qualified_function_name_is_spelled_as_the_server_folds_it(
+        self, dummy_dialect: DummyDialect, written: str
+    ):
+        """A schema-qualified name is quoted, so its case must be the folded one.
+
+        Postgres creates an unquoted function name in lower case; quoting the
+        upper-cased spelling addresses nothing. The caller's capitalisation
+        therefore must not survive into the quoted identifier.
+        """
+        func_call = FunctionCall(
+            dummy_dialect,
+            written,
+            Parameter(dummy_dialect, "en"),
+            schema_name="cms",
+        )
+        sql, params = func_call.to_sql()
+        assert sql == '"cms"."search_lang"(?)'
+        assert params == ("en",)
+
     @pytest.mark.parametrize(
         "func_name, args_data, is_distinct, expected_sql, expected_params",
         [
