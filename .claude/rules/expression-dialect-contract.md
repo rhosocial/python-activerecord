@@ -41,6 +41,20 @@ concrete backends. Each rule is stated once, in natural language; the skill
 - Formatting is pure concatenation. It never scans, parses, or rewrites the SQL
   it has produced. The only inlined value is one the caller explicitly asked to
   inline for a position that cannot take a bind placeholder.
+- A formatter decides nothing from the *shape* of a spelling. `startswith`,
+  `endswith`, `split`/`rsplit`, `partition`/`rpartition`, `find`/`index`/`rfind`/
+  `rindex`, `count`, `removeprefix`/`removesuffix`, and substring tests
+  (`x in "literal"`, including `any(token in …)` scans) are absent from every
+  `format_*` and `_format_*` method, nested helpers included. Equality,
+  membership in a set/list/tuple/dict of exact values, case normalisation, and
+  the non-deciding `strip`/`lstrip`/`rstrip`/`replace` remain allowed. A name is
+  not an identity: when a spelling would choose a branch, the choice belongs to
+  the value object at construction (a `QualifiedIdentifier`, an enum member, a
+  validated address), and the formatter only asks it. Gating a clause on a
+  server version that every supported version already has is the same mistake in
+  `supports_*` form — answer `True`, do not fabricate an unsupported verdict.
+  Enforced by the shared rule contract **SRC-08** (`formatter_purity.py`), which
+  every backend's rule suite runs unchanged.
 - A factory must not accept a loose value typed `Any` or
   `Union[str, BaseExpression]` and leave something downstream to decide whether
   it is a column name or a value. That signature invites a guess at the call
