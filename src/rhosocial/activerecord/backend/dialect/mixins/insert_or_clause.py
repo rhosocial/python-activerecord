@@ -19,6 +19,10 @@ class InsertOrClauseMixin:
     """Default (refusing) answers for the INSERT OR modifier capability."""
 
     __capability_group__ = "insert_or_clause"
+    #: No gate: nothing to validate before formatting. The node itself refuses
+    #: when the dialect answers False, so the answer and the refusal are the
+    #: same decision instead of a switch plus a separate check.
+    __capability_gate__ = False
 
     def supports_insert_or_ignore(self) -> bool:
         """Whether ``INSERT OR IGNORE`` can be spelled by this dialect."""

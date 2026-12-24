@@ -69,6 +69,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     WindowFunctionMixin,
     CTEMixin,
     UpsertMixin,
+    InsertOrClauseMixin,
     LateralJoinMixin,
     ArrayMixin,
     JSONMixin,
@@ -222,6 +223,7 @@ class DummyDialect(
     WindowFunctionMixin,
     CTEMixin,
     UpsertMixin,
+    InsertOrClauseMixin,
     LateralJoinMixin,
     ArrayMixin,
     JSONMixin,
@@ -669,14 +671,6 @@ class DummyDialect(
 
     def supports_upsert(self) -> bool:
         return True
-
-    def supports_insert_or_ignore(self) -> bool:
-        """The portable baseline spell the modifier *portably* instead."""
-        return False
-
-    def supports_insert_or_replace(self) -> bool:
-        """The portable baseline spells replacement portably instead."""
-        return False
 
     def supports_on_conflict_clause(self) -> bool:
         return True
