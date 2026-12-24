@@ -13,14 +13,12 @@ SQLite has two EXPLAIN modes with completely different output schemas:
    Columns: id, parent, notused, detail
 """
 
-from typing import List, Literal, Optional
+from typing import List, Optional
 
 from pydantic import BaseModel
 
 from rhosocial.activerecord.backend.explain.types import BaseExplainResult
-
-# Index usage pattern labels shared by both result types.
-IndexUsage = Literal["full_scan", "index_with_lookup", "covering_index", "unknown"]
+from rhosocial.activerecord.backend.explain.usage import IndexUsage
 
 
 class SQLiteExplainRow(BaseModel):
@@ -71,24 +69,30 @@ class SQLiteExplainResult(BaseExplainResult):
 
     Index-usage analysis
     --------------------
+    :meth:`analyze_index_usage` returns a member of the shared
+    :class:`~rhosocial.activerecord.backend.explain.usage.IndexUsage` enum,
+    classified from the VDBE bytecode of this plan.  The verdict describes
+    how the plan steps use an index; when the opcodes cannot be classified
+    the result is ``IndexUsage.UNKNOWN``.
+
     Three patterns can be identified from the VDBE bytecode:
 
-    * **full_scan** – Single ``OpenRead`` cursor on the main table, no
-      seek opcode.  Every row is visited linearly.
+    * **IndexUsage.FULL_SCAN** – Single ``OpenRead`` cursor on the main table,
+      no seek opcode.  Every row is visited linearly.
 
-    * **index_with_lookup** – Two ``OpenRead`` cursors (table + index),
-      at least one seek opcode.  The index narrows the candidate set, but
-      the engine still jumps back to the main table to fetch non-index
+    * **IndexUsage.INDEX_WITH_LOOKUP** – Two ``OpenRead`` cursors (table +
+      index), at least one seek opcode.  The index narrows the candidate set,
+      but the engine still jumps back to the main table to fetch non-index
       columns (``DeferredSeek`` / ``IdxRowid``).
 
-    * **covering_index** – Single ``OpenRead`` cursor pointing to an
-      index (not the main table), plus at least one seek opcode.  All
+    * **IndexUsage.COVERING_INDEX** – Single ``OpenRead`` cursor pointing to
+      an index (not the main table), plus at least one seek opcode.  All
       required columns are read directly from the index; the main table
       is never opened.
 
-    * **unknown** – Pattern not recognised (e.g. complex multi-table
-      query, sub-query, or a future SQLite version uses different
-      opcodes).
+    * **IndexUsage.UNKNOWN** – Pattern not recognised (e.g. complex
+      multi-table query, sub-query, or a future SQLite version uses
+      different opcodes).
     """
 
     rows: List[SQLiteExplainRow]
@@ -97,43 +101,43 @@ class SQLiteExplainResult(BaseExplainResult):
         """Return the index-usage pattern inferred from the bytecode.
 
         Returns:
-            One of ``"full_scan"``, ``"index_with_lookup"``,
-            ``"covering_index"``, or ``"unknown"``.
+            The :class:`IndexUsage` member for this plan: ``FULL_SCAN``,
+            ``INDEX_WITH_LOOKUP``, ``COVERING_INDEX``, or ``UNKNOWN`` when
+            the bytecode cannot be classified.
         """
         open_reads = [r for r in self.rows if r.opcode == "OpenRead"]
         # The bytecode opcodes that indicate an index seek (range or equality
         # navigation); any other opcode is a scan or a sort.
         has_seek = any(
-            r.opcode
-            in {"SeekGE", "SeekGT", "SeekLE", "SeekLT", "SeekEQ", "SeekRowid", "NotFound"}
+            r.opcode in {"SeekGE", "SeekGT", "SeekLE", "SeekLT", "SeekEQ", "SeekRowid", "NotFound"}
             for r in self.rows
         )
 
         if not has_seek:
-            return "full_scan"
+            return IndexUsage.FULL_SCAN
 
         if len(open_reads) == 1:
-            return "covering_index"
+            return IndexUsage.COVERING_INDEX
 
         if len(open_reads) >= 2:
-            return "index_with_lookup"
+            return IndexUsage.INDEX_WITH_LOOKUP
 
-        return "unknown"
+        return IndexUsage.UNKNOWN
 
     @property
     def is_full_scan(self) -> bool:
         """True when the query performs a full table scan (no index used)."""
-        return self.analyze_index_usage() == "full_scan"
+        return self.analyze_index_usage().is_full_scan
 
     @property
     def is_index_used(self) -> bool:
         """True when at least one index is used (covering or with lookup)."""
-        return self.analyze_index_usage() in ("index_with_lookup", "covering_index")
+        return self.analyze_index_usage().is_index_used
 
     @property
     def is_covering_index(self) -> bool:
         """True when a covering index satisfies the query without table access."""
-        return self.analyze_index_usage() == "covering_index"
+        return self.analyze_index_usage().is_covering_index
 
 
 class SQLiteExplainQueryPlanResult(BaseExplainResult):
@@ -144,14 +148,21 @@ class SQLiteExplainQueryPlanResult(BaseExplainResult):
 
     Index-usage analysis
     --------------------
+    :meth:`analyze_index_usage` returns a member of the shared
+    :class:`~rhosocial.activerecord.backend.explain.usage.IndexUsage` enum,
+    classified from the ``detail`` text of each plan step.  When no step
+    matches a known pattern the result is ``IndexUsage.UNKNOWN``, so a
+    partially classified or unfamiliar plan is reported explicitly rather
+    than guessed.
+
     Three patterns are identified from the ``detail`` text emitted by
     SQLite:
 
-    * **covering_index** – detail contains ``USING COVERING INDEX``.
-    * **index_with_lookup** – detail contains ``SEARCH … USING INDEX``
+    * **IndexUsage.COVERING_INDEX** – detail contains ``USING COVERING INDEX``.
+    * **IndexUsage.INDEX_WITH_LOOKUP** – detail contains ``SEARCH … USING INDEX``
       (or ``USING INTEGER PRIMARY KEY``).
-    * **full_scan** – detail contains ``SCAN`` but none of the above.
-    * **unknown** – none of the above keywords found.
+    * **IndexUsage.FULL_SCAN** – detail contains ``SCAN`` but none of the above.
+    * **IndexUsage.UNKNOWN** – none of the above keywords found.
     """
 
     rows: List[SQLiteExplainQueryPlanRow]
@@ -160,33 +171,34 @@ class SQLiteExplainQueryPlanResult(BaseExplainResult):
         """Return the index-usage pattern inferred from the query-plan text.
 
         Returns:
-            One of ``"full_scan"``, ``"index_with_lookup"``,
-            ``"covering_index"``, or ``"unknown"``.
+            The :class:`IndexUsage` member for this plan: ``FULL_SCAN``,
+            ``INDEX_WITH_LOOKUP``, ``COVERING_INDEX``, or ``UNKNOWN`` when
+            the plan cannot be classified.
         """
         combined = " ".join(r.detail.upper() for r in self.rows)
 
         if "COVERING INDEX" in combined:
-            return "covering_index"
+            return IndexUsage.COVERING_INDEX
 
         if "SEARCH" in combined and "USING" in combined:
-            return "index_with_lookup"
+            return IndexUsage.INDEX_WITH_LOOKUP
 
         if "SCAN" in combined:
-            return "full_scan"
+            return IndexUsage.FULL_SCAN
 
-        return "unknown"
+        return IndexUsage.UNKNOWN
 
     @property
     def is_full_scan(self) -> bool:
         """True when the query plan shows a full table scan."""
-        return self.analyze_index_usage() == "full_scan"
+        return self.analyze_index_usage().is_full_scan
 
     @property
     def is_index_used(self) -> bool:
         """True when the query plan uses at least one index."""
-        return self.analyze_index_usage() in ("index_with_lookup", "covering_index")
+        return self.analyze_index_usage().is_index_used
 
     @property
     def is_covering_index(self) -> bool:
         """True when the query plan uses a covering index."""
-        return self.analyze_index_usage() == "covering_index"
+        return self.analyze_index_usage().is_covering_index

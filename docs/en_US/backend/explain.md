@@ -222,14 +222,19 @@ Both `SQLiteExplainResult` and `SQLiteExplainQueryPlanResult` provide built-in h
 
 ### `analyze_index_usage()`
 
-Returns one of four string labels:
+Returns an `IndexUsage` member — the shared enum from
+`rhosocial.activerecord.backend.explain`, classified per plan step. Its
+string value is one of four labels:
 
 | Label | Meaning |
 |-------|---------|
-| `"full_scan"` | No index used; all rows are examined |
-| `"index_with_lookup"` | Index used to locate rows, but the table is still accessed for non-index columns |
-| `"covering_index"` | A covering index satisfies the query without any table access |
-| `"unknown"` | Pattern not recognised (complex multi-table query or future SQLite version) |
+| `IndexUsage.FULL_SCAN` (`"full_scan"`) | No index used; all rows are examined |
+| `IndexUsage.INDEX_WITH_LOOKUP` (`"index_with_lookup"`) | Index used to locate rows, but the table is still accessed for non-index columns |
+| `IndexUsage.COVERING_INDEX` (`"covering_index"`) | A covering index satisfies the query without any table access |
+| `IndexUsage.UNKNOWN` (`"unknown"`) | The plan cannot be classified (complex multi-table query or future SQLite version) |
+
+Because `IndexUsage` inherits from `str`, comparisons against the historical
+string labels keep working.
 
 ### Convenience Properties
 
@@ -408,7 +413,7 @@ You also need to override `format_explain_statement()` in your dialect if your d
 
 | Method / Property | Return Type | Description |
 |-------------------|-------------|-------------|
-| `analyze_index_usage()` | `str` | `"full_scan"`, `"index_with_lookup"`, `"covering_index"`, or `"unknown"` |
+| `analyze_index_usage()` | `IndexUsage` | `IndexUsage.FULL_SCAN`, `IndexUsage.INDEX_WITH_LOOKUP`, `IndexUsage.COVERING_INDEX`, or `IndexUsage.UNKNOWN` |
 | `is_full_scan` | `bool` | `True` when no index is used |
 | `is_index_used` | `bool` | `True` when any index is used |
 | `is_covering_index` | `bool` | `True` when a covering index eliminates table access |

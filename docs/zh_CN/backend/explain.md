@@ -221,14 +221,18 @@ for name, field in SQLiteExplainQueryPlanResult.model_fields.items():
 
 ### `analyze_index_usage()`
 
-返回以下四个字符串标签之一：
+返回 `IndexUsage` 枚举成员（共享枚举，可从
+`rhosocial.activerecord.backend.explain` 导入），按计划步骤分类；其字符串值为
+以下四个标签之一：
 
 | 标签 | 含义 |
 |------|------|
-| `"full_scan"` | 未使用索引，扫描所有行 |
-| `"index_with_lookup"` | 使用索引定位行，但仍需访问主表获取非索引列（回表） |
-| `"covering_index"` | 覆盖索引满足查询，无需任何主表访问 |
-| `"unknown"` | 无法识别的模式（复杂多表查询或未来的 SQLite 版本） |
+| `IndexUsage.FULL_SCAN`（`"full_scan"`） | 未使用索引，扫描所有行 |
+| `IndexUsage.INDEX_WITH_LOOKUP`（`"index_with_lookup"`） | 使用索引定位行，但仍需访问主表获取非索引列（回表） |
+| `IndexUsage.COVERING_INDEX`（`"covering_index"`） | 覆盖索引满足查询，无需任何主表访问 |
+| `IndexUsage.UNKNOWN`（`"unknown"`） | 计划无法分类（复杂多表查询或未来的 SQLite 版本） |
+
+由于 `IndexUsage` 继承自 `str`，与历史字符串标签的比较仍然成立。
 
 ### 便捷属性
 
@@ -407,7 +411,7 @@ class MyBackend(SyncExplainBackendMixin, StorageBackend):
 
 | 方法 / 属性 | 返回类型 | 说明 |
 |-------------|----------|------|
-| `analyze_index_usage()` | `str` | `"full_scan"`、`"index_with_lookup"`、`"covering_index"` 或 `"unknown"` |
+| `analyze_index_usage()` | `IndexUsage` | `IndexUsage.FULL_SCAN`、`IndexUsage.INDEX_WITH_LOOKUP`、`IndexUsage.COVERING_INDEX` 或 `IndexUsage.UNKNOWN` |
 | `is_full_scan` | `bool` | 未使用索引时为 `True` |
 | `is_index_used` | `bool` | 使用了任意索引时为 `True` |
 | `is_covering_index` | `bool` | 使用覆盖索引（无主表访问）时为 `True` |
