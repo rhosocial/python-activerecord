@@ -416,7 +416,7 @@ partition *scheme change* point belongs to this family (its `alternatives` is
 `ChangePointFallback`); the partition *lifecycle* operations stay on
 `PartitionOperation`, one section above.
 
-The user-facing entry point is `_TableDeriver`, which binds one model
+The user-facing entry point is `TableDeriver`, which binds one model
 declaration to the dialect that answers it: `create_plan` / `drop_plan` ask the
 backend for its suggestions and return the ordered `TableDDLPlan`, whose `statements`
 are the materialised executable chain and whose `reason`, `alternatives` and

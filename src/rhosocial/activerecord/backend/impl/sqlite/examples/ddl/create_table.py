@@ -1,4 +1,4 @@
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -36,11 +36,11 @@ columns = [
     ColumnDefinition(
         dialect,
         name="id",
-        data_type=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
+        data_type=TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
         constraints=[
             ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
         ],
-        attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[1],
+        attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[1],
     ),
     ColumnDefinition(
         dialect,

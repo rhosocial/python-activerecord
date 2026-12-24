@@ -18,7 +18,7 @@ from rhosocial.activerecord.base import (
     UseIndex,
     UseSqlType,
 )
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.backend.expression import ColumnUniqueConstraint
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
@@ -58,7 +58,7 @@ DIALECT = SQLiteDialect()
 
 
 def test_create_table_uses_declared_columns_and_identity():
-    statement = _TableDeriver(DerivedUser, DIALECT).create_statement()
+    statement = TableDeriver(DerivedUser, DIALECT).create_statement()
     sql, _ = statement.to_sql()
     assert "AUTOINCREMENT" in sql
     assert "UNIQUE" in sql
@@ -66,7 +66,7 @@ def test_create_table_uses_declared_columns_and_identity():
 
 
 def test_column_order_is_owned_by_the_caller():
-    statement = _TableDeriver(DerivedUser, DIALECT).create_statement(
+    statement = TableDeriver(DerivedUser, DIALECT).create_statement(
         column_order=["id", "name", "email"]
     )
     sql, _ = statement.to_sql()
@@ -75,11 +75,11 @@ def test_column_order_is_owned_by_the_caller():
 
 def test_column_order_must_cover_every_column():
     with pytest.raises(ValueError, match="missing column"):
-        _TableDeriver(DerivedUser, DIALECT).create_statement(column_order=["id", "name"])
+        TableDeriver(DerivedUser, DIALECT).create_statement(column_order=["id", "name"])
 
 
 def test_indexes_and_comments_are_separate_by_default():
-    manager = _TableDeriver(DerivedUser, DIALECT)
+    manager = TableDeriver(DerivedUser, DIALECT)
     indexes = manager.create_index_statements()
     assert len(indexes) == 1
     assert "CREATE INDEX" in indexes[0].to_sql()[0]
@@ -90,14 +90,14 @@ def test_indexes_and_comments_are_separate_by_default():
 
 
 def test_drop_statement_honours_if_exists():
-    sql, _ = _TableDeriver(DerivedUser, DIALECT).drop_statement(if_exists=True).to_sql()
+    sql, _ = TableDeriver(DerivedUser, DIALECT).drop_statement(if_exists=True).to_sql()
     assert "IF EXISTS" in sql
 
 
 def test_drop_statement_carries_dependency_flags():
     from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
-    stmt = _TableDeriver(DerivedUser, DummyDialect()).drop_statement(if_exists=True, cascade=True)
+    stmt = TableDeriver(DerivedUser, DummyDialect()).drop_statement(if_exists=True, cascade=True)
     assert stmt.if_exists is True
     assert stmt.cascade is True
     assert stmt.restrict is False
@@ -110,14 +110,14 @@ def test_drop_statement_rejects_cascade_and_restrict_together():
     from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
     with pytest.raises(ValueError):
-        _TableDeriver(DerivedUser, DummyDialect()).drop_statement(cascade=True, restrict=True)
+        TableDeriver(DerivedUser, DummyDialect()).drop_statement(cascade=True, restrict=True)
 
 
 def test_table_lifecycle_runs_the_full_chain_on_the_configured_backend():
     config = SQLiteConnectionConfig(database=":memory:")
     DerivedUser.configure(config, SQLiteBackend)
     backend = DerivedUser.backend()
-    deriver = _TableDeriver(DerivedUser, backend.dialect)
+    deriver = TableDeriver(DerivedUser, backend.dialect)
     try:
         from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
 

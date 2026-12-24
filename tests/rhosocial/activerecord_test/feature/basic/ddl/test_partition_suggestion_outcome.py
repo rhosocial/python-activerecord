@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.suggestion import (
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 from support.partition_requests import request_for
 
 
@@ -48,34 +48,34 @@ class _RefusingDialect(DummyDialect):
 
 def test_a_valued_answer_is_actionable():
     request = PartitionDetachRequest(PartitionStrategy.RANGE)
-    resolution = _TableDeriver.partition_suggestion_outcome(_ActionsDialect(), request)
+    resolution = TableDeriver.partition_suggestion_outcome(_ActionsDialect(), request)
     assert resolution.implemented is True
     assert resolution.answer.is_actionable is True
     assert len(resolution.answer.operations) == 1
-    operations = _TableDeriver.partition_suggestion_operations(_ActionsDialect(), request)
+    operations = TableDeriver.partition_suggestion_operations(_ActionsDialect(), request)
     assert len(operations) == 1 and type(operations[0]).__name__ == "Column"
 
 
 def test_a_refusal_is_absent_with_alternatives():
     request = PartitionDetachRequest(PartitionStrategy.RANGE)
-    resolution = _TableDeriver.partition_suggestion_outcome(_RefusingDialect(), request)
+    resolution = TableDeriver.partition_suggestion_outcome(_RefusingDialect(), request)
     answer = resolution.answer
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
     assert answer.is_actionable is False
     assert answer.alternatives == (PartitionOperation.EXCHANGE,)
     assert (
-        _TableDeriver.partition_suggestion_operations(_RefusingDialect(), request) is None
+        TableDeriver.partition_suggestion_operations(_RefusingDialect(), request) is None
     )
 
 
 def test_an_unimplemented_protocol_is_a_structural_skip():
     """SQLite implements no partition protocol, so the point does not exist."""
     request = PartitionDetachRequest(PartitionStrategy.RANGE)
-    resolution = _TableDeriver.partition_suggestion_outcome(SQLiteDialect(), request)
+    resolution = TableDeriver.partition_suggestion_outcome(SQLiteDialect(), request)
     assert resolution.implemented is False
     assert resolution.answer is None
-    assert _TableDeriver.partition_suggestion_operations(SQLiteDialect(), request) is None
+    assert TableDeriver.partition_suggestion_operations(SQLiteDialect(), request) is None
 
 
 def test_a_valued_answer_without_operations_is_rejected():
@@ -121,7 +121,7 @@ def test_every_operation_dispatches_to_its_own_protocol():
         )
         offered = isinstance(dialect, getattr(suggestion_protocols, protocol_name))
         request = request_for(operation.value, PartitionStrategy.RANGE)
-        resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
+        resolution = TableDeriver.partition_suggestion_outcome(dialect, request)
         assert resolution.implemented is offered, operation
         if offered:
             assert resolution.answer is not None, operation

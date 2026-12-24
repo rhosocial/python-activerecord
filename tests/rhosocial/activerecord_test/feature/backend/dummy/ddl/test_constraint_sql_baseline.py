@@ -16,7 +16,7 @@ carry is refused where the node is built instead of being accepted and
 dropped.
 """
 
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 import pytest
 from rhosocial.activerecord.backend.expression.statements import (
@@ -85,7 +85,7 @@ class TestColumnConstraintBaseline:
             (dummy_dialect, '"id" INTEGER PRIMARY KEY'),
             (SQLiteDialect(), '"id" INTEGER PRIMARY KEY AUTOINCREMENT'),
         ):
-            data_type, attributes = _TableDeriver.integer_auto_increment_parts(
+            data_type, attributes = TableDeriver.integer_auto_increment_parts(
                 dialect, IntegerType(dialect)
             )
             column = ColumnDefinition(

@@ -23,7 +23,7 @@ from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionCo
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.base import UseComment, UseIndex, UseSqlType
 from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -58,7 +58,7 @@ def main():
     # Layers 1-3: declare, read, derive -- with no connection at all.
     dialect = SQLiteDialect(version=(3, 53, 0))
 
-    deriver = _TableDeriver(Note, dialect)
+    deriver = TableDeriver(Note, dialect)
     create = deriver.create_statement()
     indexes = deriver.create_index_statements()
     drop = deriver.drop_statement(if_exists=True)
@@ -78,7 +78,7 @@ def main():
 
     print("=== Execution: in-memory SQLite backend ===")
     executor = TableDDLExecutor(backend)
-    live = _TableDeriver(Note, backend.dialect)
+    live = TableDeriver(Note, backend.dialect)
     preview(
         "CREATE TABLE (via the DDL executor)",
         live.create_statement(),

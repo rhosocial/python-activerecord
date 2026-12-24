@@ -30,7 +30,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     GeneratedKeyRequest,
 )
 from rhosocial.activerecord.base import FieldProxy, UseColumnType, UseSqlType
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.field import IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
 
@@ -123,7 +123,7 @@ def show_generated_key(backend) -> None:
     alternatives = [mechanism.value for mechanism in explicit.alternatives]
     print(f"  explicit SEQUENCE : {explicit.action.value}, alternatives={alternatives}")
 
-    ddl = _TableDeriver(SuggestionWidget, dialect).create_statement()
+    ddl = TableDeriver(SuggestionWidget, dialect).create_statement()
     sql, params = ddl.to_sql()
     print()
     print(f"  CREATE TABLE      : {sql}")
@@ -178,7 +178,7 @@ def show_override(backend) -> None:
     print(f"  field 'value' declared storage : {type(declared_type.data_type).__name__}")
     print(f"  field 'value' declared columns : {declared_column.column_classes[0].__name__}")
 
-    sql, _ = _TableDeriver(SuggestionOverride, dialect).create_statement().to_sql()
+    sql, _ = TableDeriver(SuggestionOverride, dialect).create_statement().to_sql()
     print(f"  CREATE TABLE                   : {sql}")
     print("  The user's TEXT declaration is rendered; the suggestion is only a default.")
 

@@ -5,7 +5,7 @@ The definitions receive only a ``dialect``: they build the tables the
 connection fixtures need and know nothing about pools, backends or execution.
 """
 
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 from rhosocial.activerecord.backend.expression import (
     ColumnConstraint as Constraint,
@@ -44,7 +44,7 @@ class Definition:
         raise NotImplementedError
 
     def auto_pk(self, name="id"):
-        data_type, attributes = _TableDeriver.integer_auto_increment_parts(
+        data_type, attributes = TableDeriver.integer_auto_increment_parts(
             self.dialect, Int(self.dialect)
         )
         return Column(

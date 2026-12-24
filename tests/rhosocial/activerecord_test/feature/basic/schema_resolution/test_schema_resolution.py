@@ -15,7 +15,7 @@ from rhosocial.activerecord.backend.impl.sqlite.backend import (
 )
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteInMemoryConfig
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.model import ActiveRecord, AsyncActiveRecord
 from rhosocial.activerecord.relation import BelongsTo, HasMany
@@ -195,31 +195,31 @@ class TestDdlSchemaQualification:
 
     def test_declared_model_ddl_is_model_qualified(self):
         DeclaredSchemaModel.configure(SQLiteInMemoryConfig(), ConnectionDefaultBackend)
-        deriver = _TableDeriver(DeclaredSchemaModel, SchemaCapableSQLiteDialect())
+        deriver = TableDeriver(DeclaredSchemaModel, SchemaCapableSQLiteDialect())
         sql, _ = deriver.create_statement().to_sql()
         assert 'CREATE TABLE "model_schema"."schema_items"' in sql
 
     def test_undeclared_model_ddl_uses_connection_default(self):
         UndeclaredSchemaModel.configure(SQLiteInMemoryConfig(), ConnectionDefaultBackend)
-        deriver = _TableDeriver(UndeclaredSchemaModel, SchemaCapableSQLiteDialect())
+        deriver = TableDeriver(UndeclaredSchemaModel, SchemaCapableSQLiteDialect())
         sql, _ = deriver.create_statement().to_sql()
         assert 'CREATE TABLE "connection_schema"."schema_items"' in sql
 
     def test_undeclared_model_ddl_without_default_stays_unqualified(self):
         UndeclaredSchemaModel.configure(SQLiteInMemoryConfig(), SQLiteBackend)
-        deriver = _TableDeriver(UndeclaredSchemaModel, SchemaCapableSQLiteDialect())
+        deriver = TableDeriver(UndeclaredSchemaModel, SchemaCapableSQLiteDialect())
         sql, _ = deriver.create_statement().to_sql()
         assert 'CREATE TABLE "schema_items"' in sql
         assert '."schema_items"' not in sql
 
     def test_drop_table_statement_uses_effective_schema(self):
         UndeclaredSchemaModel.configure(SQLiteInMemoryConfig(), ConnectionDefaultBackend)
-        deriver = _TableDeriver(UndeclaredSchemaModel, SchemaCapableSQLiteDialect())
+        deriver = TableDeriver(UndeclaredSchemaModel, SchemaCapableSQLiteDialect())
         sql, _ = deriver.drop_statement().to_sql()
         assert 'DROP TABLE "connection_schema"."schema_items"' in sql
 
     def test_direct_derivation_honours_model_declaration(self):
-        sql, _ = _TableDeriver(
+        sql, _ = TableDeriver(
             DeclaredSchemaModel, SchemaCapableSQLiteDialect()
         ).create_statement().to_sql()
         assert 'CREATE TABLE "model_schema"."schema_items"' in sql

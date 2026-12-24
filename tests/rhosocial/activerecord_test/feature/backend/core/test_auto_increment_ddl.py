@@ -9,7 +9,7 @@ Covers bugs found in rbac cross-backend testing:
 - TimestampType must map to NUMERIC (SQLite affinity).
 """
 
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 import pytest
 from rhosocial.activerecord.backend.expression.statements import (
@@ -40,7 +40,7 @@ def dialect():
 
 def _id_column(dialect):
     """The id column, assembled from the backend's integer-key suggestion."""
-    data_type, attributes = _TableDeriver.integer_auto_increment_parts(
+    data_type, attributes = TableDeriver.integer_auto_increment_parts(
         dialect, IntegerType(dialect)
     )
     return ColumnDefinition(

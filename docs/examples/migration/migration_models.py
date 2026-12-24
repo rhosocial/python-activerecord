@@ -12,7 +12,7 @@ from rhosocial.activerecord.model import ActiveRecord
 from rhosocial.activerecord.base import UseSqlType
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.migration import migration, MigrationDirection
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 
 # The model's configured backend supplies the connection to the CLI via --model.
@@ -28,6 +28,6 @@ class CliUser(ActiveRecord):
 @migration("v001_create_cli_users")
 def create_cli_users(ctx):
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(_TableDeriver(CliUser, ctx.backend.dialect).create_statement())
+        ctx.apply(TableDeriver(CliUser, ctx.backend.dialect).create_statement())
     else:
-        ctx.apply(_TableDeriver(CliUser, ctx.backend.dialect).drop_statement(if_exists=True))
+        ctx.apply(TableDeriver(CliUser, ctx.backend.dialect).drop_statement(if_exists=True))

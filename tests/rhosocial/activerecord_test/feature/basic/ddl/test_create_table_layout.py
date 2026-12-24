@@ -22,7 +22,7 @@ from rhosocial.activerecord.base import (
     UseSqlType,
 )
 from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 
 class LayoutUser(ActiveRecord):
@@ -79,20 +79,20 @@ def test_dialect_reports_layout():
 
 
 def test_column_definitions_is_tuple():
-    cols = _TableDeriver(LayoutUser, DIALECT).column_definitions()
+    cols = TableDeriver(LayoutUser, DIALECT).column_definitions()
     assert isinstance(cols, tuple)
     assert len(cols) == 2
 
 
 def test_create_table_statement_unchanged():
-    stmt = _TableDeriver(LayoutUser, DIALECT).create_statement()
+    stmt = TableDeriver(LayoutUser, DIALECT).create_statement()
     sql, _ = stmt.to_sql()
     assert "CREATE TABLE" in sql
 
 
 def test_split_layout_emits_standalone_statements():
     # SQLite cannot inline index/comment -> three statements (create + index + comment).
-    stmts = _TableDeriver(LayoutUser, DIALECT).create_statements()
+    stmts = TableDeriver(LayoutUser, DIALECT).create_statements()
     names = [type(s).__name__ for s in stmts]
     assert names[0] == "CreateTableStatement"
     assert "CreateIndexStatement" in names
@@ -101,7 +101,7 @@ def test_split_layout_emits_standalone_statements():
 def test_inline_override_is_single_statement():
     # Forcing inline on SQLite builds one statement (it may fail at render time,
     # but the builder must honour the override).
-    stmts = _TableDeriver(LayoutUser, DIALECT).create_statements(prefer_inline=True)
+    stmts = TableDeriver(LayoutUser, DIALECT).create_statements(prefer_inline=True)
     assert len(stmts) == 1
     assert type(stmts[0]).__name__ == "CreateTableStatement"
 

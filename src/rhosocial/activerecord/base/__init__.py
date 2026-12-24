@@ -49,6 +49,7 @@ from .ddl_execution import (
     TableDDLPlan,
     TableDDLResult,
 )
+from .derivation import TableDeriver
 
 __all__ = [
     "BaseActiveRecord",
@@ -100,4 +101,5 @@ __all__ = [
     "TableDDLExecutionError",
     "TableDDLExecutor",
     "AsyncTableDDLExecutor",
+    "TableDeriver",
 ]

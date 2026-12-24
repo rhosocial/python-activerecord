@@ -34,7 +34,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint as TableUnique,
 )
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.backend.expression.types import BooleanType as Bool
 from rhosocial.activerecord.backend.expression.types import DecimalType as Numeric
 from rhosocial.activerecord.backend.expression.types import FloatType as Float
@@ -119,7 +119,7 @@ class Definition:
         return Column(self.dialect, name, sql_type, constraints=constraints or [])
 
     def auto_pk(self, name="id"):
-        data_type, attributes = _TableDeriver.integer_auto_increment_parts(
+        data_type, attributes = TableDeriver.integer_auto_increment_parts(
             self.dialect, Int(self.dialect)
         )
         return Column(

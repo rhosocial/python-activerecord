@@ -44,7 +44,7 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     DataTypeSuggestionSupport,
 )
 from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 
 class BareTriad(ActiveRecord):
@@ -76,7 +76,7 @@ def test_bare_field_all_three_legs_come_from_suggestions():
     # (a) DDL storage -- the suggested DataType is used for a bare field.
     ddl_table = dialect.suggest_data_types().table
     assert isinstance(ddl_table[bool].value, BooleanType)
-    sql = _TableDeriver(BareTriad, dialect).create_statement().to_sql()[0]
+    sql = TableDeriver(BareTriad, dialect).create_statement().to_sql()[0]
     assert '"flag"' in sql and '"name"' in sql and '"payload"' in sql
 
     # (b) Column class -- bare fields resolve to exactly what the table says.

@@ -25,7 +25,7 @@ from rhosocial.activerecord.backend.suggestion import (
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionTableDropSuggestionSupport,
 )
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 
 def test_each_protocol_has_exactly_one_method():
@@ -76,5 +76,5 @@ def test_builtin_backends_offer_the_drop_lifecycle_point():
 
 def test_helper_returns_none_for_a_structural_skip():
     request = PartitionDetachRequest(PartitionStrategy.RANGE)
-    assert _TableDeriver.partition_suggestion_operations(DummyDialect(), request) is None
-    assert _TableDeriver.partition_suggestion_operations(SQLiteDialect(), request) is None
+    assert TableDeriver.partition_suggestion_operations(DummyDialect(), request) is None
+    assert TableDeriver.partition_suggestion_operations(SQLiteDialect(), request) is None

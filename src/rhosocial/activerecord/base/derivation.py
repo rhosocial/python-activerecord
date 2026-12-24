@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/base/derivation.py
 """Turn a ModelDDLDeclaration declaration into statement objects.
 
-``_TableDeriver`` is the public surface: it binds a declaration to the
+``TableDeriver`` is the public surface: it binds a declaration to the
 dialect that answers it and produces column definitions, the facts-only
 ``CreateTableRequest``, single statements, ordered plans and dialect-only
 decisions (partition suggestion consumption, generated-key parts).
@@ -61,7 +61,7 @@ from .ddl import ModelDDLDeclaration, ColumnOptions, IdentityAttribute
 from .fields import UseFieldGenerator, UseSqlType
 
 
-class _TableDeriver:
+class TableDeriver:
     """Build one model declaration into statements, requests and plans.
 
     The planner binds the declaration source to the dialect that will answer
