@@ -196,6 +196,9 @@ SQLITE_PROTOCOLS = [
     dialect_protocols.UpsertSupport,
 
 
+    dialect_protocols.InsertOrClauseSupport,
+
+
     dialect_protocols.LateralJoinSupport,
 
 
