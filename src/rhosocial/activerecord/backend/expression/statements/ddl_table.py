@@ -960,6 +960,18 @@ class TableExcludeConstraint(TableConstraintBranch):
         index_method: Optional[str] = None,
     ):
         super().__init__(dialect)
+        for column in columns:
+            if not isinstance(column, str) or not column:
+                raise TypeError("EXCLUDE columns must be non-empty column names")
+            # This branch names columns; an element such as ``tsrange(a, b)``
+            # is PG's exclusion *expression* form, which the PostgreSQL branch
+            # owns. Quoting it here would silently turn an expression into an
+            # identifier, so the refusal happens where the value is accepted.
+            if any(marker in column for marker in ("(", ")", ",")):
+                raise ValueError(
+                    "EXCLUDE columns must be column names; an expression element "
+                    "belongs to the dialect's exclusion-expression branch"
+                )
         self.columns = list(columns)
         self.operator = operator
         self.index_method = index_method
