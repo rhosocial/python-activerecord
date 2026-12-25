@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import typing
 import warnings
-from dataclasses import dataclass
 from enum import Enum
 from typing import (
     Any,
@@ -46,13 +45,19 @@ from .fields import (
 )
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnConstraint,
-    ColumnDefinition,
     CreateTableOptions,
     IndexDefinition,
     StorageOptionsExpression,
     TableConstraint,
 )
 from rhosocial.activerecord.backend.expression.statements import PartitionClause
+from rhosocial.activerecord.backend.declaration import (
+    CharacterSetAttribute,
+    CollationAttribute,
+    ColumnAttribute,
+    ColumnOptions,
+    IdentityAttribute,
+)
 
 try:
     from typing import Annotated
@@ -113,70 +118,6 @@ MARKER_REGISTRY: Dict[Type[Any], Tuple[str, bool]] = {
     UseGeneratedColumn: ("generated_column", True),
     UsePartitionKey: ("partition_key", True),
 }
-
-
-class ColumnAttribute:
-    """Base class for dialect-free column attribute declarations."""
-
-    kind: ClassVar[str] = "attribute"
-
-
-@dataclass(frozen=True)
-class IdentityAttribute(ColumnAttribute):
-    """Identity-column declaration."""
-
-    kind: ClassVar[str] = "identity"
-
-    generation: str = "BY DEFAULT"
-    start: Optional[int] = None
-    increment: Optional[int] = None
-    minvalue: Optional[int] = None
-    maxvalue: Optional[int] = None
-    cycle: Optional[bool] = None
-
-    def __post_init__(self) -> None:
-        normalized = self.generation.upper()
-        if normalized not in ("ALWAYS", "BY DEFAULT"):
-            raise ValueError(
-                f"identity generation must be 'ALWAYS' or 'BY DEFAULT', got {self.generation!r}"
-            )
-
-
-@dataclass(frozen=True)
-class CollationAttribute(ColumnAttribute):
-    """Column-level collation declaration."""
-
-    kind: ClassVar[str] = "collation"
-
-    name: str = ""
-
-    def __post_init__(self) -> None:
-        if not self.name:
-            raise ValueError("collation attribute requires a non-empty name")
-
-
-@dataclass(frozen=True)
-class CharacterSetAttribute(ColumnAttribute):
-    """Column-level character-set declaration."""
-
-    kind: ClassVar[str] = "character_set"
-
-    name: str = ""
-
-    def __post_init__(self) -> None:
-        if not self.name:
-            raise ValueError("character set attribute requires a non-empty name")
-
-
-class ColumnOptions:
-    """Dialect-free declaration for backend-specific column options."""
-
-    def column_definition_class(self) -> Type["ColumnDefinition"]:
-
-        return ColumnDefinition
-
-    def apply_to(self, column: "ColumnDefinition") -> None:
-        """Transfer backend-specific fields onto *column*."""
 
 
 class DDLFieldMetadata:

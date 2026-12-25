@@ -57,7 +57,8 @@ from ..backend.expression.statements import (
 )
 from ..backend.expression.types import DataType
 from .annotation_lookup import describe_annotation, strip_annotation, table_entry_for
-from .ddl import ModelDDLDeclaration, ColumnOptions, IdentityAttribute
+from rhosocial.activerecord.backend.declaration import ColumnOptions, IdentityAttribute
+from .ddl import ModelDDLDeclaration
 from .fields import UseFieldGenerator, UseSqlType
 
 
@@ -279,7 +280,7 @@ def _translated_column_attributes(source: ModelDDLDeclaration, field: str, diale
     ``IdentityAttribute`` is a marker — the generated-value suggestion decides
     the actual mechanism — so it is consumed here rather than rendered.
     """
-    from .ddl import CharacterSetAttribute, CollationAttribute, IdentityAttribute
+    from ..backend.declaration import CharacterSetAttribute, CollationAttribute, IdentityAttribute
     from ..backend.expression.statements import (
         CharacterSetClause,
         CollationClause,
@@ -319,7 +320,7 @@ def _resolve_column_definition_class(
 ) -> Tuple[Any, Tuple[Any, ...]]:
     """The column class every option on *field* agrees on, and those options.
 
-    Each :class:`~rhosocial.activerecord.base.ddl.ColumnOptions` declares the
+    Each :class:`~rhosocial.activerecord.backend.declaration.ColumnOptions` declares the
     column-definition class it needs through ``column_definition_class()``.
     Options that disagree describe two different column shapes for one field,
     so the declaration is refused by name rather than satisfied by picking one.
