@@ -3,7 +3,7 @@
 
 Runs entirely against a temporary SQLite database (no server needed).
 Demonstrates the function-style migration API:
-  - an @migration-decorated classmethod using ctx.apply(...)
+  - a module-level @migration function using ctx.apply(...)
   - run_migration_group with dry_run=True (renders SQL, writes nothing)
   - a real UP with a JSONFileMigrationRecordStore
   - a DOWN that rolls back and clears the applied version

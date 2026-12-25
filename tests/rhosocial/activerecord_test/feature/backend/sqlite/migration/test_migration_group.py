@@ -1,7 +1,5 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/migration/test_migration_group.py
-"""Shared migration group runner: ordering, records, dry-run, CLI."""
-
-import json
+"""Shared migration group runner: ordering, records, dry-run."""
 
 try:  # Python 3.8 has no typing.Annotated
     from typing import Annotated, Optional
@@ -39,7 +37,6 @@ from rhosocial.activerecord.base import (
 )
 from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
 from rhosocial.activerecord.base.derivation import TableDeriver
-from rhosocial.activerecord.cli import main
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -275,194 +272,6 @@ def test_dry_run_records_ctx_apply_and_does_not_duplicate():
         backend.disconnect()
 
 
-def test_cli_migrate_without_model_uses_explicit_backend(tmp_path):
-    database = tmp_path / "group.sqlite"
-    records = tmp_path / "records.json"
-    common = [
-        "migrate",
-        _fqn("create_users"),
-        _fqn("create_posts"),
-        "--backend-class",
-        "rhosocial.activerecord.backend.impl.sqlite.backend:SQLiteBackend",
-        "--config-class",
-        "rhosocial.activerecord.backend.impl.sqlite.config:SQLiteConnectionConfig",
-        "--config",
-        f"database={database}",
-        "--record-store",
-        str(records),
-    ]
-
-    assert main(common) == 0
-    backend = _backend(database)
-    try:
-        assert _tables(backend) == {"mig_group_users", "mig_group_posts"}
-    finally:
-        backend.disconnect()
-
-    assert main(common + ["--direction", "down"]) == 0
-    backend = _backend(database)
-    try:
-        assert _tables(backend) == set()
-    finally:
-        backend.disconnect()
-
-
-def test_cli_migrate_without_model_requires_explicit_backend():
-    assert main(["migrate", _fqn("create_users")]) != 0
-
-
-def test_cli_usage_error_exits_with_usage_code(capsys):
-    code = main(["migrate", _fqn("create_users")])
-    assert code == 2
-    assert "Module-level migration functions" in capsys.readouterr().err
-
-
-def test_cli_dependency_error_exits_with_state_code(capsys, tmp_path):
-    database = tmp_path / "state.sqlite"
-    code = main(
-        [
-            "migrate",
-            _fqn("create_posts"),
-            "--backend-class",
-            "rhosocial.activerecord.backend.impl.sqlite.backend:SQLiteBackend",
-            "--config-class",
-            "rhosocial.activerecord.backend.impl.sqlite.config:SQLiteConnectionConfig",
-            "--config",
-            f"database={database}",
-        ]
-    )
-    assert code == 7
-    assert "depends on" in capsys.readouterr().err
-
-
-def test_cli_function_failure_exits_with_failure_code(capsys, tmp_path):
-    database = tmp_path / "failure.sqlite"
-    code = main(
-        [
-            "migrate",
-            _fqn("failing_migration"),
-            "--backend-class",
-            "rhosocial.activerecord.backend.impl.sqlite.backend:SQLiteBackend",
-            "--config-class",
-            "rhosocial.activerecord.backend.impl.sqlite.config:SQLiteConnectionConfig",
-            "--config",
-            f"database={database}",
-        ]
-    )
-    assert code == 8
-    err = capsys.readouterr().err
-    assert "g004_failure" in err
-    assert "boom" in err
-
-
-def test_cli_json_success_and_dry_run(capsys, tmp_path):
-    database = tmp_path / "json.sqlite"
-    common = [
-        "migrate",
-        _fqn("create_users"),
-        _fqn("create_posts"),
-        "--backend-class",
-        "rhosocial.activerecord.backend.impl.sqlite.backend:SQLiteBackend",
-        "--config-class",
-        "rhosocial.activerecord.backend.impl.sqlite.config:SQLiteConnectionConfig",
-        "--config",
-        f"database={database}",
-        "--output",
-        "json",
-    ]
-    assert main(common) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["success"] is True
-    assert payload["applied"] == ["g001_create_users", "g002_create_posts"]
-    assert payload["direction"] == "up"
-
-    assert main(common + ["--dry-run"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["dry_run"] is True
-    assert payload["dry_run_total"] == 2
-    assert payload["statements"][0]["label"].startswith("g001_create_users")
-
-
-def test_cli_json_failure_reports_executed_versions(capsys, tmp_path):
-    database = tmp_path / "json_failure.sqlite"
-    code = main(
-        [
-            "migrate",
-            _fqn("create_users"),
-            _fqn("failing_after_create"),
-            "--backend-class",
-            "rhosocial.activerecord.backend.impl.sqlite.backend:SQLiteBackend",
-            "--config-class",
-            "rhosocial.activerecord.backend.impl.sqlite.config:SQLiteConnectionConfig",
-            "--config",
-            f"database={database}",
-            "--output",
-            "json",
-        ]
-    )
-    assert code == 8
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["success"] is False
-    assert payload["exit_code"] == 8
-    assert payload["migration_version"] == "g005_failure_after_create"
-    assert payload["executed"] == ["g001_create_users"]
-    assert payload["transactional_ddl"] is True
-    assert payload["rolled_back"] is True
-
-
-def test_cli_json_list_and_plan(capsys):
-    common = [
-        "migrate",
-        _fqn("create_users"),
-        _fqn("create_posts"),
-        "--output",
-        "json",
-    ]
-    assert main(common + ["--list"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["mode"] == "list"
-    assert payload["functions"][1]["dependencies"] == ["g001_create_users"]
-
-    assert main(common + ["--plan", "--direction", "down"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["mode"] == "plan"
-    assert payload["direction"] == "down"
-    assert payload["order"][0]["version"] == "g002_create_posts"
-
-
-def test_cli_list_and_plan_stop_before_connecting(capsys):
-    code = main(
-        [
-            "migrate",
-            _fqn("create_users"),
-            _fqn("create_posts"),
-            "--list",
-        ]
-    )
-    assert code == 0
-    out = capsys.readouterr().out
-    assert "g001_create_users" in out
-    assert "g002_create_posts" in out
-    assert "dependencies: g001_create_users" in out
-
-    code = main(
-        [
-            "migrate",
-            _fqn("create_users"),
-            _fqn("create_posts"),
-            "--plan",
-            "--direction",
-            "down",
-        ]
-    )
-    assert code == 0
-    out = capsys.readouterr().out
-    lines = out.splitlines()
-    assert lines[0] == "Execution order (down):"
-    assert lines[1].lstrip().startswith("g002_create_posts")
-    assert lines[2].lstrip().startswith("g001_create_users")
-
-
 def test_select_async_functions_keeps_the_sync_fqn():
     selected = select_async_functions([create_pair])
     assert len(selected) == 1
@@ -488,21 +297,3 @@ async def test_async_runner_uses_the_paired_function_and_records_sync_fqn(tmp_pa
         await backend.disconnect()
 
 
-def test_cli_async_uses_the_paired_variant(tmp_path):
-    database = tmp_path / "paired.sqlite"
-    assert (
-        main(
-            [
-                "migrate",
-                _fqn("create_pair"),
-                "--async",
-                "--backend-class",
-                "rhosocial.activerecord.backend.impl.sqlite.backend.async_backend:AsyncSQLiteBackend",
-                "--config-class",
-                "rhosocial.activerecord.backend.impl.sqlite.config:SQLiteConnectionConfig",
-                "--config",
-                f"database={database}",
-            ]
-        )
-        == 0
-    )

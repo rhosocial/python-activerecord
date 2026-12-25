@@ -1,28 +1,22 @@
 # src/rhosocial/activerecord/backend/migration/functions.py
 """Function-based migrations and their resolver.
 
-A migration is a function carrying :func:`migration` metadata, not a class.
-The metadata names the version and the prerequisite versions; the function
-itself receives one :class:`MigrationContext` argument and decides what to do
-for ``ctx.direction``.  Functions may be:
+A migration is a plain module-level function carrying :func:`migration`
+metadata, not a class.  The metadata names the version and the prerequisite
+versions; the function receives one :class:`MigrationContext` argument and
+decides what to do for ``ctx.direction``.
 
-* a ``classmethod`` or ``staticmethod`` on an ActiveRecord model, in which
-case the model supplies the connection and the declaration the statements
-are derived from;
-* a module-level function decorated with :func:`migration`, in which case the
-caller supplies the connection explicitly.
-
-Statements are derived per backend at run time, never from a cross-backend
-model helper: ``TableDeriver(model, ctx.backend.dialect).create_statement()``
-returns the typed DDL statement for the dialect in force, and ``ctx.apply()``
-executes it (or records it during a dry run).  The model-level
+Statements are typed expression nodes, never model-derived here: the function
+body builds them from the core or the backend's own expression namespaces,
+from named expressions, or from whatever derivation tooling the caller owns.
+The backend never names an ActiveRecord concept, and the model-level
 ``create_table``/``drop_table``/``create_table_statement`` helpers do not
-exist, and a cross-backend DDL shortcut at the ActiveRecord level is not
-offered by design.
+exist by design.
 
-The CLI resolves only function FQNs.  ``NamedMigration`` classes keep their
-existing meaning and are still run by the backend ``named-migration`` command;
-the two entry points never substitute for one another.
+The class form is :class:`~rhosocial.activerecord.backend.migration.core.NamedMigration`
+(``core.py``); those subclasses keep their existing meaning and are run by the
+backend ``named-migration`` command.  This resolver accepts only function
+FQNs of module-level ``@migration`` functions.
 """
 
 from __future__ import annotations
@@ -31,8 +25,6 @@ import importlib
 import inspect
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence, Tuple
-
-from rhosocial.activerecord.interface import IActiveRecord, IAsyncActiveRecord
 
 __all__ = [
     "MigrationInfo",
@@ -64,7 +56,6 @@ class MigrationFunctionRef:
     fqn: str
     function: Callable[..., Any]
     info: MigrationInfo
-    owner: Optional[type] = None
     is_async: bool = False
 
 
@@ -75,43 +66,44 @@ def migration(
     description: str = "",
     async_variant: str = "",
 ):
-    """Mark a function as a migration.
+    """Mark a module-level function as a migration.
 
     Usage::
 
-        from rhosocial.activerecord.base.derivation import TableDeriver
+        from rhosocial.activerecord.backend.migration.core import MigrationDirection
 
-        class User(ActiveRecord):
-            @classmethod
-            def table_name(cls) -> str:
-                return "users"
+        @migration("v001_archive_events", dependencies=())
+        def archive_events(ctx):
+            if ctx.direction is MigrationDirection.UP:
+                # statements are typed expression nodes: built from the core or
+                # the backend's expression namespaces, from named expressions,
+                # or from the caller's own derivation tooling
+                ctx.apply(*create_archive_table_statements(ctx.backend.dialect))
+            else:
+                ctx.apply(*drop_archive_table_statements(ctx.backend.dialect))
 
-            @classmethod
-            @migration("v001_create_user_table")
-            def create_user_table(cls, ctx):
-                dialect = ctx.backend.dialect
-                if ctx.direction is MigrationDirection.UP:
-                    ctx.apply(TableDeriver(cls, dialect).create_statement())
-                else:
-                    ctx.apply(TableDeriver(cls, dialect).drop_statement(if_exists=True))
-
-    The statements are typed DDL nodes bound to ``ctx.backend.dialect``, not a
-    cross-backend model helper: each backend renders the declaration in its own
-    dialect, and a dry run records the SQL instead of executing it.
+    ``create_archive_table_statements`` is the application's own helper (or a
+    named-expression lookup) returning the typed nodes for the dialect in
+    force; ``ctx.apply()`` executes them, or records them during a dry run.
 
     ``@migration`` without a version falls back to the function name, which is
     allowed but rarely unique enough to record reliably; pass a version.
 
-    The decorator only attaches metadata.  Signature, ownership, and duplicate
-    version checks happen when the CLI resolves the FQN, so the same function
-    may be imported without an available backend.
+    The decorator only attaches metadata.  Signature and duplicate version
+    checks happen when the CLI resolves the FQN, so the same function may be
+    imported without an available backend.
     """
 
     def decorate(target: Any) -> Any:
-        function = target.__func__ if isinstance(target, (classmethod, staticmethod)) else target
-        if not inspect.isfunction(function):
+        if isinstance(target, (classmethod, staticmethod)):
+            raise TypeError(
+                "@migration decorates module-level functions; a class-hosted "
+                "function is not a backend migration. Use a NamedMigration "
+                "subclass for the class form."
+            )
+        if not inspect.isfunction(target):
             raise TypeError("@migration must decorate a function; " f"got {type(target).__name__}")
-        resolved_version = version or function.__name__
+        resolved_version = version or target.__name__
         if not isinstance(resolved_version, str) or not resolved_version.strip():
             raise ValueError("@migration requires a non-empty version")
         if isinstance(dependencies, str) or not all(
@@ -128,20 +120,20 @@ def migration(
             description=description,
             async_variant=async_variant,
         )
-        function.__migration__ = info
+        target.__migration__ = info
         return target
 
     return decorate
 
 
 def _split_reference(reference: str) -> Tuple[str, str]:
-    """Split ``module:attr`` or ``module.attr`` into module and attribute."""
+    """Split ``module:function`` (or ``module.path.function``) into parts."""
     if ":" in reference:
         module_path, attribute = reference.rsplit(":", 1)
         if not module_path or not attribute:
             raise MigrationFunctionError(
                 f'Invalid migration function reference "{reference}": '
-                "expected the form module:function or module.Class.method"
+                "expected module:function for a module-level @migration function"
             )
         return module_path, attribute
 
@@ -149,7 +141,7 @@ def _split_reference(reference: str) -> Tuple[str, str]:
     if len(parts) < 2:
         raise MigrationFunctionError(
             f'Invalid migration function reference "{reference}": '
-            "expected the form module:function or module.Class.method"
+            "expected module:function for a module-level @migration function"
         )
     for index in range(len(parts) - 1, 0, -1):
         module_path = ".".join(parts[:index])
@@ -164,19 +156,10 @@ def _split_reference(reference: str) -> Tuple[str, str]:
     )
 
 
-def _is_model_class(candidate: Any) -> bool:
-    if not isinstance(candidate, type):
-        return False
-    try:
-        return issubclass(candidate, (IActiveRecord, IAsyncActiveRecord))
-    except TypeError:  # pragma: no cover - defensive
-        return False
-
-
 def _function_from_attribute(
     parent: Any, attribute: str, reference: str
-) -> Tuple[Callable[..., Any], Optional[type], Callable[..., Any]]:
-    """Walk one attribute; return the callable, owner, and metadata holder."""
+) -> Tuple[Callable[..., Any], Callable[..., Any]]:
+    """Read one attribute; return the callable and its metadata holder."""
     try:
         descriptor = inspect.getattr_static(parent, attribute)
     except AttributeError:
@@ -184,37 +167,26 @@ def _function_from_attribute(
             f'Cannot resolve migration function "{reference}": ' f"no attribute {attribute!r}"
         ) from None
 
-    if isinstance(descriptor, classmethod):
-        owner = parent
-        holder = descriptor.__func__
-        function = getattr(parent, attribute)
-    elif isinstance(descriptor, staticmethod):
-        owner = parent
-        holder = descriptor.__func__
-        function = descriptor.__func__
-    elif inspect.isfunction(descriptor):
-        if _is_model_class(parent):
-            raise MigrationFunctionError(
-                f'Migration function "{reference}" is a plain method on '
-                f"{parent.__name__}; declare it as @classmethod or @staticmethod"
-            )
-        owner = None
-        holder = descriptor
-        function = descriptor
-    elif inspect.isclass(descriptor):
+    if inspect.isfunction(descriptor):
+        return descriptor, descriptor
+    if inspect.isclass(descriptor):
         raise MigrationFunctionError(
             f'"{reference}" is a class, not a migration function. '
             "NamedMigration classes are run by the backend named-migration "
-            "command, not by activerecord-cli migrate"
+            "command, not by the migrate command"
         )
-    else:
-        # ``getattr`` resolves other descriptors (properties, instances) in a
-        # way that can have side effects; only plain functions are accepted.
+    if isinstance(descriptor, (classmethod, staticmethod)):
         raise MigrationFunctionError(
-            f'Cannot resolve migration function "{reference}": '
-            f"{attribute!r} is {type(descriptor).__name__}, not a function"
+            f'"{reference}" is hosted on a class. Migration functions are '
+            "module-level functions; use a NamedMigration subclass for the "
+            "class form"
         )
-    return function, owner, holder
+    # ``getattr`` resolves other descriptors (properties, instances) in a
+    # way that can have side effects; only plain functions are accepted.
+    raise MigrationFunctionError(
+        f'Cannot resolve migration function "{reference}": '
+        f"{attribute!r} is {type(descriptor).__name__}, not a function"
+    )
 
 
 def _check_signature(function: Callable[..., Any], reference: str) -> None:
@@ -260,10 +232,11 @@ def resolve_migration_function(
     *,
     allowed_modules: Optional[Sequence[str]] = None,
 ) -> MigrationFunctionRef:
-    """Resolve an FQN to a migration-decorated function.
+    """Resolve an FQN to a module-level migration-decorated function.
 
-    Only functions are accepted.  A class FQN (including ``NamedMigration``)
-    is rejected; those are run by the backend ``named-migration`` command.
+    Only module-level functions are accepted.  A class FQN (including
+    ``NamedMigration``) or a class-hosted function is rejected; the class form
+    is run by the backend ``named-migration`` command.
     """
     module_path, attribute = _split_reference(reference)
 
@@ -280,13 +253,12 @@ def resolve_migration_function(
     parent: Any = module
     function: Any = None
     holder: Any = None
-    owner: Optional[type] = None
     pieces = attribute.split(".")
     for index, part in enumerate(pieces):
         if isinstance(getattr(parent, part, None), type) and index < len(pieces) - 1:
             parent = getattr(parent, part)
             continue
-        function, owner, holder = _function_from_attribute(parent, part, reference)
+        function, holder = _function_from_attribute(parent, part, reference)
         if index < len(pieces) - 1:
             raise MigrationFunctionError(
                 f'Cannot resolve migration function "{reference}": '
@@ -302,22 +274,15 @@ def resolve_migration_function(
             raise MigrationFunctionError(
                 f'"{reference}" is a class, not a migration function. '
                 "NamedMigration classes are run by the backend named-migration "
-                "command, not by activerecord-cli migrate"
+                "command, not by the migrate command"
             )
         raise MigrationFunctionError(f'"{reference}" is not decorated with @migration')
 
     _check_signature(function, reference)
 
-    if owner is not None and not _is_model_class(owner):
-        raise MigrationFunctionError(
-            f'Migration function "{reference}" is bound to {owner.__name__}, '
-            "which is not an ActiveRecord model class"
-        )
-
     return MigrationFunctionRef(
         fqn=reference,
         function=function,
         info=info,
-        owner=owner,
         is_async=inspect.iscoroutinefunction(function),
     )

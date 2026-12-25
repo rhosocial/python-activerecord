@@ -131,16 +131,12 @@ def _as_ref(function: Any) -> MigrationFunctionRef:
             "Migration group entries must be MigrationFunctionRef, FQN, or "
             "a callable decorated with @migration"
         )
-    owner = getattr(function, "__self__", None)
-    if not isinstance(owner, type):
-        owner = None
     module = getattr(function, "__module__", "")
     qualname = getattr(function, "__qualname__", getattr(function, "__name__", ""))
     return MigrationFunctionRef(
         fqn=f"{module}:{qualname}",
         function=function,
         info=info,
-        owner=owner,
         is_async=inspect.iscoroutinefunction(function),
     )
 
@@ -187,7 +183,6 @@ def select_async_functions(functions: Sequence[Any]) -> List[MigrationFunctionRe
                 fqn=ref.fqn,
                 function=variant.function,
                 info=ref.info,
-                owner=variant.owner if variant.owner is not None else ref.owner,
                 is_async=True,
             )
         )
@@ -356,19 +351,6 @@ def _async_procedure(functions: Sequence[MigrationFunctionRef]) -> type:
     )
 
 
-def _swap_models(functions: Sequence[MigrationFunctionRef], backend) -> List[tuple]:
-    replaced = []
-    for model in {ref.owner for ref in functions if ref.owner is not None}:
-        replaced.append((model, getattr(model, "__backend__", None)))
-        model.__backend__ = backend
-    return replaced
-
-
-def _restore_models(replaced: Sequence[tuple]) -> None:
-    for model, previous in replaced:
-        model.__backend__ = previous
-
-
 def _check_backend_kind(function: MigrationFunctionRef, is_async: bool) -> None:
     if function.is_async != is_async:
         raise MigrationError(
@@ -396,7 +378,6 @@ def run_migration_group(
 
     holder = {}
     proxy = None
-    replaced = []
     if dry_run:
 
         def record(label: str, sql: str, params: Any) -> None:
@@ -405,7 +386,6 @@ def run_migration_group(
                 ctx._record_dry_run(label, sql, params)
 
         proxy = DryRunBackend(backend, record)
-        replaced = _swap_models(ordered, proxy)
 
     def context_factory(**kwargs):
         ctx = MigrationContext(
@@ -427,8 +407,6 @@ def run_migration_group(
             context_factory=context_factory,
         )
     finally:
-        if replaced:
-            _restore_models(replaced)
         _invalidate_introspection(backend)
 
     if result.aborted:
@@ -469,7 +447,6 @@ async def run_migration_group_async(
 
     holder = {}
     proxy = None
-    replaced = []
     if dry_run:
 
         def record(label: str, sql: str, params: Any) -> None:
@@ -478,7 +455,6 @@ async def run_migration_group_async(
                 ctx._record_dry_run(label, sql, params)
 
         proxy = AsyncDryRunBackend(backend, record)
-        replaced = _swap_models(ordered, proxy)
 
     def context_factory(**kwargs):
         ctx = AsyncMigrationContext(
@@ -500,8 +476,6 @@ async def run_migration_group_async(
             context_factory=context_factory,
         )
     finally:
-        if replaced:
-            _restore_models(replaced)
         _invalidate_introspection(backend)
 
     if result.aborted:
