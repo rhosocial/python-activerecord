@@ -40,18 +40,7 @@ from ..backend.errors import (
     UnaddressableRecordError,
 )
 from ..backend.errors import ValidationError as DBValidationError
-from ..backend.migration.exceptions import (
-    MigrationAlreadyAppliedError,
-    MigrationDependencyError,
-    MigrationDialectError,
-    MigrationError,
-    MigrationFunctionExecutionError,
-    MigrationNotAppliedError,
-    MigrationVersionConflictError,
-)
 from .errors import (
-    EXIT_MIGRATION_FAILED,
-    EXIT_MIGRATION_STATE,
     EXIT_READ_ONLY,
     CLIError,
     CliNotFoundError,
@@ -95,41 +84,6 @@ def translate_error(
 
     if isinstance(exc, CLIError):
         return exc
-    if isinstance(exc, MigrationFunctionExecutionError):
-        hint_lines = []
-        if exc.executed:
-            hint_lines.append(f"Executed before failure: {', '.join(exc.executed)}")
-        else:
-            hint_lines.append("No migration completed before the failure.")
-        if exc.transactional_ddl:
-            hint_lines.append("Transaction rolled back.")
-        else:
-            hint_lines.append("Transaction not rolled back; this backend commits DDL implicitly.")
-        translated = CLIError(
-            str(exc),
-            exit_code=EXIT_MIGRATION_FAILED,
-            hint="\n".join(hint_lines),
-        )
-        translated.migration_version = exc.version
-        translated.migration_fqn = exc.fqn
-        translated.executed = list(exc.executed)
-        translated.transactional_ddl = exc.transactional_ddl
-        translated.rolled_back = exc.transactional_ddl
-        return translated
-    if isinstance(exc, MigrationDialectError):
-        return CLIError(str(exc), exit_code=EXIT_MIGRATION_FAILED)
-    if isinstance(
-        exc,
-        (
-            MigrationDependencyError,
-            MigrationAlreadyAppliedError,
-            MigrationNotAppliedError,
-            MigrationVersionConflictError,
-        ),
-    ):
-        return CLIError(str(exc), exit_code=EXIT_MIGRATION_STATE)
-    if isinstance(exc, MigrationError):
-        return CLIError(str(exc), exit_code=EXIT_MIGRATION_STATE)
     if isinstance(exc, PydanticValidationError):
         return CLIError(f"Invalid data for {model_name}: {_pydantic_summary(exc)}")
     if isinstance(exc, UnaddressableRecordError):
@@ -210,6 +164,4 @@ def operation_label(args) -> str:
         return f"set {args.set_operation}"
     if section == "cte":
         return "cte run"
-    if section == "migrate":
-        return "migrate"
     return section or "command"
