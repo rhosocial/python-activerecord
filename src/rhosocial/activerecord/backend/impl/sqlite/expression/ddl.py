@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlite/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/sqlite/expression/ddl.py
 """SQLite migration-facing DDL surface.
 
 Re-exports the base DDL statements/actions that SQLite supports, plus the

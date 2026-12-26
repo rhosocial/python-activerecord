@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlite/expression/__init__.py
+# src/rhosocial/activerecord/backend/impl/sqlite/expression/__init__.py
 """
 SQLite-specific expression classes.
 
