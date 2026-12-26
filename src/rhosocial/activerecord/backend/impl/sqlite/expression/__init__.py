@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/sqlite/expression/__init__.py
+﻿# src/rhosocial/activerecord/backend/impl/sqlite/expression/__init__.py
 """
 SQLite-specific expression classes.
 
@@ -55,20 +55,38 @@ from .statements.geopoly import (
 )
 from .functions.json import SQLiteJsonExtractFunction
 
-# ``SQLite`` is the backend identifier spelled as §4.9.4 requires, and it is a
+# ``SQLite`` is the backend identifier spelled as 搂4.9.4 requires, and it is a
 # compound word: the general capital-run rule would derive ``sq_lite_json_extract_function``
 # instead of ``sqlite_json_extract_function``. Since a kind is part of the wire
-# contract, the identifier is kept whole — and this is the SQLite package's own
+# contract, the identifier is kept whole 鈥?and this is the SQLite package's own
 # declaration, made where it assembles its own expressions. The core holds no
 # backend names, so another backend declaring its own tokens needs no change here
-# or in the core (§5.1: rhosocial's own packages get no privilege).
+# or in the core (搂5.1: rhosocial's own packages get no privilege).
 #
 # The token itself is written once, in ``types.py`` beside the classes that
 # declare it in their own bodies, and this loop and those classes both read the
 # one value. A token spelled twice could drift, and a derived kind is part of
 # the wire contract, so the two spellings would have been two places that have
-# to stay in step with nothing keeping them in step — which is what
+# to stay in step with nothing keeping them in step 鈥?which is what
 # ``.claude/rules/constants.md`` forbids and what its second check reports.
+from .ddl import (
+    CreateTableStatement,
+    DropTableStatement,
+    AlterTableStatement,
+    AlterTableAction,
+    AlterTableActionType,
+    AddColumnAction,
+    DropColumnAction,
+    RenameColumnAction,
+    RenameTableAction,
+    CreateIndexStatement,
+    DropIndexStatement,
+    CreateViewStatement,
+    DropViewStatement,
+    CreateTriggerStatement,
+    DropTriggerStatement,
+    SQLITE_SUPPORTED_ALTER_ACTIONS,
+)
 from .types.types import SQLITE_KIND_RESERVED
 
 for _sqlite_expression in (
@@ -139,8 +157,26 @@ __all__ = [
     "SQLiteGeopolyContainsExpression",
     "SQLiteGeopolyAreaExpression",
     "SQLiteJsonExtractFunction",
+    # Migration-facing DDL surface (base DDL + sqlite-specific)
+    "CreateTableStatement",
+    "DropTableStatement",
+    "AlterTableStatement",
+    "AlterTableAction",
+    "AlterTableActionType",
+    "AddColumnAction",
+    "DropColumnAction",
+    "RenameColumnAction",
+    "RenameTableAction",
+    "CreateIndexStatement",
+    "DropIndexStatement",
+    "CreateViewStatement",
+    "DropViewStatement",
+    "CreateTriggerStatement",
+    "DropTriggerStatement",
+    "SQLITE_SUPPORTED_ALTER_ACTIONS",
 ]
 
 # No registration loop: the framework's assembly point walks this package and
 # registers every expression defined in it, so a hand-maintained list here could
 # only ever be out of date.
+
