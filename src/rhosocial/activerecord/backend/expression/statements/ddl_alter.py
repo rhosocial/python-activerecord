@@ -67,6 +67,52 @@ class AlterTableActionType(str, Enum):
 
     Each value corresponds to exactly one concrete ``AlterTableAction``
     subclass; the mapping is maintained manually and verified by tests.
+
+    The vocabulary is closed: every word an ``ALTER TABLE`` action carries is
+    a member here, and an action class declares its kind by assigning a
+    member -- never a bare string. The core actions own the standard and
+    MySQL/MariaDB ``MODIFY``/``CHANGE`` vocabulary; the backend-specific
+    actions own their vendor words, which are carried here so the whole
+    vocabulary is enumerable from one place.
+
+    Member ↔ subclass mapping (value is the word the action renders):
+
+    =============================  ===========================================  =========
+    Member                         Subclass                                     Owner
+    =============================  ===========================================  =========
+    ``ADD_COLUMN``                 ``AddColumnAction``                          core
+    ``DROP_COLUMN``                ``DropColumnAction``                         core
+    ``ALTER_COLUMN``               ``AlterColumnAction``                        core
+    ``ADD_TABLE_CONSTRAINT``       ``AddTableConstraintAction``                 core
+    ``DROP_TABLE_CONSTRAINT``      ``DropTableConstraintAction``                core
+    ``ALTER_CONSTRAINT``           ``AlterConstraintAction``                    core
+    ``VALIDATE_CONSTRAINT``        ``ValidateConstraintAction``                 core
+    ``RENAME_COLUMN``              ``RenameColumnAction``                       core
+    ``RENAME_TABLE``               ``RenameTableAction``                        core
+    ``ADD_INDEX``                  ``AddIndexAction``                           core
+    ``DROP_INDEX``                 ``DropIndexAction``                          core
+    ``MODIFY_COLUMN``              ``ModifyColumnAction``                       core
+    ``CHANGE_COLUMN``              ``ChangeColumnAction``                       core
+    ``RENAME_INDEX``               ``...mysql...alter_index.MySQLRenameIndexAction``                MySQL
+    ``ORDER_BY``                   ``...mysql...alter_table_actions.MySQLAlterTableOrderByAction``  MySQL
+    ``FORCE``                      ``...mysql...alter_table_actions.MySQLAlterTableForceAction``    MySQL
+    ``DISCARD_TABLESPACE``         ``...mysql...alter_table_actions.MySQLAlterTableDiscardTablespaceAction``  MySQL
+    ``IMPORT_TABLESPACE``          ``...mysql...alter_table_actions.MySQLAlterTableImportTablespaceAction``   MySQL
+    ``SET_GENERATED``              ``...firebird...alter_table.FirebirdSetGeneratedAction``         Firebird
+    ``RESTART_IDENTITY``           ``...firebird...alter_table.FirebirdRestartIdentityAction``      Firebird
+    ``SET_INCREMENT``              ``...firebird...alter_table.FirebirdSetIncrementAction``         Firebird
+    ``DROP_IDENTITY``              ``...firebird...alter_table.FirebirdDropIdentityAction``         Firebird
+    ``SET_POSITION``               ``...firebird...alter_table.FirebirdSetPositionAction``          Firebird
+    ``SET_COMPUTED_BY``            ``...firebird...alter_table.FirebirdSetComputedByAction``        Firebird
+    =============================  ===========================================  =========
+
+    Actions whose kind the dialect spells in the formatter -- Oracle's
+    table-level clauses (``SET UNUSED``, ``MOVE``, ``SHRINK SPACE``, ...) and
+    constraint-state actions, SQL Server's named default-constraint action --
+    carry no ``action_type`` word at all: one class renders several spellings
+    chosen by its own parameters, so there is no single word per class to
+    enumerate. Dispatch for every action is by ``format_method``, never by
+    ``action_type``.
     """
 
     #: A member *is* the word it carries; see ``SortDirection.__str__``.
@@ -85,6 +131,32 @@ class AlterTableActionType(str, Enum):
     DROP_INDEX = "DROP INDEX"
     MODIFY_COLUMN = "MODIFY COLUMN"
     CHANGE_COLUMN = "CHANGE COLUMN"
+
+    # -- Backend-owned actions. Each member is carried by the backend action
+    #    subclass named in the mapping above; the value is the word that
+    #    action renders, spelled exactly as the backend formatter writes it.
+    #: MySQL 5.7+: ``ALTER TABLE ... RENAME INDEX old TO new``.
+    RENAME_INDEX = "RENAME INDEX"
+    #: MySQL: ``ALTER TABLE ... ORDER BY col [, col ...]``.
+    ORDER_BY = "ORDER BY"
+    #: MySQL: ``ALTER TABLE ... FORCE``.
+    FORCE = "FORCE"
+    #: MySQL/InnoDB: ``ALTER TABLE ... DISCARD TABLESPACE``.
+    DISCARD_TABLESPACE = "DISCARD TABLESPACE"
+    #: MySQL/InnoDB: ``ALTER TABLE ... IMPORT TABLESPACE``.
+    IMPORT_TABLESPACE = "IMPORT TABLESPACE"
+    #: Firebird: ``ALTER COLUMN ... SET GENERATED {ALWAYS | BY DEFAULT}``.
+    SET_GENERATED = "SET GENERATED"
+    #: Firebird: ``ALTER COLUMN ... RESTART [WITH value]``.
+    RESTART_IDENTITY = "RESTART IDENTITY"
+    #: Firebird: ``ALTER COLUMN ... SET INCREMENT [BY] n``.
+    SET_INCREMENT = "SET INCREMENT"
+    #: Firebird: ``ALTER COLUMN ... DROP IDENTITY``.
+    DROP_IDENTITY = "DROP IDENTITY"
+    #: Firebird: ``ALTER COLUMN ... POSITION n``.
+    SET_POSITION = "SET POSITION"
+    #: Firebird: ``ALTER COLUMN ... COMPUTED BY (<expr>)``.
+    SET_COMPUTED_BY = "SET COMPUTED BY"
 
 
 class AlterTableAction(CategoryBase, BaseExpression):
