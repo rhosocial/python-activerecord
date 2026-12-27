@@ -73,9 +73,14 @@ class LateralJoinMixin:
     def format_lateral_expression(self, expr: "LateralExpression") -> "Tuple[str, tuple]":
         """Format a :class:`~...expression.sources.query_sources.LateralExpression` node.
 
+        The node is a plain row source, so this formatter emits only the
+        ``LATERAL`` marker, the wrapped expression and the alias spelled by
+        this dialect. The join around it is the :class:`JoinClause`'s
+        responsibility.
+
         Args:
-            expr: The LateralExpression node containing the joined expression,
-                join type, and optional alias.
+            expr: The LateralExpression node containing the wrapped expression
+                and optional alias.
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the expression.
@@ -92,12 +97,7 @@ class LateralJoinMixin:
                 "Restructure the query with a plain subquery or a CTE instead.",
             )
         expr_sql, expr_params = expr.expression.to_sql()
-        join_phrase = expr.join_type.phrase
-        if expr.alias is not None:
-            sql = f"{join_phrase} LATERAL {expr_sql} AS {self.format_identifier(expr.alias)}"
-        else:
-            sql = f"{join_phrase} LATERAL {expr_sql}"
-        return sql, expr_params
+        return self.append_source_alias(f"LATERAL {expr_sql}", expr), expr_params
 
     def validate_table_function_columns_aligned(self, expr: "bases.BaseExpression") -> bool:
         """One check: declared column types align with column names.

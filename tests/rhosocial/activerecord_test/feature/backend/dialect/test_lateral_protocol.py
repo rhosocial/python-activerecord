@@ -57,7 +57,7 @@ def test_format_lateral_expression_reports_no_support():
     from rhosocial.activerecord.backend.expression.sources.query_sources import LateralExpression
     from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
 
-    lateral = LateralExpression(dialect, Subquery(dialect, "(SELECT 1)"), alias="lateral_data", join_type="CROSS")
+    lateral = LateralExpression(dialect, Subquery(dialect, "(SELECT 1)"), alias="lateral_data")
     with pytest.raises(UnsupportedFeatureError) as excinfo:
         dialect.format_lateral_expression(lateral)
     assert "LATERAL join" in str(excinfo.value)

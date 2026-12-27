@@ -12,9 +12,8 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple, Union
 
 from ..bases.bases import BaseExpression, SQLQueryAndParams, SQLValue
-from ..sources.subquery import Subquery
+from ..sources.subquery import Subquery as Subquery
 from ..bases.mixins import ArithmeticMixin, ComparisonMixin
-from ..query_parts.query_parts import normalize_join_type
 from rhosocial.activerecord.backend.expression.sources.base import TableSource
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -500,36 +499,47 @@ class TableFunctionExpression(TableSource, BaseExpression):
 
 
 class LateralExpression(TableSource, BaseExpression):
-    """Represents a LATERAL subquery or table function call.
+    """A ``LATERAL`` table source: ``LATERAL <expression> [AS] <alias>``.
+
+    The node is a plain row source. It carries no join phrase and no join
+    type: the join around a lateral source belongs to the
+    :class:`~...expression.query_parts.JoinClause` that places it on the
+    right side (``CROSS JOIN LATERAL ...``, ``LEFT JOIN LATERAL ...`` and so
+    on). Rendering the source on its own therefore yields only the ``LATERAL``
+    marker, its wrapped expression and the source alias -- never a leading
+    ``CROSS JOIN``.
+
+    A lateral source cannot stand alone in a FROM clause, nor as the first
+    item of a FROM list: it has no left relation to be lateral to.
+    :class:`~...expression.statements.dql.QueryStatement` refuses that shape.
 
     Example Usage:
-        # With alias
         lateral_expr = LateralExpression(
             dialect,
             Subquery(dialect, query_expr),
-            alias="lateral_data"
-        )
-
-        # Without alias (alias is optional)
-        lateral_expr = LateralExpression(
-            dialect,
-            Subquery(dialect, query_expr)
+            alias="lateral_data",
         )
     """
 
     def __init__(
         self,
         dialect: "SQLDialectBase",
-        expression: Union["Subquery", "TableFunctionExpression"],
+        expression: "BaseExpression",
         alias: Optional[str] = None,
-        join_type: Any = "CROSS",
+        alias_need_quote: bool = True,
     ):
-        super().__init__(dialect)
-        # Same vocabulary as JoinClause: a member, so the artifact carries the
-        # word and the formatter writes the phrase. Callers pass the bare
-        # keyword ("CROSS", "INNER"), which is what the members are named.
-        self.expression, self.alias = expression, alias
-        self.join_type = normalize_join_type(join_type)
+        super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
+        if not isinstance(expression, BaseExpression):
+            raise TypeError(
+                "LateralExpression expression must be a BaseExpression, "
+                f"got {type(expression).__name__}"
+            )
+        if getattr(expression, "alias", None) is not None:
+            raise ValueError(
+                "LateralExpression wraps an unaliased expression: "
+                "give the alias to the LateralExpression"
+            )
+        self.expression = expression
 
     @property
     def format_method(self) -> str:

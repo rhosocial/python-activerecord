@@ -693,8 +693,8 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
     def __init__(
         self,
         dialect: "SQLDialectBase",
-        left_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        left_table: Union[str, TableSource, Subquery, "QueryStatement"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         join_type: str = DEFAULT_JOIN_TYPE,
         condition: Optional[
             "SQLPredicate"
@@ -707,41 +707,33 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
     ):  # Dialect-specific options
         super().__init__(dialect)
 
-        from ..statements.graph import GraphTableExpression
         from ..statements import QueryStatement
+        from ..sources.query_sources import LateralExpression
 
-        # Normalize table inputs. A join reads from both sides, so each side is a
-        # row source; a bare name becomes a source over a plain table object.
-        self.left_table = (
-            left_table
-            if isinstance(
-                left_table,
-                (
-                    Table,
-                    NamedRelationRef,
-                    Subquery,
-                    JoinClause,
-                    QueryStatement,
-                    GraphTableExpression,
-                ),
+        # Normalize table inputs. A join reads from both sides, so each side is
+        # a row source. A bare name becomes a source over a plain table object;
+        # every other value must already be a row source -- an unknown object is
+        # refused here rather than stringified into a relation name. Subquery
+        # and QueryStatement are the two legacy row expressions that render
+        # parenthesised on their own.
+        normalized = {}
+        for side, value in (("left_table", left_table), ("right_table", right_table)):
+            if isinstance(value, str):
+                value = NamedRelationRef(dialect, Table(dialect, value))
+            elif not isinstance(value, (TableSource, Subquery, QueryStatement)):
+                raise TypeError(
+                    f"JoinClause {side} must be a TableSource, Subquery, "
+                    f"QueryStatement or str, got {type(value).__name__}"
+                )
+            normalized[side] = value
+        self.left_table = normalized["left_table"]
+        self.right_table = normalized["right_table"]
+
+        if isinstance(self.left_table, LateralExpression):
+            raise ValueError(
+                "A LATERAL source cannot be the left side of a join: "
+                "it has no left relation to be lateral to."
             )
-            else NamedRelationRef(dialect, Table(dialect, str(left_table)))
-        )
-        self.right_table = (
-            right_table
-            if isinstance(
-                right_table,
-                (
-                    Table,
-                    NamedRelationRef,
-                    Subquery,
-                    JoinClause,
-                    QueryStatement,
-                    GraphTableExpression,
-                ),
-            )
-            else NamedRelationRef(dialect, Table(dialect, str(right_table)))
-        )
 
         # Resolved to a JoinType so the artifact carries the word. A caller may
         # still pass the SQL phrase -- see normalize_join_type.
@@ -766,7 +758,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     def join(
         self,
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         join_type: str = DEFAULT_JOIN_TYPE,
         condition: Optional["SQLPredicate"] = None,
         using: Optional[List[str]] = None,
@@ -804,7 +796,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     def inner_join(
         self,
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         condition: Optional["SQLPredicate"] = None,
         using: Optional[List[str]] = None,
         alias: Optional[str] = None,
@@ -820,7 +812,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     def left_join(
         self,
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         condition: Optional["SQLPredicate"] = None,
         using: Optional[List[str]] = None,
         alias: Optional[str] = None,
@@ -836,7 +828,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     def right_join(
         self,
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         condition: Optional["SQLPredicate"] = None,
         using: Optional[List[str]] = None,
         alias: Optional[str] = None,
@@ -852,7 +844,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     def full_join(
         self,
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         condition: Optional["SQLPredicate"] = None,
         using: Optional[List[str]] = None,
         alias: Optional[str] = None,
@@ -868,7 +860,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     def cross_join(
         self,
-        right_table: Union[str, "NamedRelationRef", "Subquery", "QueryStatement", "JoinClause"],
+        right_table: Union[str, TableSource, Subquery, "QueryStatement"],
         alias: Optional[str] = None,
     ) -> "JoinClause":
         """Create a cross join with another table."""

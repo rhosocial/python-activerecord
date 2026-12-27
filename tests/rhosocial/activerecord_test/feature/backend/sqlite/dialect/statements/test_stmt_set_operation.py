@@ -1,5 +1,14 @@
 # tests/rhosocial/activerecord_test/feature/backend/sqlite/dialect/statements/test_stmt_set_operation.py
-from rhosocial.activerecord.backend.expression import Column, Subquery, QueryStatement
+import pytest
+
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    LimitOffsetClause,
+    OrderByClause,
+    QueryStatement,
+    SetOperationStatement,
+    Subquery,
+)
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.sources.query_sources import SetOperation
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
@@ -234,3 +243,97 @@ class TestSQLiteSetOperationExpression:
         assert "UNION" in sql.upper()
         # Verify parameters are still handled
         assert params == (18, "active")
+
+
+class TestSQLiteCompoundClauses:
+    """SQLite puts ORDER BY/LIMIT only after the last arm of a compound."""
+
+    def test_parenthesized_arms_and_for_update_are_not_supported(
+        self, sqlite_dialect_3_8_0: SQLiteDialect
+    ):
+        assert sqlite_dialect_3_8_0.supports_set_operation_parenthesized_arms() is False
+        assert sqlite_dialect_3_8_0.supports_set_operation_for_update() is False
+
+    def test_statement_level_order_by_and_limit_follow_the_compound(
+        self, sqlite_dialect_3_8_0: SQLiteDialect
+    ):
+        arm_a = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="a",
+        )
+        arm_b = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="b",
+        )
+        node = SetOperationStatement(
+            sqlite_dialect_3_8_0,
+            op="union_all",
+            parts=[arm_a, arm_b],
+            order_by=OrderByClause(sqlite_dialect_3_8_0, [(Column(sqlite_dialect_3_8_0, "id"), "DESC")]),
+            limit_offset=LimitOffsetClause(sqlite_dialect_3_8_0, limit=5),
+        )
+
+        sql, params = node.to_sql()
+
+        assert sql == (
+            'SELECT "id" FROM "a" UNION ALL SELECT "id" FROM "b" '
+            'ORDER BY "id" DESC LIMIT ?'
+        )
+        assert params == (5,)
+
+    def test_arm_order_by_is_refused_not_parenthesised(
+        self, sqlite_dialect_3_8_0: SQLiteDialect
+    ):
+        arm_a = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="a",
+            order_by=OrderByClause(sqlite_dialect_3_8_0, [Column(sqlite_dialect_3_8_0, "id")]),
+        )
+        arm_b = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="b",
+        )
+        node = SetOperationStatement(sqlite_dialect_3_8_0, op="union", parts=[arm_a, arm_b])
+
+        with pytest.raises(ValueError, match=r"arm 0.*ORDER BY"):
+            node.to_sql()
+
+    def test_arm_limit_offset_is_refused_not_parenthesised(
+        self, sqlite_dialect_3_8_0: SQLiteDialect
+    ):
+        arm_a = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="a",
+        )
+        arm_b = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="b",
+            limit_offset=LimitOffsetClause(sqlite_dialect_3_8_0, limit=5),
+        )
+        node = SetOperationStatement(sqlite_dialect_3_8_0, op="union", parts=[arm_a, arm_b])
+
+        with pytest.raises(ValueError, match=r"arm 1.*LIMIT/OFFSET"):
+            node.to_sql()
+
+    def test_binary_arm_clause_is_refused(self, sqlite_dialect_3_8_0: SQLiteDialect):
+        left = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="a",
+            order_by=OrderByClause(sqlite_dialect_3_8_0, [Column(sqlite_dialect_3_8_0, "id")]),
+        )
+        right = QueryStatement(
+            sqlite_dialect_3_8_0,
+            select=[Column(sqlite_dialect_3_8_0, "id")],
+            from_="b",
+        )
+        set_op = SetOperation(sqlite_dialect_3_8_0, left=left, right=right, op="union")
+
+        with pytest.raises(ValueError, match=r"arm 0.*ORDER BY"):
+            set_op.to_sql()

@@ -9,7 +9,7 @@ tests enforce.
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.sources.query_sources import SetOperation
+    from ....expression.sources.query_sources import SetOperation, SetOperationKind
     from ....expression.statements.dql import SetOperationStatement
 
 @runtime_checkable
@@ -30,6 +30,26 @@ class SetOperationSupport(Protocol):
 
     def supports_except(self) -> bool:
         """Whether EXCEPT operation is supported."""
+        ...  # pragma: no cover
+
+    def supports_set_operation_order_by(self) -> bool:
+        """Whether a compound query accepts a trailing ORDER BY."""
+        ...  # pragma: no cover
+
+    def supports_set_operation_limit_offset(self) -> bool:
+        """Whether a compound query accepts a trailing LIMIT/OFFSET."""
+        ...  # pragma: no cover
+
+    def supports_set_operation_for_update(self) -> bool:
+        """Whether a locking clause is allowed with a compound query."""
+        ...  # pragma: no cover
+
+    def supports_set_operation_parenthesized_arms(self) -> bool:
+        """Whether compound arms may be parenthesised."""
+        ...  # pragma: no cover
+
+    def set_operation_keyword(self, op: "SetOperationKind") -> str:
+        """The SQL keyword spelling for a compound operation."""
         ...  # pragma: no cover
 
     def format_set_operation(

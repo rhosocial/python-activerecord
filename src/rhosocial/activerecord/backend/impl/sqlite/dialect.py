@@ -987,6 +987,18 @@ class SQLiteDialect(
         # EXCEPT is supported in SQLite since version 3.7.6 (2011-02-25)
         return self.version_at_least((3, 7, 6))
 
+    def supports_set_operation_order_by(self) -> bool:
+        """SQLite permits ORDER BY after the last arm of a compound SELECT."""
+        return True
+
+    def supports_set_operation_limit_offset(self) -> bool:
+        """SQLite permits LIMIT/OFFSET after the last arm of a compound SELECT."""
+        return True
+
+    def supports_set_operation_parenthesized_arms(self) -> bool:
+        """SQLite's compound grammar has no parenthesised SELECT arms."""
+        return False
+
     def supports_fetch_with_ties(self) -> bool:
         """SQLite does not support FETCH ... WITH TIES."""
         return False

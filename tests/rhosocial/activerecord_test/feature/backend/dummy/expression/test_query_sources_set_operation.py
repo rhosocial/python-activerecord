@@ -1,5 +1,14 @@
 # tests/rhosocial/activerecord_test/feature/backend/dummy/expression/test_query_sources_set_operation.py
-from rhosocial.activerecord.backend.expression import Column, Subquery, QueryStatement
+import pytest
+
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    ForUpdateClause,
+    LimitOffsetClause,
+    OrderByClause,
+    QueryStatement,
+    Subquery,
+)
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.sources.query_sources import SetOperation
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
@@ -190,3 +199,121 @@ class TestSetOperationExpression:
         assert "UNION" in sql.upper()
         # Verify parameters are still handled
         assert params == (18, "active")
+
+
+class TestSetOperationArmClauses:
+    """An arm carrying ORDER BY / LIMIT / FOR UPDATE is wrapped or refused."""
+
+    def test_arm_order_by_is_parenthesised_when_supported(self, dummy_dialect: DummyDialect):
+        left = QueryStatement(
+            dummy_dialect,
+            select=[Column(dummy_dialect, "id")],
+            from_="a",
+            order_by=OrderByClause(dummy_dialect, [(Column(dummy_dialect, "id"), "DESC")]),
+        )
+        right = QueryStatement(dummy_dialect, select=[Column(dummy_dialect, "id")], from_="b")
+
+        sql, params = SetOperation(dummy_dialect, op="union", left=left, right=right).to_sql()
+
+        assert sql == '(SELECT "id" FROM "a" ORDER BY "id" DESC) UNION SELECT "id" FROM "b"'
+        assert params == ()
+
+    def test_arm_limit_offset_is_parenthesised_with_params_in_order(
+        self, dummy_dialect: DummyDialect
+    ):
+        left = QueryStatement(dummy_dialect, select=[Column(dummy_dialect, "id")], from_="a")
+        right = QueryStatement(
+            dummy_dialect,
+            select=[Column(dummy_dialect, "id")],
+            from_="b",
+            limit_offset=LimitOffsetClause(dummy_dialect, limit=2, offset=1),
+        )
+
+        sql, params = SetOperation(dummy_dialect, op="union", left=left, right=right).to_sql()
+
+        assert sql == 'SELECT "id" FROM "a" UNION (SELECT "id" FROM "b" LIMIT ? OFFSET ?)'
+        assert params == (2, 1)
+
+    def test_arm_order_by_without_parenthesised_arms_names_arm_and_clause(
+        self, dummy_dialect: DummyDialect, monkeypatch
+    ):
+        monkeypatch.setattr(dummy_dialect, "supports_set_operation_parenthesized_arms", lambda: False)
+        left = QueryStatement(
+            dummy_dialect,
+            select=[Column(dummy_dialect, "id")],
+            from_="a",
+            order_by=OrderByClause(dummy_dialect, [Column(dummy_dialect, "id")]),
+        )
+        right = QueryStatement(dummy_dialect, select=[Column(dummy_dialect, "id")], from_="b")
+
+        with pytest.raises(ValueError, match=r"arm 0.*ORDER BY"):
+            SetOperation(dummy_dialect, op="union", left=left, right=right).to_sql()
+
+    def test_arm_limit_offset_without_parenthesised_arms_names_arm_and_clause(
+        self, dummy_dialect: DummyDialect, monkeypatch
+    ):
+        monkeypatch.setattr(dummy_dialect, "supports_set_operation_parenthesized_arms", lambda: False)
+        left = QueryStatement(dummy_dialect, select=[Column(dummy_dialect, "id")], from_="a")
+        right = QueryStatement(
+            dummy_dialect,
+            select=[Column(dummy_dialect, "id")],
+            from_="b",
+            limit_offset=LimitOffsetClause(dummy_dialect, limit=5),
+        )
+
+        with pytest.raises(ValueError, match=r"arm 1.*LIMIT/OFFSET"):
+            SetOperation(dummy_dialect, op="union", left=left, right=right).to_sql()
+
+    def test_arm_for_update_is_refused_when_unsupported(
+        self, dummy_dialect: DummyDialect, monkeypatch
+    ):
+        monkeypatch.setattr(dummy_dialect, "supports_set_operation_for_update", lambda: False)
+        left = QueryStatement(
+            dummy_dialect,
+            select=[Column(dummy_dialect, "id")],
+            from_="a",
+            for_update=ForUpdateClause(dummy_dialect),
+        )
+        right = QueryStatement(dummy_dialect, select=[Column(dummy_dialect, "id")], from_="b")
+
+        with pytest.raises(ValueError, match=r"arm 0.*FOR UPDATE"):
+            SetOperation(dummy_dialect, op="union", left=left, right=right).to_sql()
+
+    def test_nested_set_operation_is_parenthesised_when_supported(self, dummy_dialect: DummyDialect):
+        inner = SetOperation(
+            dummy_dialect,
+            op="union",
+            left=Subquery(dummy_dialect, "SELECT 1", ()),
+            right=Subquery(dummy_dialect, "SELECT 2", ()),
+        )
+        outer = SetOperation(
+            dummy_dialect,
+            op="union",
+            left=inner,
+            right=Subquery(dummy_dialect, "SELECT 3", ()),
+        )
+
+        sql, _ = outer.to_sql()
+
+        assert sql == "((SELECT 1) UNION (SELECT 2)) UNION (SELECT 3)"
+
+    def test_nested_set_operation_is_inline_without_parenthesised_arms(
+        self, dummy_dialect: DummyDialect, monkeypatch
+    ):
+        monkeypatch.setattr(dummy_dialect, "supports_set_operation_parenthesized_arms", lambda: False)
+        inner = SetOperation(
+            dummy_dialect,
+            op="union",
+            left=Subquery(dummy_dialect, "SELECT 1", ()),
+            right=Subquery(dummy_dialect, "SELECT 2", ()),
+        )
+        outer = SetOperation(
+            dummy_dialect,
+            op="union",
+            left=inner,
+            right=Subquery(dummy_dialect, "SELECT 3", ()),
+        )
+
+        sql, _ = outer.to_sql()
+
+        assert sql == "(SELECT 1) UNION (SELECT 2) UNION (SELECT 3)"

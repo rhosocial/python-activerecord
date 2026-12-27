@@ -129,7 +129,7 @@ class TestLateralJoinUnsupported:
     """Tests that lateral expressions are rejected with a clear error."""
 
     def test_format_lateral_expression_raises(self, dialect: SQLiteDialect):
-        lateral = LateralExpression(dialect, Subquery(dialect, "(SELECT 1)"), alias="lat", join_type="CROSS")
+        lateral = LateralExpression(dialect, Subquery(dialect, "(SELECT 1)"), alias="lat")
         with pytest.raises(UnsupportedFeatureError) as excinfo:
             dialect.format_lateral_expression(lateral)
         assert "LATERAL join" in str(excinfo.value)
@@ -145,7 +145,7 @@ class TestLateralJoinUnsupported:
             expr.to_sql()
 
     def test_lateral_values_source_raises(self, dialect: SQLiteDialect):
-        values = ValuesExpression(dialect, values=[(1, "a")], alias="v")
+        values = ValuesExpression(dialect, values=[(1, "a")])
         expr = LateralExpression(dialect, expression=values, alias="lat_values")
         with pytest.raises(UnsupportedFeatureError):
             expr.to_sql()

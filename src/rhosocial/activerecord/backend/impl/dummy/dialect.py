@@ -835,6 +835,17 @@ class DummyDialect(
     def supports_except(self) -> bool:
         return True
 
+    def supports_set_operation_order_by(self) -> bool:
+        return True
+
+    def supports_set_operation_limit_offset(self) -> bool:
+        return True
+
+    def supports_set_operation_for_update(self) -> bool:
+        return True
+
+    def supports_set_operation_parenthesized_arms(self) -> bool:
+        return True
 
     def supports_offset_without_limit(self) -> bool:
         return True

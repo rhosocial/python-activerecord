@@ -17,7 +17,7 @@ from ..query_parts.query_parts import (
     QualifyClause,
     WhereClause,
 )
-from ..sources.query_sources import SetOperationKind
+from ..sources.query_sources import LateralExpression, SetOperationKind
 from rhosocial.activerecord.backend.expression.sources.base import TableSource
 from ._types import FromSourceType
 
@@ -287,6 +287,17 @@ class QueryStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
                         f"JoinClause, list, ValuesExpression, TableFunctionExpression, "
                         f"LateralExpression, GraphTableExpression, got {type(self.from_)}"
                     )
+                if isinstance(self.from_, LateralExpression):
+                    raise ValueError(
+                        "A LATERAL source cannot be the only FROM source: "
+                        "it has no left relation to be lateral to."
+                    )
+            if isinstance(self.from_, list) and self.from_:
+                if isinstance(self.from_[0], LateralExpression):
+                    raise ValueError(
+                        "A LATERAL source cannot be the first item of a FROM list: "
+                        "it has no left relation to be lateral to."
+                    )
 
         # Validate where parameter
         if self.where is not None and not isinstance(self.where, (WhereClause, SQLPredicate)):
@@ -371,11 +382,15 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
     would describe a tree nobody wrote, and would make the arms' order an
     artefact of how the nesting happened to be built.
 
-    Ordering, row limiting and locking of a compound query are statement-level
-    clauses, and this node carries none of them -- the same division
-    :class:`~..query_sources.WithStatement` keeps. A caller that needs a
-    trailing ORDER BY over the whole compound result asks a different
-    question, which this node does not pretend to be.
+    Ordering and row limiting of a compound query are statement-level clauses:
+    this node carries optional ``order_by`` and ``limit_offset`` fields that
+    render after the compound result, gated by the dialect's
+    ``supports_set_operation_order_by`` / ``supports_set_operation_limit_offset``
+    probes. A locking clause on an arm is governed by
+    ``supports_set_operation_for_update`` and by whether the dialect can
+    parenthesise compound arms: the formatter wraps the arm when both allow it
+    and otherwise refuses with the arm index and the clause named
+    (PostgreSQL forbids locking for a compound result and for its inputs).
 
     Example Usage:
         >>> from rhosocial.activerecord.backend.expression import (
@@ -400,6 +415,8 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
         dialect: "SQLDialectBase",
         op: SetOperationKind,
         parts: Sequence["QueryStatement"] = (),
+        order_by: Optional[OrderByClause] = None,
+        limit_offset: Optional[LimitOffsetClause] = None,
     ):
         """Initialize a set-operation statement.
 
@@ -413,6 +430,9 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
                 at least for a real compound query; one is legal and renders
                 that query alone, and an empty sequence renders nothing -- the
                 caller that has nothing to ask should not build the node.
+            order_by: Optional ORDER BY clause applied to the compound result.
+            limit_offset: Optional LIMIT/OFFSET clause applied to the compound
+                result.
 
         Raises:
             ValueError: If ``op`` is not one of the four word forms.
@@ -422,18 +442,22 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
             SetOperationKind(op) if isinstance(op, SetOperationKind) else SetOperationKind.parse(op)
         )
         self.parts: List["QueryStatement"] = list(parts)
+        self.order_by = order_by
+        self.limit_offset = limit_offset
 
     def validate(self, strict: bool = True) -> None:
-        """Validate the parts this statement joins.
+        """Validate the parts and statement-level clauses of this compound.
 
         Args:
-            strict: If True, check that every part is a query statement. An
-                introspector builds arms in a loop, so a part that is not one
-                is a defect worth naming rather than a render that quietly
-                spells something else.
+            strict: If True, check that every part is a query statement and
+                that the optional trailing clauses are the clause types the
+                dialect formatter expects. An introspector builds arms in a
+                loop, so a part that is not one is a defect worth naming
+                rather than a render that quietly spells something else.
 
         Raises:
-            TypeError: If a part is not a :class:`QueryStatement`.
+            TypeError: If a part is not a :class:`QueryStatement`, or a
+                trailing clause is of the wrong type.
         """
         if not strict:
             return
@@ -442,6 +466,17 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
                 raise TypeError(
                     f"parts[{index}] must be a QueryStatement, got {type(part).__name__}"
                 )
+        if self.order_by is not None and not isinstance(self.order_by, OrderByClause):
+            raise TypeError(
+                f"order_by must be OrderByClause, got {type(self.order_by).__name__}"
+            )
+        if self.limit_offset is not None and not isinstance(
+            self.limit_offset, LimitOffsetClause
+        ):
+            raise TypeError(
+                f"limit_offset must be LimitOffsetClause, "
+                f"got {type(self.limit_offset).__name__}"
+            )
 
     @property
     def statement_type(self) -> StatementType:
