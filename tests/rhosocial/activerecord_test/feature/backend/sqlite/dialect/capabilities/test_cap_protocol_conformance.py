@@ -97,6 +97,8 @@ SQLITE_PROTOCOLS = [
     dialect_protocols.DMLSupport,
     dialect_protocols.DDLColumnSupport,
     dialect_protocols.ExpressionSupport,
+    dialect_protocols.NamedArgumentSupport,
+    dialect_protocols.OperatorPredicateSupport,
     dialect_protocols.DatabaseNameSupport,
     dialect_protocols.PropertyGraphNameSupport,
     dialect_protocols.SchemaNameSupport,

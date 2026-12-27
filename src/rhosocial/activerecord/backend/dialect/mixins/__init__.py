@@ -65,8 +65,10 @@ from .introspection import (
     IntrospectionMixin,
 )
 from .predicate import PredicateMixin
+from .operator_predicate import OperatorPredicateMixin
 from .ddl_routine import FunctionMixin
 from .function_call import FunctionCallMixin
+from .named_argument import NamedArgumentMixin
 from .expression import ExpressionMixin
 from .relation_source import RelationSourceMixin
 from .schema_namespace import NamespaceMixin
@@ -173,6 +175,7 @@ __all__ = [
     "DataProfileIntrospectionMixin",
     "DdlExtractionIntrospectionMixin",
     "PredicateMixin",
+    "OperatorPredicateMixin",
     "ExpressionMixin",
     "NamespaceMixin",
     "RelationSourceMixin",
@@ -221,4 +224,5 @@ __all__ = [
     "ColumnAttributeMixin",
     "FunctionMixin",
     "FunctionCallMixin",
+    "NamedArgumentMixin",
 ]

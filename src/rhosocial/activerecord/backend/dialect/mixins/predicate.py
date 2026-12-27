@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, List, Tuple
 
 from ...expression.functions.advanced_functions import AllPredicate, AnyPredicate, ExistsPredicate
 from ...expression.bases.mixins import AliasableMixin
+from .operator_predicate import OperatorPredicateMixin
 from ...expression.predicates.predicates import (
     BetweenPredicate,
     ComparisonPredicate,
@@ -51,7 +52,7 @@ def _connective_precedence(predicate: Any) -> int:
     return _BINDS_TIGHTEST
 
 
-class PredicateMixin:
+class PredicateMixin(OperatorPredicateMixin):
     """Mixin for formatting SQL predicate expressions.
 
     Formatting functions receive the expression instance only; every value

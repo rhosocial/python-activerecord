@@ -18,6 +18,7 @@ from ...expression.operators.operators import (
     UnaryExpression,
 )
 from .function_call import FunctionCallMixin
+from .named_argument import NamedArgumentMixin
 from .filter_clause_mixin import FilterClauseMixin
 from .ordered_set_aggregation_mixin import OrderedSetAggregationMixin
 from .wildcard_mixin import WildcardMixin
@@ -35,7 +36,13 @@ def _concatenation_operands(expr: ConcatenationOperation):
         yield expr.right
 
 
-class ExpressionMixin(FunctionCallMixin, FilterClauseMixin, OrderedSetAggregationMixin, WildcardMixin):
+class ExpressionMixin(
+    FunctionCallMixin,
+    FilterClauseMixin,
+    OrderedSetAggregationMixin,
+    WildcardMixin,
+    NamedArgumentMixin,
+):
     __capability_gate__ = False
 
     def format_identifier_expression(self, expr: Identifier) -> Tuple[str, tuple]:

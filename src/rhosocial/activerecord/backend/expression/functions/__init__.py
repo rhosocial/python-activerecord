@@ -75,6 +75,7 @@ _EXPORTS = {
     'FloorFunction': 'rhosocial.activerecord.backend.expression.functions.math',
     'FloorIntegerFunction': 'rhosocial.activerecord.backend.expression.functions.math',
     'FunctionCall': 'rhosocial.activerecord.backend.expression.functions.conditional',
+    'NamedArgument': 'rhosocial.activerecord.backend.expression.functions.named_argument',
     'GroupingClause': 'rhosocial.activerecord.backend.expression.functions.grouping',
     'INTERVAL_UNIT_ALIASES': 'rhosocial.activerecord.backend.expression.functions.datetime',
     'InitcapFunction': 'rhosocial.activerecord.backend.expression.functions.string',

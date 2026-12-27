@@ -147,7 +147,14 @@ from .sqlxml.xml_querying import SQLXMLQueryingSupport
 from .sqlxml.xml_querying import SQLXMLSupport
 from .sqlxml.xml_serialization import SQLXMLSerializationSupport
 
-from .family import FunctionCallSupport, PredicateSupport, DateTimeSupport, RelationSourceSupport
+from .family import (
+    FunctionCallSupport,
+    PredicateSupport,
+    DateTimeSupport,
+    RelationSourceSupport,
+    NamedArgumentSupport,
+    OperatorPredicateSupport,
+)
 
 from .query.expression_support import ExpressionSupport
 from .query.dql_support import DQLSupport
@@ -271,6 +278,8 @@ __all__ = [
     "DateTimeSupport",
     "PredicateSupport",
     "FunctionCallSupport",
+    "NamedArgumentSupport",
+    "OperatorPredicateSupport",
     "ExpressionSupport",
     "DQLSupport",
     "DatabaseNameSupport",

@@ -23,6 +23,7 @@ _EXPORTS = {
     'LikeOperator': 'rhosocial.activerecord.backend.expression.predicates.predicates',
     'LikePredicate': 'rhosocial.activerecord.backend.expression.predicates.predicates',
     'LogicalPredicate': 'rhosocial.activerecord.backend.expression.predicates.predicates',
+    'OperatorPredicate': 'rhosocial.activerecord.backend.expression.predicates.operator_predicate',
     'SQLPredicate': 'rhosocial.activerecord.backend.expression.predicates.predicates',
     'TYPE_CHECKING': 'rhosocial.activerecord.backend.expression.predicates.predicates',
     'value_expression': 'rhosocial.activerecord.backend.expression.predicates.predicates',
@@ -41,6 +42,7 @@ __all__ = [
     'LikeOperator',
     'LikePredicate',
     'LogicalPredicate',
+    'OperatorPredicate',
 ]
 
 

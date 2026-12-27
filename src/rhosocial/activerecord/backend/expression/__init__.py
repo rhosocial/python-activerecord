@@ -336,6 +336,7 @@ from .functions.advanced_functions import (
     ArrayOperation,
     OrderedSetAggregation,
 )
+from .predicates.operator_predicate import OperatorPredicate
 from .predicates.predicates import (
     ComparisonOperator,
     ComparisonPredicate,
@@ -405,6 +406,7 @@ from .value_types.value_types import (
 from .column_types.column import Column
 from .objects.qualified_identifier import QualifiedIdentifier
 from .functions.function_call import FunctionCall
+from .functions.named_argument import NamedArgument
 from .sources.subquery import Subquery
 from .value_types.parameter import Parameter
 from .value_types.wildcards import AllColumnsWildcard, RowCountWildcard
@@ -537,6 +539,7 @@ __all__ = [
     "IPAddressColumn",
     "IntervalColumn",
     "FunctionCall",
+    "NamedArgument",
     "Subquery",
     "NamedRelationRef",
     "Parameter",
@@ -592,6 +595,7 @@ __all__ = [
     "ComparisonOperator",
     "DistinctFromPredicate",
     "LogicalPredicate",
+    "OperatorPredicate",
     "LikePredicate",
     "LikeOperator",
     "ILikePredicate",
