@@ -412,14 +412,18 @@ class TestAlterTableStatements:
         assert params == ()
 
     def test_action_with_unknown_action_type(self, dummy_dialect: DummyDialect):
-        """An action class without a format_method declaration is not renderable."""
+        """An action class without a format_method declaration is not renderable.
 
-        # Create a custom action with an unknown action type
+        Renderability is declared one way -- ``format_method`` naming a dialect
+        formatter. An action that declares none has nothing to dispatch to,
+        whatever its ``action_type``: the refusal is about the missing
+        declaration, not about a word.
+        """
+
         class UnknownAction(AlterTableAction):
             def __init__(self, dialect, column):
                 super().__init__(dialect)
                 self.column = column
-                self.action_type = "UNKNOWN_ACTION_TYPE"  # Use an unknown action type
 
         column_def = ColumnDefinition(dummy_dialect, "test_col", VarCharType(dummy_dialect, 50))
         unknown_action = UnknownAction(dummy_dialect, column_def)

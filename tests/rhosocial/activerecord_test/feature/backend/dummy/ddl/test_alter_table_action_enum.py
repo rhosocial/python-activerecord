@@ -6,6 +6,7 @@ a bare string, and the enum's core-owned members correspond one-to-one with
 the core subclasses. The vendor-owned members are reserved for the backends
 that render them.
 """
+
 import pytest
 
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
@@ -58,6 +59,37 @@ BACKEND_OWNED_MEMBERS = frozenset(
     }
 )
 
+#: Member name → the exact word the owning action renders. A drift here is a
+#: silently changed SQL spelling, so the words are pinned verbatim: the core
+#: actions own the standard and MySQL/MariaDB vocabulary, the vendor members
+#: are carried for the backends that render them (MySQL, Firebird).
+EXPECTED_WORDS = {
+    "ADD_COLUMN": "ADD COLUMN",
+    "DROP_COLUMN": "DROP COLUMN",
+    "ALTER_COLUMN": "ALTER COLUMN",
+    "ADD_TABLE_CONSTRAINT": "ADD CONSTRAINT",
+    "DROP_TABLE_CONSTRAINT": "DROP CONSTRAINT",
+    "ALTER_CONSTRAINT": "ALTER CONSTRAINT",
+    "VALIDATE_CONSTRAINT": "VALIDATE CONSTRAINT",
+    "RENAME_COLUMN": "RENAME COLUMN",
+    "RENAME_TABLE": "RENAME TABLE",
+    "ADD_INDEX": "ADD INDEX",
+    "DROP_INDEX": "DROP INDEX",
+    "MODIFY_COLUMN": "MODIFY COLUMN",
+    "CHANGE_COLUMN": "CHANGE COLUMN",
+    "RENAME_INDEX": "RENAME INDEX",
+    "ORDER_BY": "ORDER BY",
+    "FORCE": "FORCE",
+    "DISCARD_TABLESPACE": "DISCARD TABLESPACE",
+    "IMPORT_TABLESPACE": "IMPORT TABLESPACE",
+    "SET_GENERATED": "SET GENERATED",
+    "RESTART_IDENTITY": "RESTART IDENTITY",
+    "SET_INCREMENT": "SET INCREMENT",
+    "DROP_IDENTITY": "DROP IDENTITY",
+    "SET_POSITION": "SET POSITION",
+    "SET_COMPUTED_BY": "SET COMPUTED BY",
+}
+
 
 def test_core_subclasses_each_declare_an_enum_member():
     for action_class in CORE_ACTION_CLASSES:
@@ -66,6 +98,12 @@ def test_core_subclasses_each_declare_an_enum_member():
             f"{action_class.__name__} must declare an AlterTableActionType member, "
             f"got {declared!r}"
         )
+
+
+def test_vocabulary_is_exactly_the_documented_words():
+    """The enum carries the documented words and nothing else."""
+    actual = {member.name: member.value for member in AlterTableActionType}
+    assert actual == EXPECTED_WORDS
 
 
 def test_core_members_map_one_to_one_with_core_subclasses():
@@ -78,11 +116,7 @@ def test_core_members_map_one_to_one_with_core_subclasses():
 
 def test_every_direct_subclass_is_accounted_for():
     module = CORE_ACTION_CLASSES[0].__module__
-    direct = {
-        cls
-        for cls in AlterTableAction.__subclasses__()
-        if cls.__module__ == module
-    }
+    direct = {cls for cls in AlterTableAction.__subclasses__() if cls.__module__ == module}
 
     assert direct == set(CORE_ACTION_CLASSES)
 
