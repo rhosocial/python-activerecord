@@ -147,6 +147,7 @@ class UpsertMixin:
         with another spelling (MySQL's ``VALUES(col)``) overrides this same
         method, so the caller never writes an engine name into its intent.
         """
+        self.validate_upsert_gate(expr)
         return f"excluded.{self.format_identifier(expr.column)}", ()
 
     def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:
