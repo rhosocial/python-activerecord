@@ -80,12 +80,18 @@ class UpsertRequest:
     """The shared question every dialect answers.
 
     Only facts the ActiveRecord layer can supply uniformly belong here.
+    ``target`` and ``update_columns`` are database **column names**: the model
+    maps its field names before asking, so a backend never learns a Python
+    field name. ``constraint`` names a unique constraint instead of columns;
+    ``target_guarded`` says the target names a partial index's predicate.
     """
 
     action: ConflictAction
     target: Tuple[str, ...] = ()
     update_columns: Tuple[str, ...] = ()
     guarded_update: bool = False
+    target_guarded: bool = False
+    constraint: Optional[str] = None
     object_kind: ObjectKind = ObjectKind.TABLE
     bulk: bool = False
 
@@ -107,11 +113,20 @@ class UpsertRequest:
                 raise ValueError(f"{name} contains a duplicate column name")
             object.__setattr__(self, name, value)
 
+        if self.constraint is not None:
+            if not isinstance(self.constraint, str) or not self.constraint:
+                raise TypeError("constraint must be a non-empty name")
+            if self.target:
+                raise ValueError("a constraint and a column target are alternatives")
+
+        if self.target_guarded and not self.target:
+            raise ValueError("a target predicate needs a conflict target column list")
+
         if self.action is ConflictAction.DO_NOTHING:
             if self.update_columns:
                 raise ValueError("DO_NOTHING cannot write columns back")
             if self.guarded_update:
-                raise ValueError("DO_NOTHING cannot carry a guard")
+                raise ValueError("DO_NOTHING cannot carry an update guard")
         else:
             if not self.update_columns:
                 raise ValueError("DO_UPDATE needs at least one column")

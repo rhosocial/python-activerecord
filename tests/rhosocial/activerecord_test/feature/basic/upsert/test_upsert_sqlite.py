@@ -13,16 +13,17 @@ an unknown field is rejected, and a dialect without the decision point refuses
 before any statement exists.
 """
 
-from typing import ClassVar, Optional
+from typing import Annotated, ClassVar, Optional
 
 import pytest
 
-from rhosocial.activerecord.base import ConflictPolicy
+from rhosocial.activerecord.base import ConflictPolicy, UseColumn
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
+    IsNullPredicate,
     ProposedValue,
 )
 from rhosocial.activerecord.backend.suggestion import (
@@ -61,6 +62,35 @@ DDL = (
     "expires_at INTEGER NOT NULL DEFAULT 0, "
     "note TEXT NOT NULL DEFAULT ''); "
     "CREATE UNIQUE INDEX ux_upsert_items_owner_key ON upsert_items(owner, item_key)"
+)
+
+
+class UpsertAlias(ActiveRecord):
+    """A model whose ``owner_key`` field is stored in a column named ``owner``."""
+
+    __primary_key__ = "id"
+
+    c: ClassVar[FieldProxy] = FieldProxy()
+
+    @classmethod
+    def table_name(cls):
+        return "upsert_alias"
+
+    id: Optional[int] = None
+    owner_key: Annotated[str, UseColumn("owner")] = ""
+    item_key: str = ""
+    note: str = ""
+
+
+DDL_ALIAS = (
+    "DROP TABLE IF EXISTS upsert_alias; "
+    "CREATE TABLE upsert_alias ("
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+    "owner TEXT NOT NULL, "
+    "item_key TEXT, "
+    "note TEXT NOT NULL DEFAULT ''); "
+    "CREATE UNIQUE INDEX ux_upsert_alias_owner_key "
+    "ON upsert_alias(owner, item_key) WHERE item_key IS NOT NULL"
 )
 
 
@@ -186,6 +216,43 @@ def test_an_unknown_field_is_rejected(upsert_tables):
     with pytest.raises(ValueError, match="not a field"):
         UpsertItem(owner="o", item_key="k").save(
             on_conflict=ConflictPolicy.do_nothing(target=("owner", "missing"))
+        )
+
+
+def test_a_partial_index_is_inferred_through_its_predicate(upsert_tables):
+    """A field mapped to another column and a partial unique index, together.
+
+    If either the field→column mapping or the target predicate were wrong,
+    SQLite would refuse to infer the index and the insert would raise instead
+    of being ignored.
+    """
+    backend = upsert_tables
+    UpsertAlias.__backend__ = backend
+    backend.executescript(DDL_ALIAS)
+
+    dialect = backend.dialect
+    predicate = IsNullPredicate(dialect, Column(dialect, "item_key"), is_not=True)
+
+    first = UpsertAlias(owner_key="o", item_key="k", note="first")
+    assert first.save() == 1
+
+    duplicate = UpsertAlias(owner_key="o", item_key="k", note="second")
+    affected = duplicate.save(
+        on_conflict=ConflictPolicy.do_nothing(
+            target=("owner_key", "item_key"), target_where=predicate
+        )
+    )
+
+    assert affected == 0
+    stored = UpsertAlias.query().where(UpsertAlias.c.owner_key == "o").one()
+    assert stored is not None
+    assert stored.note == "first"
+
+
+def test_a_named_constraint_is_refused_on_sqlite(upsert_tables):
+    with pytest.raises(UnsupportedFeatureError, match="named constraint"):
+        UpsertItem(owner="o", item_key="k").save(
+            on_conflict=ConflictPolicy.do_nothing(constraint="ux_upsert_items_owner_key")
         )
 
 

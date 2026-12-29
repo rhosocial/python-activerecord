@@ -68,6 +68,20 @@ class NoUpdateWhereDialect(DummyDialect):
         return False
 
 
+class NoTargetWhereDialect(DummyDialect):
+    """The clause cannot name a partial index's predicate."""
+
+    def supports_on_conflict_target_where(self) -> bool:
+        return False
+
+
+class NoConstraintDialect(DummyDialect):
+    """The clause cannot name a unique constraint."""
+
+    def supports_on_conflict_constraint(self) -> bool:
+        return False
+
+
 class NoUpsertDialect(DummyDialect):
     """The coarse gate is closed even though the clause switches are open."""
 
@@ -83,6 +97,8 @@ def test_the_reference_dialect_answers_every_part():
         "supports_on_conflict_do_nothing",
         "supports_on_conflict_do_update",
         "supports_on_conflict_update_where",
+        "supports_on_conflict_target_where",
+        "supports_on_conflict_constraint",
         "supports_multiple_on_conflict_clauses",
     ):
         assert getattr(dialect, name)() is True, name
@@ -159,3 +175,71 @@ def test_validators_pass_when_the_part_is_absent():
     no_where = NoUpdateWhereDialect()
     clause = _update_clause(no_where, guarded=False)
     assert no_where.validate_on_conflict_update_where(clause) is True
+
+
+def test_a_target_predicate_is_rendered_after_the_target():
+    dialect = DummyDialect()
+    predicate = ComparisonPredicate(
+        dialect, ">", Column(dialect, "b"), Parameter(dialect, 0)
+    )
+    clause = OnConflictClause(
+        dialect, ["a"], do_nothing=True, conflict_target_where=predicate
+    )
+    sql, params = _insert(dialect, clause).to_sql()
+
+    assert "WHERE" in sql
+    assert sql.index("WHERE") < sql.index("DO NOTHING")
+    assert params == (1, 0)
+
+
+def test_a_target_predicate_is_refused_when_not_inferable():
+    dialect = NoTargetWhereDialect()
+    predicate = ComparisonPredicate(
+        dialect, ">", Column(dialect, "b"), Parameter(dialect, 0)
+    )
+    with pytest.raises(UnsupportedFeatureError, match="partial unique index"):
+        _insert(
+            dialect,
+            OnConflictClause(
+                dialect, ["a"], do_nothing=True, conflict_target_where=predicate
+            ),
+        ).to_sql()
+
+
+def test_a_named_constraint_is_rendered_instead_of_a_target():
+    dialect = DummyDialect()
+    clause = OnConflictClause(
+        dialect, None, do_nothing=True, conflict_constraint="ux_a"
+    )
+    sql, _ = _insert(dialect, clause).to_sql()
+
+    assert "ON CONSTRAINT" in sql
+    assert "DO NOTHING" in sql
+
+
+def test_a_named_constraint_is_refused_when_not_spellable():
+    dialect = NoConstraintDialect()
+    with pytest.raises(UnsupportedFeatureError, match="cannot name a constraint"):
+        _insert(
+            dialect,
+            OnConflictClause(dialect, None, do_nothing=True, conflict_constraint="ux_a"),
+        ).to_sql()
+
+
+def test_a_constraint_and_a_target_are_alternatives():
+    dialect = DummyDialect()
+    with pytest.raises(ValueError):
+        OnConflictClause(
+            dialect, ["a"], do_nothing=True, conflict_constraint="ux_a"
+        )
+
+
+def test_a_target_predicate_needs_a_target():
+    dialect = DummyDialect()
+    predicate = ComparisonPredicate(
+        dialect, ">", Column(dialect, "b"), Parameter(dialect, 0)
+    )
+    with pytest.raises(ValueError):
+        OnConflictClause(
+            dialect, None, do_nothing=True, conflict_target_where=predicate
+        )

@@ -31,7 +31,11 @@ class DummyUpsertSuggestionMixin:
     def suggest_upsert(self, request: UpsertRequest) -> UpsertSuggestion:
         if request.object_kind is ObjectKind.VIEW:
             return _NOT_WRITABLE
-        target_mode = UpsertTargetMode.EXPLICIT if request.target else UpsertTargetMode.IMPLICIT
+        target_mode = (
+            UpsertTargetMode.EXPLICIT
+            if request.target or request.constraint
+            else UpsertTargetMode.IMPLICIT
+        )
         return UpsertSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
             mechanism=UpsertMechanism.CONFLICT_CLAUSE,

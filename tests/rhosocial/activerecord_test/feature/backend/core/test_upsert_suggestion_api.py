@@ -100,6 +100,27 @@ def test_a_request_cannot_contradict_itself():
         UpsertRequest(action=ConflictAction.DO_UPDATE)
 
 
+def test_a_request_names_either_a_column_target_or_a_constraint():
+    with pytest.raises(ValueError):
+        UpsertRequest(
+            action=ConflictAction.DO_UPDATE,
+            target=("a",),
+            constraint="ux_a",
+            update_columns=("b",),
+        )
+    with pytest.raises(TypeError):
+        UpsertRequest(action=ConflictAction.DO_NOTHING, constraint="")
+
+    with pytest.raises(ValueError):
+        UpsertRequest(action=ConflictAction.DO_NOTHING, target_guarded=True)
+
+    request = UpsertRequest(
+        action=ConflictAction.DO_UPDATE, constraint="ux_a", update_columns=("b",)
+    )
+    assert request.constraint == "ux_a"
+    assert request.target == ()
+
+
 def test_a_satisfied_answer_names_a_mechanism_and_an_implicit_duplicate_key():
     answer = UpsertSuggestion(
         status=SuggestionAnswerStatus.SATISFIED,

@@ -71,6 +71,24 @@ class UpsertSupport(Protocol):
         """Whether the DO UPDATE branch may carry a WHERE predicate."""
         ...  # pragma: no cover
 
+    def supports_on_conflict_target_where(self) -> bool:
+        """
+        Whether the clause can carry the index predicate of a partial unique
+        index (``ON CONFLICT (cols) WHERE <predicate> DO ...``).
+
+        PostgreSQL and SQLite require it to infer a partial index; a dialect
+        without partial-index inference answers False.
+        """
+        ...  # pragma: no cover
+
+    def supports_on_conflict_constraint(self) -> bool:
+        """
+        Whether the clause can name a unique constraint instead of a column
+        list (``ON CONFLICT ON CONSTRAINT <name>``). PostgreSQL does; SQLite
+        infers by columns only.
+        """
+        ...  # pragma: no cover
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """
         Whether a single INSERT can carry more than one ON CONFLICT clause.
@@ -93,6 +111,14 @@ class UpsertSupport(Protocol):
 
     def validate_on_conflict_update_where(self, expr: "OnConflictClause") -> bool:
         """One check: a WHERE on the DO UPDATE branch is supported."""
+        ...  # pragma: no cover
+
+    def validate_on_conflict_target_where(self, expr: "OnConflictClause") -> bool:
+        """One check: an index predicate for partial-index inference is supported."""
+        ...  # pragma: no cover
+
+    def validate_on_conflict_constraint(self, expr: "OnConflictClause") -> bool:
+        """One check: a named constraint as the conflict target is supported."""
         ...  # pragma: no cover
 
     def format_proposed_value(self, expr: "ProposedValue") -> Tuple[str, tuple]:

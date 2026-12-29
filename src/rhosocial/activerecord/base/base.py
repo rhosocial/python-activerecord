@@ -1026,6 +1026,11 @@ class BaseActiveRecord(
                 ``UnsupportedFeatureError`` before any statement is executed.
                 When the conflict policy does nothing, the instance is left as a
                 proposal (still new, no fabricated key) and no AFTER_INSERT fires.
+                On PostgreSQL/SQLite ``DO NOTHING`` reports 0 affected rows when
+                the row was ignored and a positive count when it was inserted, so
+                the caller can tell the two apart; ``DO UPDATE`` reports the
+                engine's count, which is not a portable "created vs updated"
+                signal.
 
         Returns:
             int: Number of affected rows in the database
@@ -1065,7 +1070,7 @@ class BaseActiveRecord(
             result = self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
             return result
-        except DatabaseError:
+        except (DatabaseError, UnsupportedFeatureError):
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")
@@ -2262,6 +2267,11 @@ class AsyncBaseActiveRecord(
                 ``UnsupportedFeatureError`` before any statement is executed.
                 When the conflict policy does nothing, the instance is left as a
                 proposal (still new, no fabricated key) and no AFTER_INSERT fires.
+                On PostgreSQL/SQLite ``DO NOTHING`` reports 0 affected rows when
+                the row was ignored and a positive count when it was inserted, so
+                the caller can tell the two apart; ``DO UPDATE`` reports the
+                engine's count, which is not a portable "created vs updated"
+                signal.
 
         Returns:
             int: Number of affected rows in the database
@@ -2301,7 +2311,7 @@ class AsyncBaseActiveRecord(
             result = await self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
             return result
-        except DatabaseError:
+        except (DatabaseError, UnsupportedFeatureError):
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")

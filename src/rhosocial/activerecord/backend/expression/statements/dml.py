@@ -585,6 +585,15 @@ class OnConflictClause(BaseExpression):
     DO NOTHING, MySQL's ON DUPLICATE KEY). It is listed in
     ``NULLABLE_REQUIRED`` so the render-time completeness check lets it
     through while still rejecting the other required fields when absent.
+
+    ``conflict_target_where`` is the *index predicate* of a partial unique
+    index, not the update-branch guard: PostgreSQL and SQLite require it to
+    infer the index, and it precedes the action. ``update_where`` stays a
+    guard on the update branch and follows ``DO UPDATE SET``.
+
+    ``conflict_constraint`` names a unique constraint instead of a column list
+    (PostgreSQL's ``ON CONFLICT ON CONSTRAINT``); it is mutually exclusive
+    with ``conflict_target`` and carries no index predicate of its own.
     """
 
     NULLABLE_REQUIRED = frozenset({"conflict_target"})
@@ -597,6 +606,8 @@ class OnConflictClause(BaseExpression):
         do_nothing: bool = False,
         update_assignments: Optional[Dict[str, "BaseExpression"]] = None,
         update_where: Optional["SQLPredicate"] = None,
+        conflict_target_where: Optional["SQLPredicate"] = None,
+        conflict_constraint: Optional[str] = None,
     ):
         super().__init__(dialect)
         if do_nothing and (update_assignments is not None):
@@ -607,11 +618,22 @@ class OnConflictClause(BaseExpression):
             raise ValueError(
                 "Must specify either 'do_nothing=True' or 'update_assignments' for ON CONFLICT."
             )
+        if conflict_constraint and conflict_target:
+            raise ValueError(
+                "Cannot specify both 'conflict_constraint' and 'conflict_target' for ON CONFLICT."
+            )
+        if conflict_target_where is not None and not conflict_target:
+            raise ValueError(
+                "An index predicate needs a conflict target column list; a named "
+                "constraint already carries its own definition."
+            )
 
         self.conflict_target = conflict_target
         self.do_nothing = do_nothing
         self.update_assignments = update_assignments
         self.update_where = update_where
+        self.conflict_target_where = conflict_target_where
+        self.conflict_constraint = conflict_constraint
 
     @property
     def format_method(self) -> str:

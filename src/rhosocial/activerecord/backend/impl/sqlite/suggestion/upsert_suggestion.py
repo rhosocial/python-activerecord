@@ -33,6 +33,13 @@ class SQLiteUpsertSuggestionMixin:
     def suggest_upsert(self, request: UpsertRequest) -> UpsertSuggestion:
         if request.object_kind is ObjectKind.VIEW:
             return _NOT_WRITABLE
+        if request.constraint is not None:
+            return UpsertSuggestion(
+                status=SuggestionAnswerStatus.REFUSED,
+                alternatives=(UpsertFallback.OTHER_STATEMENT,),
+                reason="SQLite infers the conflict target by columns only; a named "
+                "constraint has no ON CONFLICT spelling",
+            )
         if not self.supports_upsert():
             return UpsertSuggestion(
                 status=SuggestionAnswerStatus.REFUSED,

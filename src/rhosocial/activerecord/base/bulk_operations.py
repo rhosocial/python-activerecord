@@ -134,7 +134,9 @@ class BulkOperationsMixin(_BatchSizingMixin):
                 batch. A dialect that refuses it raises before any statement
                 runs. With a policy in place the framework does not derive keys
                 from a single reported identity: a conflicted row's key is not
-                the one the batch proposed.
+                the one the batch proposed. With a policy in place a conflicting
+                row carries no key from the batch, so read it back by the
+                conflict key before relying on its identity.
 
         Returns:
             The same records list with primary keys populated where the backend

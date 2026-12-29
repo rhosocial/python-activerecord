@@ -60,6 +60,8 @@ class TestOnConflictCapabilitySwitches:
         assert dialect.supports_on_conflict_do_nothing() is False
         assert dialect.supports_on_conflict_do_update() is False
         assert dialect.supports_on_conflict_update_where() is False
+        assert dialect.supports_on_conflict_target_where() is False
+        assert dialect.supports_on_conflict_constraint() is False
         assert dialect.supports_multiple_on_conflict_clauses() is False
 
     def test_dummy_dialect_supports_multiple_clauses(self):

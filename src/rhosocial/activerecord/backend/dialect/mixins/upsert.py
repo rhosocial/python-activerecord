@@ -87,6 +87,23 @@ class UpsertMixin:
         """
         return False
 
+    def supports_on_conflict_target_where(self) -> bool:
+        """Whether the clause can carry the index predicate of a partial index.
+
+        Defaults to False. PostgreSQL and SQLite require it to infer a partial
+        unique index; a dialect without partial-index inference has no use for
+        it.
+        """
+        return False
+
+    def supports_on_conflict_constraint(self) -> bool:
+        """Whether the clause can name a unique constraint instead of columns.
+
+        Defaults to False. PostgreSQL spells ``ON CONFLICT ON CONSTRAINT``;
+        SQLite infers by columns only.
+        """
+        return False
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """
         Whether multiple ON CONFLICT clauses are supported.
@@ -140,6 +157,28 @@ class UpsertMixin:
             )
         return True
 
+    def validate_on_conflict_target_where(self, expr: "OnConflictClause") -> bool:
+        """One check: an index predicate for partial-index inference is supported."""
+        if expr.conflict_target_where and not self.supports_on_conflict_target_where():
+            raise UnsupportedFeatureError(
+                self.name,
+                "WHERE after the ON CONFLICT target",
+                "This dialect cannot infer a partial unique index; a target predicate "
+                "has no meaning here.",
+            )
+        return True
+
+    def validate_on_conflict_constraint(self, expr: "OnConflictClause") -> bool:
+        """One check: a named constraint as the conflict target is supported."""
+        if expr.conflict_constraint and not self.supports_on_conflict_constraint():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ON CONFLICT ON CONSTRAINT",
+                "This dialect infers the conflict target by columns only and cannot "
+                "name a constraint.",
+            )
+        return True
+
     def format_proposed_value(self, expr: "ProposedValue") -> Tuple[str, tuple]:
         """Spell the value the INSERT proposes for a column.
 
@@ -167,6 +206,8 @@ class UpsertMixin:
         """
         self.validate_upsert_gate(expr)
         self.validate_on_conflict_target(expr)
+        self.validate_on_conflict_constraint(expr)
+        self.validate_on_conflict_target_where(expr)
         self.validate_on_conflict_do_nothing(expr)
         self.validate_on_conflict_do_update(expr)
         self.validate_on_conflict_update_where(expr)
@@ -175,8 +216,10 @@ class UpsertMixin:
         # Start with ON CONFLICT
         parts = ["ON CONFLICT"]
 
-        # Add conflict target if specified
-        if expr.conflict_target:
+        # A named constraint and a column list are alternative targets.
+        if expr.conflict_constraint:
+            parts.append(f"ON CONSTRAINT {self.format_identifier(expr.conflict_constraint)}")
+        elif expr.conflict_target:
             target_parts = []
             for target in expr.conflict_target:
                 if isinstance(target, str):
@@ -193,6 +236,11 @@ class UpsertMixin:
 
             if target_parts:
                 parts.append(f"({', '.join(target_parts)})")
+
+            if expr.conflict_target_where:
+                predicate_sql, predicate_params = expr.conflict_target_where.to_sql()
+                parts.append(f"WHERE {predicate_sql}")
+                all_params.extend(predicate_params)
 
         # Add DO NOTHING or DO UPDATE
         if expr.do_nothing:

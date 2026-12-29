@@ -2,8 +2,8 @@
 """The caller's conflict policy, and how a model turns it into a statement.
 
 ``ConflictPolicy`` is the 口径 half of the upsert: which uniqueness defines a
-conflict, and what to do when it happens. It carries model field names and an
-optional typed guard predicate, never SQL text and never dialect knowledge.
+conflict, and what to do when it happens. It carries model field names and
+typed predicates, never SQL text and never dialect knowledge.
 
 The model half asks ``suggest_upsert`` first and acts on the answer. A refusal
 is raised before the statement is built, so an unsupported database fails at
@@ -39,12 +39,18 @@ class ConflictPolicy:
         update_columns: Model fields whose proposed value is written back.
         update_where: Optional typed guard on the update branch, built with the
             model's own dialect.
+        target_where: Optional index predicate of a partial unique index, built
+            with the model's own dialect; requires ``target``.
+        constraint: Name of a unique constraint to use as the target instead of
+            a column list (PostgreSQL's ``ON CONFLICT ON CONSTRAINT``).
     """
 
     action: ConflictAction
     target: Tuple[str, ...] = ()
     update_columns: Tuple[str, ...] = ()
     update_where: Optional[SQLPredicate] = field(default=None, hash=False)
+    target_where: Optional[SQLPredicate] = field(default=None, hash=False)
+    constraint: Optional[str] = None
 
     def __post_init__(self) -> None:
         """Reject a policy that is typed loosely or contradicts itself."""
@@ -66,24 +72,49 @@ class ConflictPolicy:
                 raise ValueError(f"{name} contains a duplicate field name")
             object.__setattr__(self, name, value)
 
+        if self.constraint is not None:
+            if not isinstance(self.constraint, str) or not self.constraint:
+                raise TypeError("constraint must be a non-empty constraint name")
+            if self.target:
+                raise ValueError("a constraint and a column target are alternatives")
+
+        if self.target_where is not None and not self.target:
+            raise ValueError(
+                "a target predicate describes a partial index over columns; it "
+                "needs a target column list, not a constraint name"
+            )
+
         if self.action is ConflictAction.DO_NOTHING:
             if self.update_columns:
                 raise ValueError("DO_NOTHING cannot write columns back")
             if self.update_where is not None:
-                raise ValueError("DO_NOTHING cannot carry a guard")
+                raise ValueError("DO_NOTHING cannot carry an update guard")
         else:
             if not self.update_columns:
                 raise ValueError("DO_UPDATE needs at least one column")
 
-        if self.update_where is not None and not isinstance(self.update_where, SQLPredicate):
-            raise TypeError(
-                f"update_where must be an SQLPredicate, got {type(self.update_where).__name__}"
-            )
+        for name in ("update_where", "target_where"):
+            predicate = getattr(self, name)
+            if predicate is not None and not isinstance(predicate, SQLPredicate):
+                raise TypeError(
+                    f"{name} must be an SQLPredicate, got {type(predicate).__name__}"
+                )
 
     @classmethod
-    def do_nothing(cls, *, target: Sequence[str] = ()) -> "ConflictPolicy":
+    def do_nothing(
+        cls,
+        *,
+        target: Sequence[str] = (),
+        constraint: Optional[str] = None,
+        target_where: Optional[SQLPredicate] = None,
+    ) -> "ConflictPolicy":
         """Accept the duplicate and leave the existing row untouched."""
-        return cls(action=ConflictAction.DO_NOTHING, target=target)
+        return cls(
+            action=ConflictAction.DO_NOTHING,
+            target=target,
+            constraint=constraint,
+            target_where=target_where,
+        )
 
     @classmethod
     def do_update(
@@ -91,7 +122,9 @@ class ConflictPolicy:
         *,
         update_columns: Sequence[str],
         target: Sequence[str] = (),
+        constraint: Optional[str] = None,
         update_where: Optional[SQLPredicate] = None,
+        target_where: Optional[SQLPredicate] = None,
     ) -> "ConflictPolicy":
         """Write the proposed values of ``update_columns`` into the existing row."""
         return cls(
@@ -99,6 +132,8 @@ class ConflictPolicy:
             target=target,
             update_columns=update_columns,
             update_where=update_where,
+            target_where=target_where,
+            constraint=constraint,
         )
 
 
@@ -110,8 +145,9 @@ class ConflictPolicyMixin:
         """Check the policy against the model and the bound dialect.
 
         Only facts the model knows are checked here: every named field exists and
-        is writable, and the guard was built with this model's dialect. Whether
-        a target is a real unique key is the database's fact, not the model's.
+        is writable, and both predicates were built with this model's dialect.
+        Whether a target is a real unique key, a partial index or a constraint is
+        the database's fact, not the model's.
         """
         if not isinstance(policy, ConflictPolicy):
             raise TypeError(f"on_conflict must be a ConflictPolicy, got {type(policy).__name__}")
@@ -125,12 +161,13 @@ class ConflictPolicyMixin:
                     "part in a conflict policy"
                 )
 
-        guard = policy.update_where
-        if guard is not None and getattr(guard, "dialect", None) is not backend.dialect:
-            raise ValueError(
-                "the conflict guard was built with a different dialect; build it "
-                "with this model's dialect so its expressions bind once"
-            )
+        for name in ("update_where", "target_where"):
+            predicate = getattr(policy, name)
+            if predicate is not None and getattr(predicate, "dialect", None) is not backend.dialect:
+                raise ValueError(
+                    f"{name} was built with a different dialect; build it with this "
+                    "model's dialect so its expressions bind once"
+                )
 
     @classmethod
     def _upsert_request(
@@ -140,7 +177,12 @@ class ConflictPolicyMixin:
         bulk: bool,
         object_kind=None,
     ) -> UpsertRequest:
-        """Project the policy into the facts the suggestion answers."""
+        """Project the policy into the facts the suggestion answers.
+
+        The policy speaks model field names; the suggestion speaks column names.
+        The mapping happens here, once, so no backend ever sees a Python field
+        name and a custom ``UseColumn`` mapping cannot leak into the clause.
+        """
         from ..backend.suggestion.definitions import ObjectKind
 
         if object_kind is None:
@@ -149,9 +191,13 @@ class ConflictPolicyMixin:
                 object_kind = ObjectKind(object_kind)
         return UpsertRequest(
             action=policy.action,
-            target=policy.target,
-            update_columns=policy.update_columns,
+            target=tuple(cls.get_column_name(field) for field in policy.target),
+            update_columns=tuple(
+                cls.get_column_name(field) for field in policy.update_columns
+            ),
             guarded_update=policy.update_where is not None,
+            target_guarded=policy.target_where is not None,
+            constraint=policy.constraint,
             object_kind=object_kind,
             bulk=bulk,
         )
@@ -170,7 +216,8 @@ class ConflictPolicyMixin:
         from ..backend.suggestion.definitions import SuggestionAnswerStatus
 
         cls._check_conflict_policy(policy, backend)
-        resolution = resolve_upsert(backend.dialect, cls._upsert_request(policy, bulk=bulk))
+        request = cls._upsert_request(policy, bulk=bulk)
+        resolution = resolve_upsert(backend.dialect, request)
         if not resolution.implemented:
             raise UnsupportedFeatureError(
                 cls.__name__,
@@ -187,12 +234,12 @@ class ConflictPolicyMixin:
             )
 
         dialect = backend.dialect
-        target = list(policy.target) if answer.target_mode is UpsertTargetMode.EXPLICIT else None
+        target = list(request.target) if answer.target_mode is UpsertTargetMode.EXPLICIT else None
         assignments = None
         if policy.action is ConflictAction.DO_UPDATE:
             assignments = {
-                cls.get_column_name(field): ProposedValue(dialect, cls.get_column_name(field))
-                for field in policy.update_columns
+                column: ProposedValue(dialect, column)
+                for column in request.update_columns
             }
 
         return OnConflictClause(
@@ -201,6 +248,8 @@ class ConflictPolicyMixin:
             do_nothing=policy.action is ConflictAction.DO_NOTHING,
             update_assignments=assignments,
             update_where=policy.update_where,
+            conflict_target_where=policy.target_where,
+            conflict_constraint=request.constraint,
         )
 
 

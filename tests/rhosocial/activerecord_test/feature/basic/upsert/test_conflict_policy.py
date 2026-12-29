@@ -15,6 +15,7 @@ from rhosocial.activerecord.base import ConflictPolicy
 from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
+    IsNullPredicate,
     ProposedValue,
 )
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
@@ -97,3 +98,38 @@ def test_a_guard_keeps_the_proposed_value_node_for_the_renderer():
 def test_a_guard_must_be_a_predicate():
     with pytest.raises(TypeError):
         ConflictPolicy.do_update(update_columns=("a",), update_where="version > 1")
+
+
+def test_a_constraint_and_a_column_target_are_alternatives():
+    with pytest.raises(ValueError):
+        ConflictPolicy.do_nothing(target=("owner",), constraint="ux_owner")
+    with pytest.raises(TypeError):
+        ConflictPolicy.do_nothing(constraint="")
+
+    with pytest.raises(ValueError):
+        ConflictPolicy.do_update(
+            update_columns=("a",), target=("owner",), constraint="ux_owner"
+        )
+
+
+def test_a_target_predicate_needs_a_column_target():
+    dialect = DummyDialect()
+    predicate = IsNullPredicate(dialect, Column(dialect, "item_key"), is_not=True)
+
+    with pytest.raises(ValueError):
+        ConflictPolicy.do_nothing(constraint="ux_owner", target_where=predicate)
+    with pytest.raises(ValueError):
+        ConflictPolicy.do_nothing(target_where=predicate)
+
+
+def test_a_target_predicate_must_be_a_predicate():
+    with pytest.raises(TypeError):
+        ConflictPolicy.do_nothing(target=("owner",), target_where="item_key IS NOT NULL")
+
+
+def test_a_constraint_policy_carries_no_column_target():
+    policy = ConflictPolicy.do_update(update_columns=("expires_at",), constraint="ux_owner")
+
+    assert policy.constraint == "ux_owner"
+    assert policy.target == ()
+    assert policy.target_where is None

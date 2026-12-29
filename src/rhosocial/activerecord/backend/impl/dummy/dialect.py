@@ -689,6 +689,12 @@ class DummyDialect(
     def supports_on_conflict_update_where(self) -> bool:
         return True
 
+    def supports_on_conflict_target_where(self) -> bool:
+        return True
+
+    def supports_on_conflict_constraint(self) -> bool:
+        return True
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         return True
 

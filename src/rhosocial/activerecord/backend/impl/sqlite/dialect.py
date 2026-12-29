@@ -588,6 +588,10 @@ class SQLiteDialect(
         """Whether the DO UPDATE branch may carry a WHERE clause."""
         return True
 
+    def supports_on_conflict_target_where(self) -> bool:
+        """Whether a partial unique index's predicate can be named."""
+        return True
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """Whether multiple ON CONFLICT clauses are supported in a single INSERT.
 
