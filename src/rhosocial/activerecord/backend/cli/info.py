@@ -240,7 +240,10 @@ _SUGGESTION_CATEGORY_MEMBERS: Dict[str, Tuple[str, ...]] = {
         "StringConcatenationSuggestionSupport",
     ),
     "Generated key": ("GeneratedKeySuggestionSupport",),
-    "DML write-back": ("DMLReturningSuggestionSupport",),
+    "DML write-back": (
+        "DMLReturningSuggestionSupport",
+        "UpsertSuggestionSupport",
+    ),
     "Table lifecycle": (
         "CreateTableSuggestionSupport",
         "DropTableSuggestionSupport",
