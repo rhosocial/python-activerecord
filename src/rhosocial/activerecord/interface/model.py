@@ -805,7 +805,7 @@ class IActiveRecord(ActiveRecordBase):
         _original_values (Dict): Original field values before modification
     """
 
-    def _save_internal(self) -> int:
+    def _save_internal(self, *, on_conflict=None) -> int:
         """
         Internal method for saving the record (either insert or update).
 
@@ -833,11 +833,12 @@ class IActiveRecord(ActiveRecordBase):
             self._trigger_event(
                 ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
             )
-            result = self._insert_internal(data)
+            result = self._insert_internal(data, on_conflict=on_conflict)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
-            self._trigger_event(ModelEvent.AFTER_INSERT, data=data, result=result)
+            if on_conflict is None or (result is not None and result.affected_rows > 0):
+                self._trigger_event(ModelEvent.AFTER_INSERT, data=data, result=result)
         else:
             # UPDATE operation for existing records
             dirty_fields = self.dirty_fields.copy()
@@ -1050,7 +1051,7 @@ class IAsyncActiveRecord(ActiveRecordBase):
         _original_values (Dict): Original field values before modification
     """
 
-    async def _save_internal(self) -> int:
+    async def _save_internal(self, *, on_conflict=None) -> int:
         """
         Internal method for saving the record (either insert or update).
 
@@ -1078,11 +1079,12 @@ class IAsyncActiveRecord(ActiveRecordBase):
             await self._trigger_event(
                 ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
             )
-            result = await self._insert_internal(data)
+            result = await self._insert_internal(data, on_conflict=on_conflict)
             if result is not None and result.affected_rows > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
-            await self._trigger_event(ModelEvent.AFTER_INSERT, data=data, result=result)
+            if on_conflict is None or (result is not None and result.affected_rows > 0):
+                await self._trigger_event(ModelEvent.AFTER_INSERT, data=data, result=result)
         else:
             # UPDATE operation for existing records
             dirty_fields = self.dirty_fields.copy()

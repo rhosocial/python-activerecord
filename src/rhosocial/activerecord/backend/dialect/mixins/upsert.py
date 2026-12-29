@@ -20,6 +20,7 @@ from ..exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import OnConflictClause
+    from ...expression.value_types.proposed import ProposedValue
 
 
 class UpsertMixin:
@@ -138,6 +139,15 @@ class UpsertMixin:
                 "into the assigned expression, or use a mechanism that has one.",
             )
         return True
+
+    def format_proposed_value(self, expr: "ProposedValue") -> Tuple[str, tuple]:
+        """Spell the value the INSERT proposes for a column.
+
+        PostgreSQL and SQLite name the pseudo-relation ``excluded``; a dialect
+        with another spelling (MySQL's ``VALUES(col)``) overrides this same
+        method, so the caller never writes an engine name into its intent.
+        """
+        return f"excluded.{self.format_identifier(expr.column)}", ()
 
     def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:
         """Format an ON CONFLICT clause.

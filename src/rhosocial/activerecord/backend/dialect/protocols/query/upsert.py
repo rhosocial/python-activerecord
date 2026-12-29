@@ -15,6 +15,7 @@ from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression import OnConflictClause
+    from ....expression.value_types.proposed import ProposedValue
 
 
 @runtime_checkable
@@ -92,6 +93,10 @@ class UpsertSupport(Protocol):
 
     def validate_on_conflict_update_where(self, expr: "OnConflictClause") -> bool:
         """One check: a WHERE on the DO UPDATE branch is supported."""
+        ...  # pragma: no cover
+
+    def format_proposed_value(self, expr: "ProposedValue") -> Tuple[str, tuple]:
+        """Spell the value the INSERT proposes for a column."""
         ...  # pragma: no cover
 
     def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:

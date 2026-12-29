@@ -13,6 +13,7 @@ from .data_adapter_suggestion import SQLiteDataAdapterSuggestionMixin
 from .specific_data_adapter_suggestion import SQLiteSpecificDataAdapterSuggestionMixin
 from .generated_key_suggestion import SQLiteGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import SQLiteDMLReturningSuggestionMixin
+from .upsert_suggestion import SQLiteUpsertSuggestionMixin
 from .batch_limits_suggestion import SQLiteBatchLimitsSuggestionMixin
 from .string_concatenation_suggestion import SQLiteStringConcatenationSuggestionMixin
 from .partition_scheme_change_suggestion import SQLitePartitionSchemeChangeSuggestionMixin
@@ -34,6 +35,7 @@ __all__ = [
     "SQLiteSpecificDataAdapterSuggestionMixin",
     "SQLiteGeneratedKeySuggestionMixin",
     "SQLiteDMLReturningSuggestionMixin",
+    "SQLiteUpsertSuggestionMixin",
     "SQLiteBatchLimitsSuggestionMixin",
     "SQLiteStringConcatenationSuggestionMixin",
     "SQLiteCreateTableSuggestionMixin",

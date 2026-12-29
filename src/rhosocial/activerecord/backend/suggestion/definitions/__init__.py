@@ -139,6 +139,14 @@ from .dml_returning import (
     follow_up_read,
 )
 from .state import SuggestionAnswerStatus, SuggestionValueState
+from .upsert import (
+    ConflictAction,
+    UpsertFallback,
+    UpsertMechanism,
+    UpsertRequest,
+    UpsertSuggestion,
+    UpsertTargetMode,
+)
 
 from .explain_format_suggestion import (
     ExplainFormat,
@@ -439,6 +447,12 @@ __all__ = [
     "DMLReturningSuggestion",
     "DMLOperation",
     "DMLReturningFallback",
+    "ConflictAction",
+    "UpsertFallback",
+    "UpsertMechanism",
+    "UpsertRequest",
+    "UpsertSuggestion",
+    "UpsertTargetMode",
     "FollowUpKeySource",
     "FollowUpReadPlan",
     "FollowUpTiming",

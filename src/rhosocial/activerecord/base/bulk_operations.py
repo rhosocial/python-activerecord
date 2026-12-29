@@ -33,6 +33,7 @@ from .dml_follow_up import follow_up_isolation_level
 
 if TYPE_CHECKING:
     from .base import BaseActiveRecord, AsyncBaseActiveRecord
+    from .conflict import ConflictPolicy
 
 
 def caller_key_supplied(columns: List[str], rows: List[List[object]], pk_columns: tuple) -> bool:
@@ -118,6 +119,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
         records: List["BaseActiveRecord"],
         *,
         batch_size: Optional[int] = None,
+        on_conflict: Optional["ConflictPolicy"] = None,
     ) -> List["BaseActiveRecord"]:
         """
         Bulk insert multiple new records in a single operation.
@@ -128,15 +130,23 @@ class BulkOperationsMixin(_BatchSizingMixin):
         Args:
             records: List of new model instances to insert.
             batch_size: If set, split into batches of this size.
+            on_conflict: The same conflict policy applied to every row of the
+                batch. A dialect that refuses it raises before any statement
+                runs. With a policy in place the framework does not derive keys
+                from a single reported identity: a conflicted row's key is not
+                the one the batch proposed.
 
         Returns:
-            The same records list with primary keys populated.
+            The same records list with primary keys populated where the backend
+            actually reported them.
 
         Raises:
             BulkStateError: If any record is not a new record.
             BulkValidationError: If any record fails validation.
             DatabaseError: On database errors.
             ReadOnlyError: If the model is read-only.
+            ValueError: If the policy names a field the model does not have.
+            UnsupportedFeatureError: If the dialect refuses the conflict policy.
         """
         cls.refuse_read_only("bulk_create")
         if not records:
@@ -192,6 +202,11 @@ class BulkOperationsMixin(_BatchSizingMixin):
                 cls.__name__,
                 f"{cls.table_name()} is a view and is not writable",
             )
+        on_conflict_clause = None
+        if on_conflict is not None:
+            on_conflict_clause = cls._build_on_conflict_clause(
+                on_conflict, backend, bulk=True
+            )
         returns_rows = (
             plan.result is ReturningResult.ROW
             and plan.mechanism.is_immediate
@@ -202,7 +217,8 @@ class BulkOperationsMixin(_BatchSizingMixin):
         # no returning columns and skip the identity bookkeeping below.
         returning_columns = list(pk_columns) if returns_rows else None
         uses_last_insert_id = (
-            plan.mechanism is ReturningMechanism.IMMEDIATE
+            on_conflict is None
+            and plan.mechanism is ReturningMechanism.IMMEDIATE
             and plan.result is ReturningResult.SCALAR
             and plan.columns is ReturningColumns.KEY_ONLY
             and plan.scope is ReturningScope.BATCH_SCALAR
@@ -217,6 +233,7 @@ class BulkOperationsMixin(_BatchSizingMixin):
                 returning_columns=returning_columns,
                 auto_commit=False,
                 primary_key=cls.primary_key() if not is_composite else None,
+                on_conflict=on_conflict_clause,
             )
             result = backend.bulk_insert(opts)
             cls._adapt_result_rows(result)
@@ -271,6 +288,14 @@ class BulkOperationsMixin(_BatchSizingMixin):
                 _do_batch(rows, records)
 
         for record in records:
+            if on_conflict is not None and cls.addressable():
+                pk_fields = tuple(
+                    cls._get_field_name(col) for col in cls.primary_key_columns()
+                )
+                if any(getattr(record, field, None) is None for field in pk_fields):
+                    # No key came back for this row: it may not have been inserted,
+                    # so the instance stays a proposal.
+                    continue
             record._is_from_db = True
             record.reset_tracking()
             record._trigger_event(ModelEvent.AFTER_INSERT)
@@ -618,6 +643,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         records: List["AsyncBaseActiveRecord"],
         *,
         batch_size: Optional[int] = None,
+        on_conflict: Optional["ConflictPolicy"] = None,
     ) -> List["AsyncBaseActiveRecord"]:
         """
         Bulk insert multiple new records asynchronously in a single operation.
@@ -625,15 +651,20 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         Args:
             records: List of new model instances to insert.
             batch_size: If set, split into batches of this size.
+            on_conflict: The same conflict policy applied to every row of the
+                batch. The dialect answers before the statement is built.
 
         Returns:
-            The same records list with primary keys populated.
+            The same records list with primary keys populated where the backend
+            actually reported them.
 
         Raises:
             BulkStateError: If any record is not a new record.
             BulkValidationError: If any record fails validation.
             DatabaseError: On database errors.
             ReadOnlyError: If the model is read-only.
+            ValueError: If the policy names a field the model does not have.
+            UnsupportedFeatureError: If the dialect refuses the conflict policy.
         """
         cls.refuse_read_only("bulk_create")
         if not records:
@@ -689,6 +720,11 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                 cls.__name__,
                 f"{cls.table_name()} is a view and is not writable",
             )
+        on_conflict_clause = None
+        if on_conflict is not None:
+            on_conflict_clause = cls._build_on_conflict_clause(
+                on_conflict, backend, bulk=True
+            )
         returns_rows = (
             plan.result is ReturningResult.ROW
             and plan.mechanism.is_immediate
@@ -699,7 +735,8 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
         # no returning columns and skip the identity bookkeeping below.
         returning_columns = list(pk_columns) if returns_rows else None
         uses_last_insert_id = (
-            plan.mechanism is ReturningMechanism.IMMEDIATE
+            on_conflict is None
+            and plan.mechanism is ReturningMechanism.IMMEDIATE
             and plan.result is ReturningResult.SCALAR
             and plan.columns is ReturningColumns.KEY_ONLY
             and plan.scope is ReturningScope.BATCH_SCALAR
@@ -714,6 +751,7 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                 returning_columns=returning_columns,
                 auto_commit=False,
                 primary_key=cls.primary_key() if not is_composite else None,
+                on_conflict=on_conflict_clause,
             )
             result = await backend.bulk_insert(opts)
             cls._adapt_result_rows(result)
@@ -768,6 +806,14 @@ class AsyncBulkOperationsMixin(_BatchSizingMixin):
                 await _do_batch(rows, records)
 
         for record in records:
+            if on_conflict is not None and cls.addressable():
+                pk_fields = tuple(
+                    cls._get_field_name(col) for col in cls.primary_key_columns()
+                )
+                if any(getattr(record, field, None) is None for field in pk_fields):
+                    # No key came back for this row: it may not have been inserted,
+                    # so the instance stays a proposal.
+                    continue
             record._is_from_db = True
             record.reset_tracking()
             await record._trigger_event(ModelEvent.AFTER_INSERT)

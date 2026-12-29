@@ -2,6 +2,7 @@
 """Base ActiveRecord implementation providing core functionality."""
 
 from .base import BaseActiveRecord, AsyncBaseActiveRecord
+from .conflict import ConflictPolicy
 from .deleted_snapshot import DeletedRecordSnapshot
 from .query_mixin import QueryMixin, AsyncQueryMixin
 from .field_proxy import FieldProxy, FieldAccessor, ColumnTypeResolutionError
@@ -54,6 +55,7 @@ from .derivation import TableDeriver
 __all__ = [
     "BaseActiveRecord",
     "AsyncBaseActiveRecord",
+    "ConflictPolicy",
     "DeletedRecordSnapshot",
     "QueryMixin",
     "AsyncQueryMixin",

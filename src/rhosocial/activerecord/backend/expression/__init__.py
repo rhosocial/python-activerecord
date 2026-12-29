@@ -409,6 +409,7 @@ from .functions.function_call import FunctionCall
 from .functions.named_argument import NamedArgument
 from .sources.subquery import Subquery
 from .value_types.parameter import Parameter
+from .value_types.proposed import ProposedValue
 from .value_types.wildcards import AllColumnsWildcard, RowCountWildcard
 from .sources.relation import NamedRelationRef
 from .functions.uuid import (
@@ -543,6 +544,7 @@ __all__ = [
     "Subquery",
     "NamedRelationRef",
     "Parameter",
+    "ProposedValue",
     "ArrayValue",
     "BooleanValue",
     "JSONValue",

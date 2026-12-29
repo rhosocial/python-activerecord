@@ -12,6 +12,7 @@ from .data_adapter_suggestion import DummyDataAdapterSuggestionMixin
 from .specific_data_adapter_suggestion import DummySpecificDataAdapterSuggestionMixin
 from .generated_key_suggestion import DummyGeneratedKeySuggestionMixin
 from .dml_returning_suggestion import DummyDMLReturningSuggestionMixin
+from .upsert_suggestion import DummyUpsertSuggestionMixin
 from .function_suggestion import DummyFunctionsSuggestionMixin
 from .partition_scheme_change_suggestion import DummyPartitionSchemeChangeSuggestionMixin
 from .general_suggestions import DummyCreateTableLayoutSuggestionMixin
@@ -37,6 +38,7 @@ __all__ = [
     "DummyExplainFormatSuggestionMixin",
     "DummyGeneratedKeySuggestionMixin",
     "DummyDMLReturningSuggestionMixin",
+    "DummyUpsertSuggestionMixin",
     "DummyFunctionsSuggestionMixin",
     "DummyCreateTableSuggestionMixin",
     "DummyDropTableSuggestionMixin",

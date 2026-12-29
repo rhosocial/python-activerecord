@@ -30,6 +30,7 @@ from .efficiency_resolution import (  # noqa: F401
     resolve_string_concatenation,
 )
 from .explain_format_resolution import resolve_explain_format_suggestion  # noqa: F401
+from .upsert_resolution import resolve_upsert, UpsertResolution  # noqa: F401
 from .generated_key_resolution import resolve_generated_key_suggestion  # noqa: F401
 from .index_type_resolution import resolve_index_types  # noqa: F401
 from .partition_resolution import resolve_partition_suggestion  # noqa: F401
@@ -57,4 +58,5 @@ from .protocols import (  # noqa: F401
     DataCopySuggestionSupport,
     TableReshapeSuggestionSupport,
     TableSwapSuggestionSupport,
+    UpsertSuggestionSupport,
 )
