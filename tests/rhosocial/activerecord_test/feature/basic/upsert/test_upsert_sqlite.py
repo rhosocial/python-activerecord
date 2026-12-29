@@ -13,7 +13,12 @@ an unknown field is rejected, and a dialect without the decision point refuses
 before any statement exists.
 """
 
-from typing import Annotated, ClassVar, Optional
+from typing import ClassVar, Optional
+
+try:
+    from typing import Annotated
+except ImportError:  # Python 3.8, where Annotated is still in typing_extensions
+    from typing_extensions import Annotated
 
 import pytest
 
