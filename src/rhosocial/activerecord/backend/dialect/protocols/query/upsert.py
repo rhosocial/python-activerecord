@@ -4,6 +4,11 @@
 Re-exported from :mod:`rhosocial.activerecord.backend.dialect.protocols`;
 see that package for the full protocol surface and the rules the conformance
 tests enforce.
+
+``supports_upsert()`` answers the coarse question ("some upsert mechanism
+exists"). The per-part switches below answer what the INSERT conflict clause
+itself can express, one fact each, so a caller can tell "cannot do this here"
+apart from "does it differently".
 """
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
@@ -20,7 +25,7 @@ class UpsertSupport(Protocol):
     __capability_gate__ = True
 
     def supports_upsert(self) -> bool:
-        """Whether UPSERT is supported."""
+        """Whether some upsert mechanism exists."""
         ...  # pragma: no cover
 
     def validate_upsert_gate(self, expr: "OnConflictClause") -> bool:
@@ -38,12 +43,55 @@ class UpsertSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def supports_on_conflict_target(self) -> bool:
+        """
+        Whether the clause can name the uniqueness that triggers it.
+
+        False when the clause fires on any unique violation (MySQL/MariaDB's
+        ON DUPLICATE KEY), so a named target cannot be honoured.
+        """
+        ...  # pragma: no cover
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        """
+        Whether the clause can express DO NOTHING without swallowing
+        unrelated errors.
+        """
+        ...  # pragma: no cover
+
+    def supports_on_conflict_do_update(self) -> bool:
+        """
+        Whether the clause can express DO UPDATE, including writing the
+        proposed row's values back into the existing row.
+        """
+        ...  # pragma: no cover
+
+    def supports_on_conflict_update_where(self) -> bool:
+        """Whether the DO UPDATE branch may carry a WHERE predicate."""
+        ...  # pragma: no cover
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """
         Whether a single INSERT can carry more than one ON CONFLICT clause.
 
         Currently only SQLite (>= 3.35.0) supports this.
         """
+        ...  # pragma: no cover
+
+    def validate_on_conflict_target(self, expr: "OnConflictClause") -> bool:
+        """One check: a named conflict target is supported."""
+        ...  # pragma: no cover
+
+    def validate_on_conflict_do_nothing(self, expr: "OnConflictClause") -> bool:
+        """One check: DO NOTHING is supported."""
+        ...  # pragma: no cover
+
+    def validate_on_conflict_do_update(self, expr: "OnConflictClause") -> bool:
+        """One check: DO UPDATE is supported."""
+        ...  # pragma: no cover
+
+    def validate_on_conflict_update_where(self, expr: "OnConflictClause") -> bool:
+        """One check: a WHERE on the DO UPDATE branch is supported."""
         ...  # pragma: no cover
 
     def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:

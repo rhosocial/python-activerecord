@@ -579,7 +579,15 @@ class OnConflictClause(BaseExpression):
     """
     Represents an ON CONFLICT clause for "upsert" operations, supporting
     both DO NOTHING and DO UPDATE actions.
+
+    ``conflict_target=None`` is a meaningful value, not a missing one: the
+    clause then fires on any uniqueness violation (PostgreSQL's target-less
+    DO NOTHING, MySQL's ON DUPLICATE KEY). It is listed in
+    ``NULLABLE_REQUIRED`` so the render-time completeness check lets it
+    through while still rejecting the other required fields when absent.
     """
+
+    NULLABLE_REQUIRED = frozenset({"conflict_target"})
 
     def __init__(
         self,

@@ -11,6 +11,7 @@ Covers:
 import pytest
 
 from rhosocial.activerecord.backend.dialect import UnsupportedFeatureError
+from rhosocial.activerecord.backend.dialect.mixins import UpsertMixin
 from rhosocial.activerecord.backend.expression import (
     InsertStatement,
     Parameter,
@@ -35,13 +36,30 @@ class NoOnConflictClauseDialect(DummyDialect):
         return False
 
 
+class PureDefaultDialect(UpsertMixin):
+    """A dialect that declares only the coarse upsert fact.
+
+    Every per-part switch keeps the mixin default, so this probe answers the
+    "mixin cannot know" case without inheriting a concrete backend's answers.
+    """
+
+    name = "pure-default"
+
+    def supports_upsert(self) -> bool:
+        return True
+
+
 class TestOnConflictCapabilitySwitches:
     """Tests for the capability switches and their defaults."""
 
     def test_upsert_mixin_default_switches(self):
-        """UpsertMixin defaults: on_conflict clause supported, multiple clauses not."""
-        dialect = SingleConflictDialect()
-        assert dialect.supports_on_conflict_clause() is True
+        """A bare mixin claims no part of the clause: every switch defaults to False."""
+        dialect = PureDefaultDialect()
+        assert dialect.supports_on_conflict_clause() is False
+        assert dialect.supports_on_conflict_target() is False
+        assert dialect.supports_on_conflict_do_nothing() is False
+        assert dialect.supports_on_conflict_do_update() is False
+        assert dialect.supports_on_conflict_update_where() is False
         assert dialect.supports_multiple_on_conflict_clauses() is False
 
     def test_dummy_dialect_supports_multiple_clauses(self):

@@ -1,8 +1,17 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/upsert.py
-"""UPSERT (ON CONFLICT / ON DUPLICATE KEY) formatting for the dialect layer.
+"""UPSERT (ON CONFLICT / ON DUPLICATE KEY) capability probes and rendering.
 
-Provides capability probes and SQL rendering for insert conflict handling.
+Each switch answers one fact about the clause form, and each has a matching
+one-check validator. The validators run before any spelling is produced, so a
+dialect that cannot express one part of the clause fails fast instead of
+emitting a statement it cannot honour.
+
+``supports_upsert()`` is the coarse question ("some upsert mechanism exists").
+It is not a promise that the INSERT conflict clause works: MERGE, UPDATE OR
+INSERT and ON DUPLICATE KEY are different statements, and the per-part switches
+below say precisely which parts of the clause a dialect can express.
 """
+
 from typing import Tuple, TYPE_CHECKING
 
 from ...expression import bases
@@ -20,9 +29,12 @@ class UpsertMixin:
     __capability_gate__ = True
 
     def supports_upsert(self) -> bool:
-        """Whether UPSERT is supported.
+        """Whether some upsert mechanism exists in this dialect.
 
-        Defaults to False; dialects that support it override this.
+        Defaults to False; dialects that support it override this. A True answer
+        does not mean the dialect can render an INSERT conflict clause: Oracle
+        and SQL Server answer True because they have MERGE, while
+        ``supports_on_conflict_clause()`` stays False for them.
         """
         return False
 
@@ -33,14 +45,46 @@ class UpsertMixin:
         return True
 
     def supports_on_conflict_clause(self) -> bool:
-        """
-        Whether the ON CONFLICT clause form is supported.
+        """Whether INSERT can carry a conflict clause form.
 
-        UpsertMixin ships ``format_on_conflict_clause``, so dialects mixing
-        it in are capable by default. Backends using a different upsert
-        mechanism (e.g. Oracle MERGE) override to False.
+        Defaults to False: a mixin cannot announce that an unknown dialect has
+        the clause form, and must not ship a renderer that would spell
+        ``ON CONFLICT`` where the engine has no such grammar. Dialects that do
+        have it (PostgreSQL, SQLite, MySQL, MariaDB) declare True themselves.
         """
-        return True
+        return False
+
+    def supports_on_conflict_target(self) -> bool:
+        """Whether the clause can name the uniqueness that triggers it.
+
+        Defaults to False. MySQL/MariaDB answer False: ``ON DUPLICATE KEY``
+        fires on any unique violation, so a named target cannot be honoured.
+        """
+        return False
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        """Whether the clause can express DO NOTHING honestly.
+
+        Defaults to False. MySQL/MariaDB answer False: ``INSERT IGNORE`` is not
+        DO NOTHING because it also downgrades unrelated errors to warnings.
+        """
+        return False
+
+    def supports_on_conflict_do_update(self) -> bool:
+        """Whether the clause can express DO UPDATE with the proposed value.
+
+        Defaults to False. A dialect answers True only when it can write the
+        value proposed by the INSERT back into the existing row.
+        """
+        return False
+
+    def supports_on_conflict_update_where(self) -> bool:
+        """Whether the DO UPDATE branch may carry a WHERE predicate.
+
+        Defaults to False. MySQL/MariaDB answer False: ON DUPLICATE KEY UPDATE
+        has no WHERE clause.
+        """
+        return False
 
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """
@@ -49,6 +93,51 @@ class UpsertMixin:
         Default False; only SQLite (>= 3.35.0) overrides to True.
         """
         return False
+
+    def validate_on_conflict_target(self, expr: "OnConflictClause") -> bool:
+        """One check: a named conflict target is supported. Returns True or raises."""
+        if expr.conflict_target and not self.supports_on_conflict_target():
+            raise UnsupportedFeatureError(
+                self.name,
+                "conflict target in INSERT",
+                "This dialect cannot name the uniqueness that triggers the conflict; "
+                "it fires on any unique violation. Omit the target to accept that "
+                "scope, or use a mechanism that can name it.",
+            )
+        return True
+
+    def validate_on_conflict_do_nothing(self, expr: "OnConflictClause") -> bool:
+        """One check: DO NOTHING is supported. Returns True or raises."""
+        if expr.do_nothing and not self.supports_on_conflict_do_nothing():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ON CONFLICT DO NOTHING",
+                "This dialect has no DO NOTHING clause, and INSERT IGNORE is not "
+                "equivalent: it also downgrades unrelated errors to warnings.",
+            )
+        return True
+
+    def validate_on_conflict_do_update(self, expr: "OnConflictClause") -> bool:
+        """One check: DO UPDATE is supported. Returns True or raises."""
+        if expr.update_assignments and not self.supports_on_conflict_do_update():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ON CONFLICT DO UPDATE",
+                "This dialect cannot write the proposed row's values back into the "
+                "existing row.",
+            )
+        return True
+
+    def validate_on_conflict_update_where(self, expr: "OnConflictClause") -> bool:
+        """One check: a WHERE on the DO UPDATE branch is supported."""
+        if expr.update_where and not self.supports_on_conflict_update_where():
+            raise UnsupportedFeatureError(
+                self.name,
+                "WHERE on the ON CONFLICT DO UPDATE branch",
+                "This dialect has no WHERE on the update branch; fold the condition "
+                "into the assigned expression, or use a mechanism that has one.",
+            )
+        return True
 
     def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:
         """Format an ON CONFLICT clause.
@@ -59,8 +148,17 @@ class UpsertMixin:
 
         Returns:
             Tuple of (SQL string, parameters tuple).
+
+        Raises:
+            UnsupportedFeatureError: if the dialect cannot express the requested
+                part of the clause (gate, target, DO NOTHING, DO UPDATE, or the
+                update-branch WHERE).
         """
         self.validate_upsert_gate(expr)
+        self.validate_on_conflict_target(expr)
+        self.validate_on_conflict_do_nothing(expr)
+        self.validate_on_conflict_do_update(expr)
+        self.validate_on_conflict_update_where(expr)
         all_params = []
 
         # Start with ON CONFLICT
@@ -97,7 +195,8 @@ class UpsertMixin:
                     update_parts.append(f"{self.format_identifier(col)} = {val_sql}")
                     all_params.extend(val_params)
                 else:
-                    update_parts.append(f"{self.format_identifier(col)} = {self.get_parameter_placeholder()}")
+                    placeholder = self.get_parameter_placeholder()
+                    update_parts.append(f"{self.format_identifier(col)} = {placeholder}")
                     all_params.append(expr_val)
 
             parts.append(f"DO UPDATE SET {', '.join(update_parts)}")

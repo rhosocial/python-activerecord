@@ -47,6 +47,10 @@ ALWAYS_TRUE = (
     "supports_intersect",
     "supports_except",
     "supports_on_conflict_clause",
+    "supports_on_conflict_target",
+    "supports_on_conflict_do_nothing",
+    "supports_on_conflict_do_update",
+    "supports_on_conflict_update_where",
 )
 
 ALWAYS_FALSE = (

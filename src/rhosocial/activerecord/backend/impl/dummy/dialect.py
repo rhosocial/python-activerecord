@@ -675,6 +675,18 @@ class DummyDialect(
     def supports_on_conflict_clause(self) -> bool:
         return True
 
+    def supports_on_conflict_target(self) -> bool:
+        return True
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        return True
+
+    def supports_on_conflict_do_update(self) -> bool:
+        return True
+
+    def supports_on_conflict_update_where(self) -> bool:
+        return True
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         return True
 

@@ -570,6 +570,22 @@ class SQLiteDialect(
         """Whether the ON CONFLICT clause form is supported in INSERT."""
         return True
 
+    def supports_on_conflict_target(self) -> bool:
+        """Whether ``ON CONFLICT`` can name the uniqueness that triggers it."""
+        return True
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        """Whether ``ON CONFLICT ... DO NOTHING`` is available."""
+        return True
+
+    def supports_on_conflict_do_update(self) -> bool:
+        """Whether ``ON CONFLICT ... DO UPDATE`` is available."""
+        return True
+
+    def supports_on_conflict_update_where(self) -> bool:
+        """Whether the DO UPDATE branch may carry a WHERE clause."""
+        return True
+
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """Whether multiple ON CONFLICT clauses are supported in a single INSERT.
 
