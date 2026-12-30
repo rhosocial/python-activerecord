@@ -501,7 +501,7 @@ def xmlserialize(
         dialect: The dialect the expression belongs to.
         content: The XML value to serialize.
         target_type: The character type the result is cast to. A type
-            position holds a type: ``TextType(dialect)`` for a created-in, or
+            position holds a type: ``TextType(dialect)`` for a built-in, or
             ``CustomType(dialect, "name")`` for a name this package does not
             model.
         document: Whether the result is a document rather than content.

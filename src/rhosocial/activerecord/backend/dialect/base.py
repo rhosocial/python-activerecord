@@ -175,7 +175,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         WHERE) accept no bind parameters, so their literal values format
         inline with dialect-controlled escaping — this is the single point
         of control for that formatting, backed by the three-level literal
-        construction (created-in scalars → backend overrides → the
+        construction (built-in scalars → backend overrides → the
         literal-construction protocol; no ``str()`` fallback).
         """
         return self.format_literal(value)
@@ -444,7 +444,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         is attempted at three levels, in order, and an unrenderable expr
         fails explicitly — there is no ``str()`` fallback:
 
-        1. **Dialect base class created-ins** — the host scalars whose inline
+        1. **Dialect base class built-ins** — the host scalars whose inline
            form is portable or dialect-spelled: ``NULL`` and booleans format
            as keywords, numbers as numeric text (with a range check: ``NaN``
            and ``±Inf`` must never reach SQL text — ``float('inf')``

@@ -45,7 +45,7 @@ class XmlType(DataType):
     PostgreSQL      ``XML`` — native; it checks input for well-formedness,
                      but it "does not validate input values against a
                      document type declaration (DTD)" and there is "no
-                     created-in support for validating against other XML schema
+                     built-in support for validating against other XML schema
                      languages such as XML Schema"
     Oracle          ``XMLType`` — an Oracle-supplied type: "you can choose to
                      store the XML data in a ``CLOB`` column, as binary XML
