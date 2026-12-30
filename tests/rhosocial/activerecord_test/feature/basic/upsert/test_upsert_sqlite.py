@@ -292,6 +292,15 @@ def test_a_named_constraint_is_refused_on_sqlite(upsert_tables):
         )
 
 
+def test_the_outcome_property_is_read_only(upsert_tables):
+    record = UpsertItem(owner="o", item_key="k", expires_at=10)
+    record.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
+
+    with pytest.raises(AttributeError):
+        record.upsert_outcome = None
+    assert record.upsert_outcome is not None
+
+
 class _DialectWithoutSuggestion:
     name = "no-upsert-suggestion"
 
