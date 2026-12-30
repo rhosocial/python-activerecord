@@ -782,6 +782,21 @@ class ActiveRecordBase(BaseModel, ABC):
         """Indicates if record was loaded from database"""
         return self._is_from_db
 
+    @staticmethod
+    def affected_row_count(result: Any, *, inserting: bool) -> int:
+        """The row count a driver reported, with "unknown" resolved honestly.
+
+        A driver that cannot report a count returns -1. An INSERT that did not
+        raise wrote exactly one row, so that -1 becomes 1; for an UPDATE the
+        count is unknown rather than negative, so it is reported as 0.
+        """
+        if result is None:
+            return 0
+        affected = getattr(result, "affected_rows", 0) or 0
+        if affected < 0:
+            return 1 if inserting else 0
+        return affected
+
 
 class IActiveRecord(ActiveRecordBase):
     """Base interface for ActiveRecord models.
@@ -834,7 +849,8 @@ class IActiveRecord(ActiveRecordBase):
                 ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
             )
             result = self._insert_internal(data)
-            if result is not None and result.affected_rows > 0:
+            affected = self.affected_row_count(result, inserting=True)
+            if affected > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             self._trigger_event(ModelEvent.AFTER_INSERT, data=data, result=result)
@@ -848,7 +864,8 @@ class IActiveRecord(ActiveRecordBase):
                 operation=WriteOperation.UPDATE,
             )
             result = self._update_internal(data)
-            if result is not None and result.affected_rows > 0:
+            affected = self.affected_row_count(result, inserting=False)
+            if affected > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             # Always trigger AFTER_UPDATE to allow mixins to check result
@@ -856,7 +873,7 @@ class IActiveRecord(ActiveRecordBase):
                 ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result
             )
 
-        return result.affected_rows if result else 0
+        return affected
 
     @abstractmethod
     def save(self) -> int:
@@ -1079,7 +1096,8 @@ class IAsyncActiveRecord(ActiveRecordBase):
                 ModelEvent.BEFORE_INSERT, data=data, operation=WriteOperation.INSERT
             )
             result = await self._insert_internal(data)
-            if result is not None and result.affected_rows > 0:
+            affected = self.affected_row_count(result, inserting=True)
+            if affected > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             await self._trigger_event(ModelEvent.AFTER_INSERT, data=data, result=result)
@@ -1093,7 +1111,8 @@ class IAsyncActiveRecord(ActiveRecordBase):
                 operation=WriteOperation.UPDATE,
             )
             result = await self._update_internal(data)
-            if result is not None and result.affected_rows > 0:
+            affected = self.affected_row_count(result, inserting=False)
+            if affected > 0:
                 self._after_save(is_new)
                 self.reset_tracking()
             # Always trigger AFTER_UPDATE to allow mixins to check result
@@ -1101,7 +1120,7 @@ class IAsyncActiveRecord(ActiveRecordBase):
                 ModelEvent.AFTER_UPDATE, data=data, dirty_fields=dirty_fields, result=result
             )
 
-        return result.affected_rows if result else 0
+        return affected
 
     @abstractmethod
     async def save(self) -> int:
