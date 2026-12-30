@@ -41,7 +41,7 @@ SQLQueryAndParams.__module__ = __name__
 #: below the formatted root resolve it from here. Symbolically this is the
 #: caller's argument threaded down the tree without every formatter having to
 #: pass it along.
-_FORMAT_DIALECT: ContextVar[Any] = ContextVar("expression_render_dialect", default=None)
+_FORMAT_DIALECT: ContextVar[Any] = ContextVar("expression_format_dialect", default=None)
 
 
 def _camel_to_words(name: str) -> List[str]:
