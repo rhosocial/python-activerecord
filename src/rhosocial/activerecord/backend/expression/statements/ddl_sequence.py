@@ -176,7 +176,7 @@ class CreateSequenceStatement(DDLStatement):
             )
 
     def validate(self, strict: bool = True) -> None:
-        """Public, opt-in validation; ``_render()`` never calls it.
+        """Public, opt-in validation; ``_format()`` never calls it.
 
         A backend formatter may call this (or just the ``validate_*`` method it
         cares about) before spelling the clause. The order matches the original
@@ -191,7 +191,7 @@ class CreateSequenceStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_sequence_statement"
 
 
@@ -226,7 +226,7 @@ class DropSequenceStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_sequence_statement"
 
 
@@ -325,7 +325,7 @@ class AlterSequenceStatement(DDLStatement):
             )
 
     def validate(self, strict: bool = True) -> None:
-        """Public, opt-in validation; ``_render()`` never calls it.
+        """Public, opt-in validation; ``_format()`` never calls it.
 
         A backend formatter may call this (or just the ``validate_*`` method it
         cares about) before spelling the clause. The order matches the original
@@ -340,5 +340,5 @@ class AlterSequenceStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_alter_sequence_statement"

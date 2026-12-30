@@ -1,6 +1,6 @@
 # src/rhosocial/activerecord/backend/expression/graph.py
 """
-SQL Graph Query (MATCH) expression building blocks.
+SQL Graph Query (MATCH) expression components.
 
 Implements SQL/PGQ (Property Graph Query) standard as defined in
 SQL 2023 (ISO/IEC 9075-16:2023) for querying property graphs.
@@ -52,7 +52,7 @@ class GraphVertex(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_graph_vertex"
 
 
@@ -71,7 +71,7 @@ class GraphEdge(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_graph_edge"
 
 
@@ -100,7 +100,7 @@ class QuantifiedPath(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_quantified_path"
 
 
@@ -109,7 +109,7 @@ class PathPattern(BaseExpression):
 
     Wraps a sequence of vertices, edges, and quantified paths into one
     logical pattern.  When a :class:`MatchClause` holds multiple
-    ``PathPattern`` instances they are rendered as comma-separated
+    ``PathPattern`` instances they are formatted as comma-separated
     patterns (``MATCH p1, p2``).
 
     .. code-block:: python
@@ -128,7 +128,7 @@ class PathPattern(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_path_pattern"
 
 
@@ -181,7 +181,7 @@ class MatchClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_match_clause"
 
 
@@ -189,7 +189,7 @@ class MatchClause(BaseExpression):
 class GraphColumn:
     """A single column definition in a GRAPH_TABLE COLUMNS clause.
 
-    A value object rather than an expression: it does not render, it names a
+    A value object rather than an expression: it does not format, it names a
     property of a graph variable. It is a dataclass so the serializer can see its
     fields -- a plain class serializes to ``null``, which empties the whole
     COLUMNS clause on a JSON round-trip without complaining.
@@ -210,7 +210,7 @@ class ColumnsClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_graph_columns_clause"
 
 
@@ -231,18 +231,18 @@ class GraphTableExpression(TableSource, BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_graph_table_expression"
 
 
 class TablePropertiesClause(BaseExpression):
     """Represents the PROPERTIES clause in a vertex/edge table definition.
 
-    Renders: PROPERTIES (columns) | PROPERTIES ALL COLUMNS | PROPERTIONS NONE
+    Formats: PROPERTIES (columns) | PROPERTIES ALL COLUMNS | PROPERTIONS NONE
 
-    When columns is None, renders PROPERTIES ALL COLUMNS.
-    When columns is an empty list, renders PROPERTIES NONE.
-    When columns is a non-empty list, renders PROPERTIES (col1, col2, ...)."""
+    When columns is None, formats PROPERTIES ALL COLUMNS.
+    When columns is an empty list, formats PROPERTIES NONE.
+    When columns is a non-empty list, formats PROPERTIES (col1, col2, ...)."""
 
     def __init__(self, dialect: "SQLDialectBase",
                  columns: Optional[List[str]] = None):
@@ -252,14 +252,14 @@ class TablePropertiesClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_properties_clause"
 
 
 class VertexTable(BaseExpression):
     """Represents a vertex table definition in CREATE PROPERTY GRAPH.
 
-    Renders: table [AS alias] [LABEL l1 [LABEL l2 ...]] [KEY (cols)] [PROPERTIES ...]"""
+    Formats: table [AS alias] [LABEL l1 [LABEL l2 ...]] [KEY (cols)] [PROPERTIES ...]"""
 
     def __init__(self, dialect: "SQLDialectBase", table: "NodeTable",
                  labels: Optional[List[str]] = None,
@@ -276,14 +276,14 @@ class VertexTable(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_vertex_table"
 
 
 class EdgeTableDefinition(BaseExpression):
     """Represents an edge table definition in CREATE PROPERTY GRAPH.
 
-    Renders: table [AS alias] [KEY (cols)] SOURCE KEY (cols) [REFERENCES t (c)]
+    Formats: table [AS alias] [KEY (cols)] SOURCE KEY (cols) [REFERENCES t (c)]
             DESTINATION KEY (cols) [REFERENCES t (c)] [LABEL ...] [PROPERTIES ...]
 
     Named ``...Definition`` because it is the definition, not the table: the
@@ -327,7 +327,7 @@ class EdgeTableDefinition(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_edge_table_definition"
 
 
@@ -347,7 +347,7 @@ class CreatePropertyGraphStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_property_graph_statement"
 
 
@@ -364,7 +364,7 @@ class DropPropertyGraphStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_property_graph_statement"
 
 
@@ -411,5 +411,5 @@ class AlterPropertyGraphStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_alter_property_graph_statement"

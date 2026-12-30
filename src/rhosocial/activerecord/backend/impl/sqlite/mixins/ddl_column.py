@@ -50,7 +50,7 @@ class SQLiteDDLColumnMixin:
         """
         return super().format_column_primary_key_constraint(expr)
 
-    def format_sqlite_auto_increment_clause(self, expr) -> "Tuple[str, tuple]":
+    def format_sqlite_auto_increment_clause(self, expr: SQLiteAutoIncrementClause) -> "Tuple[str, tuple]":
         """SQLite's rowid-alias ``AUTOINCREMENT`` tail (after PRIMARY KEY)."""
         return " AUTOINCREMENT", ()
 

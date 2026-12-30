@@ -165,7 +165,7 @@ class CreateTableMixin:
         have their own expressions and formatters -- this method does not
         touch them.
 
-        The ``table_options.comment`` inline clause is rendered after the
+        The ``table_options.comment`` inline clause is formatted after the
         column list and storage options, before any PARTITION BY clause, and
         only on dialects whose :meth:`supports_table_comment` is True; on the
         others a declared comment raises ``UnsupportedFeatureError`` instead
@@ -181,7 +181,7 @@ class CreateTableMixin:
 
         Raises:
             TypeError: ``CreateTableStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
+            object kind would have had its own name formatted as the table's.
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -216,7 +216,7 @@ class CreateTableMixin:
             # NOT VALID only means something when the constraint is *added*;
             # CREATE TABLE validates as it goes, so it is refused here. The
             # guard is about the trait alone: a constraint without one is
-            # rendered like any other. What the stored value spells is the
+            # formatted like any other. What the stored value spells is the
             # constraint's own business (``validation_state`` reads it as a
             # member), so this branch compares members, not text.
             if isinstance(t_const.branch, (TableCheckConstraint, TableForeignKeyConstraint)):
@@ -266,7 +266,7 @@ class CreateTableMixin:
     def format_create_table_options(self, expr: "CreateTableOptions") -> Tuple[str, tuple]:
         """Format the generic ``CREATE`` header modifier.
 
-        The generic layer renders only the standard ``OR REPLACE`` qualifier
+        The generic layer formats only the standard ``OR REPLACE`` qualifier
         (capability-gated by :meth:`supports_create_or_replace_table`).
         Backend-specific header modifiers (``UNLOGGED`` / ``TRANSIENT`` / …)
         are added by the owning backend's ``XxxCreateTableOptions`` override,
@@ -290,23 +290,23 @@ class CreateTableMixin:
         return " ".join(parts), ()
 
     def format_table_comment(self, expr: str) -> Tuple[str, tuple]:
-        """Render a table-level ``COMMENT 'text'`` clause.
+        """Format a table-level ``COMMENT 'text'`` clause.
 
         Generic reusable implementation: ``COMMENT '<escaped>'``.  Dialects
-        that advertise :meth:`supports_table_comment` inherit this rendering
+        that advertise :meth:`supports_table_comment` inherit this formatting
         as-is; dialects with a different grammar override the method.
 
-        The statement renderer appends the returned clause after the column
+        The statement formatter appends the returned clause after the column
         list and storage options, before any PARTITION BY clause.
         """
         escaped = self.escape_sql_string(expr)
         return f"COMMENT '{escaped}'", ()
 
     def format_table_comment_clause(self, expr: "TableCommentClause") -> Tuple[str, tuple]:
-        """Render the inline table-comment expr of ``CREATE TABLE``.
+        """Format the inline table-comment expr of ``CREATE TABLE``.
 
         Returns the fragment **with a leading space** so the statement
-        renderer can append it directly after the column list / storage
+        formatter can append it directly after the column list / storage
         options.  The text grammar is delegated to :meth:`format_table_comment`
         so backends override only the text form (e.g. Snowflake's
         ``COMMENT = '<text>'``, BigQuery's ``OPTIONS(description='<text>')``).

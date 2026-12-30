@@ -34,7 +34,7 @@ class MergeActionType(str, Enum):
 
     ``DO_NOTHING`` exists because PostgreSQL's MERGE carries it in every
     branch. A dialect whose grammar has no such action refuses it through
-    ``supports_merge_do_nothing`` rather than rendering a word it rejects.
+    ``supports_merge_do_nothing`` rather than formatting a word it rejects.
     """
 
     UPDATE = "UPDATE"
@@ -47,12 +47,12 @@ class MergeAction(BaseExpression):
     """
     Represents a WHEN [NOT] MATCHED action clause within a MERGE statement.
 
-    A DML clause node rendered through the dialect's ``format_merge_action``.
+    A DML clause node formatted through the dialect's ``format_merge_action``.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_merge_action"
 
     def __init__(
@@ -152,7 +152,7 @@ class MergeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_merge_statement"
 
     @property
@@ -227,7 +227,7 @@ class ReturningClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_returning_clause"
 
 
@@ -275,8 +275,8 @@ class DeleteStatement(BaseExpression):
 
         # A DELETE names the relations it removes from.  They are objects, not
         # spellings: the caller said which catalogue entries it meant, and each
-        # one renders itself through its own ``format_*_object``.  The kind of
-        # each entry is checked by the formatter that renders them.
+        # one formats itself through its own ``format_*_object``.  The kind of
+        # each entry is checked by the formatter that formats them.
         if isinstance(tables, list):
             if not tables:
                 raise ValueError("Table list cannot be empty for a DELETE statement.")
@@ -358,7 +358,7 @@ class DeleteStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_delete_statement"
 
     @property
@@ -500,7 +500,7 @@ class UpdateStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_update_statement"
 
     @property
@@ -529,13 +529,13 @@ class InsertDataSource(CategoryBase, BaseExpression, abc.ABC):
     is therefore portable, which is the whole point of an expression tree: the
     statement can be built once and sent to any dialect.
 
-    It is deliberately *not* a standalone renderable: an INSERT's data source
+    It is deliberately *not* a standalone formatable: an INSERT's data source
     has no SQL of its own — ``VALUES (...), (...)``, a sub-select and
     ``DEFAULT VALUES`` are three different spellings chosen by the *statement*
     formatter, which dispatches on the source type
     (``format_insert_statement``). So no ``format_method`` is declared here and
     calling ``to_sql()`` on a source raises, exactly as for any expression that
-    has not declared one. The tree renders through the enclosing INSERT.
+    has not declared one. The tree formats through the enclosing INSERT.
     """
 
     def __init__(self, dialect: "SQLDialectBase"):
@@ -577,7 +577,7 @@ class ValuesSource(InsertDataSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_insert_values_source"
 
 
@@ -590,7 +590,7 @@ class SelectSource(InsertDataSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_insert_select_source"
 
 
@@ -599,7 +599,7 @@ class DefaultValuesSource(InsertDataSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_insert_default_values_source"
 
 
@@ -611,7 +611,7 @@ class OnConflictClause(BaseExpression):
     ``conflict_target=None`` is a meaningful value, not a missing one: the
     clause then fires on any uniqueness violation (PostgreSQL's target-less
     DO NOTHING, MySQL's ON DUPLICATE KEY). It is listed in
-    ``NULLABLE_REQUIRED`` so the render-time completeness check lets it
+    ``NULLABLE_REQUIRED`` so the format-time completeness check lets it
     through while still rejecting the other required fields when absent.
 
     ``conflict_target_where`` is the *index predicate* of a partial unique
@@ -665,7 +665,7 @@ class OnConflictClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_on_conflict_clause"
 
 
@@ -731,7 +731,7 @@ class InsertStatement(BaseExpression):
 
         ``or_replace`` / ``or_ignore`` are spellings of a semantic: replacing
         or ignoring a conflicting row is not what a plain ``INSERT`` does. A
-        dialect that renders neither would silently change the statement's
+        dialect that formats neither would silently change the statement's
         meaning, so the node refuses here -- once, for every backend, whether
         or not that backend overrides the insert formatter.
         """
@@ -831,7 +831,7 @@ class InsertStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_insert_statement"
 
     @property

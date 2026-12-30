@@ -24,7 +24,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...expression.statements import MergeStatement
 
 
-#: The branch contexts a MERGE action can be rendered in, and the actions each
+#: The branch contexts a MERGE action can be formatted in, and the actions each
 #: accepts. ``WHEN NOT MATCHED`` and ``WHEN NOT MATCHED BY TARGET`` are the same
 #: branch; the second spelling is the explicit one T-SQL prefers.
 MATCHED_CONTEXT = "WHEN MATCHED"
@@ -58,7 +58,7 @@ class MergeMixin:
     """Mixin for MERGE statement support.
 
     Dialects advertise support through :meth:`supports_merge_statement`;
-    :meth:`format_merge_statement` renders the statement and dispatches each
+    :meth:`format_merge_statement` formats the statement and dispatches each
     WHEN clause to :meth:`format_merge_action`.
     """
 
@@ -162,7 +162,7 @@ class MergeMixin:
 
         Raises:
             TypeError: ``MergeStatement.target_table`` is not a Table. Another
-                object kind would have had its own name rendered as the merge target.
+                object kind would have had its own name formatted as the merge target.
             UnsupportedFeatureError: If the dialect does not support MERGE, a
                 requested branch, or DO NOTHING.
         """

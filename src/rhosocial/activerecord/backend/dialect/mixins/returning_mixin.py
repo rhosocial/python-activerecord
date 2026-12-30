@@ -11,7 +11,7 @@ UPDATE. The group vocabulary therefore has three domains -- ``returning_insert``
 The clause's shared options (expressions, alias, wildcard, OLD/NEW, INTO and
 single-row) are not per-statement, so they live in
 :class:`ReturningOptionsMixin`, a container group named ``returning``. The
-rendering logic itself is a private helper, not a fourth formatter: the three
+formatting logic itself is a private helper, not a fourth formatter: the three
 domain formatters are the gated entry points, and each calls the helper only
 after its own gate validator has admitted the statement.
 """
@@ -181,7 +181,7 @@ class ReturningInsertMixin(ReturningOptionsMixin):
         """Format a RETURNING clause attached to an INSERT.
 
         The insert gate is consulted first and unconditionally, so a dialect
-        that refuses RETURNING on INSERT cannot render it through this entry
+        that refuses RETURNING on INSERT cannot format it through this entry
         point regardless of how the shared options are configured.
         """
         self.validate_returning_insert_gate(expr)
