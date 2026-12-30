@@ -764,6 +764,14 @@ class DummyDialect(
     def supports_merge_statement(self) -> bool:
         return True
 
+    def supports_merge_do_nothing(self) -> bool:
+        """The reference dialect answers the whole MERGE clause vocabulary."""
+        return True
+
+    def supports_merge_when_not_matched_by_source(self) -> bool:
+        """The reference dialect answers the BY SOURCE branch."""
+        return True
+
     def supports_temporal_tables(self) -> bool:
         return True
 

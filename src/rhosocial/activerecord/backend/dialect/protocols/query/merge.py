@@ -23,6 +23,14 @@ class MergeSupport(Protocol):
         """Whether MERGE statement is supported."""
         ...  # pragma: no cover
 
+    def supports_merge_do_nothing(self) -> bool:
+        """Whether a WHEN branch may end in DO NOTHING."""
+        ...  # pragma: no cover
+
+    def supports_merge_when_not_matched_by_source(self) -> bool:
+        """Whether the statement has a WHEN NOT MATCHED BY SOURCE branch."""
+        ...  # pragma: no cover
+
     def validate_merge_statement_supported(self, expr: "MergeStatement") -> bool:
         """One check: MERGE is supported. Returns True or raises."""
         ...  # pragma: no cover

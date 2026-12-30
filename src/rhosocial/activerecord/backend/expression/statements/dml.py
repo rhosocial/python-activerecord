@@ -30,11 +30,17 @@ if TYPE_CHECKING:  # pragma: no cover
 class MergeActionType(str, Enum):
     #: A member *is* the word it carries; see ``SortDirection.__str__``.
     __str__ = str.__str__
-    """Represents the type of action to perform in a MERGE statement."""
+    """Represents the type of action to perform in a MERGE statement.
+
+    ``DO_NOTHING`` exists because PostgreSQL's MERGE carries it in every
+    branch. A dialect whose grammar has no such action refuses it through
+    ``supports_merge_do_nothing`` rather than rendering a word it rejects.
+    """
 
     UPDATE = "UPDATE"
     INSERT = "INSERT"
     DELETE = "DELETE"
+    DO_NOTHING = "DO NOTHING"
 
 
 class MergeAction(BaseExpression):
@@ -83,8 +89,8 @@ class MergeStatement(BaseExpression):
         # Simple merge: update if exists, insert if not
         merge = MergeStatement(
             dialect,
-            target_table="products",
-            source=ValuesSource(dialect, [[1, "Product A", 19.99]], "new_products", ["id", "name", "price"]),
+            target_table=Table(dialect, "products"),
+            source=ValuesExpression(dialect, [(1, "Product A", 19.99)], "new_products", ["id", "name", "price"]),
             on_condition=Column(dialect, "id", "tgt") == Column(dialect, "id", "src"),
             when_matched=[
                 MergeAction(
