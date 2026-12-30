@@ -5,7 +5,7 @@ from typing import ClassVar, Optional
 
 import pytest
 
-from rhosocial.activerecord.base import ConflictPolicy
+from rhosocial.activerecord.base import ConflictPolicy, UpsertStatus
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.backend.impl.sqlite.backend import AsyncSQLiteBackend
 from rhosocial.activerecord.model import AsyncActiveRecord
@@ -61,23 +61,23 @@ async def test_async_do_nothing_and_do_update_match_the_sync_track(async_upsert_
         assert await first.save() == 1
 
         duplicate = model(owner="o", item_key="k", expires_at=20, note="second")
-        assert (
-            await duplicate.save(
-                on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key"))
-            )
-            == 0
+        ignored = await duplicate.save(
+            on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key"))
         )
+        assert ignored.status is UpsertStatus.IGNORED
+        assert ignored.affected_rows == 0
+        assert ignored.record_is_new is True
         assert duplicate.is_new_record is True
 
         overwrite = model(owner="o", item_key="k", expires_at=20, note="second")
-        assert (
-            await overwrite.save(
-                on_conflict=ConflictPolicy.do_update(
-                    target=("owner", "item_key"), update_columns=("expires_at",)
-                )
+        written = await overwrite.save(
+            on_conflict=ConflictPolicy.do_update(
+                target=("owner", "item_key"), update_columns=("expires_at",)
             )
-            >= 1
         )
+        assert written.status is UpsertStatus.WRITTEN
+        assert written.affected_rows >= 1
+        assert written.record_is_new is False
 
         stored = await model.query().where(model.c.owner == "o").one()
         assert stored is not None

@@ -22,7 +22,7 @@ except ImportError:  # Python 3.8, where Annotated is still in typing_extensions
 
 import pytest
 
-from rhosocial.activerecord.base import ConflictPolicy, UseColumn
+from rhosocial.activerecord.base import ConflictPolicy, UpsertStatus, UseColumn
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
@@ -122,9 +122,12 @@ def test_do_nothing_leaves_the_existing_row_and_the_proposal(upsert_tables):
     assert first.save() == 1
 
     second = UpsertItem(owner="o", item_key="k", expires_at=20, note="second")
-    affected = second.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
+    outcome = second.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
 
-    assert affected == 0
+    assert outcome.status is UpsertStatus.IGNORED
+    assert outcome.affected_rows == 0
+    assert outcome.record_is_new is True
+    assert outcome == 0
     assert second.is_new_record is True
     assert second.id is None
     stored = _stored()
@@ -134,18 +137,32 @@ def test_do_nothing_leaves_the_existing_row_and_the_proposal(upsert_tables):
     assert UpsertItem.query().count() == 1
 
 
+def test_do_nothing_on_a_new_row_reports_inserted(upsert_tables):
+    record = UpsertItem(owner="o", item_key="k", expires_at=10)
+    outcome = record.save(
+        on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key"))
+    )
+
+    assert outcome.status is UpsertStatus.INSERTED
+    assert outcome.affected_rows >= 1
+    assert outcome.record_is_new is False
+    assert record.is_new_record is False
+
+
 def test_do_update_writes_only_the_named_columns(upsert_tables):
     first = UpsertItem(owner="o", item_key="k", expires_at=10, note="first")
     first.save()
 
     second = UpsertItem(owner="o", item_key="k", expires_at=20, note="second")
-    affected = second.save(
+    outcome = second.save(
         on_conflict=ConflictPolicy.do_update(
             target=("owner", "item_key"), update_columns=("expires_at",)
         )
     )
 
-    assert affected >= 1
+    assert outcome.status is UpsertStatus.WRITTEN
+    assert outcome.affected_rows >= 1
+    assert outcome.record_is_new is False
     stored = _stored()
     assert stored is not None
     assert stored.expires_at == 20
@@ -167,16 +184,15 @@ def test_a_guard_decides_whether_the_overwrite_happens(upsert_tables):
     )
 
     stale = UpsertItem(owner="o", item_key="k", expires_at=20)
-    assert (
-        stale.save(
-            on_conflict=ConflictPolicy.do_update(
-                target=("owner", "item_key"),
-                update_columns=("expires_at",),
-                update_where=guard,
-            )
+    stale_outcome = stale.save(
+        on_conflict=ConflictPolicy.do_update(
+            target=("owner", "item_key"),
+            update_columns=("expires_at",),
+            update_where=guard,
         )
-        == 0
     )
+    assert stale_outcome.status is UpsertStatus.UNCHANGED
+    assert stale_outcome == 0
     assert _stored().expires_at == 30
 
     fresher = UpsertItem(owner="o", item_key="k", expires_at=40)
@@ -187,7 +203,8 @@ def test_a_guard_decides_whether_the_overwrite_happens(upsert_tables):
             update_where=guard,
         )
     )
-    assert affected >= 1
+    assert affected.status is UpsertStatus.WRITTEN
+    assert affected.affected_rows >= 1
     assert _stored().expires_at == 40
 
 

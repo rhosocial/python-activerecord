@@ -2,7 +2,7 @@
 """Base ActiveRecord implementation providing core functionality."""
 
 from .base import BaseActiveRecord, AsyncBaseActiveRecord
-from .conflict import ConflictPolicy
+from .conflict import ConflictPolicy, UpsertOutcome, UpsertStatus
 from .deleted_snapshot import DeletedRecordSnapshot
 from .query_mixin import QueryMixin, AsyncQueryMixin
 from .field_proxy import FieldProxy, FieldAccessor, ColumnTypeResolutionError
@@ -56,6 +56,8 @@ __all__ = [
     "BaseActiveRecord",
     "AsyncBaseActiveRecord",
     "ConflictPolicy",
+    "UpsertOutcome",
+    "UpsertStatus",
     "DeletedRecordSnapshot",
     "QueryMixin",
     "AsyncQueryMixin",

@@ -13,7 +13,8 @@ the call site instead of executing a different statement.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Optional, Sequence, Tuple
+from enum import Enum
+from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple
 
 from ..backend.expression import SQLPredicate
 from ..backend.expression.value_types.proposed import ProposedValue
@@ -137,9 +138,82 @@ class ConflictPolicy:
         )
 
 
+class UpsertStatus(str, Enum):
+    """What the conflict policy actually did, as far as the engine can tell.
+
+    ``INSERTED`` and ``IGNORED`` are decided for ``DO NOTHING`` from the
+    affected count: a conflict that did nothing reports 0, an inserted row
+    reports a positive count. ``WRITTEN`` means ``DO UPDATE`` executed and a
+    row exists, but the engine does not say whether that row was created or
+    updated (PostgreSQL returns the row either way); ``UNCHANGED`` is the
+    engine reporting zero affected rows for an update that changed nothing.
+    """
+
+    __str__ = str.__str__
+
+    INSERTED = "inserted"
+    IGNORED = "ignored"
+    WRITTEN = "written"
+    UNCHANGED = "unchanged"
+
+
+class UpsertOutcome(int):
+    """The affected row count, carrying what the conflict policy did.
+
+    It is an ``int`` subclass on purpose: a caller that compares the result
+    with a number keeps working, while a caller that needs the semantics reads
+    ``status``, ``record_is_new`` and ``affected_rows``. The value is what
+    ``save(on_conflict=...)`` returns; plain ``save()`` still returns a bare
+    ``int``.
+
+    ``record_is_new`` is the instance state after the write: ``False`` means
+    the instance now stands for a row (its key was reported or supplied);
+    ``True`` means it is still a proposal (ignored, or written without a key).
+    """
+
+    def __new__(cls, status, affected_rows, *, action, record_is_new):
+        return super().__new__(cls, affected_rows)
+
+    def __init__(self, status, affected_rows, *, action, record_is_new):
+        self.status = status
+        self.affected_rows = int(affected_rows)
+        self.action = action
+        self.record_is_new = record_is_new
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        """A value, not mutable state."""
+        if hasattr(self, name):
+            raise AttributeError("UpsertOutcome is immutable")
+        object.__setattr__(self, name, value)
+
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}(status={self.status.value!r}, "
+            f"affected_rows={self.affected_rows}, record_is_new={self.record_is_new})"
+        )
+
+    @classmethod
+    def for_policy(
+        cls,
+        action: ConflictAction,
+        affected_rows: int,
+        *,
+        record_is_new: bool,
+    ) -> "UpsertOutcome":
+        """Build the outcome a policy's action and its row count imply."""
+        if not isinstance(action, ConflictAction):
+            raise TypeError(f"action must be a ConflictAction, got {type(action).__name__}")
+        if affected_rows < 0:
+            raise ValueError("affected_rows cannot be negative")
+        if action is ConflictAction.DO_NOTHING:
+            status = UpsertStatus.IGNORED if affected_rows == 0 else UpsertStatus.INSERTED
+        else:
+            status = UpsertStatus.UNCHANGED if affected_rows == 0 else UpsertStatus.WRITTEN
+        return cls(status, affected_rows, action=action, record_is_new=record_is_new)
+
+
 class ConflictPolicyMixin:
     """Request construction and clause building shared by sync and async models."""
-
     @classmethod
     def _check_conflict_policy(cls, policy: ConflictPolicy, backend) -> None:
         """Check the policy against the model and the bound dialect.
@@ -253,4 +327,4 @@ class ConflictPolicyMixin:
         )
 
 
-__all__ = ["ConflictPolicy", "ConflictPolicyMixin"]
+__all__ = ["ConflictPolicy", "ConflictPolicyMixin", "UpsertOutcome", "UpsertStatus"]

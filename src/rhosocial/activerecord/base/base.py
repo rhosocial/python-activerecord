@@ -43,7 +43,7 @@ from .dml_follow_up import (
     DMLFollowUpMixin,
     follow_up_isolation_level,
 )
-from .conflict import ConflictPolicy, ConflictPolicyMixin
+from .conflict import ConflictPolicy, ConflictPolicyMixin, UpsertOutcome
 from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
@@ -1037,6 +1037,12 @@ class BaseActiveRecord(
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
+            UpsertOutcome: When ``on_conflict`` is given, the return value is an
+                 ``int`` subclass carrying ``status`` (``INSERTED`` / ``IGNORED``
+                 / ``WRITTEN`` / ``UNCHANGED``), ``affected_rows`` and
+                 ``record_is_new`` (the instance state after the write). The
+                 number is still the affected row count, so ``== 0`` keeps
+                 working.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
@@ -1069,6 +1075,12 @@ class BaseActiveRecord(
         try:
             result = self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
+            if on_conflict is not None:
+                return UpsertOutcome.for_policy(
+                    on_conflict.action,
+                    result,
+                    record_is_new=self.is_new_record,
+                )
             return result
         except (DatabaseError, UnsupportedFeatureError):
             raise
@@ -2278,6 +2290,12 @@ class AsyncBaseActiveRecord(
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
+            UpsertOutcome: When ``on_conflict`` is given, the return value is an
+                 ``int`` subclass carrying ``status`` (``INSERTED`` / ``IGNORED``
+                 / ``WRITTEN`` / ``UNCHANGED``), ``affected_rows`` and
+                 ``record_is_new`` (the instance state after the write). The
+                 number is still the affected row count, so ``== 0`` keeps
+                 working.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
@@ -2310,6 +2328,12 @@ class AsyncBaseActiveRecord(
         try:
             result = await self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
+            if on_conflict is not None:
+                return UpsertOutcome.for_policy(
+                    on_conflict.action,
+                    result,
+                    record_is_new=self.is_new_record,
+                )
             return result
         except (DatabaseError, UnsupportedFeatureError):
             raise
