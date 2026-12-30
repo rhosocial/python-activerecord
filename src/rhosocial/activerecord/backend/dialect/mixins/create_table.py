@@ -243,8 +243,12 @@ class CreateTableMixin:
             parts.append(f" TABLESPACE {self.format_identifier(expr.tablespace)}")
         if expr.inherits:
             self.validate_create_table_inheritance_supported(expr)
-            inherits_str = ", ".join(self.format_identifier(table) for table in expr.inherits)
-            parts.append(f" INHERITS ({inherits_str})")
+            inherits_parts = []
+            for parent in expr.inherits:
+                parent_sql, parent_params = parent.to_sql()
+                inherits_parts.append(parent_sql)
+                all_params.extend(parent_params)
+            parts.append(f" INHERITS ({', '.join(inherits_parts)})")
         if expr.partition is not None:
             partition_sql, partition_params = expr.partition.to_sql()
             if partition_sql:

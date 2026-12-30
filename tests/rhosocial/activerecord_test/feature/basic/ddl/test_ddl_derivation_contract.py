@@ -20,6 +20,7 @@ from rhosocial.activerecord.base import (
 )
 from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.backend.expression import ColumnUniqueConstraint
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
@@ -150,3 +151,24 @@ def test_table_lifecycle_runs_the_full_chain_on_the_configured_backend():
         assert "ix_derived_users_email" not in names
     finally:
         DerivedUser.__backend__ = None
+
+
+class DerivedChild(ActiveRecord):
+    __primary_key__ = "id"
+
+    @classmethod
+    def table_name(cls):
+        return "derived_children"
+
+    @classmethod
+    def table_inherits(cls):
+        return ["derived_users"]
+
+    id: Annotated[Optional[int], UseSqlType(IntegerType())] = None
+
+
+def test_derived_table_inherits_are_catalogue_objects():
+    statement = TableDeriver(DerivedChild, DIALECT).create_statement()
+
+    assert [parent.name for parent in statement.inherits] == ["derived_users"]
+    assert all(isinstance(parent, Table) for parent in statement.inherits)

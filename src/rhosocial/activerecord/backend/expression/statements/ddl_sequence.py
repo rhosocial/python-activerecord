@@ -1,13 +1,80 @@
 # src/rhosocial/activerecord/backend/expression/statements/ddl_sequence.py
 """Sequence DDL statement expressions."""
 
-from typing import Optional, TYPE_CHECKING
+from dataclasses import dataclass
+from typing import Optional, TYPE_CHECKING, Union
 
 from .executable import DDLStatement
+from rhosocial.activerecord.backend.expression.objects.relation import Table
 from rhosocial.activerecord.backend.expression.objects.sequence import Sequence
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...dialect import SQLDialectBase
+
+
+@dataclass(frozen=True)
+class SequenceOwner:
+    """The table and column a sequence is ``OWNED BY``.
+
+    ``OWNED BY`` names a table *column*, not one dotted string. The two parts
+    are kept apart so the table half is a catalogue object and the column half
+    is an identifier; spelling them belongs to the dialect.
+    """
+
+    table: Table
+    column: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.table, Table):
+            raise TypeError(
+                "SequenceOwner.table must be a Table, "
+                f"got {type(self.table).__name__}"
+            )
+        if not isinstance(self.column, str) or not self.column.strip():
+            raise ValueError("SequenceOwner.column must be a non-empty string")
+
+    @classmethod
+    def from_qualified_name(cls, dialect: "SQLDialectBase", qualified: str) -> "SequenceOwner":
+        """Split ``table.column`` or ``schema.table.column`` from the right.
+
+        The owner syntax names the column last, so the rightmost part is the
+        column and the remainder is the relation. One optional schema prefix is
+        understood; a catalog-qualified owner has no spelling in the engines
+        that have ``OWNED BY``.
+        """
+        if not isinstance(qualified, str) or "." not in qualified:
+            raise ValueError(
+                "A sequence owner must be 'table.column' or "
+                f"'schema.table.column', got {qualified!r}"
+            )
+        relation, column = qualified.rsplit(".", 1)
+        if not relation or not column:
+            raise ValueError(f"Malformed sequence owner: {qualified!r}")
+        if "." in relation:
+            schema_name, name = relation.split(".", 1)
+            if not schema_name or not name or "." in name:
+                raise ValueError(f"Malformed sequence owner: {qualified!r}")
+            table = Table(dialect, name, schema_name=schema_name)
+        else:
+            table = Table(dialect, relation)
+        return cls(table, column)
+
+    @classmethod
+    def normalize(cls, dialect: "SQLDialectBase", value: object) -> Optional["SequenceOwner"]:
+        """Accept the typed owner, or the historical dotted string.
+
+        A dotted string is a *source* spelling (introspection, a declaration),
+        never the stored form: it is converted here so the statement keeps one
+        representation.
+        """
+        if value is None or isinstance(value, cls):
+            return value
+        if isinstance(value, str):
+            return cls.from_qualified_name(dialect, value)
+        raise TypeError(
+            "owned_by must be a SequenceOwner or a dotted string, "
+            f"got {type(value).__name__}"
+        )
 
 
 class CreateSequenceStatement(DDLStatement):
@@ -72,7 +139,7 @@ class CreateSequenceStatement(DDLStatement):
         no_cache: bool = False,
         order: bool = False,
         no_order: bool = False,
-        owned_by: Optional[str] = None,
+        owned_by: Optional[Union[SequenceOwner, str]] = None,
     ):
         super().__init__(dialect)
         self.sequence = sequence
@@ -87,7 +154,7 @@ class CreateSequenceStatement(DDLStatement):
         self.no_cache = no_cache
         self.order = order
         self.no_order = no_order
-        self.owned_by = owned_by
+        self.owned_by = SequenceOwner.normalize(dialect, owned_by)
 
     def validate_cycle_options(self) -> None:
         """Refuse CYCLE and NO CYCLE being requested together."""
@@ -213,7 +280,8 @@ class AlterSequenceStatement(DDLStatement):
         no_cache: bool = False,
         order: bool = False,
         no_order: bool = False,
-        owned_by: Optional[str] = None,
+        owned_by: Optional[Union[SequenceOwner, str]] = None,
+        owned_by_none: bool = False,
     ):
         super().__init__(dialect)
         self.sequence = sequence
@@ -228,7 +296,14 @@ class AlterSequenceStatement(DDLStatement):
         self.no_cache = no_cache
         self.order = order
         self.no_order = no_order
-        self.owned_by = owned_by
+        if owned_by == "":
+            # The historical spelling of OWNED BY NONE.
+            owned_by_none = True
+            owned_by = None
+        self.owned_by = SequenceOwner.normalize(dialect, owned_by)
+        if self.owned_by is not None and owned_by_none:
+            raise ValueError("owned_by and owned_by_none are alternatives")
+        self.owned_by_none = owned_by_none
 
     def validate_cycle_options(self) -> None:
         """Refuse CYCLE and NO CYCLE being requested together."""

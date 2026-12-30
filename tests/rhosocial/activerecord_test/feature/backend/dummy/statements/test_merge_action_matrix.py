@@ -151,9 +151,9 @@ def test_an_action_needs_a_branch_context():
         dialect.format_merge_action(_action(dialect, MergeActionType.DELETE))
 
 
-def test_rendering_does_not_mutate_the_action():
+def test_the_branch_context_is_collected_at_construction():
     dialect = DummyDialect()
     action = _action(dialect, MergeActionType.DELETE)
     _merge(dialect, matched=[action]).to_sql()
 
-    assert action.matched is None
+    assert action.matched == "WHEN MATCHED"

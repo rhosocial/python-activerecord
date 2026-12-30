@@ -5,10 +5,11 @@ from rhosocial.activerecord.backend.expression.statements import (
     CreateSequenceStatement,
     DropSequenceStatement,
     AlterSequenceStatement,
+    SequenceOwner,
 )
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.objects import Sequence
+from rhosocial.activerecord.backend.expression.objects import Sequence, Table
 
 
 class TestCreateDropAlterSequenceStatements:
@@ -100,7 +101,7 @@ class TestCreateDropAlterSequenceStatements:
         create_seq = CreateSequenceStatement(dummy_dialect, sequence=Sequence(dummy_dialect, "user_id_seq"), start=1, owned_by="users.id")
         sql, params = create_seq.to_sql()
 
-        assert "OWNED BY users.id" in sql
+        assert 'OWNED BY "users"."id"' in sql
         assert params == ()
 
     def test_create_sequence_all_options(self, dummy_dialect: DummyDialect):
@@ -128,7 +129,7 @@ class TestCreateDropAlterSequenceStatements:
         assert "CYCLE" in sql
         assert "CACHE 20" in sql
         assert "ORDER" in sql
-        assert "OWNED BY orders.id" in sql
+        assert 'OWNED BY "orders"."id"' in sql
         assert params == ()
 
     # region DROP SEQUENCE tests
@@ -221,7 +222,7 @@ class TestCreateDropAlterSequenceStatements:
         alter_seq = AlterSequenceStatement(dummy_dialect, sequence=Sequence(dummy_dialect, "user_id_seq"), owned_by="users.id")
         sql, params = alter_seq.to_sql()
 
-        assert "OWNED BY users.id" in sql
+        assert 'OWNED BY "users"."id"' in sql
         assert params == ()
 
     def test_alter_sequence_owned_by_none(self, dummy_dialect: DummyDialect):
@@ -229,13 +230,37 @@ class TestCreateDropAlterSequenceStatements:
         alter_seq = AlterSequenceStatement(
             dummy_dialect,
             sequence=Sequence(dummy_dialect, "orphan_seq"),
-            owned_by="",  # Empty string triggers OWNED BY NONE
+            owned_by_none=True,
         )
         sql, params = alter_seq.to_sql()
 
-        # owned_by="" should result in OWNED BY NONE
-        assert "OWNED BY NONE" in sql or "OWNED BY " not in sql
+        assert "OWNED BY NONE" in sql
         assert params == ()
+
+    def test_the_owner_is_a_table_and_column_pair(self, dummy_dialect: DummyDialect):
+        owner = SequenceOwner(Table(dummy_dialect, "users"), "id")
+        create_seq = CreateSequenceStatement(
+            dummy_dialect, sequence=Sequence(dummy_dialect, "user_id_seq"), owned_by=owner
+        )
+        sql, _ = create_seq.to_sql()
+
+        assert 'OWNED BY "users"."id"' in sql
+        assert owner.table.name == "users"
+
+    def test_a_schema_qualified_source_spelling_is_split_at_the_right(self, dummy_dialect: DummyDialect):
+        owner = SequenceOwner.from_qualified_name(dummy_dialect, "public.users.id")
+
+        assert owner.table.schema_name == "public"
+        assert owner.table.name == "users"
+        assert owner.column == "id"
+
+    def test_a_bare_table_name_is_not_an_owner(self, dummy_dialect: DummyDialect):
+        with pytest.raises(ValueError, match="table.column"):
+            CreateSequenceStatement(
+                dummy_dialect,
+                sequence=Sequence(dummy_dialect, "user_id_seq"),
+                owned_by="users",
+            )
 
     def test_alter_sequence_multiple_options(self, dummy_dialect: DummyDialect):
         """Tests ALTER SEQUENCE with multiple options."""

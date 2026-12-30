@@ -834,7 +834,7 @@ class TestCreateTableStatements:
         columns = [ColumnDefinition(dummy_dialect, "id", IntegerType(dummy_dialect)), ColumnDefinition(dummy_dialect, "extra_field", VarCharType(dummy_dialect, 50))]
 
         create_table_expr = CreateTableStatement(
-            dummy_dialect, table=Table(dummy_dialect, 'child_table'), columns=columns, inherits=["parent_table", "audit_table"]
+            dummy_dialect, table=Table(dummy_dialect, 'child_table'), columns=columns, inherits=[Table(dummy_dialect, "parent_table"), Table(dummy_dialect, "audit_table")]
         )
         sql, params = create_table_expr.to_sql()
 

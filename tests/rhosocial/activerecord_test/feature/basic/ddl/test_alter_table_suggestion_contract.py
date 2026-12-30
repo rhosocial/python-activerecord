@@ -62,7 +62,7 @@ def test_create_request_carries_table_options_and_reports_them():
         table_options=object(),
         storage=object(),
         tablespace="ts_demo",
-        inherits=("parent",),
+        inherits=(Table(_table().dialect, "parent"),),
     )
     from rhosocial.activerecord.backend.suggestion import supplied_properties
 

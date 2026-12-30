@@ -193,16 +193,35 @@ class TestReturningUnsupportedFeatures:
 class TestReturningInto:
     """RETURNING ... INTO handling."""
 
+    def test_output_into_rejects_a_raw_string(self):
+        dialect = DummyDialect()
+        with pytest.raises(TypeError, match="Table or a tuple"):
+            ReturningClause(
+                dialect, expressions=[Column(dialect, "id")], output_into="@ids"
+            )
+
+    def test_into_renders_a_table_target(self):
+        from rhosocial.activerecord.backend.expression.objects import Table
+
+        dialect = IntoDialect()
+        clause = ReturningClause(
+            dialect,
+            expressions=[Column(dialect, "id")],
+            output_into=Table(dialect, "audit"),
+        )
+        sql, _ = dialect.format_returning_clause(clause)
+        assert sql == 'RETURNING "id" INTO "audit"'
+
     def test_into_raises_when_unsupported(self):
         dialect = DummyDialect()
-        clause = ReturningClause(dialect, expressions=[Column(dialect, "id")], output_into=":1")
+        clause = ReturningClause(dialect, expressions=[Column(dialect, "id")], output_into=(":1",))
         with pytest.raises(UnsupportedFeatureError, match=r"RETURNING \.\.\. INTO"):
             dialect.format_returning_clause(clause)
 
     def test_into_renders_when_supported(self):
         dialect = IntoDialect()
         clause = ReturningClause(
-            dialect, expressions=[Column(dialect, "id")], output_into=":1"
+            dialect, expressions=[Column(dialect, "id")], output_into=(":1",)
         )
         sql, _ = dialect.format_returning_clause(clause)
         assert sql == 'RETURNING "id" INTO :1'

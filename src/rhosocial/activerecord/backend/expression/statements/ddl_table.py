@@ -1313,7 +1313,7 @@ class CreateTableStatement(DDLStatement):
         table_constraints: Optional[List[TableConstraint]] = None,  # Table-level constraints
         temporary: bool = False,  # TEMPORARY table flag
         if_not_exists: bool = False,  # IF NOT EXISTS flag
-        inherits: Optional[List[str]] = None,  # PostgreSQL INHERITS clause
+        inherits: Optional[List["Table"]] = None,  # PostgreSQL INHERITS clause
         tablespace: Optional[str] = None,  # Table tablespace (PostgreSQL/Oracle)
         storage_options: Optional["StorageOptionsExpression"] = None,  # Storage options clause
         *,  # Force keyword arguments
@@ -1328,6 +1328,12 @@ class CreateTableStatement(DDLStatement):
         self.temporary = temporary  # Temporary table flag
         self.if_not_exists = if_not_exists  # IF NOT EXISTS flag
         self.inherits = inherits or []  # Tables to inherit from (PostgreSQL-specific)
+        for parent in self.inherits:
+            if not isinstance(parent, Table):
+                raise TypeError(
+                    "CreateTableStatement.inherits entries must be Table objects, "
+                    f"got {type(parent).__name__}"
+                )
         self.tablespace = tablespace  # Tablespace specification
         self.storage_options = storage_options  # Storage options clause (StorageOptionsExpression)
         # Validate partition parameter type

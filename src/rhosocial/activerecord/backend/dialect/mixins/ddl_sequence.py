@@ -326,7 +326,9 @@ class SequenceMixin:
             parts.append("ORDER" if expr.order else "NO ORDER")
         if expr.owned_by:
             self.validate_create_sequence_owned_by_supported(expr)
-            parts.append(f"OWNED BY {expr.owned_by}")
+            owner_table_sql, _ = expr.owned_by.table.to_sql()
+            owner_column = self.format_identifier(expr.owned_by.column)
+            parts.append(f"OWNED BY {owner_table_sql}.{owner_column}")
 
         return " ".join(parts), ()
 
@@ -538,10 +540,12 @@ class SequenceMixin:
         if expr.order or expr.no_order:
             self.validate_alter_sequence_order_supported(expr)
             parts.append("ORDER" if expr.order else "NO ORDER")
-        if expr.owned_by is not None:
+        if expr.owned_by is not None or expr.owned_by_none:
             self.validate_alter_sequence_owned_by_supported(expr)
-            if expr.owned_by:
-                parts.append(f"OWNED BY {expr.owned_by}")
+            if expr.owned_by is not None:
+                owner_table_sql, _ = expr.owned_by.table.to_sql()
+                owner_column = self.format_identifier(expr.owned_by.column)
+                parts.append(f"OWNED BY {owner_table_sql}.{owner_column}")
             else:
                 parts.append("OWNED BY NONE")
 

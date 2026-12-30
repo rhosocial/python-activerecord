@@ -7,6 +7,7 @@ requires a database with PGQ support (PostgreSQL 19+ or Oracle 23c+).
 """
 import pytest
 from rhosocial.activerecord.backend.expression import NumericColumn, StringColumn
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements.graph import (
     GraphVertex, GraphEdge, GraphEdgeDirection, MatchClause,
@@ -187,8 +188,8 @@ class TestEdgeTable:
 
     def test_with_references(self, dummy_dialect: DummyDialect):
         et = EdgeTableDefinition(dummy_dialect, EdgeTableObject(dummy_dialect, "knows"), ["pid"], ["fid"],
-                       references_source=("people", ["id"]),
-                       references_destination=("people", ["id"]))
+                       references_source=(Table(dummy_dialect, "people"), ["id"]),
+                       references_destination=(Table(dummy_dialect, "people"), ["id"]))
         sql, params = et.to_sql()
         assert "REFERENCES" in sql
 
@@ -286,10 +287,8 @@ class TestAlterPropertyGraphExpression:
         ],
     )
     def test_rejects_alter_keyword_injection(self, dummy_dialect, action, target, label):
-        expression = AlterPropertyGraphStatement(dummy_dialect, PropertyGraph(dummy_dialect, "g"), action, target)
-
         with pytest.raises(ValueError, match=f"Invalid ALTER PROPERTY GRAPH {label}"):
-            expression.to_sql()
+            AlterPropertyGraphStatement(dummy_dialect, PropertyGraph(dummy_dialect, "g"), action, target)
 
 
 class TestEdgeAbbreviatedSyntax:
@@ -378,8 +377,8 @@ class TestUnsupportedDDL:
         """EdgeTable with explicit KEY."""
         et = EdgeTableDefinition(dummy_dialect, EdgeTableObject(dummy_dialect, "knows"), ["pid"], ["fid"],
                        key_columns=["id"],
-                       references_source=("people", ["id"]),
-                       references_destination=("people", ["id"]))
+                       references_source=(Table(dummy_dialect, "people"), ["id"]),
+                       references_destination=(Table(dummy_dialect, "people"), ["id"]))
         sql, params = et.to_sql()
         assert 'KEY ("id")' in sql
 

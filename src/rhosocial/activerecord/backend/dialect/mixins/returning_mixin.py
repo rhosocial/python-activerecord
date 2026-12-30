@@ -73,15 +73,16 @@ class ReturningOptionsMixin:
         """
         return False
 
-    def _render_returning_clause(self, expr: "ReturningClause") -> Tuple[str, Tuple]:
-        """Render the shared RETURNING clause shape.
+    def format_returning_clause(self, expr: "ReturningClause") -> Tuple[str, Tuple]:
+        """Format the shared RETURNING clause shape.
 
-        This is a helper, not a capability member: it answers no group's gate.
-        The three domain formatters validate their own gate and then call it.
+        This is the formatter for ``ReturningClause``; the domain-specific
+        ``format_*`` entry points validate their own gate and then call it.
         """
         from ...expression.column_types.column_types import ColumnBase
         from ...expression.functions.aggregate import AggregateFunction
         from ...expression.functions.function_call import FunctionCall
+        from ...expression.objects import Table
         from ...expression.sources.subquery import Subquery
         from ...expression.value_types.wildcards import AllColumnsWildcard
 
@@ -137,7 +138,12 @@ class ReturningOptionsMixin:
                     "RETURNING ... INTO",
                     "This dialect does not support a RETURNING/OUTPUT ... INTO target.",
                 )
-            returning_sql += f" INTO {expr.output_into}"
+            if isinstance(expr.output_into, Table):
+                target_sql, target_params = expr.output_into.to_sql()
+            else:
+                target_sql, target_params = ", ".join(expr.output_into), ()
+            returning_sql += f" INTO {target_sql}"
+            all_params.extend(target_params)
 
         if expr.alias:
             if not self.supports_returning_alias():
@@ -149,16 +155,6 @@ class ReturningOptionsMixin:
             returning_sql += f" AS {self.format_identifier(expr.alias)}"
 
         return returning_sql, tuple(all_params)
-
-    def format_returning_clause(self, expr: "ReturningClause") -> Tuple[str, Tuple]:
-        """Compatibility facade for the pre-split single formatter.
-
-        The gated entry points are :meth:`ReturningInsertMixin.
-        format_insert_returning_clause` and its UPDATE/DELETE counterparts. This
-        method remains for callers that render one clause without naming the
-        statement domain; it performs the shared rendering and no domain gate.
-        """
-        return self._render_returning_clause(expr)
 
 
 class ReturningInsertMixin(ReturningOptionsMixin):
@@ -189,7 +185,7 @@ class ReturningInsertMixin(ReturningOptionsMixin):
         point regardless of how the shared options are configured.
         """
         self.validate_returning_insert_gate(expr)
-        return self._render_returning_clause(expr)
+        return self.format_returning_clause(expr)
 
 
 class ReturningUpdateMixin(ReturningOptionsMixin):
@@ -215,7 +211,7 @@ class ReturningUpdateMixin(ReturningOptionsMixin):
     def format_update_returning_clause(self, expr: "ReturningClause") -> Tuple[str, Tuple]:
         """Format a RETURNING clause attached to an UPDATE."""
         self.validate_returning_update_gate(expr)
-        return self._render_returning_clause(expr)
+        return self.format_returning_clause(expr)
 
 
 class ReturningDeleteMixin(ReturningOptionsMixin):
@@ -241,7 +237,7 @@ class ReturningDeleteMixin(ReturningOptionsMixin):
     def format_delete_returning_clause(self, expr: "ReturningClause") -> Tuple[str, Tuple]:
         """Format a RETURNING clause attached to a DELETE."""
         self.validate_returning_delete_gate(expr)
-        return self._render_returning_clause(expr)
+        return self.format_returning_clause(expr)
 
 
 class ReturningMixin(ReturningInsertMixin, ReturningUpdateMixin, ReturningDeleteMixin):

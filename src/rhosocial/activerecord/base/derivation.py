@@ -543,7 +543,7 @@ def _create_table_statement(
         storage_options=source.table_storage_options(),
         partition=partition,
         tablespace=source.table_tablespace(),
-        inherits=source.table_inherits(),
+        inherits=[Table(dialect, name) for name in (source.table_inherits() or [])],
         if_not_exists=if_not_exists,
     )
 
@@ -601,7 +601,9 @@ def _create_table_request(
         table_options=_table_options(source),
         storage=source.table_storage_options(),
         tablespace=source.table_tablespace(),
-        inherits=tuple(source.table_inherits() or ()),
+        inherits=tuple(
+            Table(dialect, name) for name in (source.table_inherits() or ())
+        ),
     )
 
 

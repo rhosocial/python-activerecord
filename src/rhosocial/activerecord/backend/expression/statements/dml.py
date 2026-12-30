@@ -3,7 +3,7 @@
 
 import abc
 from enum import Enum
-from typing import TYPE_CHECKING, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
 
 from rhosocial.activerecord.backend.expression.objects.relation import Table
 from rhosocial.activerecord.backend.expression.sources.relation import NamedRelationRef
@@ -135,9 +135,19 @@ class MergeStatement(BaseExpression):
         self.target_table = target_table
         self.source = source
         self.on_condition = on_condition
-        self.when_matched = when_matched or []
-        self.when_not_matched = when_not_matched or []
-        self.when_not_matched_by_source = when_not_matched_by_source or []
+        self.when_matched = list(when_matched or [])
+        self.when_not_matched = list(when_not_matched or [])
+        self.when_not_matched_by_source = list(when_not_matched_by_source or [])
+        # The branch a WHEN clause belongs to is part of the node, collected
+        # here at construction: formatting must not receive it as a separate
+        # input, or the same action would format differently depending on who
+        # called the formatter.
+        for action in self.when_matched:
+            action.matched = "WHEN MATCHED"
+        for action in self.when_not_matched:
+            action.matched = "WHEN NOT MATCHED"
+        for action in self.when_not_matched_by_source:
+            action.matched = "WHEN NOT MATCHED BY SOURCE"
         self.partition = partition
 
     @property
@@ -196,11 +206,23 @@ class ReturningClause(BaseExpression):
         dialect: "SQLDialectBase",
         expressions: List["BaseExpression"],  # List of expressions to return
         alias: Optional[str] = None,  # Optional alias for the returning result
-        output_into: Optional[str] = None,  # Optional OUTPUT/RETURNING INTO target
+        output_into: Optional[Union["Table", Tuple[str, ...]]] = None,  # OUTPUT / RETURNING INTO target
     ):
         super().__init__(dialect)
         self.expressions = expressions or []
         self.alias = alias  # Optional alias for the returning clause
+        if output_into is not None:
+            if isinstance(output_into, Table):
+                pass
+            elif isinstance(output_into, tuple) and all(
+                isinstance(name, str) and name.strip() for name in output_into
+            ):
+                pass
+            else:
+                raise TypeError(
+                    "ReturningClause.output_into must be a Table or a tuple of "
+                    f"bind-variable names, got {type(output_into).__name__}"
+                )
         self.output_into = output_into  # OUTPUT/RETURNING INTO target (SQL Server / Oracle)
 
     @property

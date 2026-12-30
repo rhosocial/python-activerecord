@@ -151,7 +151,7 @@ class TestTableCapabilityGating:
                 expr.to_sql()
 
     def test_create_table_inherits_raises_when_unsupported(self, dummy_dialect: DummyDialect):
-        expr = self._table(dummy_dialect, inherits=["parent"])
+        expr = self._table(dummy_dialect, inherits=[Table(dummy_dialect, "parent")])
         with patch.object(type(dummy_dialect), "supports_table_inheritance", return_value=False):
             with pytest.raises(UnsupportedFeatureError, match="INHERITS"):
                 expr.to_sql()

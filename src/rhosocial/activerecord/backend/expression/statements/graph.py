@@ -13,6 +13,7 @@ from typing import List, Optional, Tuple, Union, TYPE_CHECKING
 from ..bases.bases import BaseExpression
 from .executable import DDLStatement
 from rhosocial.activerecord.backend.expression.objects.relation import EdgeTable
+from rhosocial.activerecord.backend.expression.objects.relation import Table
 from rhosocial.activerecord.backend.expression.objects.graph import PropertyGraph
 from rhosocial.activerecord.backend.expression.objects.relation import NodeTable
 from rhosocial.activerecord.backend.expression.sources.base import TableSource
@@ -60,7 +61,7 @@ class GraphEdge(BaseExpression):
 
     def __init__(self, dialect: "SQLDialectBase",
                  variable: Optional[str] = None,
-                 table: Optional["EdgeTableObject"] = None,
+                 table: Optional["EdgeTable"] = None,
                  direction: GraphEdgeDirection = GraphEdgeDirection.RIGHT):
 
         super().__init__(dialect)
@@ -291,11 +292,11 @@ class EdgeTableDefinition(BaseExpression):
     ``EdgeTable`` — one name, two contracts, and therefore one derived kind for
     two different things (§4.11.1)."""
 
-    def __init__(self, dialect: "SQLDialectBase", table: "EdgeTableObject",
+    def __init__(self, dialect: "SQLDialectBase", table: "EdgeTable",
                  source_key: List[str], destination_key: List[str],
                  key_columns: Optional[List[str]] = None,
-                 references_source: Optional[Tuple[str, List[str]]] = None,
-                 references_destination: Optional[Tuple[str, List[str]]] = None,
+                 references_source: Optional[Tuple[Table, List[str]]] = None,
+                 references_destination: Optional[Tuple[Table, List[str]]] = None,
                  labels: Optional[List[str]] = None,
                  properties: Optional["TablePropertiesClause"] = None,
                  alias: Optional[str] = None):
@@ -305,6 +306,19 @@ class EdgeTableDefinition(BaseExpression):
         self.source_key = source_key
         self.destination_key = destination_key
         self.key_columns = key_columns
+        for reference in (references_source, references_destination):
+            if reference is None:
+                continue
+            if (
+                not isinstance(reference, tuple)
+                or len(reference) != 2
+                or not isinstance(reference[0], Table)
+                or not isinstance(reference[1], (list, tuple))
+            ):
+                raise TypeError(
+                    "EdgeTableDefinition references must be a (Table, columns) "
+                    f"pair, got {reference!r}"
+                )
         self.references_source = references_source
         self.references_destination = references_destination
         self.labels = labels
@@ -354,18 +368,44 @@ class DropPropertyGraphStatement(DDLStatement):
         return "format_drop_property_graph_statement"
 
 
+class AlterPropertyGraphAction(str, Enum):
+    """The verb of an ``ALTER PROPERTY GRAPH`` statement."""
+
+    __str__ = str.__str__
+
+    ADD = "ADD"
+    DROP = "DROP"
+
+
+class AlterPropertyGraphTarget(str, Enum):
+    """Which table role an ``ALTER PROPERTY GRAPH`` statement addresses."""
+
+    __str__ = str.__str__
+
+    TABLES = "TABLES"
+    VERTEX_TABLES = "VERTEX TABLES"
+    EDGE_TABLES = "EDGE TABLES"
+
+
 class AlterPropertyGraphStatement(DDLStatement):
     """Represents an ALTER PROPERTY GRAPH DDL statement."""
 
     def __init__(self, dialect: "SQLDialectBase", graph: "PropertyGraph",
-                 action: str, target: str,
+                 action: Union[AlterPropertyGraphAction, str],
+                 target: Union[AlterPropertyGraphTarget, str],
                  vertex_tables: Optional[List[VertexTable]] = None,
                  edge_tables: Optional[List[EdgeTableDefinition]] = None,
                  ):
         super().__init__(dialect)
+        try:
+            self.action = AlterPropertyGraphAction(str(action).upper())
+        except ValueError as exc:
+            raise ValueError(f"Invalid ALTER PROPERTY GRAPH action: {action!r}") from exc
+        try:
+            self.target = AlterPropertyGraphTarget(str(target).upper())
+        except ValueError as exc:
+            raise ValueError(f"Invalid ALTER PROPERTY GRAPH target: {target!r}") from exc
         self.graph = graph
-        self.action = action
-        self.target = target
         self.vertex_tables = vertex_tables or []
         self.edge_tables = edge_tables or []
 

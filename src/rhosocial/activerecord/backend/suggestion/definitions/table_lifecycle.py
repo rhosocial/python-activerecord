@@ -243,7 +243,7 @@ class CreateTableRequest(_TableLifecycleRequest):
     table_options: Optional[Any] = None
     storage: Optional[Any] = None
     tablespace: Optional[str] = None
-    inherits: Tuple[str, ...] = ()
+    inherits: Tuple[Table, ...] = ()
 
     PROPERTIES: ClassVar[Tuple[CreateTableProperty, ...]] = (
         CreateTableProperty.TABLE,

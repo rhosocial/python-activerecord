@@ -53,7 +53,7 @@ def test_merge_statement_probe_gates_the_formatter():
     expr = _merge_statement(dialect)
 
     with pytest.raises(UnsupportedFeatureError):
-        dialect.validate_merge_statement_supported(expr)
+        dialect.validate_merge_statement_gate(expr)
     with pytest.raises(UnsupportedFeatureError):
         expr.to_sql()
 
@@ -96,6 +96,6 @@ def test_new_validators_pass_on_the_supporting_dialect():
     )
     view = DropViewStatement(dialect, view=View(dialect, "old_view"))
 
-    assert dialect.validate_merge_statement_supported(merge) is True
+    assert dialect.validate_merge_statement_gate(merge) is True
     assert dialect.validate_create_index_unique_supported(index) is True
     assert dialect.validate_drop_view_supported(view) is True

@@ -4,6 +4,7 @@
 Provides :class:`GraphMixin` for graph query MATCH formatting and
 :class:`GraphTableMixin` for GRAPH_TABLE queries and property-graph DDL.
 """
+from enum import Enum
 from typing import Mapping, Tuple, TYPE_CHECKING
 
 from ..exceptions import UnsupportedFeatureError
@@ -650,8 +651,9 @@ class GraphTableMixin:
         src_keys = ", ".join(self.format_identifier(k) for k in expr.source_key)
         if expr.references_source:
             ref_table, ref_cols = expr.references_source
+            ref_table_sql, _ = ref_table.to_sql()
             ref_cols_str = ", ".join(self.format_identifier(c) for c in ref_cols)
-            src_part = f"SOURCE KEY ({src_keys}) REFERENCES {self.format_identifier(ref_table)} ({ref_cols_str})"
+            src_part = f"SOURCE KEY ({src_keys}) REFERENCES {ref_table_sql} ({ref_cols_str})"
         else:
             src_part = f"SOURCE KEY ({src_keys})"
         parts.append(src_part)
@@ -659,8 +661,9 @@ class GraphTableMixin:
         dst_keys = ", ".join(self.format_identifier(k) for k in expr.destination_key)
         if expr.references_destination:
             ref_table, ref_cols = expr.references_destination
+            ref_table_sql, _ = ref_table.to_sql()
             ref_cols_str = ", ".join(self.format_identifier(c) for c in ref_cols)
-            dst_part = f"DESTINATION KEY ({dst_keys}) REFERENCES {self.format_identifier(ref_table)} ({ref_cols_str})"
+            dst_part = f"DESTINATION KEY ({dst_keys}) REFERENCES {ref_table_sql} ({ref_cols_str})"
         else:
             dst_part = f"DESTINATION KEY ({dst_keys})"
         parts.append(dst_part)
@@ -782,6 +785,8 @@ class GraphTableMixin:
 
     @staticmethod
     def _normalize_alter_keyword(value: object, allowed: Mapping[str, str], label: str) -> str:
+        if isinstance(value, Enum):
+            value = str(value)
         if isinstance(value, str):
             normalized = allowed.get(value.casefold())
             if normalized is not None:

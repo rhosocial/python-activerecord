@@ -10,7 +10,7 @@ optional facts have their own switches: whether a branch may say ``DO
 NOTHING`` and whether the statement has a ``WHEN NOT MATCHED BY SOURCE`` branch
 at all.
 """
-from typing import List, Optional, Tuple, TYPE_CHECKING
+from typing import List, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import (
@@ -96,10 +96,6 @@ class MergeMixin:
             )
         return True
 
-    def validate_merge_statement_supported(self, expr: "MergeStatement") -> bool:
-        """The protocol-era spelling of :meth:`validate_merge_statement_gate`."""
-        return self.validate_merge_statement_gate(expr)
-
     def validate_merge_do_nothing(self, expr: MergeAction) -> bool:
         """One check: the dialect's MERGE can say ``DO NOTHING``."""
         if not self.supports_merge_do_nothing():
@@ -124,35 +120,31 @@ class MergeMixin:
             )
         return True
 
-    def validate_merge_action(self, expr: MergeAction, matched: str) -> bool:
-        """One check: the action is legal in the branch it is rendered in.
-
-        Raises:
-            ValueError: ``matched`` is not a branch context, or the action
-                carries assignments its action does not take.
-            UnsupportedFeatureError: the branch's grammar does not accept this
-                action, or the action is DO NOTHING and the dialect has none.
-        """
-        allowed = ACTIONS_BY_CONTEXT.get(matched)
+    def validate_merge_action_branch(self, expr: MergeAction) -> bool:
+        """One check: the action is legal in the branch carried by the node."""
+        context = expr.matched
+        allowed = ACTIONS_BY_CONTEXT.get(context)
         if allowed is None:
             raise ValueError(
-                f"Unknown MERGE branch context {matched!r}; expected one of "
+                f"Unknown MERGE branch context {context!r}; expected one of "
                 f"{', '.join(ACTIONS_BY_CONTEXT)}."
             )
         if expr.action_type not in allowed:
             raise UnsupportedFeatureError(
                 self.name,
-                f"MERGE ... {matched} THEN {expr.action_type.value}",
-                f"A {matched} branch accepts only "
+                f"MERGE ... {context} THEN {expr.action_type.value}",
+                f"A {context} branch accepts only "
                 f"{', '.join(action.value for action in allowed)}.",
             )
-        if expr.action_type is MergeActionType.DO_NOTHING:
+        return True
+
+    def validate_merge_action_assignments(self, expr: MergeAction) -> bool:
+        """One check: the action carries the assignments its spelling takes."""
+        if expr.action_type in (MergeActionType.DO_NOTHING, MergeActionType.DELETE):
             if expr.assignments:
-                raise ValueError("A DO NOTHING action takes no assignments.")
-            return self.validate_merge_do_nothing(expr)
-        if expr.action_type is MergeActionType.DELETE:
-            if expr.assignments:
-                raise ValueError("A DELETE action takes no assignments.")
+                raise ValueError(
+                    f"A {expr.action_type.value} action takes no assignments."
+                )
             return True
         if expr.action_type is MergeActionType.UPDATE and not expr.assignments:
             raise ValueError("An UPDATE action requires at least one assignment.")
@@ -200,37 +192,28 @@ class MergeMixin:
         merge_sql_parts = [f"MERGE INTO {target_sql}", f"USING {source_sql}", f"ON {on_sql}"]
 
         for action in expr.when_matched:
-            action_sql, action_params = self.format_merge_action(action, MATCHED_CONTEXT)
+            action_sql, action_params = self.format_merge_action(action)
             merge_sql_parts.append(action_sql)
             all_params.extend(action_params)
 
         for action in expr.when_not_matched:
-            action_sql, action_params = self.format_merge_action(
-                action, NOT_MATCHED_CONTEXT
-            )
+            action_sql, action_params = self.format_merge_action(action)
             merge_sql_parts.append(action_sql)
             all_params.extend(action_params)
 
         for action in expr.when_not_matched_by_source:
-            action_sql, action_params = self.format_merge_action(
-                action, NOT_MATCHED_BY_SOURCE_CONTEXT
-            )
+            action_sql, action_params = self.format_merge_action(action)
             merge_sql_parts.append(action_sql)
             all_params.extend(action_params)
 
         return " ".join(merge_sql_parts), tuple(all_params)
 
-    def format_merge_action(
-        self, expr: MergeAction, matched: Optional[str] = None
-    ) -> Tuple[str, tuple]:
+    def format_merge_action(self, expr: MergeAction) -> Tuple[str, tuple]:
         """Format a single WHEN [NOT] MATCHED action clause.
 
         Args:
-            expr: The MergeAction node describing the optional condition, the
-                action type, and the assignments.
-            matched: The branch context (``"WHEN MATCHED"`` and so on). The
-                statement formatter passes it explicitly; a direct caller may
-                leave it out when the node already carries ``expr.matched``.
+            expr: The MergeAction node carrying its branch context, optional
+                condition, action type, and assignments.
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the action clause.
@@ -241,17 +224,19 @@ class MergeMixin:
             UnsupportedFeatureError: The dialect cannot run that action in that
                 branch (or has no DO NOTHING).
         """
-        context = matched if matched is not None else expr.matched
-        if context is None:
+        if expr.matched is None:
             raise ValueError(
-                "A MERGE action needs its branch context; pass the branch name "
-                "to format_merge_action or set MergeAction.matched."
+                "A MERGE action needs its branch context; construct it inside "
+                "a MergeStatement."
             )
         self.validate_merge_statement_gate(expr)
-        self.validate_merge_action(expr, context)
+        self.validate_merge_action_branch(expr)
+        self.validate_merge_action_assignments(expr)
+        if expr.action_type is MergeActionType.DO_NOTHING:
+            self.validate_merge_do_nothing(expr)
 
         all_params: List[object] = []
-        parts = [context]
+        parts = [expr.matched]
         if expr.condition is not None:
             cond_sql, cond_params = expr.condition.to_sql()
             parts.append(f"AND {cond_sql}")
