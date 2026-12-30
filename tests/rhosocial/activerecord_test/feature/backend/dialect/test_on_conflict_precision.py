@@ -17,6 +17,7 @@ from rhosocial.activerecord.backend.expression import (
     InsertStatement,
     OnConflictClause,
     Parameter,
+    ProposedValue,
     ValuesSource,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -137,6 +138,18 @@ def test_do_update_is_refused_when_the_clause_cannot_write_back():
     dialect = NoDoUpdateDialect()
     with pytest.raises(UnsupportedFeatureError, match="cannot write the proposed row"):
         _insert(dialect, _update_clause(dialect, guarded=False)).to_sql()
+
+
+def test_the_proposed_value_is_the_excluded_pseudo_relation():
+    dialect = DummyDialect()
+    clause = OnConflictClause(
+        dialect,
+        ["a"],
+        update_assignments={"b": ProposedValue(dialect, "b")},
+    )
+    sql, _ = _insert(dialect, clause).to_sql()
+
+    assert 'DO UPDATE SET "b" = excluded."b"' in sql
 
 
 def test_update_where_is_refused_when_the_branch_has_no_where():
