@@ -43,7 +43,6 @@ from .dml_follow_up import (
     DMLFollowUpMixin,
     follow_up_isolation_level,
 )
-from .conflict import ConflictPolicy, ConflictPolicyMixin
 from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
@@ -89,7 +88,6 @@ class BaseActiveRecord(
     BulkOperationsMixin,
     LoggingMixin,
     DMLReturningMixin,
-    ConflictPolicyMixin,
     DMLFollowUpMixin,
     DeletedSnapshotMixin,
     IActiveRecord,
@@ -267,7 +265,7 @@ class BaseActiveRecord(
             result = result & p
         return result
 
-    def _insert_internal(self, data, *, on_conflict: Optional[ConflictPolicy] = None) -> Any:
+    def _insert_internal(self, data) -> Any:
         """
         Internal method to perform the actual insertion of data into the database.
 
@@ -321,19 +319,12 @@ class BaseActiveRecord(
         if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
             returning_columns = list(pk_columns)
 
-        on_conflict_clause = None
-        if on_conflict is not None:
-            on_conflict_clause = self.__class__._build_on_conflict_clause(
-                on_conflict, backend, bulk=False
-            )
-
         insert_options = InsertOptions(
             table=self.table_name(),
             schema_name=self.effective_schema_name(),
             data=prepared_data,
             primary_key=self.primary_key(),
             returning_columns=returning_columns,
-            on_conflict=on_conflict_clause,
             log_context=LogContext(
                 model=self.__class__,
                 operation="insert",
@@ -348,10 +339,6 @@ class BaseActiveRecord(
                 # The dialect named a read-back route; execute it instead of
                 # leaving the caller to guess which key or which transaction.
                 self._read_follow_up(plan.follow_up)
-        if on_conflict is not None and not (result.affected_rows or result.data):
-            # The clause matched an existing row and did nothing: this instance is
-            # still a proposal, with no key the framework may pretend to know.
-            return result
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -374,7 +361,6 @@ class BaseActiveRecord(
                             retrieved_val = first_row[col]
                     if (
                         retrieved_val is None
-                        and on_conflict is None
                         and col == pk_columns[0]
                         and result.last_insert_id is not None
                         and plan.mechanism is ReturningMechanism.IMMEDIATE
@@ -399,10 +385,6 @@ class BaseActiveRecord(
                 ):
                     pk_retrieved = True
             if not pk_retrieved and not self.__class__.is_composite_pk():
-                if on_conflict is not None:
-                    # The row exists only if this write created it; a conflict
-                    # policy cannot fabricate a key it was never reported.
-                    return result
                 pk_column = pk_columns[0]
                 pk_field_name = self.__class__._get_field_name(pk_column)
                 error_msg = (
@@ -410,15 +392,6 @@ class BaseActiveRecord(
                 )
                 self.log(logging.ERROR, f"{error_msg}")
                 raise DatabaseError(error_msg)
-
-        if on_conflict is not None and self.__class__.addressable():
-            pk_fields = tuple(
-                self.__class__._get_field_name(col) for col in self.primary_key_columns()
-            )
-            if any(getattr(self, field, None) is None for field in pk_fields):
-                # No key came back, so the instance stays a proposal: it is not
-                # persisted and the caller must decide from the affected rows.
-                return result
 
         self._is_from_db = True
         self.reset_tracking()
@@ -1003,7 +976,7 @@ class BaseActiveRecord(
             cls._release_savepoint(savepoint)
             return row, True
 
-    def save(self, *, on_conflict: Optional[ConflictPolicy] = None) -> int:
+    def save(self) -> int:
         """
         Save the record to database, performing insert or update as appropriate.
 
@@ -1018,53 +991,21 @@ class BaseActiveRecord(
 
         It also handles dirty field tracking to optimize updates.
 
-        Args:
-            on_conflict: How a new record's INSERT should behave when it would
-                duplicate a unique key. Only meaningful for a new record: an
-                existing record is updated, so passing it raises ``ValueError``.
-                The dialect answers first; a policy it cannot honour raises
-                ``UnsupportedFeatureError`` before any statement is executed.
-                When the conflict policy does nothing, the instance is left as a
-                proposal (still new, no fabricated key) and no AFTER_INSERT fires.
-                On PostgreSQL/SQLite ``DO NOTHING`` reports 0 affected rows when
-                the row was ignored and a positive count when it was inserted, so
-                the caller can tell the two apart; ``DO UPDATE`` reports the
-                engine's count, which is not a portable "created vs updated"
-                signal.
-
         Returns:
             int: Number of affected rows in the database
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
-            When ``on_conflict`` is given, the count is the engine's and its
-            meaning is engine-specific: PostgreSQL/SQLite report 0 for an
-            ignored ``DO NOTHING`` and a positive count for an inserted row;
-            MySQL reports 1 / 2 / 0 for insert / update / unchanged
-            ``DO UPDATE`` (``CLIENT_FOUND_ROWS`` can make "unchanged" report 1).
-            Do not read it as a portable "inserted vs updated" signal.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
                           the database
             ValidationError: If the model fails validation before saving
             ReadOnlyError: If the model is read-only
-            ValueError: If ``on_conflict`` is passed for an existing record, or
-                        the policy names a field the model does not have
-            UnsupportedFeatureError: If the dialect refuses the conflict policy
         """
         self.refuse_read_only("save")
         if not self.backend():
             raise DatabaseError("No backend configured")
-        if on_conflict is not None and not self.is_new_record:
-            raise ValueError(
-                "on_conflict describes an INSERT that may duplicate a unique key; "
-                "this record already exists and is updated by save() itself"
-            )
-        if on_conflict is not None:
-            # Validate at the entry so a mistaken field fails as ValueError here,
-            # not wrapped into a DatabaseError by the write path below.
-            self.__class__._check_conflict_policy(on_conflict, self.backend())
         try:
             self.validate_fields()
         except Exception as e:
@@ -1073,10 +1014,10 @@ class BaseActiveRecord(
         if not self.is_new_record and not self.is_dirty:
             return 0
         try:
-            result = self._save_internal(on_conflict=on_conflict)
+            result = self._save_internal()
             self._clear_deleted_snapshot()
             return result
-        except (DatabaseError, UnsupportedFeatureError):
+        except DatabaseError:
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")
@@ -1325,7 +1266,6 @@ class AsyncBaseActiveRecord(
     AsyncBulkOperationsMixin,
     LoggingMixin,
     DMLReturningMixin,
-    ConflictPolicyMixin,
     AsyncDMLFollowUpMixin,
     AsyncDeletedSnapshotMixin,
     IAsyncActiveRecord,
@@ -1515,7 +1455,7 @@ class AsyncBaseActiveRecord(
     ) -> List["AsyncBaseActiveRecord"]:
         return [cls.create_from_database(row) for row in rows]
 
-    async def _insert_internal(self, data, *, on_conflict: Optional[ConflictPolicy] = None) -> Any:
+    async def _insert_internal(self, data) -> Any:
         """
         Internal method to perform the actual insertion of data into the database asynchronously.
 
@@ -1569,19 +1509,12 @@ class AsyncBaseActiveRecord(
         if plan.result is ReturningResult.ROW and plan.mechanism.is_immediate:
             returning_columns = list(pk_columns)
 
-        on_conflict_clause = None
-        if on_conflict is not None:
-            on_conflict_clause = self.__class__._build_on_conflict_clause(
-                on_conflict, backend, bulk=False
-            )
-
         insert_options = InsertOptions(
             table=self.table_name(),
             schema_name=self.effective_schema_name(),
             data=prepared_data,
             primary_key=self.primary_key(),
             returning_columns=returning_columns,
-            on_conflict=on_conflict_clause,
             log_context=LogContext(
                 model=self.__class__,
                 operation="insert",
@@ -1594,10 +1527,6 @@ class AsyncBaseActiveRecord(
             self.__class__._adapt_result_rows(result)
             if plan.follow_up is not None:
                 await self._read_follow_up(plan.follow_up)
-        if on_conflict is not None and not (result.affected_rows or result.data):
-            # The clause matched an existing row and did nothing: this instance is
-            # still a proposal, with no key the framework may pretend to know.
-            return result
         # A keyless model has nothing for the database to generate, so there is
         # nothing to read back either. Without the addressable() guard the loop
         # below iterates an empty column list and indexes it.
@@ -1620,7 +1549,6 @@ class AsyncBaseActiveRecord(
                             retrieved_val = first_row[col]
                     if (
                         retrieved_val is None
-                        and on_conflict is None
                         and col == pk_columns[0]
                         and result.last_insert_id is not None
                         and plan.mechanism is ReturningMechanism.IMMEDIATE
@@ -1645,10 +1573,6 @@ class AsyncBaseActiveRecord(
                 ):
                     pk_retrieved = True
             if not pk_retrieved and not self.__class__.is_composite_pk():
-                if on_conflict is not None:
-                    # The row exists only if this write created it; a conflict
-                    # policy cannot fabricate a key it was never reported.
-                    return result
                 pk_column = pk_columns[0]
                 pk_field_name = self.__class__._get_field_name(pk_column)
                 error_msg = (
@@ -1656,15 +1580,6 @@ class AsyncBaseActiveRecord(
                 )
                 self.log(logging.ERROR, f"{error_msg}")
                 raise DatabaseError(error_msg)
-
-        if on_conflict is not None and self.__class__.addressable():
-            pk_fields = tuple(
-                self.__class__._get_field_name(col) for col in self.primary_key_columns()
-            )
-            if any(getattr(self, field, None) is None for field in pk_fields):
-                # No key came back, so the instance stays a proposal: it is not
-                # persisted and the caller must decide from the affected rows.
-                return result
 
         self._is_from_db = True
         self.reset_tracking()
@@ -2250,7 +2165,7 @@ class AsyncBaseActiveRecord(
             await cls._release_savepoint(savepoint)
             return row, True
 
-    async def save(self, *, on_conflict: Optional[ConflictPolicy] = None) -> int:
+    async def save(self) -> int:
         """
         Save the record to database asynchronously, performing insert or update as appropriate.
 
@@ -2265,53 +2180,21 @@ class AsyncBaseActiveRecord(
 
         It also handles dirty field tracking to optimize updates.
 
-        Args:
-            on_conflict: How a new record's INSERT should behave when it would
-                duplicate a unique key. Only meaningful for a new record: an
-                existing record is updated, so passing it raises ``ValueError``.
-                The dialect answers first; a policy it cannot honour raises
-                ``UnsupportedFeatureError`` before any statement is executed.
-                When the conflict policy does nothing, the instance is left as a
-                proposal (still new, no fabricated key) and no AFTER_INSERT fires.
-                On PostgreSQL/SQLite ``DO NOTHING`` reports 0 affected rows when
-                the row was ignored and a positive count when it was inserted, so
-                the caller can tell the two apart; ``DO UPDATE`` reports the
-                engine's count, which is not a portable "created vs updated"
-                signal.
-
         Returns:
             int: Number of affected rows in the database
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
-            When ``on_conflict`` is given, the count is the engine's and its
-            meaning is engine-specific: PostgreSQL/SQLite report 0 for an
-            ignored ``DO NOTHING`` and a positive count for an inserted row;
-            MySQL reports 1 / 2 / 0 for insert / update / unchanged
-            ``DO UPDATE`` (``CLIENT_FOUND_ROWS`` can make "unchanged" report 1).
-            Do not read it as a portable "inserted vs updated" signal.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
                           the database
             ValidationError: If the model fails validation before saving
             ReadOnlyError: If the model is read-only
-            ValueError: If ``on_conflict`` is passed for an existing record, or
-                        the policy names a field the model does not have
-            UnsupportedFeatureError: If the dialect refuses the conflict policy
         """
         self.refuse_read_only("save")
         if not self.backend():
             raise DatabaseError("No backend configured")
-        if on_conflict is not None and not self.is_new_record:
-            raise ValueError(
-                "on_conflict describes an INSERT that may duplicate a unique key; "
-                "this record already exists and is updated by save() itself"
-            )
-        if on_conflict is not None:
-            # Validate at the entry so a mistaken field fails as ValueError here,
-            # not wrapped into a DatabaseError by the write path below.
-            self.__class__._check_conflict_policy(on_conflict, self.backend())
         try:
             await self.validate_fields()
         except Exception as e:
@@ -2320,10 +2203,10 @@ class AsyncBaseActiveRecord(
         if not self.is_new_record and not self.is_dirty:
             return 0
         try:
-            result = await self._save_internal(on_conflict=on_conflict)
+            result = await self._save_internal()
             self._clear_deleted_snapshot()
             return result
-        except (DatabaseError, UnsupportedFeatureError):
+        except DatabaseError:
             raise
         except Exception as e:
             self.log(logging.DEBUG, f"Database error, exception will be re-raised: {str(e)}")

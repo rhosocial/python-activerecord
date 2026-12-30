@@ -105,7 +105,6 @@ class SQLOperationsMixin:
             source=values_source,
             columns=list(options.data.keys()),
             returning=returning_clause,
-            on_conflict=options.on_conflict,
         )
 
         sql, params = insert_expr.to_sql()
@@ -333,7 +332,6 @@ class SQLOperationsMixin:
             source=values_source,
             columns=options.columns,
             returning=returning_clause,
-            on_conflict=options.on_conflict,
         )
 
         sql, params = insert_expr.to_sql()
@@ -455,7 +453,6 @@ class AsyncSQLOperationsMixin:
             source=values_source,
             columns=list(options.data.keys()),
             returning=returning_clause,
-            on_conflict=options.on_conflict,
         )
 
         sql, params = insert_expr.to_sql()
@@ -675,7 +672,6 @@ class AsyncSQLOperationsMixin:
             source=values_source,
             columns=options.columns,
             returning=returning_clause,
-            on_conflict=options.on_conflict,
         )
 
         sql, params = insert_expr.to_sql()

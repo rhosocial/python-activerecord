@@ -13,7 +13,7 @@ from .schema import StatementType
 from .type_adapter import SQLTypeAdapter
 
 if TYPE_CHECKING:
-    from .expression import BaseExpression, OnConflictClause
+    from .expression import BaseExpression
     from ..logging.redaction import ParamMeta
 
 
@@ -123,10 +123,6 @@ class InsertOptions:
     primary_key: Optional[str] = None
     # Columns to include in the RETURNING clause.
     returning_columns: Optional[List[str]] = None
-    # The decided conflict clause, when the model asked for one. The model
-    # builds it from the dialect's suggestion; the backend only passes it to
-    # the INSERT statement, it does not decide the conflict policy itself.
-    on_conflict: Optional["OnConflictClause"] = None
     # Schema name for schema-qualified table references (e.g., schema_name.table).
     schema_name: Optional[str] = None
     # Structured logging context for the execution the backend will perform.
@@ -180,8 +176,6 @@ class BulkInsertOptions:
     auto_commit: Optional[bool] = True
     # Columns to include in the RETURNING clause.
     returning_columns: Optional[List[str]] = None
-    # The decided conflict clause; see ``InsertOptions.on_conflict``.
-    on_conflict: Optional["OnConflictClause"] = None
     # Schema name for schema-qualified table references.
     schema_name: Optional[str] = None
     # The name of the primary key column. (Used by backends that generate ids).
