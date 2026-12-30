@@ -49,15 +49,15 @@ backend.execute(sql, params)
 # SECTION: Business Logic (the pattern to learn)
 # ============================================================
 
-builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-snapshot_before = builder.build(schema="main")
+creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+snapshot_before = creator.build(schema="main")
 
 # Add a new column
 expr = AlterTableStatement(dialect, "users", AddColumnAction(dialect, ColumnDefinition(dialect, "email", TextType())))
 sql, params = expr.to_sql()
 backend.execute(sql, params)
 
-snapshot_after = builder.build(schema="main")
+snapshot_after = creator.build(schema="main")
 
 differ = SQLiteSchemaDiffer()
 diff = differ.compare(snapshot_before, snapshot_after)

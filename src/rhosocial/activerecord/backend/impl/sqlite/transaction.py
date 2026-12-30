@@ -124,7 +124,7 @@ class SQLiteTransactionManager(TransactionManager):
             )
         self._begin_type = value.upper() if value else None
 
-    def _build_begin_sql(self) -> Tuple[str, tuple]:
+    def _format_begin_sql(self) -> Tuple[str, tuple]:
         """Build BEGIN TRANSACTION SQL with SQLite-specific options."""
         from rhosocial.activerecord.backend.expression.statements import BeginTransactionStatement
 

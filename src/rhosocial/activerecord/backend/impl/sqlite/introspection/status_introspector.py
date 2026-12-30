@@ -145,7 +145,7 @@ class SQLiteStatusIntrospectorMixin:
 
         return info
 
-    def _build_server_overview(
+    def _create_server_overview(
         self,
         configuration: List[StatusItem],
         performance: List[StatusItem],
@@ -212,7 +212,7 @@ class SQLiteStatusIntrospector(SQLiteStatusIntrospectorMixin, AbstractStatusIntr
 
         version = ".".join(map(str, self._backend.dialect.version))
 
-        return self._build_server_overview(
+        return self._create_server_overview(
             configuration=configuration,
             performance=performance,
             storage=storage,
@@ -438,7 +438,7 @@ class AsyncSQLiteStatusIntrospector(SQLiteStatusIntrospectorMixin, AsyncAbstract
 
         version = ".".join(map(str, self._backend.dialect.version))
 
-        return self._build_server_overview(
+        return self._create_server_overview(
             configuration=configuration,
             performance=performance,
             storage=storage,

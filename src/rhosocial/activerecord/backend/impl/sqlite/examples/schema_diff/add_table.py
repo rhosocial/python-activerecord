@@ -41,8 +41,8 @@ dialect = backend.dialect
 # ============================================================
 
 # Capture snapshot of the empty database
-builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-snapshot_before = builder.build(schema="main")
+creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+snapshot_before = creator.build(schema="main")
 
 # Create a new table
 expr = CreateTableStatement(
@@ -59,7 +59,7 @@ sql, params = expr.to_sql()
 backend.execute(sql, params)
 
 # Capture snapshot after adding the table
-snapshot_after = builder.build(schema="main")
+snapshot_after = creator.build(schema="main")
 
 # Compare the two snapshots
 differ = SQLiteSchemaDiffer()

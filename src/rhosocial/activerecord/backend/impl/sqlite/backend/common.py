@@ -206,7 +206,7 @@ class SQLiteBackendMixin(SQLiteDataAdapterSuggestionMixin, SQLiteSpecificDataAda
             final_params = params or ()
         return sql, final_params
 
-    def _build_query_result(self, cursor, data, duration: float):
+    def _create_query_result(self, cursor, data, duration: float):
         """Build QueryResult from cursor, data and duration."""
         from rhosocial.activerecord.backend.result import QueryResult
 

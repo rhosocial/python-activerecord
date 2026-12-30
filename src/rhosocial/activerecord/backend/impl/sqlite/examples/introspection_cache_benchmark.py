@@ -41,7 +41,7 @@ INDEXES = 2
 # --------------------------------------------------------------------- #
 
 
-def build_schema(backend: SQLiteBackend) -> None:
+def create_schema(backend: SQLiteBackend) -> None:
     """Create a schema with enough shape that the timings mean something."""
     # The low-level cursor, not the public execute(): this is setup, and
     # routing it through the whole execution path would add logging and
@@ -66,7 +66,7 @@ def fresh_backend(path: str = ":memory:") -> SQLiteBackend:
     """A connected backend with a schema in it, ready to be asked about."""
     backend = SQLiteBackend(database=path)
     backend.connect()
-    build_schema(backend)
+    create_schema(backend)
     # Adapt the dialect before asking it anything: the introspector builds
     # SQL through the dialect, and an unadapted dialect has no version to
     # gate its statements on.

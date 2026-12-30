@@ -52,8 +52,8 @@ backend.execute(sql, params)
 # SECTION: Business Logic (the pattern to learn)
 # ============================================================
 
-builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-snapshot_before = builder.build(schema="main")
+creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+snapshot_before = creator.build(schema="main")
 
 # Drop one index, add another
 expr = DropIndexStatement(dialect, "idx_name", "products")
@@ -63,7 +63,7 @@ expr = CreateIndexStatement(dialect, "idx_price", "products", ["price"])
 sql, params = expr.to_sql()
 backend.execute(sql, params)
 
-snapshot_after = builder.build(schema="main")
+snapshot_after = creator.build(schema="main")
 
 differ = SQLiteSchemaDiffer()
 diff = differ.compare(snapshot_before, snapshot_after)
