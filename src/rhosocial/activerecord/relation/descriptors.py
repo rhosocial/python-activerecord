@@ -665,7 +665,7 @@ class HasMany(RelationDescriptor[T], Generic[T]):
 
     ``order_by`` accepts model field names only, never database column names
     or expression objects. Field names are resolved to columns on the first
-    query create; unknown or derived fields raise ``ValueError`` there.
+    query; unknown or derived fields raise ``ValueError`` there.
 
     Usage:
         class Post(ActiveRecord):
