@@ -27,38 +27,41 @@ from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 
-def _insert(dialect, clauses, columns=("name",), values=None):
-    values = values if values is not None else [Parameter(dialect, "page")]
-    source = ValuesSource(dialect, values_list=[values])
-    return InsertStatement(
-        dialect,
-        into=Table(dialect, "counters"),
-        columns=list(columns),
-        source=source,
-        on_conflict=clauses,
-    )
-
-
 def test_do_nothing():
     dialect = SQLiteDialect(version=(3, 53, 0))
-    sql, params = _insert(
-        dialect, OnConflictClause(dialect, ["name"], do_nothing=True)
-    ).to_sql()
+    source = ValuesSource(dialect, values_list=[[Parameter(dialect, "page")]])
+    statement = InsertStatement(
+        dialect,
+        into=Table(dialect, "counters"),
+        columns=["name"],
+        source=source,
+        on_conflict=OnConflictClause(dialect, ["name"], do_nothing=True),
+    )
+    sql, params = statement.to_sql()
+
     assert sql == 'INSERT INTO "counters" ("name") VALUES (?) ON CONFLICT ("name") DO NOTHING'
     assert params == ("page",)
 
 
 def test_do_update_with_where():
     dialect = SQLiteDialect(version=(3, 53, 0))
-    clause = OnConflictClause(
+    source = ValuesSource(dialect, values_list=[[Parameter(dialect, "page")]])
+    statement = InsertStatement(
         dialect,
-        ["name"],
-        update_assignments={"hits": Parameter(dialect, 2)},
-        update_where=ComparisonPredicate(
-            dialect, ">", Column(dialect, "hits", "counters"), Parameter(dialect, 0)
+        into=Table(dialect, "counters"),
+        columns=["name"],
+        source=source,
+        on_conflict=OnConflictClause(
+            dialect,
+            ["name"],
+            update_assignments={"hits": Parameter(dialect, 2)},
+            update_where=ComparisonPredicate(
+                dialect, ">", Column(dialect, "hits", "counters"), Parameter(dialect, 0)
+            ),
         ),
     )
-    sql, params = _insert(dialect, clause).to_sql()
+    sql, params = statement.to_sql()
+
     assert sql == (
         'INSERT INTO "counters" ("name") VALUES (?) '
         'ON CONFLICT ("name") DO UPDATE SET "hits" = ? '
@@ -69,15 +72,23 @@ def test_do_update_with_where():
 
 def test_a_partial_index_target_predicate():
     dialect = SQLiteDialect(version=(3, 53, 0))
-    clause = OnConflictClause(
+    source = ValuesSource(dialect, values_list=[[Parameter(dialect, "page")]])
+    statement = InsertStatement(
         dialect,
-        ["name"],
-        do_nothing=True,
-        conflict_target_where=ComparisonPredicate(
-            dialect, ">", Column(dialect, "hits"), Parameter(dialect, 0)
+        into=Table(dialect, "counters"),
+        columns=["name"],
+        source=source,
+        on_conflict=OnConflictClause(
+            dialect,
+            ["name"],
+            do_nothing=True,
+            conflict_target_where=ComparisonPredicate(
+                dialect, ">", Column(dialect, "hits"), Parameter(dialect, 0)
+            ),
         ),
     )
-    sql, params = _insert(dialect, clause).to_sql()
+    sql, params = statement.to_sql()
+
     assert sql == (
         'INSERT INTO "counters" ("name") VALUES (?) '
         'ON CONFLICT ("name") WHERE "hits" > ? DO NOTHING'
@@ -87,16 +98,22 @@ def test_a_partial_index_target_predicate():
 
 def test_multiple_clauses_from_3_35():
     dialect = SQLiteDialect(version=(3, 35, 0))
-    clauses = [
-        OnConflictClause(dialect, ["name"], do_nothing=True),
-        OnConflictClause(dialect, ["hits"], do_nothing=True),
-    ]
-    sql, params = _insert(
+    source = ValuesSource(
         dialect,
-        clauses,
-        columns=("name", "hits"),
-        values=[Parameter(dialect, "page"), Parameter(dialect, 1)],
-    ).to_sql()
+        values_list=[[Parameter(dialect, "page"), Parameter(dialect, 1)]],
+    )
+    statement = InsertStatement(
+        dialect,
+        into=Table(dialect, "counters"),
+        columns=["name", "hits"],
+        source=source,
+        on_conflict=[
+            OnConflictClause(dialect, ["name"], do_nothing=True),
+            OnConflictClause(dialect, ["hits"], do_nothing=True),
+        ],
+    )
+    sql, params = statement.to_sql()
+
     assert sql == (
         'INSERT INTO "counters" ("name", "hits") VALUES (?, ?) '
         'ON CONFLICT ("name") DO NOTHING ON CONFLICT ("hits") DO NOTHING'
@@ -106,30 +123,45 @@ def test_multiple_clauses_from_3_35():
 
 def test_multiple_clauses_below_3_35_are_refused():
     dialect = SQLiteDialect(version=(3, 34, 0))
-    clauses = [
-        OnConflictClause(dialect, ["name"], do_nothing=True),
-        OnConflictClause(dialect, ["hits"], do_nothing=True),
-    ]
+    source = ValuesSource(
+        dialect,
+        values_list=[[Parameter(dialect, "page"), Parameter(dialect, 1)]],
+    )
+    statement = InsertStatement(
+        dialect,
+        into=Table(dialect, "counters"),
+        columns=["name", "hits"],
+        source=source,
+        on_conflict=[
+            OnConflictClause(dialect, ["name"], do_nothing=True),
+            OnConflictClause(dialect, ["hits"], do_nothing=True),
+        ],
+    )
+
     with pytest.raises(UnsupportedFeatureError, match="multiple ON CONFLICT clauses"):
-        _insert(
-            dialect,
-            clauses,
-            columns=("name", "hits"),
-            values=[Parameter(dialect, "page"), Parameter(dialect, 1)],
-        ).to_sql()
+        statement.to_sql()
 
 
 def test_a_named_constraint_is_refused():
     dialect = SQLiteDialect(version=(3, 53, 0))
-    clause = OnConflictClause(
-        dialect, None, do_nothing=True, conflict_constraint="ux_counters_name"
+    source = ValuesSource(dialect, values_list=[[Parameter(dialect, "page")]])
+    statement = InsertStatement(
+        dialect,
+        into=Table(dialect, "counters"),
+        columns=["name"],
+        source=source,
+        on_conflict=OnConflictClause(
+            dialect, None, do_nothing=True, conflict_constraint="ux_counters_name"
+        ),
     )
+
     with pytest.raises(UnsupportedFeatureError, match="cannot name a constraint"):
-        _insert(dialect, clause, columns=("name",)).to_sql()
+        statement.to_sql()
 
 
 def test_sqlite_has_no_merge_statement():
     dialect = SQLiteDialect(version=(3, 53, 0))
+
     assert dialect.supports_merge_statement() is False
 
 
@@ -153,5 +185,6 @@ def test_a_merge_statement_is_refused():
             )
         ],
     )
+
     with pytest.raises(UnsupportedFeatureError, match="does not support MERGE"):
         statement.to_sql()

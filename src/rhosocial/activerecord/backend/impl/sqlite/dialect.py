@@ -101,6 +101,14 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.predicates import DistinctFromPredicate
     from rhosocial.activerecord.backend.expression.query_parts import QualifyClause
     from rhosocial.activerecord.backend.expression.statements import TruncateStatement
+    from rhosocial.activerecord.backend.expression.introspection import (
+        DDLStatementQueryStatement,
+        IndexUsageStatsQueryStatement,
+        ObjectDependencyQueryStatement,
+        RuntimeMetricsQueryStatement,
+        TableUsageStatsQueryStatement,
+        UnusedIndexesQueryStatement,
+    )
 
 from .reserved_words import SQLITE_RESERVED_WORDS
 from .suggestion import (
@@ -742,27 +750,27 @@ class SQLiteDialect(
         """SQLite does not support TRUNCATE TABLE."""
         raise UnsupportedFeatureError(self.name, "TRUNCATE TABLE", "Use DELETE FROM instead.")
 
-    def format_unused_indexes_query_statement(self, expr) -> "Tuple[str, tuple]":
+    def format_unused_indexes_query_statement(self, expr: "UnusedIndexesQueryStatement") -> "Tuple[str, tuple]":
         """SQLite has no unused-indexes catalogue query."""
         raise UnsupportedFeatureError(self.name, "format_unused_indexes_query_statement")
 
-    def format_table_usage_stats_query_statement(self, expr) -> "Tuple[str, tuple]":
+    def format_table_usage_stats_query_statement(self, expr: "TableUsageStatsQueryStatement") -> "Tuple[str, tuple]":
         """SQLite has no table usage-statistics query."""
         raise UnsupportedFeatureError(self.name, "format_table_usage_stats_query_statement")
 
-    def format_runtime_metrics_query_statement(self, expr) -> "Tuple[str, tuple]":
+    def format_runtime_metrics_query_statement(self, expr: "RuntimeMetricsQueryStatement") -> "Tuple[str, tuple]":
         """SQLite has no runtime metrics query."""
         raise UnsupportedFeatureError(self.name, "format_runtime_metrics_query_statement")
 
-    def format_index_usage_stats_query_statement(self, expr) -> "Tuple[str, tuple]":
+    def format_index_usage_stats_query_statement(self, expr: "IndexUsageStatsQueryStatement") -> "Tuple[str, tuple]":
         """SQLite has no index usage-statistics query."""
         raise UnsupportedFeatureError(self.name, "format_index_usage_stats_query_statement")
 
-    def format_object_dependency_query_statement(self, expr) -> "Tuple[str, tuple]":
+    def format_object_dependency_query_statement(self, expr: "ObjectDependencyQueryStatement") -> "Tuple[str, tuple]":
         """SQLite has no object dependency query."""
         raise UnsupportedFeatureError(self.name, "format_object_dependency_query_statement")
 
-    def format_ddl_statement_query_statement(self, expr) -> "Tuple[str, tuple]":
+    def format_ddl_statement_query_statement(self, expr: "DDLStatementQueryStatement") -> "Tuple[str, tuple]":
         """SQLite has no DDL statement catalogue query."""
         raise UnsupportedFeatureError(self.name, "format_ddl_statement_query_statement")
 
@@ -1059,7 +1067,7 @@ class SQLiteDialect(
         )
 
     def format_json_table_expression(self, expr: "JSONTableExpression") -> "Tuple[str, tuple]":
-        """Format JSON_TABLE expression — unsupported in SQLite."""
+        """Format JSON_TABLE expression —unsupported in SQLite."""
         # SQLite does not support JSON_TABLE function directly
         raise UnsupportedFeatureError(
             self.name,

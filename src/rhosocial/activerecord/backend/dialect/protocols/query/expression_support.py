@@ -4,6 +4,7 @@
 from typing import Optional, Tuple
 from rhosocial.activerecord.backend.expression import bases
 from rhosocial.activerecord.backend.expression.functions import CastExpression
+from rhosocial.activerecord.backend.expression.operators.parenthesized import ParenthesizedExpression
 from rhosocial.activerecord.backend.expression.objects import QualifiedIdentifier
 from rhosocial.activerecord.backend.expression.sources import Subquery
 from rhosocial.activerecord.backend.expression.value_types import Identifier
@@ -29,7 +30,7 @@ class ExpressionSupport(Protocol):
     def format_parameter_expression(self, expr: "bases.Parameter") -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
-    def format_parenthesized_expression(self, expr) -> Tuple[str, tuple]:
+    def format_parenthesized_expression(self, expr: ParenthesizedExpression) -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
     def format_cast_expression(self, expr: CastExpression) -> Tuple[str, tuple]:

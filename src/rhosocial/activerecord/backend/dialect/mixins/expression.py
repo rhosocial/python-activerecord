@@ -17,6 +17,7 @@ from ...expression.operators.operators import (
     ConcatenationOperation,
     UnaryExpression,
 )
+from ...expression.operators.parenthesized import ParenthesizedExpression
 from .function_call import FunctionCallMixin
 from .named_argument import NamedArgumentMixin
 from .filter_clause_mixin import FilterClauseMixin
@@ -100,7 +101,7 @@ class ExpressionMixin(
                 return self.format_literal(expr.value), ()
             return self.get_parameter_placeholder(), (expr.value,)
 
-    def format_parenthesized_expression(self, expr) -> Tuple[str, tuple]:
+    def format_parenthesized_expression(self, expr: ParenthesizedExpression) -> Tuple[str, tuple]:
         """Format a parenthesized expression: ``(child)`` with the child's params."""
         sql, params = expr.expression.to_sql()
         return f"({sql})", params
