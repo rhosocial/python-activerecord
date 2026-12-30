@@ -901,8 +901,8 @@ class DDLColumnMixin:
         storage_parts = []
         for key, value in expr.options.items():
             quoted_key = self.format_identifier(key)
-            rendered_value = self.inline_sql_literal(value)
-            storage_parts.append(f"{quoted_key} = {rendered_value}")
+            formatted_value = self.inline_sql_literal(value)
+            storage_parts.append(f"{quoted_key} = {formatted_value}")
         if storage_parts:
             return " WITH (" + ", ".join(storage_parts) + ")", ()
         return "", ()

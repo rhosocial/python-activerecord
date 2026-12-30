@@ -10,7 +10,7 @@ except ImportError:  # pragma: no cover - only on 3.8
 
     from typing_extensions import Annotated
 
-from rhosocial.activerecord.backend.dialect.capabilities import build_suggestion_report
+from rhosocial.activerecord.backend.dialect.capabilities import create_suggestion_report
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.suggestion import protocols, definitions
@@ -107,6 +107,6 @@ def test_inline_override_is_single_statement():
 
 
 def test_suggestion_report_includes_new_protocol():
-    report = build_suggestion_report(DIALECT)
+    report = create_suggestion_report(DIALECT)
     assert "CreateTableLayoutSuggestionSupport" in report
     assert report["CreateTableLayoutSuggestionSupport"]["supported"] is True

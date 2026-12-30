@@ -32,7 +32,7 @@ from rhosocial.activerecord.backend.expression import (
     NumericColumn,
     StringColumn,
     UUIDColumn,
-    build_json_path,
+    create_json_path,
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.base.field_proxy import (
@@ -267,8 +267,8 @@ def test_qualified_and_aliased_rendering(column_class):
     ],
     ids=lambda v: str(v),
 )
-def test_build_json_path(keys, expected):
-    assert build_json_path(*keys) == expected
+def test_create_json_path(keys, expected):
+    assert create_json_path(*keys) == expected
 
 
 def test_string_zero_is_a_key_not_an_index():
@@ -277,14 +277,14 @@ def test_string_zero_is_a_key_not_an_index():
     ``$.tags.0`` is a key literally named ``0`` and matches nothing, so the
     distinction is carried by the type rather than the spelling.
     """
-    assert build_json_path("tags", "0") == "$.tags.0"
-    assert build_json_path("tags", 0) == "$.tags[0]"
+    assert create_json_path("tags", "0") == "$.tags.0"
+    assert create_json_path("tags", 0) == "$.tags[0]"
 
 
 def test_bool_is_rejected_as_a_path_segment():
     """bool is an int subclass; silently treating True as index 1 is a trap."""
     with pytest.raises(TypeError, match="bool"):
-        build_json_path("a", True)
+        create_json_path("a", True)
 
 
 def test_json_path_renders_bracket_for_integer_index():

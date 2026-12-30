@@ -115,7 +115,7 @@ def test_constant_kind_is_case_insensitive():
     assert UUIDConstantExpression(_dialect(_FULL), "MAX").to_sql() == ("X'FF'", ())
 
 
-def test_constant_rejects_an_unknown_kind_at_render():
+def test_constant_rejects_an_unknown_kind_at_format():
     """A typo must not silently render a literal.
 
     The refusal belongs to the formatter: a node rebuilt from a stored artifact

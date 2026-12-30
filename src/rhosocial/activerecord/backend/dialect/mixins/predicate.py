@@ -64,7 +64,7 @@ class PredicateMixin(OperatorPredicateMixin):
     ``CHECK`` constraint or a partial-index predicate — and in the projection
     case the boolean needs a name like any other column. None of these
     formatters did that before, so an aliased predicate silently lost its
-    alias and rendered a bare boolean.
+    alias and formatted a bare boolean.
     """
 
     __capability_gate__ = False
@@ -73,7 +73,7 @@ class PredicateMixin(OperatorPredicateMixin):
         """Append ``AS <alias>`` when *expr* carries one.
 
         Args:
-            sql: The rendered predicate.
+            sql: The formatted predicate.
             expr: The expression node, which may carry an alias.
 
         Returns:
@@ -177,9 +177,9 @@ class PredicateMixin(OperatorPredicateMixin):
             if not values:
                 return self._with_predicate_alias(f"{operand_sql} IN ()", expr), expr_params
             if expr.values.inline:
-                rendered = ", ".join(self.format_literal(value) for value in values)
+                formatted = ", ".join(self.format_literal(value) for value in values)
                 return (
-                    self._with_predicate_alias(f"{operand_sql} IN ({rendered})", expr),
+                    self._with_predicate_alias(f"{operand_sql} IN ({formatted})", expr),
                     expr_params,
                 )
             placeholders = ", ".join([self.get_parameter_placeholder()] * len(values))
@@ -191,11 +191,11 @@ class PredicateMixin(OperatorPredicateMixin):
             # A structural member list: each node carries its own inline
             # decision and renders itself, so an IN list can mix binds and
             # literals without the formatter knowing either.
-            rendered = [value.to_sql() for value in expr.values]
-            if not rendered:
+            formatted = [value.to_sql() for value in expr.values]
+            if not formatted:
                 return self._with_predicate_alias(f"{operand_sql} IN ()", expr), expr_params
-            fragments = [sql for sql, _ in rendered]
-            collected = expr_params + tuple(param for _, params in rendered for param in params)
+            fragments = [sql for sql, _ in formatted]
+            collected = expr_params + tuple(param for _, params in formatted for param in params)
             return (
                 self._with_predicate_alias(f"{operand_sql} IN ({', '.join(fragments)})", expr),
                 collected,
@@ -304,7 +304,7 @@ class PredicateMixin(OperatorPredicateMixin):
         expr_sql, expr_params = expr.expr.to_sql()
         array_expr = expr.array_expr
         # ``Parameter`` is the node that carries a Python value; a list or tuple
-        # in it becomes one bind parameter rather than a rendered list.
+        # in it becomes one bind parameter rather than a formatted list.
         if isinstance(array_expr, Parameter) and isinstance(array_expr.value, (list, tuple)):
             array_sql = self.get_parameter_placeholder()
             array_params = (tuple(array_expr.value),)
@@ -333,7 +333,7 @@ class PredicateMixin(OperatorPredicateMixin):
         expr_sql, expr_params = expr.expr.to_sql()
         array_expr = expr.array_expr
         # ``Parameter`` is the node that carries a Python value; a list or tuple
-        # in it becomes one bind parameter rather than a rendered list.
+        # in it becomes one bind parameter rather than a formatted list.
         if isinstance(array_expr, Parameter) and isinstance(array_expr.value, (list, tuple)):
             array_sql = self.get_parameter_placeholder()
             array_params = (tuple(array_expr.value),)

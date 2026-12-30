@@ -141,7 +141,7 @@ class SetOperationMixin:
             )
 
         parenthesized = self.supports_set_operation_parenthesized_arms()
-        rendered: List[str] = []
+        formatted: List[str] = []
         params: List[object] = []
         for index, arm in enumerate((expr.left, expr.right)):
             clauses: List[str] = []
@@ -166,10 +166,10 @@ class SetOperationMixin:
             arm_sql, arm_params = arm.to_sql()
             if clauses or (isinstance(arm, SetOperation) and parenthesized):
                 arm_sql = f"({arm_sql})"
-            rendered.append(arm_sql)
+            formatted.append(arm_sql)
             params.extend(arm_params)
 
-        base_sql = f"{rendered[0]} {keyword} {rendered[1]}"
+        base_sql = f"{formatted[0]} {keyword} {formatted[1]}"
         return base_sql, tuple(params)
 
     def format_set_operation_statement(
@@ -180,7 +180,7 @@ class SetOperationMixin:
         The only text this method contributes is the keyword itself, mapped
         from the node's word form through :meth:`set_operation_keyword`, so
         one spelling of ``UNION ALL`` exists in the tree and one in the
-        dialect. Everything else is already rendered: each part is a real
+        dialect. Everything else is already formatted: each part is a real
         query statement and renders through its own ``format_query_statement``,
         keeping the projection, the identifiers and the bind parameters of
         every arm on the side that owns them.
@@ -239,7 +239,7 @@ class SetOperationMixin:
 
         parenthesized = self.supports_set_operation_parenthesized_arms()
         is_compound = len(expr.parts) > 1
-        rendered: List[str] = []
+        formatted: List[str] = []
         params: List[object] = []
         for index, part in enumerate(expr.parts):
             clauses: List[str] = []
@@ -264,10 +264,10 @@ class SetOperationMixin:
             part_sql, part_params = part.to_sql()
             if clauses and is_compound:
                 part_sql = f"({part_sql})"
-            rendered.append(part_sql)
+            formatted.append(part_sql)
             params.extend(part_params)
 
-        sql = f" {keyword} ".join(rendered)
+        sql = f" {keyword} ".join(formatted)
         if expr.order_by is not None:
             order_sql, order_params = expr.order_by.to_sql()
             if order_sql:

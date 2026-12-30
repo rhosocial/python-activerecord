@@ -328,7 +328,7 @@ class RelationSourceMixin():
         sql = f"JSON_TABLE({document_sql}, '{path}' COLUMNS({columns_sql}))"
         return self.append_source_alias(sql, expr), params
 
-    def join_source_columns(self, columns: List[Any], render_column: Any) -> Tuple[str, tuple]:
+    def join_source_columns(self, columns: List[Any], column_formatter: Any) -> Tuple[str, tuple]:
         """Render a projection source's whole ``COLUMNS`` list.
 
         ``JSON_TABLE`` and ``XMLTABLE`` both take a list of column projections
@@ -337,7 +337,7 @@ class RelationSourceMixin():
 
         Args:
             columns: The column projections, in order.
-            render_column: Callable rendering one entry to a
+            column_formatter: Callable rendering one entry to a
                 ``(sql, params)`` tuple.
 
         Returns:
@@ -347,7 +347,7 @@ class RelationSourceMixin():
         entries_sql = []
         all_params: List[Any] = []
         for column in columns:
-            entry_sql, entry_params = render_column(column)
+            entry_sql, entry_params = column_formatter(column)
             entries_sql.append(entry_sql)
             all_params.extend(entry_params)
         return ", ".join(entries_sql), tuple(all_params)

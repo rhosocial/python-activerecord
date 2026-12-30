@@ -205,7 +205,7 @@ def _support_stats(results: Dict[str, Any]) -> tuple:
 # ---------------------------------------------------------------------------
 # report builders
 # ---------------------------------------------------------------------------
-def build_capability_report(
+def create_capability_report(
     dialect: Any,
     family_groups: Dict[str, list],
     dialect_specific_groups=None,
@@ -248,7 +248,7 @@ def build_capability_report(
     return report
 
 
-def build_suggestion_report(dialect: Any, verbose: int = 0) -> Dict[str, Any]:
+def create_suggestion_report(dialect: Any, verbose: int = 0) -> Dict[str, Any]:
     """Build the ``suggestions`` section (isinstance over all suggest protocols)."""
     report: Dict[str, Any] = {}
     for proto in suggestion_protocols():
@@ -271,6 +271,6 @@ __all__ = [
     "classify_protocol_origin",
     "get_support_methods",
     "check_protocol_support",
-    "build_capability_report",
-    "build_suggestion_report",
+    "create_capability_report",
+    "create_suggestion_report",
 ]

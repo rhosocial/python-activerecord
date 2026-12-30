@@ -462,7 +462,7 @@ from .bases.mixins import (
     StringValueMixin,
     TemporalArithmeticMixin,
     TranscendentalMixin,
-    build_json_path,
+    create_json_path,
 )
 from .statements.executable import DDLStatement, Executable
 from .bases.bases import (
@@ -507,7 +507,7 @@ __all__ = [
     "StringToIntegerMixin",
     "DateTimeMixin",
     "JSONAccessorMixin",
-    "build_json_path",
+    "create_json_path",
     "Identifier",
     "SQLOperation",
     "BinaryExpression",

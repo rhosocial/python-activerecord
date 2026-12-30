@@ -196,5 +196,5 @@ class TestDialectOptionsRemoved:
         assert VarCharType(dummy_dialect, 255) == VarCharType(dummy_dialect, 255)
         assert VarCharType(dummy_dialect, 255) != VarCharType(dummy_dialect, 10)
 
-    def test_render_text_stable(self, dummy_dialect: DummyDialect):
+    def test_format_text_stable(self, dummy_dialect: DummyDialect):
         assert VarCharType(dummy_dialect, 255).to_sql() == ("VARCHAR(255)", ())

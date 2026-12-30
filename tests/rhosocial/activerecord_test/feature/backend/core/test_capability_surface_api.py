@@ -14,7 +14,7 @@ requested rather than included. What the detail is for is the diagnostic questio
 "whose declaration is in force, and what did it answer" -- which is asked at
 ``-vv``, not by default.
 
-**The renderer follows the data.** ``render_support_lines`` prints member rows
+**The renderer follows the data.** ``format_support_lines`` prints member rows
 only when the surface carries them, so a summary renders as the group table and a
 detail surface renders the extra rows. Neither path has to know which kind it was
 handed.
@@ -25,7 +25,7 @@ import json
 from rhosocial.activerecord.backend.dialect import capability_surface
 from rhosocial.activerecord.backend.dialect.capability_surface import (
     describe_dialect,
-    render_support_lines,
+    format_support_lines,
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
@@ -80,8 +80,8 @@ def test_the_summary_is_materially_smaller():
 
 def test_the_renderer_prints_member_rows_only_when_they_are_there():
     """The same renderer serves both shapes, because it follows the data."""
-    summary_lines = render_support_lines(describe_dialect(_dialect(), "sqlite"), verbose=2)
-    detailed_lines = render_support_lines(
+    summary_lines = format_support_lines(describe_dialect(_dialect(), "sqlite"), verbose=2)
+    detailed_lines = format_support_lines(
         describe_dialect(_dialect(), "sqlite", include_member_detail=True), verbose=2
     )
 

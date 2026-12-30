@@ -83,7 +83,7 @@ class ExpressionMixin(
 
             Returns:
                 A ``(sql, params)`` tuple; ``params`` holds the value when it is
-                rendered as a bind parameter, otherwise it is empty.
+                formatted as a bind parameter, otherwise it is empty.
 
             ``expr.inline`` is the only decision here. ``False`` — the default, and
             what every DQL/DML data position wants — emits a placeholder and hands
@@ -188,9 +188,9 @@ class ExpressionMixin(
                 A ``(sql, params)`` tuple.
             """
             operands = list(_concatenation_operands(expr))
-            rendered = [operand.to_sql() for operand in operands]
-            sql_parts = [part[0] for part in rendered]
-            params = tuple(parameter for part in rendered for parameter in part[1])
+            formatted = [operand.to_sql() for operand in operands]
+            sql_parts = [part[0] for part in formatted]
+            params = tuple(parameter for part in formatted for parameter in part[1])
             from ...suggestion.definitions.string_concatenation import (
                 ConcatenationMechanism,
                 StringConcatenationRequest,
@@ -238,7 +238,7 @@ class ExpressionMixin(
                 by the operator-precedence table.
 
             The node's ``op`` is an operation word (``add``/``sub``/``mul``/
-            ``div``/``mod``), and the rendered SQL takes the character the word
+            ``div``/``mod``), and the formatted SQL takes the character the word
             maps to in the class's ``OPERATOR_SYMBOLS`` table. Parenthesization
             follows ``OPERATOR_PRECEDENCE``, keyed by the same words.
             """
@@ -312,13 +312,13 @@ class ExpressionMixin(
     def format_values_expression(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
             """Format a :class:`~...expression.sources.query_sources.ValuesExpression` node.
 
-            Each cell is either an expression, which is rendered in place, or a
+            Each cell is either an expression, which is formatted in place, or a
             plain value, which becomes a bind parameter -- the same rule
             :meth:`~.relation_source.format_values_table` applies to a row
             constructor, and for the same reason. Writing a placeholder for every
             cell and handing the cells themselves to the driver looks equivalent
             for a table of literals and is wrong the moment a cell is not one: a
-            ``Column`` in a row rendered as ``?`` and reached the driver as a node.
+            ``Column`` in a row formatted as ``?`` and reached the driver as a node.
 
             Args:
                 expr: VALUES expression exposing ``values``, optional ``alias`` and
@@ -372,7 +372,7 @@ class ExpressionMixin(
                     optional ``alias``.
 
             Returns:
-                A ``(sql, params)`` tuple of the rendered CASE expression.
+                A ``(sql, params)`` tuple of the formatted CASE expression.
 
             Raises:
                 ValueError: If the CASE expression has no WHEN/THEN pairs.

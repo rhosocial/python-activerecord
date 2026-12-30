@@ -115,7 +115,7 @@ class TableDDLPlan:
 class TableDDLResult:
     """What a plan actually did.
 
-    ``executed`` holds the rendered ``(sql, params)`` pairs that ran, in order.
+    ``executed`` holds the formatted ``(sql, params)`` pairs that ran, in order.
     Under ``dry_run`` it holds the pairs that *would* run and nothing was sent
     to the backend.  ``rolled_back`` is true when the chain failed inside a
     transaction that was rolled back, so the database is back at its start
@@ -205,13 +205,13 @@ class TableDDLExecutor:
 
     def execute(self, plan: TableDDLPlan, *, dry_run: bool = False) -> TableDDLResult:
         """Apply (or only render, under *dry_run*) every statement in *plan*."""
-        rendered = self._render(plan)
+        formatted = self._format(plan)
         if dry_run:
-            return TableDDLResult(plan=plan, executed=rendered, dry_run=True)
+            return TableDDLResult(plan=plan, executed=formatted, dry_run=True)
         try:
             if plan.failure_policy is FailurePolicy.ATOMIC:
-                return self._execute_atomically(plan, rendered)
-            return self._execute_reporting(plan, rendered)
+                return self._execute_atomically(plan, formatted)
+            return self._execute_reporting(plan, formatted)
         finally:
             self._invalidate_introspection()
 
@@ -230,7 +230,7 @@ class TableDDLExecutor:
             invalidate()
 
     @staticmethod
-    def _render(plan: TableDDLPlan) -> Tuple[Tuple[str, Any], ...]:
+    def _format(plan: TableDDLPlan) -> Tuple[Tuple[str, Any], ...]:
         """Render every statement before any of them runs.
 
         Rendering the whole chain first means a formatting failure surfaces
@@ -242,27 +242,27 @@ class TableDDLExecutor:
     def _execute_atomically(
         self,
         plan: TableDDLPlan,
-        rendered: Tuple[Tuple[str, Any], ...],
+        formatted: Tuple[Tuple[str, Any], ...],
     ) -> TableDDLResult:
         applied = 0
         try:
             with self.backend.transaction():
-                for sql, params in rendered:
+                for sql, params in formatted:
                     self._run(sql, params)
                     applied += 1
         except Exception as exc:
             raise TableDDLExecutionError(
                 plan, executed=(), attempted=applied + 1, rolled_back=True, cause=exc
             ) from exc
-        return TableDDLResult(plan=plan, executed=rendered)
+        return TableDDLResult(plan=plan, executed=formatted)
 
     def _execute_reporting(
         self,
         plan: TableDDLPlan,
-        rendered: Tuple[Tuple[str, Any], ...],
+        formatted: Tuple[Tuple[str, Any], ...],
     ) -> TableDDLResult:
         executed = []
-        for position, (sql, params) in enumerate(rendered):
+        for position, (sql, params) in enumerate(formatted):
             try:
                 self._run(sql, params)
             except Exception as exc:
@@ -290,13 +290,13 @@ class AsyncTableDDLExecutor:
 
     async def execute(self, plan: TableDDLPlan, *, dry_run: bool = False) -> TableDDLResult:
         """Apply asynchronously (or only render, under *dry_run*) every statement in *plan*."""
-        rendered = self._render(plan)
+        formatted = self._format(plan)
         if dry_run:
-            return TableDDLResult(plan=plan, executed=rendered, dry_run=True)
+            return TableDDLResult(plan=plan, executed=formatted, dry_run=True)
         try:
             if plan.failure_policy is FailurePolicy.ATOMIC:
-                return await self._execute_atomically(plan, rendered)
-            return await self._execute_reporting(plan, rendered)
+                return await self._execute_atomically(plan, formatted)
+            return await self._execute_reporting(plan, formatted)
         finally:
             self._invalidate_introspection()
 
@@ -311,33 +311,33 @@ class AsyncTableDDLExecutor:
             invalidate()
 
     @staticmethod
-    def _render(plan: TableDDLPlan) -> Tuple[Tuple[str, Any], ...]:
+    def _format(plan: TableDDLPlan) -> Tuple[Tuple[str, Any], ...]:
         return tuple(statement.to_sql() for statement in plan.statements)
 
     async def _execute_atomically(
         self,
         plan: TableDDLPlan,
-        rendered: Tuple[Tuple[str, Any], ...],
+        formatted: Tuple[Tuple[str, Any], ...],
     ) -> TableDDLResult:
         applied = 0
         try:
             async with self.backend.transaction():
-                for sql, params in rendered:
+                for sql, params in formatted:
                     await self._run(sql, params)
                     applied += 1
         except Exception as exc:
             raise TableDDLExecutionError(
                 plan, executed=(), attempted=applied + 1, rolled_back=True, cause=exc
             ) from exc
-        return TableDDLResult(plan=plan, executed=rendered)
+        return TableDDLResult(plan=plan, executed=formatted)
 
     async def _execute_reporting(
         self,
         plan: TableDDLPlan,
-        rendered: Tuple[Tuple[str, Any], ...],
+        formatted: Tuple[Tuple[str, Any], ...],
     ) -> TableDDLResult:
         executed = []
-        for position, (sql, params) in enumerate(rendered):
+        for position, (sql, params) in enumerate(formatted):
             try:
                 await self._run(sql, params)
             except Exception as exc:

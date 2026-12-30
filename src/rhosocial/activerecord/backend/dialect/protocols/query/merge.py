@@ -35,6 +35,24 @@ class MergeSupport(Protocol):
         """One check: MERGE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
+    def validate_merge_do_nothing(self, expr: "MergeAction") -> bool:
+        """One check: the dialect's MERGE can say DO NOTHING."""
+        ...  # pragma: no cover
+
+    def validate_merge_when_not_matched_by_source(
+        self, expr: "MergeStatement"
+    ) -> bool:
+        """One check: the statement may carry a BY SOURCE branch."""
+        ...  # pragma: no cover
+
+    def validate_merge_action_branch(self, expr: "MergeAction") -> bool:
+        """One check: the action is legal in the branch carried by the node."""
+        ...  # pragma: no cover
+
+    def validate_merge_action_assignments(self, expr: "MergeAction") -> bool:
+        """One check: the action carries the assignments its spelling takes."""
+        ...  # pragma: no cover
+
     def format_merge_statement(self, expr: "MergeStatement") -> Tuple[str, tuple]:
         """
         Formats a complete MERGE statement from a MergeStatement object.

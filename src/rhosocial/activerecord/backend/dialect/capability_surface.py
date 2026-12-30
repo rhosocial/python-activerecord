@@ -689,7 +689,7 @@ def result_to_dict(result: DiffResult) -> Dict[str, Any]:
     }
 
 
-def render_member_difference(result, difference):
+def format_member_difference(result, difference):
     if difference.kind == "support_switch_value":
         return "    {0}: {1} -> {2}".format(difference.member, difference.left, difference.right)
     if difference.kind == "presence_only_in_left":
@@ -703,7 +703,7 @@ def render_member_difference(result, difference):
     return "    {0}: {1} != {2}".format(difference.member, difference.left, difference.right)
 
 
-def render_text(
+def format_text(
     result: DiffResult,
     result_dict: Dict[str, Any],
     group_kind: str = "different",
@@ -745,7 +745,7 @@ def render_text(
                 if difference.group != current_group:
                     current_group = difference.group
                     lines.append("  [{0}]".format(current_group))
-                lines.append(render_member_difference(result, difference))
+                lines.append(format_member_difference(result, difference))
 
     lines.append("")
     lines.append("equal: {0}".format(result.is_equal))
@@ -1002,7 +1002,7 @@ def _member_answer(detail: Dict[str, Any]) -> str:
     return "True" if detail["value"] else "False"
 
 
-def render_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]:
+def format_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]:
     """The group-level view as plain lines, so any front end can print it.
 
     Deliberately free of markup and of any console dependency: the backends' CLIs
@@ -1115,8 +1115,8 @@ __all__ = [
     "instantiate_dialect",
     "is_capability_domain",
     "member_support",
-    "render_member_difference",
-    "render_support_lines",
+    "format_member_difference",
+    "format_support_lines",
     "requires_arguments",
     "resolve_dialect_class",
     "result_to_dict",

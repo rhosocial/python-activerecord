@@ -56,7 +56,7 @@ class RelationSourceSupport(Protocol):
     def format_json_table(self, expr: "JsonTableSource") -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
-    def join_source_columns(self, columns: List[Any], render_column: Any) -> Tuple[str, tuple]:
+    def join_source_columns(self, columns: List[Any], column_formatter: Any) -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
     def format_json_table_column(self, expr: "JSONTableColumn") -> Tuple[str, tuple]:

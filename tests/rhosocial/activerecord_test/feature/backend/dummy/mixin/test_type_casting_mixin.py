@@ -214,7 +214,7 @@ class TestTypeCastingMixin:
         """The constructor collects; the generic formatter validates the type position.
 
         ``CastExpression`` no longer refuses a raw-string target at construction,
-        and ``BaseExpression._render()`` does not call the validator itself. The
+        and ``BaseExpression._format()`` does not call the validator itself. The
         refusal happens in the generic ``format_cast_expression``, with the
         original ``TypeError`` message, while a real ``DataType`` still renders.
         """

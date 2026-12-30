@@ -23,24 +23,6 @@ if TYPE_CHECKING:  # pragma: no cover
 class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClauseMixin):
     __capability_kind__ = "container"
 
-    def build_limit_offset(self, limit=None, offset=None) -> Tuple[str, List]:
-            """Build a LIMIT/OFFSET fragment from raw values.
-
-            This is a helper, not a formatter: it is intentionally not named
-            ``format_*`` because dialect formatters take an expression node.
-            """
-            parts = []
-            params = []
-            if limit is not None:
-                parts.append(f"LIMIT {self.get_parameter_placeholder()}")
-                params.append(limit)
-            if offset is not None:
-                parts.append(f"OFFSET {self.get_parameter_placeholder()}")
-                params.append(offset)
-            if not parts:
-                return None, []
-            return " ".join(parts), params
-
     def validate_with_ties_has_limit(self, expr: "LimitOffsetClause") -> bool:
             """One check: WITH TIES carries a row limit. Returns True or raises."""
             from ..exceptions import UnsupportedFeatureError

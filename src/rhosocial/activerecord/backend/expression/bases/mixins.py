@@ -773,7 +773,7 @@ class TemporalArithmeticMixin(NotANumberMixin):
             raise self._temporal_refusal(
                 "*", other, "only an interval scales, and only by a number"
             )
-        return self._build("*", other)
+        return self._create_arithmetic_operation("*", other)
 
     # -- classification ------------------------------------------------------
 
@@ -816,7 +816,7 @@ class TemporalArithmeticMixin(NotANumberMixin):
     def _temporal_binary(self, symbol: str, other, subtracting: bool):
         if self._is_interval_value():
             if self._is_interval_operand(other):
-                return self._build(symbol, other)
+                return self._create_arithmetic_operation(symbol, other)
             if subtracting and self._is_temporal_operand(other):
                 reason = (
                     "an interval cannot have a point in time subtracted from "
@@ -827,11 +827,11 @@ class TemporalArithmeticMixin(NotANumberMixin):
             raise self._temporal_refusal(symbol, other, reason)
 
         if self._is_interval_operand(other):
-            return self._build(symbol, other)
+            return self._create_arithmetic_operation(symbol, other)
 
         if self._is_temporal_operand(other):
             if subtracting:
-                return self._build(symbol, other)
+                return self._create_arithmetic_operation(symbol, other)
             raise self._temporal_refusal(
                 symbol,
                 other,
@@ -856,7 +856,7 @@ class TemporalArithmeticMixin(NotANumberMixin):
     #: unchanged.
     _OPERATOR_WORDS = {"+": "add", "-": "sub", "*": "mul"}
 
-    def _build(self, symbol: str, other):
+    def _create_arithmetic_operation(self, symbol: str, other):
         from ..bases.bases import BaseExpression
         from ..value_types.parameter import Parameter
         from ..operators.operators import ArithmeticOperation
@@ -2112,7 +2112,7 @@ class JSONAccessorMixin:
         node = node_class(
             self._dialect,
             self,
-            build_json_path(*keys),
+            create_json_path(*keys),
             operation="->>" if as_text else "->",
             alias=alias,
             mode=mode,
@@ -2145,7 +2145,7 @@ class JSONAccessorMixin:
         return self._json_path(keys, as_text=False, mode=mode)
 
 
-def build_json_path(*keys) -> str:
+def create_json_path(*keys) -> str:
     """Join path *keys* into a JSONPath rooted at ``$``.
 
     Array indices must render as ``[n]``: ``$.tags.0`` is an object key
@@ -2160,11 +2160,11 @@ def build_json_path(*keys) -> str:
     element and ``json_path("tags", "0")`` is the key ``"0"``.
 
     Example:
-        >>> build_json_path("a", "b")
+        >>> create_json_path("a", "b")
         '$.a.b'
-        >>> build_json_path("tags", 0)
+        >>> create_json_path("tags", 0)
         '$.tags[0]'
-        >>> build_json_path("tags", "[0]")
+        >>> create_json_path("tags", "[0]")
         '$.tags[0]'
     """
     path = "$"

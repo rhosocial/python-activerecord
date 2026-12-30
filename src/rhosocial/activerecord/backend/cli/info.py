@@ -27,7 +27,7 @@ import sys
 from typing import Any, Callable, Dict, Iterable, List, Optional, Protocol, Sequence, TextIO, Tuple
 
 from ..dialect.capabilities import (
-    build_capability_report,
+    create_capability_report,
     check_protocol_support,
     classify_origin,
     suggestion_protocols,
@@ -519,7 +519,7 @@ def _protocols_payload(
         vendor_family = "{0}-specific".format(dialect.name)
         groups[vendor_family] = list(groups.get(vendor_family, ())) + vendor
 
-    report = build_capability_report(dialect, groups, verbose=0)
+    report = create_capability_report(dialect, groups, verbose=0)
     if verbose:
         by_name = {protocol.__name__: protocol for members in groups.values() for protocol in members}
         for family in report.values():

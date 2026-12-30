@@ -17,9 +17,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class DQLSupport(Protocol):
-    def build_limit_offset(self, limit=None, offset=None) -> Tuple[str, List]:
-        ...  # pragma: no cover
-
     def validate_with_ties_has_limit(self, expr: "LimitOffsetClause") -> bool:
         """One check: WITH TIES carries a row limit. Returns True or raises."""
         ...  # pragma: no cover

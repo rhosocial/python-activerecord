@@ -104,7 +104,7 @@ def test_capability_report_has_origin():
         __module__ = "rhosocial.activerecord.backend.dialect.protocols.fake"
         def supports_reused(self) -> bool: ...
 
-    report = cap.build_capability_report(
+    report = cap.create_capability_report(
         _Dialect(), {"G": [Proto]}, dialect_specific_groups=set()
     )
     entry = report["G"]["Proto"]
@@ -118,7 +118,7 @@ def test_capability_report_dialect_specific_group_is_proprietary():
         __module__ = "rhosocial.activerecord.backend.dialect.protocols.fake"
         def supports_reused(self) -> bool: ...
 
-    report = cap.build_capability_report(
+    report = cap.create_capability_report(
         _Dialect(), {"Native": [Proto]}, dialect_specific_groups={"Native"}
     )
     assert report["Native"]["Proto"]["origin"] == "proprietary"
@@ -129,9 +129,9 @@ def test_suggestion_report_detection():
     original = cap.suggestion_protocols
     try:
         cap.suggestion_protocols = lambda: [_SuggestionProto]
-        report = cap.build_suggestion_report(_Implementor())
+        report = cap.create_suggestion_report(_Implementor())
         assert report["_SuggestionProto"]["supported"] is True
-        report2 = cap.build_suggestion_report(_Dialect())
+        report2 = cap.create_suggestion_report(_Dialect())
         assert report2["_SuggestionProto"]["supported"] is False
     finally:
         cap.suggestion_protocols = original
