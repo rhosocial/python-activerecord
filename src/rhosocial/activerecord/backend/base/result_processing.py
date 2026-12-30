@@ -8,10 +8,10 @@ class ResultProcessingMixin:
 
     def _build_query_result(self, cursor, data: Optional[List[Dict]], duration: float) -> QueryResult:
         affected = getattr(cursor, "rowcount", 0)
-        # A driver that cannot count before the rows are consumed reports 0 or
-        # -1. When a result set came back, the rows returned are the rows the
-        # statement touched, so that count is the honest answer.
-        if data and affected is not None and affected <= 0:
+        # A statement that returned rows affected exactly those rows, and a
+        # driver that reports the count only after the rows are consumed
+        # returns 0, -1 or a stale 1. The returned rows are the honest answer.
+        if data:
             affected = len(data)
         return QueryResult(
             data=data,
