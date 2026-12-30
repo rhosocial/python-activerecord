@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/base/dml_returning.py
-"""Build the shared DML-return request from a model class.
+"""Create the shared DML-return request from a model class.
 
 The dialect answers ``suggest_dml_returning``; the model side must supply the
 same facts for every backend: the operation (INSERT/UPDATE/DELETE), the object

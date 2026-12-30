@@ -127,11 +127,11 @@ def test_unsigned_non_bool_is_type_error():
 
 
 def test_invalid_spellings_are_refused():
-    with pytest.raises(TypeError, match="cannot render"):
+    with pytest.raises(TypeError, match="cannot format"):
         DIALECT.format_data_type_integer(IntegerType(DIALECT, spelling="serial"))
-    with pytest.raises(TypeError, match="cannot render"):
+    with pytest.raises(TypeError, match="cannot format"):
         DIALECT.format_data_type_varchar(VarCharType(DIALECT, spelling="nvarchar"))
-    with pytest.raises(TypeError, match="cannot render"):
+    with pytest.raises(TypeError, match="cannot format"):
         DIALECT.format_data_type_decimal(DecimalType(DIALECT, spelling="money"))
 
 

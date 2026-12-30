@@ -3,7 +3,7 @@
 
 Every backend's ``info`` answers the same questions about itself, but the
 answers come from that backend's own dialect. This module owns the vocabulary,
-the section selection, the rendering and the exit codes; a backend supplies an
+the section selection, the formatting and the exit codes; a backend supplies an
 :class:`InfoCliAdapter` with its connection flags, backend factory, capability
 protocol families, vendor protocols and ``--version`` flag.
 
@@ -577,8 +577,8 @@ def _suggestions_payload(dialect: Any) -> Dict[str, Any]:
 # partition
 # ---------------------------------------------------------------------------
 #: operation -> (the capability probe that answers whether the engine has the
-#: direct statement, the probe itself). ``build``, ``retention`` and
-#: ``table_drop`` have no probe of their own: build is the CREATE-time clause,
+#: direct statement, the probe itself). ``retention`` and ``table_drop`` have
+#: no probe of their own: the CREATE-time clause is no statement of its own,
 #: retention is derived from RANGE plus drop, and table_drop is the ordinary
 #: table lifecycle.
 _OPERATION_PROBES: Dict[str, Tuple[str, Callable[[Any], bool]]] = {
@@ -798,7 +798,7 @@ def _build_sections(
 
 
 # ---------------------------------------------------------------------------
-# text rendering
+# text formatting
 # ---------------------------------------------------------------------------
 def _print_card(card: Dict[str, Any], out: TextIO) -> None:
     version = card["version"]

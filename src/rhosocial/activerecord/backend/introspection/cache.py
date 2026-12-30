@@ -62,7 +62,7 @@ class IntrospectionCache(Protocol):
         schema: Optional[str] = None,
         extra: Optional[str] = None,
     ) -> str:
-        """Build the cache key for one introspection result.
+        """Create the cache key for one introspection result.
 
         Args:
             scope: What is being asked about. Two scopes never share a key.

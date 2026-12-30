@@ -1,6 +1,6 @@
 # src/rhosocial/activerecord/backend/base/sql_building.py
 """
-SQL building operations mixin for backend implementations.
+SQL formatting operations mixin for backend implementations.
 
 This mixin provides utility methods for preparing SQL statements and parameters
 before execution.
@@ -11,7 +11,7 @@ from typing import Optional, Tuple
 
 class SQLBuildingMixin:
     """
-    Mixin for SQL building operations.
+    Mixin for SQL formatting operations.
 
     This mixin provides methods for preparing SQL statements and parameters
     for database execution. It works with the dialect system to ensure proper

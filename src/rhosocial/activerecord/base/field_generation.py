@@ -42,7 +42,7 @@ def apply_field_generators(
     """Run every declared generator for *operation* and filter ungenerated fields.
 
     ``source`` is the model class (a ``ModelDDLDeclaration``); ``instance`` receives the
-    generated values via ``setattr``. ``data`` is the write payload being built.
+    generated values via ``setattr``. ``data`` is the write payload being created.
     ``only``, when given, restricts which fields are considered (used by the
     soft-delete path, which writes a single field).
     """

@@ -21,10 +21,10 @@ class UUIDMixin(IDataPreparationBehavior):
     Automatically generates UUIDs for new records.
 
     Generation happens in Python, not in the database. That is deliberate: it
-    keeps the value available before the INSERT is built, so a model can use
+    keeps the value available before the INSERT is created, so a model can use
     its own primary key in the same transaction without a round trip, and it
     works unchanged on backends with no UUID function (SQLite has none). A
-    model that would rather let the database generate the value can render
+    model that would rather let the database generate the value can format
     :class:`~...expression.functions.uuid.UUIDGenerationExpression` into a column default
     instead — the two approaches are independent.
 

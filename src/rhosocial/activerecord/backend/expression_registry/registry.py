@@ -3,9 +3,9 @@
 
 A registry maps one **kind** to the fully qualified name of the expression
 class that owns it. It does not own naming (the class derives its own kind,
-§4.11.1), it does not own rendering (an expression declares its own
+§4.11.1), it does not own formatting (an expression declares its own
 ``format_method``, §3), and it does not construct nodes — whoever defines a
-kind brings its constructor, and ``{kind, params}`` builds the tree recursively.
+kind brings its constructor, and ``{kind, params}`` creates the tree recursively.
 
 It does three things:
 
@@ -15,14 +15,14 @@ It does three things:
   overwrite, because which class an artifact resolves to must never depend on
   registration order.
 - **check** — a kind is either in the table, deliberately disabled, or absent.
-  Absent means "this build cannot read it"; there is no separate "unknown
+  Absent means "this table cannot read it"; there is no separate "unknown
   kind" state.
 - **resolve** — turn a kind from an untrusted artifact back into a class.
   Resolution imports the class named by a *registered* target. The artifact
   supplies only a key into the table, never a module path (§4.11.4).
 
 Version differences never affect registration (the same classes are the same
-kinds across every version; a version-dependent rendering decision belongs to
+kinds across every version; a version-dependent formatting decision belongs to
 the formatter's ``supports`` check, not the table).
 
 Serialization does **not** go through the registry — a node carries its kind
@@ -100,7 +100,7 @@ class ExpressionRegistry:
 
     The registry owns one mapping: ``kind`` to a fully qualified class name. It
     does not own naming (the class derives its own kind, §4.11.1), it does not
-    own rendering (an expression declares its own ``format_method``, §3), and it
+    own formatting (an expression declares its own ``format_method``, §3), and it
     does not construct nodes.
 
     It also does not *discover*. Nothing here imports an expression package or
@@ -110,7 +110,7 @@ class ExpressionRegistry:
     assembly possible: whatever a package did not register answers
     ``kind_not_registered``.
 
-    A registry is built, then :meth:`freeze`-d. Freezing is what makes an
+    A registry is created, then :meth:`freeze`-d. Freezing is what makes an
     assembled table a *value*: the owner (core, a backend) publishes one shared
     instance and no caller can silently widen or narrow it for everyone else.
     Callers who need a different set start from :meth:`twin` or
@@ -129,7 +129,7 @@ class ExpressionRegistry:
         # second is a deployment that has it and has switched it off.
         self._disabled: Set[str] = set()
         # Once frozen the table is a published value: mutators refuse, and a
-        # caller who needs a different set builds a new registry.
+        # caller who needs a different set creates a new registry.
         self._frozen = False
 
     @property
@@ -272,7 +272,7 @@ class ExpressionRegistry:
         Raises:
             RegistryError: ``kind_not_registered``, naming the kind. There is
                 no "unknown kind" state distinct from "not registered": a kind
-                that is not in the whitelist is a kind this build cannot read.
+                that is not in the whitelist is a kind this table cannot read.
         """
         try:
             target = self._nodes[kind]
@@ -324,7 +324,7 @@ class ExpressionRegistry:
 
         Different from :meth:`unregister_node`: the kind stays in
         :meth:`node_kinds` and can be re-enabled, which is what a per-request
-        support switch needs. An unregistered kind is absent from the build;
+        support switch needs. An unregistered kind is absent from the table;
         a disabled one is present and declined.
         """
         self._refuse_mutation(kind)
@@ -350,7 +350,7 @@ class ExpressionRegistry:
     def node_kinds(self) -> Tuple[str, ...]:
         """The whole kind whitelist, sorted — the enumerable contract list.
 
-        Includes disabled kinds: the whitelist is what this build *knows*, and
+        Includes disabled kinds: the whitelist is what this table *knows*, and
         a disabled kind is known. Use :meth:`is_enabled` to ask whether it may
         be read right now.
         """
@@ -371,12 +371,12 @@ class ExpressionRegistry:
 #:
 #: The name was the real damage: it read as "the one table everything is in",
 #: when every owner maintains its own. :func:`.core_registry.core_registry`
-#: builds and caches core's; each backend publishes its own table as a constant
+#: creates and caches core's; each backend publishes its own table as a constant
 #: in ``impl.<name>.expression_registry`` -- core's kinds plus its own, never a
 #: sibling's. A dialect takes no part in it. There is no table shared by all
 #: owners, and no alias standing in for one. Anyone who reached for the object
 #: here got a table that admits nothing and refused every artifact by name, with
 #: nothing to say why.
 #:
-#: Build your own -- :class:`ExpressionRegistry` starts empty, which is what makes
+#: Create your own -- :class:`ExpressionRegistry` starts empty, which is what makes
 #: a narrow table safe to hand a caller.

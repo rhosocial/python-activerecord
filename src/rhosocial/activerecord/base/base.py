@@ -222,7 +222,7 @@ class BaseActiveRecord(
 
     @classmethod
     def _build_pk_where_predicate(cls, pk_value: Any) -> "SQLPredicate":
-        """Build a WHERE predicate for primary key lookup.
+        """Create a WHERE predicate for primary key lookup.
 
         Single-column PK: pk_value is scalar, generates "col = value"
         Composite PK: pk_value must be dict, generates "col1 = v1 AND col2 = v2"

@@ -38,7 +38,7 @@ class Vector:
 
     ``values`` must be a non-empty sequence of ``int``/``float`` values. Non-
     finite components (NaN and infinities) are rejected unless the vector is
-    built with ``allow_non_finite=True``; that flag is a construction
+    created with ``allow_non_finite=True``; that flag is a construction
     permission only, so it does not participate in equality or hashing. The
     sequence container itself is normalized to a tuple, which keeps the value
     canonical and hashable.

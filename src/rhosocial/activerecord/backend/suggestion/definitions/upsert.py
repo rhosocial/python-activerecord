@@ -3,8 +3,8 @@
 
 The suggestion answers what an INSERT does when a row with the same unique
 key already exists: which mechanism the dialect can use, and whether it can
-honour the caller's intent at all. It is a policy value, not a rendering
-instruction: the caller builds the clause from it.
+honour the caller's intent at all. It is a policy value, not a formatting
+instruction: the caller creates the clause from it.
 
 The request carries only facts -- which action, whether a target was named,
 which columns take the proposed value, whether a WHERE guard was asked for,
@@ -37,7 +37,7 @@ class UpsertMechanism(str, Enum):
 
     ``CONFLICT_CLAUSE`` is PostgreSQL/SQLite's ``ON CONFLICT``;
     ``DUPLICATE_KEY_CLAUSE`` is MySQL/MariaDB's ``ON DUPLICATE KEY``. The
-    spelling is the renderer's business, not this value's.
+    spelling is the formatter's business, not this value's.
     """
 
     __str__ = str.__str__

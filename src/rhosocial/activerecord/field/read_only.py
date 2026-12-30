@@ -25,7 +25,7 @@ async variant is needed only when a method issues SQL (``SoftDeleteMixin`` has
 one for ``restore``), and nothing here does.
 
 Scope: this guards the framework's own write paths. ``backend.expression`` is
-publicly exported, so a caller can still build and execute an UPDATE by hand.
+publicly exported, so a caller can still create and execute an UPDATE by hand.
 The real guarantee is database credentials; this prevents accidents.
 """
 
@@ -74,7 +74,7 @@ class ReadOnlyMixin(IReadOnlyBehavior):
         """Fail fast when write-event mixins are combined with read-only.
 
         Runs from ``__init_subclass__``, so the combination is rejected when
-        the class is defined rather than when an instance is first built. That
+        the class is defined rather than when an instance is first created. That
         hook is used rather than ``__init__`` because a mixin's ``__init__`` is
         not reachable in the usual declaration order: with
         ``class X(ActiveRecord, ReadOnlyMixin)``, pydantic's ``BaseModel``

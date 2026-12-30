@@ -199,7 +199,7 @@ class FieldAdapterMixin:
 
         Every field with a selected adapter is converted exactly once, through
         ``adapter.to_database(value, declared_target)``. SQL expressions are
-        left untouched: they are rendered by the statement builder, not bound
+        left untouched: they are formatted at the statement level, not bound
         as values.
 
         Args:

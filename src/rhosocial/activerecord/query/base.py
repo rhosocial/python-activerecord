@@ -43,9 +43,9 @@ def reject_explain_on_model_query(query, terminator: str) -> None:
 
 
 class BaseQueryMixin(IQueryBuilding):
-    """BaseQueryMixin implementation for basic query building operations.
+    """BaseQueryMixin implementation for basic query construction.
 
-    This class provides foundational query building capabilities for constructing SQL expressions.
+    This class provides foundational query construction for SQL expressions.
     It focuses on query construction methods (WHERE, SELECT, ORDER BY, etc.) without database access.
 
     For complex logical conditions, use .where() with expression objects that represent
@@ -55,7 +55,7 @@ class BaseQueryMixin(IQueryBuilding):
     The to_sql() method can be used at any time to inspect the constructed SQL query
     and its parameters before execution.
 
-    Note: This class provides query building functionality only. Database access methods
+    Note: This class provides query construction only. Database access methods
     (all, one, count, exists, etc.) are provided by other mixins like InstanceQueryMixin
     and AggregateQueryMixin.
     """
@@ -178,7 +178,7 @@ class BaseQueryMixin(IQueryBuilding):
             Model.query().where(Model.c.field == value)
 
         This design follows the Active Record pattern where Model.query() returns
-        a query builder object, and conditions are added via method chaining.
+        a query creator object, and conditions are added via method chaining.
 
         Args:
             condition: Condition expression. Can be:
@@ -594,7 +594,7 @@ class BaseQueryMixin(IQueryBuilding):
         When EXPLAIN is enabled, the terminal aggregate methods (``aggregate()``
         and the scalar aggregates ``count``/``sum_``/``avg``/``min_``/``max_``/
         ``exists``) return the raw execution plan instead of the normal result.
-        The plan is a list of opaque dict rows rendered by the backend's own
+        The plan is a list of opaque dict rows formatted by the backend's own
         dialect; ActiveRecord does not interpret its contents.
 
         ``all()`` and ``one()`` return model instances, not a plan; they refuse
@@ -666,7 +666,7 @@ class BaseQueryMixin(IQueryBuilding):
                        rows are locked. Can be column names (str) or expression objects.
                        Only dialects whose ``supports_for_update_of()`` accepts a
                        column list (Oracle) honour this; dialects whose OF names
-                       tables or aliases refuse it rather than render invalid SQL.
+                       tables or aliases refuse it rather than format invalid SQL.
             nowait: If True, the query will fail immediately if a row is already locked
                    by another transaction, instead of waiting. Default is False.
             skip_locked: If True, locked rows will be skipped instead of waiting for them
@@ -748,10 +748,10 @@ class BaseQueryMixin(IQueryBuilding):
                 "For SQLite, use BEGIN IMMEDIATE transactions for write serialization.",
             )
 
-        # Modifiers are checked here, before the query is rendered or sent: a
+        # Modifiers are checked here, before the query is formatted or sent: a
         # dialect that lacks one produces SQL the server rejects at execution,
         # which is a worse failure than refusing while the caller still holds
-        # the choice. The renderer keeps the same checks as a second line.
+        # the choice. The formatter keeps the same checks as a second line.
         if nowait and not dialect.supports_for_update_nowait():
             raise UnsupportedFeatureError(
                 dialect.name,

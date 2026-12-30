@@ -33,9 +33,9 @@ def collect_expressions(package: str) -> Dict[str, str]:
     A class is a kind when it is a concrete :class:`BaseExpression` subclass
     and opts into the default table. Whether it declares a ``format_method``
     is irrelevant here: the table answers "is this a legitimate expression
-    identity", not "can this node render SQL on its own". Data-only nodes and
-    category bases are readable artifacts too; a formatter is a rendering
-    contract, not a serialization one. A node whose rendered SQL is
+    identity", not "can this node format SQL on its own". Data-only nodes and
+    category bases are readable artifacts too; a formatter is a formatting
+    contract, not a serialization one. A node whose formatted SQL is
     caller-vouched text sets ``REGISTER_BY_DEFAULT`` to false: the table is
     what a reader resolves an untrusted artifact against, so admitting it
     would hand the artifact the choice of raw SQL. A caller that trusts its

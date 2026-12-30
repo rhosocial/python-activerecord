@@ -96,7 +96,7 @@ class DataSummarizer:
         """
         self.config = config or SummarizerConfig()
         self._sensitive_fields_lower = {f.lower() for f in self.config.sensitive_fields}
-        # Build lowercase mapping for field_maskers
+        # Create lowercase mapping for field_maskers
         self._field_maskers_lower = {k.lower(): v for k, v in self.config.field_maskers.items()}
 
     @classmethod

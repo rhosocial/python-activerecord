@@ -491,7 +491,7 @@ def _safe_eval_condition(
         if name not in context:
             raise ValueError(f"Unknown variable in condition: {name}")
 
-    # Build local_vars for eval - include only numeric and bool values
+    # Create local_vars for eval - include only numeric and bool values
     local_vars = {}
     for k, v in context.items():
         if isinstance(v, (int, float, bool)):

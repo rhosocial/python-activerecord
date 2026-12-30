@@ -194,7 +194,7 @@ class DummyDialect(
     # mixin has to precede it too (C3: a subclass precedes its base).
     SQLDialectBase,
     RelationSourceMixin,
-    # The object tree: each *NameMixin renders one object kind and inherits
+    # The object tree: each *NameMixin formats one object kind and inherits
     # NamespaceMixin for the namespace levels, so they precede it. The object
     # protocols name the format_*_object methods and inherit NamespaceSupport,
     # so they precede it too. Both groups sit ahead of the DDL mixins because
@@ -277,7 +277,7 @@ class DummyDialect(
     DateTimeMixin,
     DQLMixin,
     DMLMixin,
-    # Value literals: the typed value nodes render through this, and the Dummy
+    # Value literals: the typed value nodes format through this, and the Dummy
     # dialect has no backend-specific spelling to add on top of it.
     # Suggested data types: the DDL half of the same answer, installed ahead of
     # the mixin that withholds the table.
@@ -307,7 +307,7 @@ class DummyDialect(
     # Introspection Protocols
     # Transaction Control Protocol
     # DDL statement protocols follow the DDL mixins: a protocol's empty
-    # body would otherwise win over the mixin that actually renders.
+    # body would otherwise win over the mixin that actually formats.
 ):
     """
     Dummy dialect supporting all features for SQL generation testing.
@@ -325,13 +325,13 @@ class DummyDialect(
     # ------------------------------------------------------------------
 
     def _refuse_unsigned(self, data_type, word: str) -> None:
-        """Refuse ``unsigned=True``, because the standard grammar dummy renders
+        """Refuse ``unsigned=True``, because the standard grammar dummy formats
         has no ``UNSIGNED`` attribute.
 
         Signedness is a **field** on every numeric concept — the four integer
         widths and the three ``DECIMAL`` / ``FLOAT`` / ``DOUBLE`` concepts — so
         ``DecimalType(unsigned=True)`` is constructible and the flag reaches the
-        formatter.  Dummy renders the SQL-standard type names, and the standard
+        formatter.  Dummy formats the SQL-standard type names, and the standard
         has no ``UNSIGNED``:
 
         * MySQL's own manual calls the attribute *nonstandard*: "All integer
@@ -348,12 +348,12 @@ class DummyDialect(
         success: the same silent loss as accepting the flag and discarding it,
         which is what this replaces.
 
-        The guard lives here, at the rendering end, rather than in the
+        The guard lives here, at the formatting end, rather than in the
         expression's constructor: an expression collects ``unsigned`` without
         judging it, because only the formatter knows which backend will have to
         honour it. A non-boolean therefore reaches this point instead of being
         rejected at construction, and is named here -- silently dropping it
-        would render a signed column for a caller who asked for an unsigned one,
+        would format a signed column for a caller who asked for an unsigned one,
         which is the failure this whole refusal exists to prevent.
 
         ``word`` is the concept the caller asked for, so the message can say
@@ -392,14 +392,14 @@ class DummyDialect(
         return "SMALLINT", ()
 
     def format_data_type_integer(self, expr: IntegerType) -> "Tuple[str, tuple]":
-        """The dummy dialect renders every spelling of this one type verbatim,
+        """The dummy dialect formats every spelling of this one type verbatim,
         which is what makes it useful for testing dispatch.
 
         ``unsigned`` is refused rather than ignored; see
         :meth:`_refuse_unsigned`."""
         if expr.spelling not in IntegerType.SPELLINGS:
             raise TypeError(
-                f"{type(self).__name__} cannot render {expr.spelling!r}; "
+                f"{type(self).__name__} cannot format {expr.spelling!r}; "
                 f"it accepts {', '.join(IntegerType.SPELLINGS)}."
             )
         self._refuse_unsigned(expr, "INTEGER")
@@ -411,7 +411,7 @@ class DummyDialect(
 
     def format_data_type_real(self, expr: RealType) -> "Tuple[str, tuple]":
         # REAL is refused for unsigned for the same reason as every other
-        # numeric here: the grammar this dialect renders has no UNSIGNED
+        # numeric here: the grammar this dialect formats has no UNSIGNED
         # modifier, so the flag cannot be honoured and must not be dropped.
         self._refuse_unsigned(expr, "REAL")
         return "REAL", ()
@@ -820,7 +820,7 @@ class DummyDialect(
     def supports_graph_table(self) -> bool:
         return True
 
-    # The generic row-source renderers inherited from RelationSourceMixin are
+    # The generic row-source formatters inherited from RelationSourceMixin are
     # exercised end-to-end, so the two capability probes that default to False
     # (a VALUES row source and a table function) are switched on here. A
     # derived table needs no probe: it is universal SQL.
@@ -939,16 +939,16 @@ class DummyDialect(
     def supports_column_comment(self) -> bool:
         """Whether a column-level ``COMMENT 'text'`` attribute is supported.
 
-        DummyDialect renders column comments unconditionally in its
+        DummyDialect formats column comments unconditionally in its
         ``format_column_definition``, so the capability advertises True to
-        stay consistent with the actual rendering behavior.
+        stay consistent with the actual formatting behavior.
         """
         return True
 
     def supports_comment_on(self) -> bool:
         """Whether standalone ``COMMENT ON`` statements are supported.
 
-        DummyDialect exercises the generic ``CommentMixin`` rendering path.
+        DummyDialect exercises the generic ``CommentMixin`` formatting path.
         """
         return True
 
@@ -1004,18 +1004,18 @@ class DummyDialect(
         return True
 
     def supports_deferrable_constraint(self) -> bool:
-        """Dummy renders every construct the core can express.
+        """Dummy formats every construct the core can express.
 
         The core default is ``False`` (a SQL:1999 modifier); dummy opts in so
-        the deferral render paths stay exercised without a live server.
+        the deferral format paths stay exercised without a live server.
         """
         return True
 
     def supports_constraint_enforced(self) -> bool:
-        """Dummy renders every construct the core can express.
+        """Dummy formats every construct the core can express.
 
         The core default is ``False`` (a SQL:2016 modifier); dummy opts in so
-        the enforcement render paths stay exercised without a live server.
+        the enforcement format paths stay exercised without a live server.
         """
         return True
 
@@ -1068,7 +1068,7 @@ class DummyDialect(
         return True
 
     def supports_with_data_clause(self) -> bool:
-        """Dummy renders the clause on CTAS and materialized views."""
+        """Dummy formats the clause on CTAS and materialized views."""
         return True
 
     def supports_if_exists_view(self) -> bool:
@@ -1293,7 +1293,7 @@ class DummyDialect(
     # region Identity / Auto-Increment Column Support
     # Dummy is the reference switchboard, not a product simulation. The
     # generic mixins default every probe to False (fail-closed), so Dummy
-    # overrides each to True to exercise both core rendering paths: the
+    # overrides each to True to exercise both core formatting paths: the
     # SQL-standard GENERATED ... AS IDENTITY clause and the bare
     # AUTO_INCREMENT marker.
     def supports_identity_column(self) -> bool:

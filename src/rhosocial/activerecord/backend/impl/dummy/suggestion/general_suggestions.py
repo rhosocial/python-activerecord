@@ -26,7 +26,7 @@ class DummyCreateTableLayoutSuggestionMixin:
         self, request: CreateTableLayoutRequest = _DEFAULT_CREATE_TABLE_LAYOUT_REQUEST
     ) -> CreateTableLayoutSuggestion:
         # Assembled from the capability probes, so the answer cannot drift
-        # from what the dialect actually renders.
+        # from what the dialect actually formats.
         inline_index = self.supports_inline_index()
         inline_comment = self.supports_table_comment()
         single = inline_index and inline_comment

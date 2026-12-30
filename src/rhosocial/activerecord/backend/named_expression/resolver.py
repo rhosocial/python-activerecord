@@ -782,7 +782,7 @@ def list_named_expressions_in_module(
 
             first_param = next(iter(sig.parameters), None)
             if first_param and first_param == "dialect":
-                # Build param_specs from class __call__ signature
+                # Create param_specs from class __call__ signature
                 param_specs = []
                 for pname, pparam in sig.parameters.items():
                     if pname in ("dialect", "self"):
@@ -819,7 +819,7 @@ def list_named_expressions_in_module(
 
             first_param = next(iter(sig.parameters), None)
             if first_param and first_param == "dialect":
-                # Build param_specs from function signature
+                # Create param_specs from function signature
                 param_specs = []
                 for pname, pparam in sig.parameters.items():
                     if pname in ("dialect", "self"):

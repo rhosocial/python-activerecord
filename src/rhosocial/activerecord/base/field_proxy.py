@@ -180,7 +180,7 @@ class FieldAccessor:
             schema/table are captured from the model's CURRENT state at
             access time. If the effective schema or the model's
             ``table_name()`` changes afterwards, rebuild the condition (or
-            build it after the change); already-built expressions keep their
+            create it after the change); already-created expressions keep their
             original qualifiers. Hand-written ``Column`` objects behave the
             same way and are never rewritten by the framework.
 

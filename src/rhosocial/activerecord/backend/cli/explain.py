@@ -3,12 +3,12 @@
 
 Every backend CLI offers the same command and flags, while the SQL spelling,
 supported options and plan format come from that backend's dialect. This module
-owns the vocabulary, input handling, explainability validation, rendering and
+owns the vocabulary, input handling, explainability validation, formatting and
 exit codes; a backend supplies an :class:`ExplainCliAdapter` with its
 connection arguments and backend factories.
 
 A named query is resolved to an expression, and a raw SQL string is wrapped in
-``RawSQL``; the dialect then renders the same ``ExplainStatement`` for both.
+``RawSQL``; the dialect then formats the same ``ExplainStatement`` for both.
 The generated statement runs through the backend's ordinary execution path, so
 each engine returns its plan rows in its own shape. A target that is already an
 EXPLAIN statement is refused rather than explained twice.
@@ -198,7 +198,7 @@ class ExplainCliAdapter(Protocol):
 
     # A backend whose EXPLAIN is not one SQL statement may also implement
     # ``execute_sync(backend, expression, options)`` and its async twin.
-    # The hook returns the backend's QueryResult; the default path renders
+    # The hook returns the backend's QueryResult; the default path formats
     # one ExplainStatement and executes it. Oracle uses this because
     # EXPLAIN PLAN FOR writes PLAN_TABLE and the plan needs a second read.
     #

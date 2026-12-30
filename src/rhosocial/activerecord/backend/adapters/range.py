@@ -144,8 +144,8 @@ def _quote_bound(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _render_literal_endpoint(value: Any) -> str:
-    """Render one endpoint for a PostgreSQL range literal.
+def _format_literal_endpoint(value: Any) -> str:
+    """Format one endpoint for a PostgreSQL range literal.
 
     Numeric endpoints stay bare; text and temporal endpoints are quoted with
     PostgreSQL's range-bound syntax so the literal is accepted verbatim by
@@ -234,11 +234,11 @@ class Range:
         return True
 
     def to_postgres_literal(self) -> str:
-        """Render the canonical PostgreSQL range literal."""
+        """Format the canonical PostgreSQL range literal."""
         if self.empty:
             return "empty"
-        lower = "" if self.lower is None else _render_literal_endpoint(self.lower)
-        upper = "" if self.upper is None else _render_literal_endpoint(self.upper)
+        lower = "" if self.lower is None else _format_literal_endpoint(self.lower)
+        upper = "" if self.upper is None else _format_literal_endpoint(self.upper)
         lower_bracket = "(" if self.lower is None else self.bounds[0]
         upper_bracket = ")" if self.upper is None else self.bounds[1]
         return f"{lower_bracket}{lower},{upper}{upper_bracket}"
@@ -420,7 +420,7 @@ class Multirange:
         object.__setattr__(self, "ranges", tuple(_sort_ranges(merged)))
 
     def to_postgres_literal(self) -> str:
-        """Render the canonical PostgreSQL multirange literal."""
+        """Format the canonical PostgreSQL multirange literal."""
         if not self.ranges:
             return "{}"
         inner = ",".join(item.to_postgres_literal() for item in self.ranges)

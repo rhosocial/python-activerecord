@@ -10,5 +10,5 @@ that drive this dialect.
 class DummyILIKEMixin:
 
     def supports_ilike(self) -> bool:
-        """True so the generic ILIKE rendering is under test, not skipped."""
+        """True so the generic ILIKE formatting is under test, not skipped."""
         return True

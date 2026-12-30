@@ -4,7 +4,7 @@
 Every backend CLI offers the same four verbs and flags, but the answers come
 from that backend's own dialect: a capability probe says whether the engine has
 a direct statement, and the suggestion protocol says what can be done for the
-intent. This module owns the vocabulary, request construction, rendering and
+intent. This module owns the vocabulary, request construction, formatting and
 exit codes; a backend supplies a :class:`PartitionCliAdapter` with its
 connection arguments, backend factory, table resolver and expression factories.
 
@@ -70,9 +70,9 @@ EXIT_USAGE = 4
 EXIT_EXECUTION = 5
 
 #: operation -> the capability probe that answers whether the engine has the
-#: direct statement. ``build``, ``retention`` and ``table_drop`` have no probe of
-#: their own: build is the CREATE-time clause, retention is derived from RANGE
-#: plus drop, and table_drop is the ordinary table lifecycle.
+#: direct statement. ``retention`` and ``table_drop`` have no probe of
+#: their own: the CREATE-time clause is no statement of its own, retention is
+#: derived from RANGE plus drop, and table_drop is the ordinary table lifecycle.
 OPERATION_PROBES = {
     "add": "supports_add_partition",
     "drop": "supports_drop_partition",
@@ -507,7 +507,7 @@ def _answer_payload(operation: PartitionOperation, table: Any, answer: Any, dial
         "status": answer.status.value,
         "state": answer.state.value,
         # ``direct_support`` is None when the operation has no probe of its
-        # own (build, retention, table_drop); otherwise it repeats the engine
+        # own (the CREATE-time clause, retention, table_drop); otherwise it repeats the engine
         # fact. An answer can be valued through an equivalent mechanism even
         # when the direct statement does not exist, and that is stated.
         "direct_support": probe_value,

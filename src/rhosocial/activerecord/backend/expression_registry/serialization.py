@@ -19,7 +19,7 @@ inside it.
 
 Reading is the one moment a registry is needed: it is what turns a ``kind``
 back into a class. The registry (:mod:`.registry`) is that table and nothing
-more -- it registers, checks and dispatches *rendering*; the serializer never
+more -- it registers, checks and dispatches *formatting*; the serializer never
 consults it, because a node carries its own identity.
 
 The artifact is untrusted input (§4.11.4), so a read fails explicitly and
@@ -92,7 +92,7 @@ class ExpressionSerializer:
         The same codec the module-level :func:serialize uses: an artifact is
         an artifact regardless of who asked for it, so this class configures
         rather than reimplements. Key order is fixed, and the dialect is absent
-        so the artifact can be re-rendered elsewhere.
+        so the artifact can be re-formatted elsewhere.
         """
         return encode_artifact(expr, _depth, self.max_depth)
 
@@ -112,7 +112,7 @@ class ExpressionSerializer:
 
         The read admits the kinds of ``registry``, or core's table when none is
         given. The dialect plays no part: the artifact carries no dialect, and
-        the rebuilt tree is unbound — render it with ``to_sql(dialect)``.
+        the rebuilt tree is unbound — format it with ``to_sql(dialect)``.
         """
         if registry is None:
             registry = CORE_EXPRESSION_REGISTRY
@@ -127,7 +127,7 @@ class ExpressionSerializer:
         because a kind is the only identity that crosses the wire (§7.2) —
         there is no import path left to prefix-match on.
 
-        Built by copying, so restricting a read never narrows the registry the
+        Created by copying, so restricting a read never narrows the registry the
         rest of the process uses. ``registry`` is already selected (explicit,
         or core) by the caller.
         """
@@ -182,7 +182,7 @@ class ExpressionSerializer:
     def serialize_xml(self, expr: BaseExpression) -> bytes:
         """Serialize an expression instance into an XML document (bytes).
 
-        The spec (with the two reserved value wrappers) is rendered into
+        The spec (with the two reserved value wrappers) is formatted into
         an XML document by :mod:`xml_serialization`, which uses the standard
         library ``xml.etree.ElementTree``.
         """
@@ -215,12 +215,12 @@ _default_serializer = ExpressionSerializer()
 #
 #   serialize   no registry at all — the node reports its own kind, derived
 #               from the class name. Nothing is looked up, so serialization
-#               works even when no registry was ever built.
+#               works even when no registry was ever created.
 #
 #   deserialize takes a registry. That is the one moment a kind has to be
 #               turned back into a class, and it is why the registry exists.
 #               The dialect plays no part in it: the artifact is data, carries
-#               no dialect, and rendering binds one at ``to_sql(dialect)``.
+#               no dialect, and formatting binds one at ``to_sql(dialect)``.
 #
 # The registry itself is an independent module that starts empty and knows
 # nothing about which expressions exist; assembling the instances the owners
@@ -344,7 +344,7 @@ def _rebuild_dataclass_params(params, sig):
     Encoding writes a dataclass as an object of its field names; decoding reads
     it back into the type the constructor declares. The rule is generic, so a
     node holding a dataclass needs no per-kind shim and round-trips as the same
-    class it was built with.
+    class it was created with.
     """
     for name, parameter in sig.parameters.items():
         annotation = parameter.annotation
@@ -369,8 +369,8 @@ def decode_artifact(obj, _depth=0, registry=None, _max_depth=_DEFAULT_MAX_DEPTH)
             :data:`CORE_EXPRESSION_REGISTRY` answers. Pass a backend's table to admit the
             kinds that backend's expression package declares.
 
-    The rebuilt tree is **unbound**: the artifact carries no dialect. Render it
-    inside :func:`rendering` to supply one for the whole tree at once.
+    The rebuilt tree is **unbound**: the artifact carries no dialect. Format
+    it with ``to_sql(dialect)`` to supply one for the whole tree at once.
     """
 
     if _depth > _max_depth:
@@ -464,7 +464,7 @@ def decode_artifact(obj, _depth=0, registry=None, _max_depth=_DEFAULT_MAX_DEPTH)
 
     # Keep the constructor contract: a class whose signature declares
     # ``dialect`` still receives the parameter, but never a real dialect.
-    # Binding happens at render, not on read.
+    # Binding happens at format, not on read.
     if "dialect" in sig.parameters:
         first = next((n for n in sig.parameters if n != "self"), None)
         return cls(None, *args, **kwargs) if first == "dialect" else cls(*args, **kwargs, dialect=None)
@@ -475,7 +475,7 @@ def serialize(expr: BaseExpression) -> Dict[str, Any]:
     """Serialize an expression into a bare `{kind, params}` artifact (§4.11.3).
 
     No registry: the node reports its own kind, derived from its class name.
-    The dialect is deliberately absent so the same artifact can be re-rendered
+    The dialect is deliberately absent so the same artifact can be re-formatted
     by a different dialect later.
 
     Args:
@@ -501,7 +501,7 @@ def deserialize(
 
     The artifact carries **no dialect**, and construction does not need one.
     ``deserialize(spec)`` resolves core's kinds and returns an unbound tree that
-    renders through ``to_sql(dialect)``. To read a backend's own kinds, pass
+    formats through ``to_sql(dialect)``. To read a backend's own kinds, pass
     that backend's published table (``registry=SQLITE_EXPRESSION_REGISTRY``,
     for example): the read admits exactly the kinds the table holds. There is
     no implicit selection through a dialect.
@@ -510,7 +510,7 @@ def deserialize(
         spec: The artifact produced by :func:serialize.
         registry: Registry used to resolve kinds. Defaults to
             :data:`CORE_EXPRESSION_REGISTRY`. Pass a backend's table to admit that backend's
-            kinds; pass a narrowed table to build a read-only channel.
+            kinds; pass a narrowed table to create a read-only channel.
     """
     return decode_artifact(spec, registry=registry)
 

@@ -10,7 +10,7 @@ Features:
     - Execute named expressions by qualified name
     - List all expressions in a module
     - Show expression description and parameters
-    - Offline dry-run: render the SQL without opening a connection
+    - Offline dry-run: format the SQL without opening a connection
     - EXPLAIN query plan execution
 
 Named Expression CLI Subcommand:
@@ -248,9 +248,9 @@ def _locate_module_or_expression(qualified_name: str) -> Tuple[str, Optional[str
 
 
 def _preview_expression(expression: Any) -> None:
-    """Print the rendered SQL and params for ``--dry-run``.
+    """Print the formatted SQL and params for ``--dry-run``.
 
-    Previewing is rendering, so it is the same for the offline and the connected
+    Previewing is formatting, so it is the same for the offline and the connected
     routes and for sync/async callers alike: nothing here is awaited.
     """
     if not isinstance(expression, Executable):
@@ -268,10 +268,10 @@ def _preview_named_expression(
     user_params: dict,
     create_dialect: Optional[Callable[[], Any]],
 ) -> None:
-    """Resolve and render one named expression without opening a connection.
+    """Resolve and format one named expression without opening a connection.
 
-    Rendering needs a dialect, and a dialect is not a connection: the adapter's
-    ``create_dialect`` callable builds one from the CLI flags (``--dialect-version``
+    Formatting needs a dialect, and a dialect is not a connection: the adapter's
+    ``create_dialect`` callable creates one from the CLI flags (``--dialect-version``
     included). When an adapter supplies none, the only route to a dialect would
     be a live backend, so the refusal says exactly that instead of connecting
     silently.
@@ -431,7 +431,7 @@ def handle_named_expression(
         disconnect_async: Optional async disconnect.
         create_dialect: Optional callable to create a dialect standalone without
             connecting to a database. Used for tag probing in ``--list`` mode and
-            for rendering in ``--dry-run`` mode; when it is absent, ``--dry-run``
+            for formatting in ``--dry-run`` mode; when it is absent, ``--dry-run``
             refuses rather than opening a connection only to obtain a dialect.
 
     Returns:

@@ -132,7 +132,7 @@ class PartitionProperty(str, Enum):
 class PartitionSubpartition:
     """A typed subpartition declaration.
 
-    Oracle and MySQL/MariaDB render ``SUBPARTITION BY``; PostgreSQL expresses the
+    Oracle and MySQL/MariaDB format ``SUBPARTITION BY``; PostgreSQL expresses the
     same intent as a child table that is itself partitioned. The backend decides
     the spelling from ``strategy`` and its own capability switches.
     """

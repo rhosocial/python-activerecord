@@ -8,7 +8,7 @@ declaring what *it* would do, while coverage follows from the metadata whoever
 read it.
 
 This package therefore sits beside the suggestion namespace, not inside it.  It
-holds no protocol a backend implements, no dialect, no renderer and no I/O; the
+holds no protocol a backend implements, no dialect, no formatter and no I/O; the
 only input is the core introspection types.  A caller collects metadata through
 the ordinary introspection surface and hands it here.
 

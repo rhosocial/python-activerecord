@@ -11,7 +11,7 @@ that it cannot be rolled back.
 The roles are a closed vocabulary (rule: closed vocabularies are enums), and a
 step may carry a statement, a target name, or both.  ``statement=None`` means
 the role is planned but the statement is materialised by the consumer (the
-derivation layer builds the CREATE TABLE statement; the suggestion layer only
+derivation layer creates the CREATE TABLE statement; the suggestion layer only
 knows the shapes).
 """
 
@@ -154,7 +154,7 @@ class TableStep:
 
     ``role`` is the step's place in the chain.  ``statement`` is the concrete
     expression when the answer already knows it; ``None`` means the consumer
-    materialises it (the table statement is always built by the derivation
+    materialises it (the table statement is always created by the derivation
     layer).  ``target`` names the object the step addresses -- a dependent
     table/column, a constraint or a sequence -- so a report can say which
     object a failure belongs to.
@@ -359,7 +359,7 @@ def comment_statements(dialect: Any, table: Any, comments: Any) -> Tuple["BaseEx
 
     Only a known text becomes a statement.  ``comment=None`` would mean "clear
     the comment" to the expression, so a shape that merely knows a comment
-    exists must not be rendered as one.
+    exists must not be formatted as one.
     """
     from ...expression.statements import CommentObjectType, CommentOnStatement
 

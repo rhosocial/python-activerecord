@@ -96,7 +96,7 @@ class DeletedSnapshotMixin:
         *,
         deleted_at: datetime,
     ) -> DeletedRecordSnapshot:
-        """Build a full-column snapshot from a read row or a field-keyed mapping."""
+        """Create a full-column snapshot from a read row or a field-keyed mapping."""
         model_cls = self.__class__
         is_mapping = isinstance(row, MappingABC)
 

@@ -150,7 +150,7 @@ def translate_error(
 
 
 def operation_label(args) -> str:
-    """Build a human-readable command label from parsed arguments."""
+    """Create a human-readable command label from parsed arguments."""
     section = getattr(args, "section", None)
     if section == "dml":
         command = getattr(args, "bulk_command", None)

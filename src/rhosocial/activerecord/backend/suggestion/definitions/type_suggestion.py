@@ -32,7 +32,7 @@ class TypeSuggestionProperty(str, Enum):
     COVERAGE = "coverage"
     #: Whether the returned table is a fresh object on every call.
     FRESHNESS = "freshness"
-    #: Whether a declaration can be rendered by this dialect.
+    #: Whether a declaration can be formatted by this dialect.
     RENDERABLE = "renderable"
     #: Whether the column class, declaration and adapter of one key agree.
     ROUND_TRIP = "round_trip"

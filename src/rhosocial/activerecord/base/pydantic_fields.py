@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/base/pydantic_fields.py
-"""Where a pydantic-built field's value type is mapped onto the common types.
+"""Where a pydantic-created field's value type is mapped onto the common types.
 
 The protocol's vocabulary is *plain Python types*: the
 common value types a column class can be suggested for. A model is free to
@@ -34,9 +34,9 @@ documented exclusion list, partitioned into these three with nothing left over.
    subclasses of ``int`` and ``str`` and the existing subclass walk reaches them.
    These are listed in :data:`ALREADY_COVERED` so that a regression in the
    normaliser — one that stopped peeling ``Annotated``, say — is caught here
-   rather than surfacing as a model that suddenly will not build.
+   rather than surfacing as a model that suddenly cannot be constructed.
 
-2. **Mapped.** The class-built wrappers whose value type pydantic states
+2. **Mapped.** The class-created wrappers whose value type pydantic states
    unambiguously in their own core schema. :data:`PYDANTIC_FIELD_TO_ENTRY` names
    each one and the protocol entry it normalises to.
 

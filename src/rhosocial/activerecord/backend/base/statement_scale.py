@@ -1,8 +1,8 @@
 # src/rhosocial/activerecord/backend/base/statement_scale.py
 """The statement-scale advisory, at the execution boundary and nowhere else.
 
-Why here and not earlier: the expression dialect system never renders SQL, so
-the length of a statement is unknowable while expressions are being built. The
+Why here and not earlier: the expression dialect system never formats SQL, so
+the length of a statement is unknowable while expressions are being created. The
 parameter count is knowable earlier, but the two dimensions answer one question
 -- how big is the statement about to be -- and splitting them across two layers
 would mean the count is checked where the length cannot be. So both are checked
@@ -10,11 +10,11 @@ here, at the boundary every execution passes through, and neither is checked
 earlier.
 
 What it does and does not do: it warns when the statement exceeds a scale the
-backend declared (parameter count, rendered length in characters) and lets the
+backend declared (parameter count, formatted length in characters) and lets the
 statement run. It never refuses -- an oversized statement may be exactly what
 the caller meant -- and never rewrites or splits anything; the batch sizing in
 ``base/bulk_operations`` and ``base/batch_execution`` is the shaping layer,
-this is the backstop for the shapes it does not see (a hand-built statement, a
+this is the backstop for the shapes it does not see (a statement assembled by hand, a
 literal IN list carrying no parameters at all).
 
 Structurally absent is silent: a backend without the batch-limits protocol, or
@@ -36,7 +36,7 @@ from ..warnings import StatementScaleWarning
 def warn_statement_scale(backend: Any, sql: str, parameter_count: int) -> None:
     """Warn when the statement about to run exceeds a declared scale.
 
-    ``sql`` is the rendered text and ``parameter_count`` the number of bound
+    ``sql`` is the formatted text and ``parameter_count`` the number of bound
     values one execution of it carries -- the two facts this advisory knows at
     the execution boundary. An undeclared dimension never warns.
     """
@@ -45,7 +45,7 @@ def warn_statement_scale(backend: Any, sql: str, parameter_count: int) -> None:
         return
     if not isinstance(dialect, BatchLimitsSuggestionSupport):
         return
-    # The operation is not known at this boundary; the rendered length is.
+    # The operation is not known at this boundary; the formatted length is.
     answer = dialect.suggest_batch_limits(BatchLimitsRequest(sql_length=len(sql)))
 
     offences = []

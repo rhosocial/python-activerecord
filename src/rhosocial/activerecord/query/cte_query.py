@@ -168,7 +168,7 @@ class CTEQuery(
         elif isinstance(query, IAsyncQuery):
             # Reject async queries to prevent sync/async mixing.
             # Although to_sql() is itself a sync/async-agnostic pure computation
-            # (it only builds SQL and params, no I/O), a query object carries a
+            # (it only formats SQL and params, no I/O), a query object carries a
             # backend reference; embedding an async query into a sync CTEQuery
             # would produce a semantically inconsistent execution context.
             raise TypeError(
@@ -231,7 +231,7 @@ class CTEQuery(
         return self
 
     def _build_with_statement(self) -> WithStatement:
-        """Build the complete WITH statement, shared by to_sql() and explain()."""
+        """Create the complete WITH statement, shared by to_sql() and explain()."""
         dialect = self.backend().dialect
 
         if self._main_cte_name:
@@ -544,7 +544,7 @@ class AsyncCTEQuery(
         return self
 
     def _build_with_statement(self) -> WithStatement:
-        """Build the complete WITH statement, shared by to_sql() and explain()."""
+        """Create the complete WITH statement, shared by to_sql() and explain()."""
         dialect = self.backend().dialect
 
         if self._main_cte_name:

@@ -69,7 +69,7 @@ def _add_dry_run(parser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the full CLI parser."""
+    """Create the full CLI parser."""
     parser = argparse.ArgumentParser(
         prog="rhosocial-activerecord",
         description="Operate on ActiveRecord models from the command line.",

@@ -174,7 +174,7 @@ def data_adapter_answer(
     value_cls: type = DataAdapterSuggestion,
     property_reports: Tuple[SuggestionPropertyReport, ...] = (),
 ):
-    """Build an outer adapter answer from a table and the request that narrowed it."""
+    """Create an outer adapter answer from a table and the request that narrowed it."""
     entries = dict(table)
     if request.python_type is not None:
         entry = entries.get(request.python_type)

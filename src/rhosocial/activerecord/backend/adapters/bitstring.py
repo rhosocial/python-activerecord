@@ -74,7 +74,7 @@ class BitString:
 
     @classmethod
     def from_bits(cls, text: str) -> "BitString":
-        """Build a bit string from text such as ``"10101"``."""
+        """Create a bit string from text such as ``"10101"``."""
         if not isinstance(text, str):
             raise TypeError(f"bit string text must be str, got {type(text).__name__}")
         if not text:
@@ -85,7 +85,7 @@ class BitString:
 
     @classmethod
     def from_int(cls, value: int, length: int) -> "BitString":
-        """Build a ``length``-bit string from a non-negative integer.
+        """Create a ``length``-bit string from a non-negative integer.
 
         ``value`` is interpreted as a binary number written most-significant-
         bit first, so leading zeros are preserved by ``length``.
@@ -107,7 +107,7 @@ class BitString:
 
     @classmethod
     def from_bytes(cls, value: bytes, bit_length: Optional[int] = None) -> "BitString":
-        """Build a bit string from raw bits.
+        """Create a bit string from raw bits.
 
         ``bit_length`` defaults to ``len(value) * 8``. When a shorter length
         is given, the trailing bits of the last byte must be zero.

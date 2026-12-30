@@ -32,7 +32,7 @@ __all__ = ["DummyCreateTableSuggestionMixin"]
 class DummyCreateTableSuggestionMixin:
     """Absorb a table declaration into Dummy's transactional CREATE TABLE."""
 
-    #: The dummy dialect renders the generic ALTER TABLE grammar, so a
+    #: The dummy dialect formats the generic ALTER TABLE grammar, so a
     #: foreign key can be added after the table exists.
     defers_foreign_keys = True
 

@@ -317,7 +317,7 @@ class DDLAnnotationHandler:
         - every listed column names an existing column of the model;
         - index names are unique across the field-level annotations and the
           table-level ``__table_indexes__`` declarations -- two same-named
-          index declarations would each ask the DDL generator to build an
+          index declarations would each ask the DDL generator to create an
           index of that name.
         """
         column_names = cls._field_column_names(metadata_by_field)
@@ -538,7 +538,7 @@ class ModelDDLDeclaration(Protocol):
     expressions use (``column_type``), the declared column data type
     (``column_data_type``), table and field metadata, column constraints and
     attributes, indexes, generated columns, and table-level options.  It never
-    creates, renders, or executes SQL.
+    formats or executes SQL.
 
     Every member is dialect-free: ``column_type`` presents the column-type
     declaration as written (a ``UseColumnType`` marker, a class, or a
@@ -553,7 +553,7 @@ class ModelDDLDeclaration(Protocol):
 
     This contract deliberately excludes the ``ddl()`` factory, backend and
     dialect objects, expression generation, statement-class selection and
-    construction, statement plans, rendering, and execution.  It answers what
+    construction, statement plans, formatting, and execution.  It answers what
     a model declares, never how that declaration becomes a statement.
     ``@runtime_checkable`` verifies the presence of the protocol methods, not
     their complete signatures.
@@ -779,7 +779,7 @@ class ModelDDLDeclarationMixin:
         """Which kind of object this source describes. Defaults to a table.
 
         A declaration, not a probe: no introspection happens here. The DDL
-        layer reads this value to choose which statement to build, and the
+        layer reads this value to choose which statement to create, and the
         dialect's capability gates decide whether that statement is
         expressible. Model metadata stays free of I/O, which is what lets it
         be resolved at import time.
@@ -788,7 +788,7 @@ class ModelDDLDeclarationMixin:
 
     @classmethod
     def index_definition(cls, marker: UseIndex, column_name: str) -> IndexDefinition:
-        """Build an IndexDefinition from a ``UseIndex`` marker.
+        """Create an IndexDefinition from a ``UseIndex`` marker.
 
         An explicit ``columns`` list on the marker is authoritative and must
         start with the anchor column (validated again here as a guard for
@@ -874,7 +874,7 @@ class ModelDDLDeclarationMixin:
 
         The list order is deterministic but not a contract: constraint order
         does not affect SQL validity, so a consumer may reorder clauses when
-        rendering for a particular dialect.
+        formatting for a particular dialect.
         """
         cls._validate_ddl_annotations()
         metadata = cls._field_metadata(field)
@@ -882,7 +882,7 @@ class ModelDDLDeclarationMixin:
             return []
         # Multi-column UseConstraint markers declare a table-level fact and
         # surface through table_constraints(); they are not column-level
-        # clauses and must not render inside a column definition.
+        # clauses and must not format inside a column definition.
         constraints = [
             marker.constraint for marker in metadata.constraints if marker.constraint is not None
         ]
@@ -1027,7 +1027,7 @@ class ModelDDLDeclarationMixin:
 
         The order is presentation only, not a contract: field order does not
         affect SQL validity, so a consumer (a migration plan, for one) may
-        render the columns in whatever order it prefers.
+        format the columns in whatever order it prefers.
         """
         cls._validate_ddl_annotations()
         derived = getattr(cls, "__derived_fields__", {}) or {}

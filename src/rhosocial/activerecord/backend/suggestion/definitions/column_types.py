@@ -107,7 +107,7 @@ def _check_table(table: Mapping[Any, ColumnTypeEntry]) -> None:
 
 
 def _outer_from_table(table, request, value_cls, property_reports=()):
-    """Build the outer answer from a full table and the request that narrowed it."""
+    """Create the outer answer from a full table and the request that narrowed it."""
     entries = dict(table)
     if request.python_type is not None:
         entry = entries.get(request.python_type)
@@ -162,7 +162,7 @@ class _ColumnTypeAnswer:
         request: Optional[PythonTypeRequest] = None,
         property_reports: Tuple[SuggestionPropertyReport, ...] = (),
     ):
-        """Build the outer answer from a full table and the request that narrowed it."""
+        """Create the outer answer from a full table and the request that narrowed it."""
         return _outer_from_table(
             table, request or PythonTypeRequest(), cls, property_reports
         )

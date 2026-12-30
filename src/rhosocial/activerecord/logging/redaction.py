@@ -63,7 +63,7 @@ class SensitiveValue:
     """A query value whose log representation is masked.
 
     The wrapped value is still sent to the database; callers must use
-    :func:`unwrap_sensitive` before building SQL or binding parameters.
+    :func:`unwrap_sensitive` before constructing SQL or binding parameters.
     """
 
     value: Any
@@ -89,7 +89,7 @@ def unwrap_sensitive(value: Any) -> Any:
     """Recursively unwrap ``SensitiveValue`` instances.
 
     Lists, tuples and dictionaries are rebuilt with unwrapped contents so a
-    query builder can use the result for SQL assembly and parameter binding.
+    query creator can use the result for SQL assembly and parameter binding.
     """
     if isinstance(value, SensitiveValue):
         return value.unwrap()

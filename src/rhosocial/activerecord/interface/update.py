@@ -51,7 +51,7 @@ class IUpdateBehavior(ABC):
             hook to reject concurrent updates via a version column — prefer
             mixing it in over hand-rolling a lock.
 
-            For a custom behaviour, return predicates built from expression
+            For a custom behaviour, return predicates created from expression
             objects or the field proxy::
 
                 def get_update_conditions(self):

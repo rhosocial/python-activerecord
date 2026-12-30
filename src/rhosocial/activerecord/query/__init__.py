@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/query/__init__.py
-"""Query builder implementation for constructing and executing database queries."""
+"""Query construction and execution for the ActiveRecord models."""
 
 # Expose all contents from current directory
 from .active_query import ActiveQuery, AsyncActiveQuery

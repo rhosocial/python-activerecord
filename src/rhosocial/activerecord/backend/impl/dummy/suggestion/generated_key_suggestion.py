@@ -16,7 +16,7 @@ __all__ = ["DummyGeneratedKeySuggestionMixin"]
 
 
 class DummyGeneratedKeySuggestionMixin:
-    """Dummy declines every generated-key mechanism (it renders no real DDL)."""
+    """Dummy declines every generated-key mechanism (it formats no real DDL)."""
 
     def suggest_generated_key(
         self, request: GeneratedKeyRequest

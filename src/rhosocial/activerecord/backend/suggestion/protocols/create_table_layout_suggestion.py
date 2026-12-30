@@ -26,5 +26,5 @@ class CreateTableLayoutSuggestionSupport(Protocol):
     def suggest_create_table_layout(
         self, request: CreateTableLayoutRequest = _DEFAULT_CREATE_TABLE_LAYOUT_REQUEST
     ) -> CreateTableLayoutSuggestion:
-        """Return the inline/split layout this backend can render."""
+        """Return the inline/split layout this backend can format."""
         ...  # pragma: no cover

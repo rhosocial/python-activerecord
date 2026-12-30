@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/query/utils.py
 """Query utility functions for the ActiveRecord layer.
 
-This module provides internal utilities used by the query building
+This module provides internal utilities used by the query construction
 layer, such as placeholder conversion for raw SQL strings.
 """
 

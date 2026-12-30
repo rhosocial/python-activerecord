@@ -58,7 +58,7 @@ def normalize_order_by(order_by: Any) -> Tuple[OrderSpec, ...]:
     Returns:
         An immutable tuple of ``(field_name, direction)`` entries.
         ``direction`` is ``None`` when the caller did not specify one; the
-        query builder then defaults to ASC.
+        query creator then defaults to ASC.
 
     Raises:
         ValueError: If ``order_by`` is ``None``, empty, or uses an invalid

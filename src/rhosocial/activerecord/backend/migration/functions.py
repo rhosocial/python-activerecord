@@ -7,7 +7,7 @@ versions; the function receives one :class:`MigrationContext` argument and
 decides what to do for ``ctx.direction``.
 
 Statements are typed expression nodes, never model-derived here: the function
-body builds them from the core or the backend's own expression namespaces,
+body creates them from the core or the backend's own expression namespaces,
 from named expressions, or from whatever derivation tooling the caller owns.
 The backend never names an ActiveRecord concept, and the model-level
 ``create_table``/``drop_table``/``create_table_statement`` helpers do not
@@ -75,7 +75,7 @@ def migration(
         @migration("v001_archive_events", dependencies=())
         def archive_events(ctx):
             if ctx.direction is MigrationDirection.UP:
-                # statements are typed expression nodes: built from the core or
+                # statements are typed expression nodes: created from the core or
                 # the backend's expression namespaces, from named expressions,
                 # or from the caller's own derivation tooling
                 ctx.apply(*create_archive_table_statements(ctx.backend.dialect))

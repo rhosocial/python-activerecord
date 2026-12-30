@@ -34,7 +34,7 @@ def execution_log_context(
     options,
     operation: Optional[str] = None,
 ) -> LogContext:
-    """Build the logging context for a high-level operation's options."""
+    """Create the logging context for a high-level operation's options."""
     return derive_log_context(
         getattr(options, "log_context", None),
         operation=operation,

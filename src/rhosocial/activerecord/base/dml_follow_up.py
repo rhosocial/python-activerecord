@@ -2,7 +2,7 @@
 """Object-oriented follow-up read behaviour for ActiveRecord models.
 
 The suggestion layer returns a recipe (``FollowUpReadPlan``), not SQL. A model
-turns that recipe into a SELECT built with its own query builder, so every
+turns that recipe into a SELECT assembled from its own query object, so every
 backend follows the same execution path and none of them has to guess which
 columns or key identify the row.
 """
@@ -77,7 +77,7 @@ class DMLFollowUpMixin:
         plan: FollowUpReadPlan,
         write_predicate: Any = None,
     ) -> Any:
-        """Build the WHERE predicate that identifies the row to read back."""
+        """Create the WHERE predicate that identifies the row to read back."""
         if plan.key_source is FollowUpKeySource.WRITE_PREDICATE:
             if write_predicate is None:
                 raise ValueError("a follow-up read by WRITE_PREDICATE needs the write predicate")

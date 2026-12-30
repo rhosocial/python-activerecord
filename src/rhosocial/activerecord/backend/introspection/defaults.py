@@ -3,7 +3,7 @@
 
 A default is a fact of the question the parameter's name asks, and the
 signature that offers it is where that fact is written. When several
-signatures ask one question -- a statement and the manager methods that build
+signatures ask one question -- a statement and the manager methods that create
 it, a sync method and its async twin -- each one writing the value down is a
 second place that has to stay in step with the first, and nothing keeps it in
 step. So a value several of them answer lives here, once, and they reference
@@ -19,7 +19,7 @@ half-initialised module is not a thing anyone can read a constant off.
 Which signature is the *definition* is decided by ownership rather than by
 convenience. The statement owns the parameter its dialect formatter reads, so
 the manager's statement factory and its sync and async sampling methods all
-forward it; a dialect that rendered its own limit would be answering a
+forward it; a dialect that formatted its own limit would be answering a
 question the expression had already settled.
 
 The rule that requires this is ``.claude/rules/constants.md``: a value read

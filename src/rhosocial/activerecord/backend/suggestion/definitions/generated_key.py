@@ -9,8 +9,8 @@ honoured -- the alternatives rather than a silent substitution.
 
 Version, connection and SQL text stay out of the request: version lives on the
 dialect (``self``), the connection belongs to the backend, and the suggestion
-layer never renders SQL. ``default_type`` is a fact to inspect, never to
-render: the suggestion must not call ``to_sql()`` on it.
+layer never formats SQL. ``default_type`` is a fact to inspect, never to
+format: the suggestion must not call ``to_sql()`` on it.
 """
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ class GeneratedKeyRequest:
     """The shared question every dialect answers.
 
     ``default_type`` is a fact: the suggestion may ``isinstance`` it but never
-    render it. A sequence preference may name the namespace and owner it should
+    format it. A sequence preference may name the namespace and owner it should
     use. ``requested`` is empty when no property report is wanted.
     """
 

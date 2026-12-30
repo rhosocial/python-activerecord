@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/query/join.py
-"""JoinQueryMixin implementation for building JOIN clauses using a chained expression model."""
+"""JoinQueryMixin implementation for constructing JOIN clauses using a chained expression model."""
 
 from typing import Iterable, List, Optional, Type, Union
 
@@ -13,8 +13,8 @@ from .utils import convert_qmark_placeholder
 
 class JoinQueryMixin:
     """
-    Provides a fluent API for building complex JOIN clauses on a query.
-    This mixin is designed to be used by a query builder class. It manages
+    Provides a fluent API for constructing complex JOIN clauses on a query.
+    This mixin is designed to be used by a query object. It manages
     a chainable `join_clause` expression that represents the entire FROM and JOIN
     part of a SQL query.
 
@@ -146,7 +146,7 @@ class JoinQueryMixin:
         Notes:
             - Each side keeps its own schema/table qualifiers (columns from
               ``Model.c.*`` are fully qualified), so joining models that live
-              in different schemas works directly — e.g. PostgreSQL renders
+              in different schemas works directly — e.g. PostgreSQL formats
               ``FROM "shop"."orders" JOIN "crm"."customers" ON ...``.
             - For self-joins pass an explicit ``alias`` and address the joined
               copy through ``Model.c.with_table_alias(alias)``; see FieldProxy.

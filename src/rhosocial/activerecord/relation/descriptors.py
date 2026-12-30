@@ -365,11 +365,11 @@ class RelationDescriptor(Generic[T]):
 
         The base implementation leaves the caller's ordering untouched.
         ``HasMany`` overrides this hook when it declares an ``order_by``. The
-        default loader calls it when it builds a query itself; custom loaders
+        default loader calls it when it creates a query itself; custom loaders
         must call it explicitly.
 
         Args:
-            query: The query object built for the related model.
+            query: The query object created for the related model.
             model_class: The resolved related model class.
 
         Returns:
@@ -665,7 +665,7 @@ class HasMany(RelationDescriptor[T], Generic[T]):
 
     ``order_by`` accepts model field names only, never database column names
     or expression objects. Field names are resolved to columns on the first
-    query build; unknown or derived fields raise ``ValueError`` there.
+    query create; unknown or derived fields raise ``ValueError`` there.
 
     Usage:
         class Post(ActiveRecord):
@@ -843,7 +843,7 @@ class DefaultIRelationLoader(IRelationLoader[R]):
             if not foreign_keys:
                 return result
 
-            # Build WHERE predicate
+            # Create WHERE predicate
             if not is_composite:
                 from ..backend.expression import Parameter, InPredicate
                 schema_name = model_class.effective_schema_name()
@@ -883,7 +883,7 @@ class DefaultIRelationLoader(IRelationLoader[R]):
             query._log(logging.DEBUG, f"Batch load SQL (BelongsTo): {query.to_sql()}")
             related_records = query.all()
 
-            # Build lookup map
+            # Create lookup map
             if not is_composite:
                 related_map = {getattr(record, model_class.primary_key()): record for record in related_records}
             else:
@@ -927,7 +927,7 @@ class DefaultIRelationLoader(IRelationLoader[R]):
             if hasattr(query, "clone"):
                 query = query.clone()
 
-            # Build WHERE predicate
+            # Create WHERE predicate
             if not is_composite:
                 from ..backend.expression import Parameter, InPredicate
                 schema_name = model_class.effective_schema_name()
@@ -964,7 +964,7 @@ class DefaultIRelationLoader(IRelationLoader[R]):
                         combined = combined | p
                     query = query.where(combined)
 
-            # When the loader builds the query itself (direct access or nested
+            # When the loader creates the query itself (direct access or nested
             # eager loading), apply the descriptor's default ordering. When an
             # eager modifier supplied the base query, ordering was already
             # applied before the modifier; applying it again here would let the

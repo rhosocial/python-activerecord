@@ -292,7 +292,7 @@ class ActiveQuery(
         return record
 
     def to_query_expression(self) -> "statements.QueryStatement":
-        """Build the underlying QueryStatement for this query.
+        """Create the underlying QueryStatement for this query.
 
         Public so predicates (e.g. ``IN``) can embed this query as a
         subquery without reaching into private state.
@@ -695,10 +695,10 @@ class AsyncActiveQuery(
         _warn_partial_key_scope(self)
 
     def to_query_expression(self) -> "statements.QueryStatement":
-        """Build the underlying QueryStatement for this async query.
+        """Create the underlying QueryStatement for this async query.
 
-        Public so CTE and set-operation builders can embed the query as a typed
-        expression without rendering it to SQL text first. Mirrors the sync
+        Public so CTE and set-operation queries can embed it as a typed
+        expression without formatting it to SQL text first. Mirrors the sync
         :meth:`ActiveQuery.to_query_expression`.
         """
         dialect = self.backend().dialect

@@ -367,12 +367,12 @@ class AsyncRelationDescriptor(Generic[U]):
 
         The base implementation leaves the caller's ordering untouched.
         ``AsyncHasMany`` overrides this hook when it declares an ``order_by``.
-        The default loader calls it when it builds a query itself; custom
+        The default loader calls it when it creates a query itself; custom
         loaders must call it explicitly. This method only manipulates the
         query object; it performs no I/O.
 
         Args:
-            query: The query object built for the related model.
+            query: The query object created for the related model.
             model_class: The resolved related model class.
 
         Returns:
@@ -646,7 +646,7 @@ class AsyncDefaultRelationLoader(IAsyncRelationLoader[U]):
             if not foreign_keys:
                 return result
 
-            # Build WHERE predicate
+            # Create WHERE predicate
             if not is_composite:
                 from ..backend.expression import Parameter, InPredicate
                 schema_name = model_class.effective_schema_name()
@@ -686,7 +686,7 @@ class AsyncDefaultRelationLoader(IAsyncRelationLoader[U]):
             query._log(logging.DEBUG, f"Async batch load SQL (BelongsTo): {query.to_sql()}")
             related_records = await query.all()
 
-            # Build lookup map
+            # Create lookup map
             if not is_composite:
                 related_map = {getattr(record, model_class.primary_key()): record for record in related_records}
             else:
@@ -732,7 +732,7 @@ class AsyncDefaultRelationLoader(IAsyncRelationLoader[U]):
             if hasattr(query, "clone"):
                 query = query.clone()
 
-            # Build WHERE predicate
+            # Create WHERE predicate
             if not is_composite:
                 from ..backend.expression import Parameter, InPredicate
                 schema_name = model_class.effective_schema_name()
@@ -770,7 +770,7 @@ class AsyncDefaultRelationLoader(IAsyncRelationLoader[U]):
                     query = query.where(combined)
 
             # See the sync loader for the rationale: apply the descriptor's
-            # ordering only when this loader built the query itself.
+            # ordering only when this loader created the query itself.
             if base_query is None:
                 query = self.descriptor.apply_order(query, model_class)
 
@@ -939,7 +939,7 @@ class AsyncHasMany(AsyncRelationDescriptor[U], Generic[U]):
     are appended as tie-breakers for stable results. ``order_by`` accepts model
     field names only, never database column names or expression objects;
     unknown or derived fields raise ``ValueError`` when the first query is
-    built.
+    created.
 
     Usage:
         class AsyncUser(AsyncActiveRecord):

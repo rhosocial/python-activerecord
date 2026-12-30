@@ -65,7 +65,7 @@ class ModuleFormatter(logging.Formatter):
             if path_parts[i] == "rhosocial":
                 # Only accept if followed by 'activerecord'
                 if i + 1 < len(path_parts) and path_parts[i + 1] == "activerecord":
-                    # Build module name: rhosocial.activerecord.xxx.filename (without .py)
+                    # Create module name: rhosocial.activerecord.xxx.filename (without .py)
                     base_name = os.path.splitext(filename)[0]
                     module_parts = path_parts[i:-1] + [base_name]
                     return ".".join(module_parts)
@@ -110,11 +110,11 @@ class ActiveRecordFormatter(ModuleFormatter):
 
 
 class ActiveRecordEventFormatter(ActiveRecordFormatter):
-    """Render structured ActiveRecord events through event templates.
+    """Format structured ActiveRecord events through event templates.
 
     Records created by :func:`rhosocial.activerecord.logging.events.log_event`
     carry an ``event`` name and an ``activerecord`` payload.  This formatter
-    renders the payload with the default event template, or with a caller
+    formats the payload with the default event template, or with a caller
     supplied template mapping, while keeping the human-readable prefix from
     :class:`ActiveRecordFormatter`.
     """
@@ -141,7 +141,7 @@ class ActiveRecordEventFormatter(ActiveRecordFormatter):
 
 
 class ActiveRecordJsonFormatter(logging.Formatter):
-    """Render ActiveRecord log records as line-delimited JSON.
+    """Format ActiveRecord log records as line-delimited JSON.
 
     The formatter keeps the record's standard fields and merges the
     ``activerecord`` payload plus the correlation fields used by ELK/APM.

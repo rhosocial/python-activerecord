@@ -39,7 +39,7 @@ def evaluate_annotation(
     """
     Evaluate a string or ForwardRef annotation in the owning class's context.
 
-    Builds a namespace from:
+    Creates a namespace from:
     1. The module globals of ``owner``
     2. All type members of ``owner`` itself (supports nested classes)
     3. Any extra namespace entries provided by the caller
@@ -90,7 +90,7 @@ def evaluate_annotation(
 
 
 def _build_owner_namespace(owner: Type[Any]) -> Dict[str, Any]:
-    """Build a combined namespace for resolving annotations owned by *owner*.
+    """Create a combined namespace for resolving annotations owned by *owner*.
 
     The namespace merges (in priority order):
     1. The module globals where *owner* is defined.
@@ -164,7 +164,7 @@ def resolve_relation_type(owner: Type[Any], field_name: str) -> Union[None, Type
     annotations are stored as strings.  In that case we first attempt
     ``typing.get_type_hints`` with the owning class's module globals, then
     fall back to evaluating the raw annotation string in the combined
-    namespace built by ``_build_owner_namespace``.
+    namespace created by ``_build_owner_namespace``.
 
     Args:
         owner:      The model class that owns the relation descriptor.

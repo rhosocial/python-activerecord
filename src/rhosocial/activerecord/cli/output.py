@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/cli/output.py
-"""Output rendering for the ActiveRecord model CLI.
+"""Output formatting for the ActiveRecord model CLI.
 
 Machine formats (``json``, ``jsonl``, ``csv``, ``tsv``, ``value``) write only
 data to stdout. Human ``table`` output uses Rich when available and falls back
@@ -32,7 +32,7 @@ def _available_fields(model, rows=None) -> List[str]:
 
 
 def selected_fields(model, fields_argument: Optional[str], rows=None) -> List[str]:
-    """Return the field names to render, validating ``--fields``."""
+    """Return the field names to format, validating ``--fields``."""
     available = _available_fields(model, rows)
     requested = (
         [part.strip() for part in fields_argument.split(",") if part.strip()]
@@ -155,7 +155,7 @@ def render_list(
     rich_ascii: bool,
     no_header: bool = False,
 ) -> None:
-    """Render a list of model instances or dict rows."""
+    """Format a list of model instances or dict rows."""
     rows = [record_to_dict(record, fields) for record in records]
     if output_format == "json":
         _write_json(rows)
@@ -198,7 +198,7 @@ def render_record(
     output_format: str,
     rich_ascii: bool,
 ) -> None:
-    """Render one model instance or dict row."""
+    """Format one model instance or dict row."""
     row = record_to_dict(record, fields)
     if output_format == "json":
         _write_json(row)
@@ -228,7 +228,7 @@ def render_record(
 
 
 def render_scalar(value: Any, output_format: str) -> None:
-    """Render a scalar result (count, exists, non-grouped aggregate)."""
+    """Format a scalar result (count, exists, non-grouped aggregate)."""
     if output_format in ("json", "table"):
         _write_json(value)
         return
@@ -251,7 +251,7 @@ def render_affected(
     no_header: bool = False,
     **extra,
 ) -> None:
-    """Render the result of a bulk update/delete."""
+    """Format the result of a bulk update/delete."""
     payload = {"action": action, "affected": affected}
     payload.update(extra)
     if output_format == "json":
@@ -280,7 +280,7 @@ def render_delete(
     dry_run: bool = False,
     no_header: bool = False,
 ) -> None:
-    """Render a single delete result or dry-run plan."""
+    """Format a single delete result or dry-run plan."""
     payload = {"action": action, "pk": pk, "affected": affected}
     if deleted_at_field:
         payload["deleted_at_field"] = deleted_at_field

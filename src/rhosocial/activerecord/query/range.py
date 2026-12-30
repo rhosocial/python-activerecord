@@ -27,10 +27,10 @@ def _in_predicate(dialect, expr: BaseExpression, values) -> "SQLPredicate":
 
     A column handed to these methods may be a name in quotes, which resolves
     to the bare :class:`~...expression.column_types.column.Column` — a reference that offers
-    no operations by design. The query layer therefore builds its predicates
+    no operations by design. The query layer therefore constructs its predicates
     explicitly rather than through the column's own operators, and this helper
     mirrors :meth:`~...mixins.ComparisonMixin.in_` exactly: an ActiveQuery-like
-    object renders as a subquery, an expression passes through, and anything
+    object is formatted as a subquery, an expression passes through, and anything
     else is bound as one literal holding the values.
     """
     to_query_expression = getattr(values, "to_query_expression", None)
@@ -85,7 +85,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -130,7 +130,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -169,7 +169,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -199,7 +199,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -229,7 +229,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -258,7 +258,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -282,7 +282,7 @@ class RangeQueryMixin:
         Note:
             ILIKE is not standard SQL and may not be supported by all database backends.
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -308,7 +308,7 @@ class RangeQueryMixin:
         Note:
             ILIKE is not standard SQL and may not be supported by all database backends.
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to filter on. Can be a string (column name) or a BaseExpression.
@@ -330,7 +330,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to check for NULL. Can be a string or a BaseExpression.
@@ -352,7 +352,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to check for non-NULL. Can be a string or a BaseExpression.
@@ -374,7 +374,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to compare. Can be a string or a BaseExpression.
@@ -397,7 +397,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to compare. Can be a string or a BaseExpression.
@@ -420,7 +420,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to compare. Can be a string or a BaseExpression.
@@ -443,7 +443,7 @@ class RangeQueryMixin:
 
         Note:
             This condition is combined with existing query conditions using AND logic.
-            For OR logic, you must build the predicate expression manually.
+            For OR logic, you must create the predicate expression manually.
 
         Args:
             column: The column to compare. Can be a string or a BaseExpression.

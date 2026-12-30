@@ -59,9 +59,9 @@ class FunctionEntry:
 
 @dataclass(frozen=True)
 class FunctionSuggestion:
-    """The SQL functions this dialect renders.
+    """The SQL functions this dialect formats.
 
-    ``functions`` is the **supported set** -- the names this dialect can render
+    ``functions`` is the **supported set** -- the names this dialect can format
     here -- and stays the field every existing consumer reads. ``entries`` holds
     only the names the caller asked about; ``state`` no longer has a
     ``no-protocol`` member, because a backend without a catalogue is a
@@ -120,7 +120,7 @@ def function_answer(
     request: FunctionRequest,
     property_reports: Tuple[SuggestionPropertyReport, ...] = (),
 ) -> FunctionSuggestion:
-    """Build the catalogue answer, explaining every name the request named."""
+    """Create the catalogue answer, explaining every name the request named."""
     supported = frozenset(functions)
     selected = {}
     for name in request.functions:

@@ -11,7 +11,7 @@ The vocabulary deliberately mirrors the CREATE/DROP pair: the same shapes
 (``ColumnShape``, ``IndexShape``, ``ConstraintShape``, ``CommentShape``,
 ``GeneratedKeyRequest``, ``PartitionRequestBase``) describe the same objects, and
 :class:`AlterStepRole` mirrors ``TableStepRole`` so a caller can report which
-step failed.  No renderer and no SQL live here: a backend answers with
+step failed.  No formatter and no SQL live here: a backend answers with
 *existing* expression instances, or with a refusal that names the route it
 recommends.
 
@@ -114,7 +114,7 @@ class AlterStepRole(str, Enum):
     """What one step of an ALTER TABLE chain does.
 
     The order is a dependency order, not a preference: a dependent foreign key
-    must go before the column it references, a column before the index built on
+    must go before the column it references, a column before the index created on
     it, and a generated key object either before (create) or after (drop) the
     table it belongs to.  ``REBUILD`` is the engine's own route for a change it
     cannot apply in place (SQLite's type change, for example).
@@ -206,7 +206,7 @@ class DataMovePlan:
 
     This is the placeholder the ALTER contract reserves for data movement.
     No backend protocol answers it yet: a backend either supplies the concrete
-    copy/backfill statements it can render, or leaves ``data`` on the ALTER
+    copy/backfill statements it can format, or leaves ``data`` on the ALTER
     answer empty and points at ``AUTHORISED_PLAN`` / ``MIGRATION``.  An empty
     plan is not actionable; a plan that carries steps is.
     """

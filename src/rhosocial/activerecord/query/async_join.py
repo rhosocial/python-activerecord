@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/query/async_join.py
-"""AsyncJoinQueryMixin implementation for building async JOIN clauses using a chained expression model."""
+"""AsyncJoinQueryMixin implementation for constructing async JOIN clauses using a chained expression model."""
 
 from typing import Iterable, List, Optional, Type, Union
 
@@ -13,8 +13,8 @@ from .utils import convert_qmark_placeholder
 
 class AsyncJoinQueryMixin:
     """
-    Provides a fluent API for building complex async JOIN clauses on a query.
-    This mixin is designed to be used by an async query builder class. It manages
+    Provides a fluent API for constructing complex async JOIN clauses on a query.
+    This mixin is designed to be used by an async query object. It manages
     a chainable `join_clause` expression that represents the entire FROM and JOIN
     part of a SQL query.
 

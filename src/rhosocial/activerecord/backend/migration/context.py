@@ -44,12 +44,12 @@ class MigrationContext(ProcedureContext):
         """Execute DDL expressions, or record them during a dry run.
 
         Migration functions use this instead of touching the backend directly:
-        a dry run never writes, and every rendered statement is available in
+        a dry run never writes, and every formatted statement is available in
         ``ProcedureResult.dry_run_sql``.  A single list/tuple is accepted as
         well, so ``ctx.apply(create_statements(...))`` works.
 
         Returns:
-            Number of statements applied or rendered.
+            Number of statements applied or formatted.
         """
         if len(expressions) == 1 and isinstance(expressions[0], (list, tuple)):
             expressions = tuple(expressions[0])

@@ -543,7 +543,7 @@ class ColumnDataProfile:
     fingerprints and unit guesses. The first is a real dialect difference
     (SQLite and ClickHouse carry runtime types; PostgreSQL does not), so it
     belongs on the backend that has it. The other two are interpretations of
-    ``min``/``max`` rather than database facts, and building them into a probe
+    ``min``/``max`` rather than database facts, and constructing them into a probe
     would mean nine backends writing the same regexes.
 
     Every slot may be ``None``, and ``None`` means "not measured" rather than
@@ -767,7 +767,7 @@ class IndexState:
     predicate: Optional[str] = None
     visible: bool = True
     #: False when the engine reports the index unusable/invalid (Oracle after
-    #: a partition DDL, PostgreSQL after a failed CONCURRENTLY build).
+    #: a partition DDL, PostgreSQL after a failed CONCURRENTLY index creation).
     usable: bool = True
     #: Name of the constraint this index backs, when it does.
     backs_constraint: Optional[str] = None

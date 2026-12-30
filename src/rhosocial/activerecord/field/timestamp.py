@@ -156,7 +156,7 @@ class UtcTimestampMixin:
     aware values untouched -- an aware value keeps the offset it arrived with.
 
     Two validators are needed because input reaches a field in two shapes:
-    an already-built ``datetime`` is seen by the ``before`` validator, while a
+    an already-created ``datetime`` is seen by the ``before`` validator, while a
     string or number is parsed by Pydantic *after* that one and is normalized
     by the ``after`` validator.
 

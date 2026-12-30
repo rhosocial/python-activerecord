@@ -114,9 +114,9 @@ class ActiveRecordBase(BaseModel, ABC):
         read, rather than as ``None`` somewhere deep in a statement.
 
         Qualifier binding:
-            Column expressions built through ``Model.c.field`` capture this
+            Column expressions created through ``Model.c.field`` capture this
             value at construction time. If a dynamic override returns a
-            different name later, build new conditions after the change;
+            different name later, create new conditions after the change;
             existing expressions keep the qualifiers they were created with.
 
         Returns:
@@ -155,7 +155,7 @@ class ActiveRecordBase(BaseModel, ABC):
 
         Qualifier binding:
             Like ``table_name()``, this is captured when column expressions
-            are built; for tenant-style switching, rebuild conditions after
+            are created; for tenant-style switching, rebuild conditions after
             changing the schema (or use one model class per schema).
 
         Returns:
@@ -355,7 +355,7 @@ class ActiveRecordBase(BaseModel, ABC):
 
         Derived, not declared: a field is an identity primary key when it is
         part of ``__primary_key__`` and carries an ``IdentityAttribute`` in its
-        column attributes -- the declaration that already exists for rendering
+        column attributes -- the declaration that already exists for formatting
         ``GENERATED ... AS IDENTITY``. So a model answers "which key fields do I
         supply, and which does the server supply?" without a second place to
         keep the answer, and a model that declares no identity attribute gets an
@@ -384,7 +384,7 @@ class ActiveRecordBase(BaseModel, ABC):
         """Key fields this record would insert without a value.
 
         Asked at INSERT time rather than at construction, because a record is
-        built before it is whole: the write path is the first moment the model
+        created before it is whole: the write path is the first moment the model
         could know every caller-supplied value has arrived. A field that is
         None is missing; a field the database generates is not asked, nor is
         one the application fills in a ``prepare_save_data`` hook.
@@ -414,8 +414,8 @@ class ActiveRecordBase(BaseModel, ABC):
         """Column names of :meth:`required_pk_fields` -- the caller's key columns.
 
         Spelled in column names because that is what a WHERE tree carries: a
-        condition built from ``Model.c.field`` renders the model's column name,
-        and so does the tree ``_build_pk_where_predicate` builds. Comparing a
+        condition created from ``Model.c.field`` formats the model's column name,
+        and so does the tree ``_build_pk_where_predicate` creates. Comparing a
         field name against it would under-report, and a query that does
         constrain the key would be warned about for no reason.
         """

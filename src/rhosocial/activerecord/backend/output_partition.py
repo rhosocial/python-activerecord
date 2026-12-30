@@ -9,8 +9,8 @@ is the method, which partition is current, which future ones are ready, how
 do the rows and bytes distribute, and is a hash partition skewed.
 
 This module is the engine-neutral middle: it reads those shapes into one
-node tree and computes the facts a renderer draws.  It does no terminal
-work, so it can be tested -- and reused by a non-rich renderer -- on its own.
+node tree and computes the facts a formatter draws.  It does no terminal
+work, so it can be tested -- and reused by a non-rich formatter -- on its own.
 """
 
 from __future__ import annotations
@@ -106,7 +106,7 @@ class PartitionNode:
 
 @dataclass
 class PartitionView:
-    """The facts a renderer needs, computed once from a listing.
+    """The facts a formatter needs, computed once from a listing.
 
     Attributes:
         nodes: Top-level partitions in catalogue order, with children.

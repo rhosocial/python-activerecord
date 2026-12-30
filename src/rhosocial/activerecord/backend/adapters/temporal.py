@@ -22,7 +22,7 @@ class AwareDatetime(datetime.datetime):
     the DDL derivation peels ``Annotated`` metadata, so the declaration must
     survive as the field's Python type to reach the suggestion table.
 
-    Pydantic 2 cannot build a schema for a bare ``datetime`` subclass, so this
+    Pydantic 2 cannot create a schema for a bare ``datetime`` subclass, so this
     type supplies its own core schema. Validation delegates to ``datetime`` and
     then attaches UTC to any naive value -- an aware value keeps the offset it
     arrived with. A plain ``datetime`` input resolves to the base class, but the

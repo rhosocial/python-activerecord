@@ -47,7 +47,7 @@ class DataTypeSuggestionSupport(Protocol):
     def suggest_substitute_types(
         self, request: SubstituteTypeRequest = _DEFAULT_SUBSTITUTE_TYPE_REQUEST
     ) -> SubstituteTypeSuggestion:
-        """Concept-name -> class this backend stores when it cannot render the concept."""
+        """Concept-name -> class this backend stores when it cannot format the concept."""
         ...  # pragma: no cover
 
     def suggest_specific_data_types(

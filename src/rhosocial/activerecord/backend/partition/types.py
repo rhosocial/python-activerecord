@@ -69,7 +69,7 @@ class PartitionOperation:
         action: Verb the backend used, in the backend's own spelling.
         name: Object the statement acts on.
         parent: Containing object, when the statement has one.
-        sql: Rendered SQL, when the backend chose to record it.
+        sql: Formatted SQL, when the backend chose to record it.
         level: Nesting depth of the affected object, when it has one.
     """
 

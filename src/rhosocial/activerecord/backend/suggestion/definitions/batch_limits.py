@@ -9,7 +9,7 @@ the smallest declared limit. A declared ceiling must be one a statement can
 actually be sent with, not merely the server's documented maximum.
 
 ``max_sql_length`` is the one dimension a backend can only answer as a
-documented constant: the expression layer never renders SQL, so the length of
+documented constant: the expression layer never formats SQL, so the length of
 the statement is known at execution time and nowhere earlier. It is counted in
 characters, not bytes -- the encoded byte count belongs to the driver and the
 network, which no static answer can see.
@@ -66,7 +66,7 @@ class BatchLimitsRequest:
 
     ``parameters_per_row`` is how many bound parameters one row contributes;
     ``row_count`` and ``sql_length`` are the caller's planned statement size.
-    A caller that has rendered nothing yet leaves the latter two ``None`` and
+    A caller that has formatted nothing yet leaves the latter two ``None`` and
     only reads the static dimensions.
     """
 
@@ -106,7 +106,7 @@ class BatchLimitsSuggestion:
         server's documented limit: the driver can wrap a statement in its own
         request and count its bookkeeping arguments against the same budget.
     ``max_sql_length``
-        The largest rendered SQL text one statement may carry, in characters.
+        The largest formatted SQL text one statement may carry, in characters.
         ``None`` means no static length is stateable. A declared ``0`` is
         meaningless and refused.
     ``default_rows``

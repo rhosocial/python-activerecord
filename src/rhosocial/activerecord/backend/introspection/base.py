@@ -26,9 +26,9 @@ Design principles:
   - Asking for a statement, running it and parsing the rows are three
     separate jobs: this module keeps the first pure (the ``*_statement``
     factories on the manager), and puts the other two on the manager.
-  - No SQL is built here. Each factory picks a statement object; the
-    dialect's ``format_*_query_statement`` decides the SQL that object
-    renders, so a backend overrides the factory rather than rewriting SQL.
+  - No SQL is formatted here. Each factory picks a statement object; the
+    dialect's ``format_*_query_statement`` decides how that object is
+    formatted, so a backend overrides the factory rather than rewriting SQL.
 """
 
 from abc import ABC, abstractmethod
@@ -156,7 +156,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
     statement factories, and contracts the parsing of database rows.
 
     The sync and the async manager differ only in how they run the SQL the
-    statements render -- everything below is common to both, so it is
+    statements format -- everything below is common to both, so it is
     declared once here rather than twice. That includes the factories: a
     backend overrides ``table_list_statement`` and both managers see it.
     """
@@ -175,7 +175,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
     # Statement factories
     #
     # One factory per introspection family. Each returns a *statement
-    # object* and renders nothing: the dialect's
+    # object* and formats nothing: the dialect's
     # ``format_*_query_statement`` decides the SQL. A backend that needs a
     # different statement (an extra column, another catalog view) overrides
     # the factory and nothing else -- which is why these live on the shared
@@ -188,7 +188,7 @@ class IntrospectorBase(IntrospectorMixin, ABC):
 
         # Databases that identify themselves by schema (MySQL's database
         # name, for one) need the default schema on the statement. Every
-        # parameter is collected at construction: a statement is built once,
+        # parameter is collected at construction: a statement is created once,
         # with everything it asks, and never edited afterwards.
         return DatabaseInfoQueryStatement(
             self.dialect, schema=self.default_schema or None

@@ -85,7 +85,7 @@ class AsyncMigrationRunner:
                     f"cannot rollback"
                 )
 
-        # 4. Build execute callback based on dry_run flag
+        # 4. Create execute callback based on dry_run flag
         dialect = getattr(backend, "dialect", None)
         collected_sql: list[tuple[str, str, tuple]] | None = [] if dry_run else None
 

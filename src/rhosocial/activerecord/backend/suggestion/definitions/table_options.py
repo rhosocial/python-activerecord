@@ -8,7 +8,7 @@ resolution:
 * text encoding -- which charset/collation it recommends.
 
 A backend answer is a value (frozen dataclass), pure and zero-I/O. The caller
-owns the decision; nothing here renders SQL.
+owns the decision; nothing here formats SQL.
 """
 
 from __future__ import annotations

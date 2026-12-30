@@ -1,6 +1,6 @@
 # src/rhosocial/activerecord/interface/query.py
 """
-Query building interfaces for ActiveRecord implementation.
+Query constructing interfaces for ActiveRecord implementation.
 """
 
 from abc import ABC, abstractmethod
@@ -267,9 +267,9 @@ class IAsyncBackend(Protocol):
 
 @runtime_checkable
 class IQueryBuilding(Protocol):
-    """Protocol for query building operations.
+    """Protocol for query constructing operations.
 
-    This protocol defines the basic query building methods (WHERE, SELECT, ORDER BY, etc.)
+    This protocol defines the basic query constructing methods (WHERE, SELECT, ORDER BY, etc.)
     without database access. It's designed to be mixed into query classes that need
     query construction capabilities.
     """

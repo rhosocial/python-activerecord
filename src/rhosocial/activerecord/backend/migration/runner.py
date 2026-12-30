@@ -83,7 +83,7 @@ class MigrationRunner:
                     f"cannot rollback"
                 )
 
-        # 4. Build execute callback and execute via MigrationContext
+        # 4. Create execute callback and execute via MigrationContext
         dialect = getattr(backend, "dialect", None)
         collected_sql: list[tuple[str, str, tuple]] | None = [] if dry_run else None
 

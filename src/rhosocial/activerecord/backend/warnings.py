@@ -19,10 +19,10 @@ class IdentifierQuotingWarning(UserWarning):
 class StatementScaleWarning(UserWarning):
     """Warning issued when a statement exceeds a scale its backend declares.
 
-    The bound parameter count, the rendered SQL length, or both, exceed what
+    The bound parameter count, the formatted SQL length, or both, exceed what
     the backend's batch-limits suggestion declares. The statement runs as
     given: the batch sizing layers shape ordinary writes, and this is the
-    backstop for the shapes they do not see (a hand-built statement, a literal
+    backstop for the shapes they do not see (a statement assembled by hand, a literal
     IN list carrying no parameters at all). It never refuses, and a dimension
     the backend did not declare never fires it.
     """

@@ -7,7 +7,7 @@ carries facts only -- whether the table has indexes and comments, and which
 properties the caller wants reported. The dialect reads its own capability
 switches; version, connection and SQL text never enter the request.
 
-A backend that cannot render a table of this shape at all is a structural skip
+A backend that cannot format a table of this shape at all is a structural skip
 in ``CreateTableLayoutResolution``, not an ``absent`` value with a private
 ``no-protocol`` word.
 """

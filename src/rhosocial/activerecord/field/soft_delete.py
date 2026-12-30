@@ -120,7 +120,7 @@ class SoftDeleteMixin(IDeleteBehavior):
 
     @classmethod
     def query(cls) -> "ActiveQuery":
-        """Return query builder excluding soft-deleted records."""
+        """Return query creator excluding soft-deleted records."""
         backend = cls.backend()
         # An explicit node rather than the column's operator: the reference is
         # bare (no annotation consulted), and a bare Column offers no
@@ -145,7 +145,7 @@ class SoftDeleteMixin(IDeleteBehavior):
         return super().query().where(deleted_condition)
 
     def _build_restore_condition(self):
-        """Build the WHERE predicate identifying the record to restore.
+        """Create the WHERE predicate identifying the record to restore.
 
         Pure computation shared by sync ``restore`` and async
         :meth:`AsyncSoftDeleteMixin.restore`; no I/O is performed here so the

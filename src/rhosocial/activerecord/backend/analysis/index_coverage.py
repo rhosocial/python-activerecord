@@ -4,7 +4,7 @@
 This module answers one question without touching a database: *if this query
 ran on this index, would every column it references be available from the index
 alone?*  It reads :class:`~...introspection.types.IndexInfo` values and returns
-a verdict per index; it never renders SQL, never executes anything and never
+a verdict per index; it never formats SQL, never executes anything and never
 reaches into a backend.
 
 The analysis is set-based, not plan-based.  It does not know whether the
@@ -236,7 +236,7 @@ class IndexCoverageAnalyzer:
     """Decide coverage per index, and advise how to close a gap.
 
     The analyzer is stateless apart from its rules and holds no database, no
-    dialect and no renderer.  One instance may serve many requests; the rules
+    dialect and no formatter.  One instance may serve many requests; the rules
     are engine facts and do not vary per query.
     """
 

@@ -3,7 +3,7 @@
 
 The core declares only the protocol; each backend supplies its own answer.
 Index *statement* forms are not a decision point: the expression layer already
-renders CREATE/DROP INDEX per dialect, so suggesting a statement class would be
+formats CREATE/DROP INDEX per dialect, so suggesting a statement class would be
 a second spelling surface. Suggestions are values, not SQL.
 """
 

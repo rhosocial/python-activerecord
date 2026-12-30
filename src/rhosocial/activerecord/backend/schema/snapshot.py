@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/schema/snapshot.py
-"""Immutable schema snapshot and builders (sync / async)."""
+"""Immutable schema snapshot and creators (sync / async)."""
 
 from __future__ import annotations
 
@@ -324,17 +324,15 @@ class SchemaSnapshot:
 
 
 # ---------------------------------------------------------------------------
-# Builders
+# Creators
 # ---------------------------------------------------------------------------
 
 
 class SyncSchemaSnapshotBuilder:
-    """Build a ``SchemaSnapshot`` synchronously.
+    """Create a ``SchemaSnapshot`` synchronously.
 
-    Usage::
-
-        builder = SyncSchemaSnapshotBuilder(introspector, dialect)
-        snapshot = builder.build(schema="public")
+    The constructor takes the introspector and the dialect; the object then
+    captures the snapshot of one schema.
     """
 
     def __init__(self, introspector: AbstractIntrospector, dialect: "SQLDialectBase"):
@@ -364,12 +362,10 @@ class SyncSchemaSnapshotBuilder:
 
 
 class AsyncSchemaSnapshotBuilder:
-    """Build a ``SchemaSnapshot`` asynchronously.
+    """Create a ``SchemaSnapshot`` asynchronously.
 
-    Usage::
-
-        builder = AsyncSchemaSnapshotBuilder(introspector, dialect)
-        snapshot = await builder.build(schema="public")
+    The constructor takes the introspector and the dialect; the object then
+    captures the snapshot of one schema.
     """
 
     def __init__(self, introspector: AsyncAbstractIntrospector, dialect: "SQLDialectBase"):

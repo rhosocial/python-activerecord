@@ -597,7 +597,7 @@ class RelationalQueryMixin(RelationalQueryMixinBase):
                           f"{self.model_class.__name__}, skipping eager load")
                 continue
 
-            # Build base query with modifier if configured. The relation's
+            # Create base query with modifier if configured. The relation's
             # default ordering is applied first; the modifier's own order_by
             # entries are appended as secondary ordering.
             base_query = None

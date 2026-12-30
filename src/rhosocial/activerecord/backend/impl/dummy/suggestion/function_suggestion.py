@@ -17,12 +17,12 @@ from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion impor
 _DEFAULT_FUNCTION_REQUEST = FunctionRequest()
 
 class DummyFunctionsSuggestionMixin:
-    """Dummy renders every core function and no backend-specific one."""
+    """Dummy formats every core function and no backend-specific one."""
 
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the SQL functions this dialect renders.
+        """Return the SQL functions this dialect formats.
 
         Dummy includes every core function from
         ``rhosocial.activerecord.backend.expression.functions`` and no

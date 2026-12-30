@@ -2,7 +2,7 @@
 """Value definitions for the DML-returning suggestion.
 
 The suggestion answers how an INSERT hands the new record (or its generated
-identity) back to the caller. It is a policy value, not a rendering instruction:
+identity) back to the caller. It is a policy value, not a formatting instruction:
 the dialect says which mechanism its version exposes, the ActiveRecord layer
 chooses how to use it.
 
@@ -12,7 +12,7 @@ version by reading ``self.version``; version must not travel in the request.
 
 Only the *kind* of answer lives here. Which words an engine uses -- ``RETURNING``,
 ``OUTPUT``, ``RETURNING INTO``, a session identity function -- are spelling and
-belong to the renderer or the driver, not to this value.
+belong to the formatter or the driver, not to this value.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ class ReturningMechanism(str, Enum):
 
     ``IMMEDIATE`` means the write statement itself carries the answer -- a
     result row, a result set, or the driver's reported identity. The dialect's
-    renderer/driver decides the words; the shape is in ``result`` and
+    formatter/driver decides the words; the shape is in ``result`` and
     ``columns``. ``FOLLOW_UP`` means the row must be read afterwards in the same
     transaction. ``NONE`` means the write cannot hand anything back.
     """
@@ -180,8 +180,8 @@ class FollowUpReadPlan:
     """How ActiveRecord executes a ``FOLLOW_UP`` read.
 
     This is a recipe, not SQL: the dialect states the timing, the identifying
-    key and the lock, and ActiveRecord builds the read with its own query
-    builder. The read always runs in the same transaction as the write -- that
+    key and the lock, and ActiveRecord constructs the read with its own query
+    object. The read always runs in the same transaction as the write -- that
     is what ``FOLLOW_UP`` means, so there is no separate consistency field to
     disagree with it.
     """
@@ -197,7 +197,7 @@ def follow_up_read(
     timing: FollowUpTiming = FollowUpTiming.AFTER_WRITE,
     lock: FollowUpLock = FollowUpLock.NONE,
 ) -> FollowUpReadPlan:
-    """Build the common single-row follow-up recipe.
+    """Create the common single-row follow-up recipe.
 
     A follow-up read is always defined for one row; a caller that needs it for
     a batch runs it once per row (or folds the keys into an ``IN`` list).
@@ -229,7 +229,7 @@ class DMLReturningRequest:
 
     Only facts the ActiveRecord layer can supply uniformly belong here. Version,
     connection and SQL text do not: version lives on the dialect (``self``), the
-    connection belongs to the backend, and the suggestion layer never renders
+    connection belongs to the backend, and the suggestion layer never formats
     SQL.
     """
 

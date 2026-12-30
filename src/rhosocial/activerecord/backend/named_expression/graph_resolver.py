@@ -61,7 +61,9 @@ class NamedProcedureGraphResolver:
         ... )
         >>> resolver = NamedProcedureGraphResolver("myapp.procedures.monthly")
         >>> resolver.load()
-        >>> graph = resolver.build(dialect, {"month": "2026-04"})
+
+    ``load()`` resolves the named callable; the graph itself is produced when
+    a dialect is supplied.
     """
 
     def __init__(
@@ -173,7 +175,7 @@ class NamedProcedureGraphResolver:
         dialect: "SQLDialectBase",
         params: Optional[Dict[str, Any]] = None,
     ) -> ProcedureGraph:
-        """Build the ProcedureGraph by calling the callable.
+        """Create the ProcedureGraph by calling the callable.
 
         Args:
             dialect: The SQL dialect instance.
@@ -237,10 +239,10 @@ def resolve_named_procedure_graph(
     dialect: "SQLDialectBase",
     params: Optional[Dict[str, Any]] = None,
 ) -> Tuple[ProcedureGraph, NamedProcedureGraphResolver]:
-    """Resolve and build a named procedure graph in one step.
+    """Resolve and create a named procedure graph in one step.
 
     This is a convenience function that combines resolver creation,
-    loading, and building in a single call.
+    loading, and constructing in a single call.
 
     Args:
         qualified_name: Fully qualified Python name.

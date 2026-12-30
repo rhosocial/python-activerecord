@@ -50,11 +50,11 @@ class CreateTableSuggestion:
     #: Routes to take instead of this answer, when one is refused or limited.
     alternatives: Tuple[Any, ...] = ()
     reason: str = ""
-    #: The layout answer the plan was built from, when one was asked.
+    #: The layout answer the plan was created from, when one was asked.
     layout: Optional[Any] = None
-    #: The generated-key answer the plan was built from, when one was asked.
+    #: The generated-key answer the plan was created from, when one was asked.
     generated_key: Optional[Any] = None
-    #: The partition build answer, when a partition was declared.
+    #: The partition creation answer, when a partition was declared.
     partition: Any = None
     property_reports: Tuple[SuggestionPropertyReport, ...] = ()
 

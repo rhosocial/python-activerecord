@@ -3,7 +3,7 @@
 
 The provider is shared by every backend CLI, so it is also the one place
 where a presentation decision can be made once for all of them.  Three
-shapes are recognised and rendered specially:
+shapes are recognised and formatted specially:
 
 * an ordinary list of records -- a table whose columns keep their natural
   width when they can and are capped when they cannot, or a transposed
@@ -500,7 +500,7 @@ class RichOutputProvider(OutputProvider):
         title: Optional[str] = None,
         use_ascii: bool = False,
     ) -> None:
-        """Render a plan in whichever shape the engine returned it."""
+        """Format a plan in whichever shape the engine returned it."""
         keys = set(data[0]) if data else set()
         if "QUERY PLAN" in keys or "EXPLAIN" in keys:
             column = "QUERY PLAN" if "QUERY PLAN" in keys else "EXPLAIN"

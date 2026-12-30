@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/query/set_operation.py
-"""SetOperationQuery implementation for building UNION, INTERSECT, and EXCEPT queries."""
+"""SetOperationQuery implementation for constructing UNION, INTERSECT, and EXCEPT queries."""
 
 from typing import Any, Dict, List, Optional, Union
 
@@ -62,7 +62,7 @@ class SetOperationQuery(ISetOperationQuery):
     """SetOperationQuery implementation for UNION, INTERSECT, and EXCEPT queries.
 
     This class allows combining results from multiple queries using set operations.
-    It does not support query building methods like WHERE, SELECT, etc.
+    It does not support query construction methods like WHERE, SELECT, etc.
     It only supports chaining other SetOperationQuery instances.
 
     This class can be instantiated directly for set operations, or created
@@ -295,7 +295,7 @@ class AsyncSetOperationQuery(IAsyncSetOperationQuery):
     """AsyncSetOperationQuery implementation for asynchronous UNION, INTERSECT, and EXCEPT queries.
 
     This class allows combining results from multiple async queries using set operations.
-    It does not support query building methods like WHERE, SELECT, etc.
+    It does not support query construction methods like WHERE, SELECT, etc.
     It only supports chaining other AsyncSetOperationQuery instances.
 
     This class can be instantiated directly for async set operations, or created

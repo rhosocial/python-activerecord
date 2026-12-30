@@ -151,7 +151,7 @@ def event_fields(
     *,
     param_count: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Build the structured fields shared by DEBUG and INFO records."""
+    """Create the structured fields shared by DEBUG and INFO records."""
     fields: Dict[str, Any] = {"statement_type": _category(stmt_type)}
 
     model = _model_name(context)
@@ -267,7 +267,7 @@ def log_execution_summary(
         rows_affected = getattr(cursor, "rowcount", 0)
         if rows_affected is None or rows_affected < 0:
             rows_affected = 0
-        # Older SQLite/Python builds report rowcount 0 for INSERT ... RETURNING
+        # Older SQLite/Python releases report rowcount 0 for INSERT ... RETURNING
         # until the returned rows are consumed; the row count is then the
         # number of returned rows.  Keep the summary equal to QueryResult.
         if rows_affected == 0 and data:

@@ -8,7 +8,7 @@ The two halves live in sibling packages:
 * ``backend.suggestion.definitions`` -- one frozen dataclass per ``suggest_*``
   method, describing the shape of a backend's answer.
 
-A suggestion is a complete decision returned as a value. There is no renderer
+A suggestion is a complete decision returned as a value. There is no formatter
 layer here: consumers read the value's fields -- or a pure derived accessor on
 the value, such as ``is_actionable`` -- and never re-derive an answer the value
 already states.

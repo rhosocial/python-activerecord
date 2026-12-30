@@ -153,7 +153,7 @@ def concatenation_answer(
 ) -> StringConcatenationSuggestion:
     """Answer one concatenation request from a dialect's declared function.
 
-    ``declared_function`` is the named function the dialect renders, or
+    ``declared_function`` is the named function the dialect formats, or
     ``None`` when it concatenates with ``||``. A preference the dialect cannot
     honour is refused under ``strict`` and downgraded -- with an
     ``honoured=False`` report -- otherwise.

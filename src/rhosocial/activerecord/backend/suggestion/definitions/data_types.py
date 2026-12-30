@@ -43,7 +43,7 @@ class SpecificDataTypeRequest(PythonTypeRequest):
 
 @dataclass(frozen=True)
 class SubstituteTypeRequest(TypeSuggestionRequest):
-    """Ask what this backend stores for a concept it cannot render."""
+    """Ask what this backend stores for a concept it cannot format."""
 
     concept: Optional[str] = None
     PROPERTIES = (TypeSuggestionProperty.RENDERABLE,)
@@ -142,7 +142,7 @@ class DataTypeSuggestion:
 class SpecificDataTypeSuggestion:
     """Storage declarations for this backend's own value classes.
 
-    Every entry is a real declaration: a backend-owned key it cannot render
+    Every entry is a real declaration: a backend-owned key it cannot format
     does not belong in this table.
     """
 
@@ -234,7 +234,7 @@ class SubstituteTypeEntry:
 
 @dataclass(frozen=True)
 class SubstituteTypeSuggestion:
-    """Concept-name -> class this backend stores when it cannot render the concept."""
+    """Concept-name -> class this backend stores when it cannot format the concept."""
 
     status: SuggestionAnswerStatus
     state: SuggestionValueState
@@ -279,7 +279,7 @@ def data_type_answer(
     value_cls: type = DataTypeSuggestion,
     property_reports: Tuple[SuggestionPropertyReport, ...] = (),
 ):
-    """Build an outer data-type answer from a table and the request that narrowed it."""
+    """Create an outer data-type answer from a table and the request that narrowed it."""
     entries = dict(table)
     if request.python_type is not None:
         entry = entries.get(request.python_type)
@@ -320,7 +320,7 @@ def substitute_type_answer(
     request: SubstituteTypeRequest,
     property_reports: Tuple[SuggestionPropertyReport, ...] = (),
 ) -> SubstituteTypeSuggestion:
-    """Build the substitute answer from a mapping and the request that narrowed it."""
+    """Create the substitute answer from a mapping and the request that narrowed it."""
     entries = dict(mapping)
     if request.concept is not None:
         entry = entries.get(request.concept)

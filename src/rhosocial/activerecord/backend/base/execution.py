@@ -103,7 +103,7 @@ class ExecutionMixin:
                 # Get default adapter suggestions from backend
                 all_suggestions = self.suggest_data_adapters().table
 
-                # Build param_adapters for prepare_parameters for sequence parameters
+                # Create param_adapters for prepare_parameters for sequence parameters
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)
@@ -292,7 +292,7 @@ class AsyncExecutionMixin:
                 # Get default adapter suggestions from backend
                 all_suggestions = self.suggest_data_adapters().table
 
-                # Build param_adapters for prepare_parameters for sequence parameters
+                # Create param_adapters for prepare_parameters for sequence parameters
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)

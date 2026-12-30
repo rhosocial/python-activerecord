@@ -11,14 +11,14 @@ This plural module keeps the data table and the aggregate mixin name, so
 existing imports and the dialect composition keep working. It declares no
 suggestion method of its own: the answer is inherited from the split modules.
 
-The dummy dialect renders the portable SQL surface and stands for no server,
+The dummy dialect formats the portable SQL surface and stands for no server,
 so its suggestion is the standard-shaped declaration -- deliberately **not**
 SQLite's answer, for the same reason its column-class table is not SQLite's:
 the dummy is the dialect-less default a unit test reads, not a copy of a
 backend.
 
 Every framework-modelled type is answered, including the six complex
-families: the portable carriers are text (the geometry the adapters render
+families: the portable carriers are text (the geometry the adapters format
 as WKT, bit strings as their digits), JSON documents (a vector, a range and
 a multirange), and a fixed-width text column for a MAC address. A suggestion
 is what a bare field gets, so an answer of ``None`` would take the table
@@ -87,7 +87,7 @@ DUMMY_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     frozenset: JsonType(),
     enum.Enum: VarCharType(length=255),
     # Complex families: the portable surface carries them as text or a JSON
-    # document. ``Geometry`` is text because that is what the adapters render
+    # document. ``Geometry`` is text because that is what the adapters format
     # as WKT; a vector and a range are structured JSON; a bit string is its
     # digits; a MAC address is its canonical 17-character text.
     Geometry: TextType(),

@@ -274,7 +274,7 @@ class UseColumnType:
     independent**:
 
     * ``UseSqlType`` serves the DDL only -- which ``DataType`` the column is
-      created with -- and takes no part in CRUD or expression rendering;
+      constructed with -- and takes no part in CRUD or expression formatting;
     * ``UseColumnType`` serves the column operations only -- what
       ``Model.c.<field>`` can do -- and never influences DDL.
 
@@ -437,7 +437,7 @@ class UseIndex(DDLAnnotation):
         self.unique = unique
         self.type = type
         # May be a ready SQLPredicate or a lazy ``(dialect) -> SQLPredicate``
-        # factory, resolved by the generator at DDL-build time.
+        # factory, resolved by the generator at DDL-creation time.
         self.partial_condition = partial_condition
         self.include_columns = include_columns
         # Statement-level options (§5.16): ``if_not_exists`` (create path),
@@ -478,9 +478,9 @@ class UseIndex(DDLAnnotation):
         return names
 
     def to_index_definition(self, column_name: str, dialect: "SQLDialectBase") -> "IndexDefinition":
-        """Build an IndexDefinition that references *column_name*.
+        """Create an IndexDefinition that references *column_name*.
 
-        The dialect is supplied by the DDL generator at build time. When an
+        The dialect is supplied by the DDL generator at creation time. When an
         explicit ``columns`` list is declared it is authoritative: the anchor
         must be ``columns[0]`` (the class-creation check has already run, so
         this guard catches direct misuse of the method).
@@ -554,7 +554,7 @@ class UseConstraint(DDLAnnotation):
 
         # Column-level CHECK (SQL-standard, generic). The condition is an
         # explicit InPredicate node: a bare Column reference offers no
-        # operations by design, so the constraint builds the node itself.
+        # operations by design, so the constraint creates the node itself.
         from rhosocial.activerecord.backend.expression import (
             Column, InPredicate, Parameter,
         )
@@ -606,7 +606,7 @@ class UseConstraint(DDLAnnotation):
                 "constraint."
             )
         # Multi-column form: a composite constraint is a table-level fact, so
-        # the marker builds the table-level branch node and stores it in
+        # the marker creates the table-level branch node and stores it in
         # ``table_constraint`` (``constraint`` stays None). The anchor
         # position and model membership are validated at class creation,
         # where the full field set is known.
@@ -724,7 +724,7 @@ class UseColumnAttributes(DDLAnnotation):
     Declares one or more dialect-free :class:`ColumnAttribute` objects
     (identity, collation, character set, …). The AR layer collects them per
     column and hands the list to the backend dialect, which selects the
-    applicable attributes and renders them in the column definition.
+    applicable attributes and formats them in the column definition.
 
     Candidate types are restricted to :class:`ColumnAttribute` subclasses
     (Gate 0): each attribute kind carries its own semantics, and the three
@@ -761,7 +761,7 @@ class UseColumnAttributes(DDLAnnotation):
 class UseComment(DDLAnnotation):
     """Marker for ``Annotated[T, UseComment("...")]``.
 
-    Declares the column comment rendered with the column definition (on
+    Declares the column comment formatted with the column definition (on
     backends that support column comments). Equivalent to overriding
     :meth:`column_comment`, but declarative.
     """
@@ -790,7 +790,7 @@ class UseGeneratedColumn(DDLAnnotation):
     ``(dialect) -> ColumnGeneratedConstraint`` factory. A factory is the
     usual form: the annotation is evaluated at class-definition time, before
     any dialect exists, so a generated column that references other columns
-    must build its expression once the deriver supplies the dialect.
+    must create its expression once the deriver supplies the dialect.
     """
 
     def __init__(self, expression: Any):
@@ -822,7 +822,7 @@ class UsePartitionKey(DDLAnnotation):
 
     The first round accepts plain column tuples only. An expression
     partition key (ClickHouse ``toYYYYMM(...)``, BigQuery ``DATE(...)``)
-    is rejected: the expression would have to be carried and rendered by
+    is rejected: the expression would have to be carried and formatted by
     the DDL layer, which is a later piece of work.
 
     Example::
@@ -861,7 +861,7 @@ class DerivedField:
              )]]
 
     2. Manual Column construction: use the dialect parameter (d) passed to the
-       factory to build expressions directly.
+       factory to create expressions directly.
 
          class Product(ActiveRecord):
              price: float
@@ -869,7 +869,7 @@ class DerivedField:
                  lambda d: Column(d, "price") * Column(d, "quantity"),
              )]]
 
-        If you need to build an expression outside the lambda, obtain the dialect
+        If you need to create an expression outside the lambda, obtain the dialect
         from the backend:
 
          dialect = Product.backend().dialect

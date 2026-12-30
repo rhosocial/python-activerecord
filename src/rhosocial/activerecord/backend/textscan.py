@@ -17,7 +17,7 @@ own module: the shape belongs to the caller, the character test lives here.
 
 from typing import List, Optional
 
-#: The ASCII letters SQL identifiers are built from.
+#: The ASCII letters SQL identifiers may contain.
 _LETTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 
 #: The ASCII digits an explicit ``[0-9]`` class admits.

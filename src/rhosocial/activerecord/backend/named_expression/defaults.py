@@ -3,7 +3,7 @@
 
 A default is a fact of the question the parameter's name asks, and the
 signature that offers it is where that fact is written. When several
-signatures ask one question -- the diagram renderer and the procedure result
+signatures ask one question -- the diagram formatter and the procedure result
 that asks it for a diagram, the logging entry points -- each of them writing
 the value down is a second place that has to stay in step with the first, and
 nothing keeps it in step. So a value several of them answer lives here, once,
@@ -20,7 +20,7 @@ import and neither has to be ordered against the other.
 
 Which signature is the *definition* is decided by ownership rather than by
 convenience. ``ProcedureDiagram.to_mermaid()`` is the method whose branch
-decides what a ``kind`` means, so the diagram kind is the renderer's answer to
+decides what a ``kind`` means, so the diagram kind is the formatter's answer to
 "which shape"; the log level is the entry a procedure's ``log()`` records when
 its caller names none; and the procedure name is what a diagram labels a
 procedure whose caller did not name it.
@@ -41,7 +41,7 @@ What this module deliberately does not hold:
   belongs to the one that names it, not to a table beside it.
 """
 
-#: The diagram shape rendered when the caller names none.
+#: The diagram shape formatted when the caller names none.
 #:
 #: ``ProcedureDiagram.to_mermaid()`` branches on the value and raises on
 #: anything else, so the closed set is that branch's; the default is its first

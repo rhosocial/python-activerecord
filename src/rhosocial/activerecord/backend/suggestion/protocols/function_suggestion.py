@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/suggestion/protocols/function_suggestion.py
-"""FunctionSuggestionSupport -- the SQL functions a backend renders."""
+"""FunctionSuggestionSupport -- the SQL functions a backend formats."""
 
 from typing import Protocol, runtime_checkable
 
@@ -16,7 +16,7 @@ class FunctionSuggestionSupport(Protocol):
     """A dialect's SQL function catalogue.
 
     The answer's ``functions`` is the **supported set**: the names this
-    dialect can render here. ``entries`` answers only the names the request
+    dialect can format here. ``entries`` answers only the names the request
     named, so a name that a version window, an extension or a spelling keeps
     out can carry a reason instead of silently disappearing.
 

@@ -7,7 +7,7 @@ dialect that answers it and produces column definitions, the facts-only
 decisions (partition suggestion consumption, generated-key parts).
 
 This lives on the ActiveRecord side of the boundary: it reads the declaration
-surface and builds the generic statement expressions.  It never imports a
+surface and creates the generic statement expressions.  It never imports a
 concrete backend, and it never decides *policy*: whether indexes or comments
 are inlined is the caller's explicit choice.
 """
@@ -63,11 +63,11 @@ from .fields import UseFieldGenerator, UseSqlType
 
 
 class TableDeriver:
-    """Build one model declaration into statements, requests and plans.
+    """Turn one model declaration into statements, requests and plans.
 
     The planner binds the declaration source to the dialect that will answer
     it, so every method reads that same pair instead of taking two loose
-    arguments.  It never executes anything and never renders SQL: it produces
+    arguments.  It never executes anything and never formats SQL: it produces
     expression objects, the facts-only ``CreateTableRequest`` a backend
     suggestion consumes, and the ordered ``TableDDLPlan`` the executor applies.
 
@@ -88,7 +88,7 @@ class TableDeriver:
         column_order: Optional[Sequence[str]] = None,
         include_comments: bool = False,
     ) -> Tuple[Any, ...]:
-        """The typed column definitions the declaration renders as."""
+        """The typed column definitions the declaration formats as."""
         return _column_definitions(
             self.source,
             self.dialect,
@@ -272,13 +272,13 @@ def _resolved_schema_name(source: ModelDDLDeclaration) -> Optional[str]:
 def _translated_column_attributes(source: ModelDDLDeclaration, field: str, dialect: Any) -> list:
     """Translate AR-layer column attributes into expression-layer clauses.
 
-    Translation is the deriver's job: doing it at render time would leave
+    Translation is the deriver's job: doing it at format time would leave
     AR-layer objects leaking into ``ColumnDefinition.attributes`` and force
     every dialect to accommodate them. Here the model declaration is resolved
     once, up front.
 
     ``IdentityAttribute`` is a marker — the generated-value suggestion decides
-    the actual mechanism — so it is consumed here rather than rendered.
+    the actual mechanism — so it is consumed here rather than formatted.
     """
     from ..backend.declaration import CharacterSetAttribute, CollationAttribute, IdentityAttribute
     from ..backend.expression.statements import (
@@ -384,7 +384,7 @@ def _column_definitions(
     column_order: Optional[Sequence[str]] = None,
     include_comments: bool = False,
 ) -> Tuple[ColumnDefinition, ...]:
-    """Build the column-definition clauses for *source* (the "sub-clause" step).
+    """Create the column-definition clauses for *source* (the "sub-clause" step).
 
     Each field resolves its storage type (declared first, dialect suggestion as
     a default), consumes the integer-auto-increment suggestion for a generated
@@ -488,7 +488,7 @@ def _create_table_statement(
     include_foreign_keys: bool = True,
     if_not_exists: bool = False,
 ) -> CreateTableStatement:
-    """Build a CREATE TABLE statement from *source*.
+    """Create a CREATE TABLE statement from *source*.
 
     A field with no SQL declaration of its own takes the dialect's **suggested**
     storage declaration (``suggest_data_types``), which is a default and
@@ -615,7 +615,7 @@ def _create_table_plan(
     prefer_inline: Optional[bool] = None,
     if_not_exists: bool = False,
 ) -> TableDDLPlan:
-    """Build the ordered plan that creates a table on *dialect*.
+    """Create the ordered plan that creates a table on *dialect*.
 
     A table is an object graph, not one statement: a generated-key sequence
     comes first, the table follows, then partition children, standalone
@@ -733,7 +733,7 @@ def _create_table_plan(
             # A role is materialised only where the backend planned it: a
             # backend that has no mechanism for standalone comments plans no
             # COMMENT step, and inventing one here would add DDL it cannot
-            # render. The same guard keeps index/constraint pools from
+            # format. The same guard keeps index/constraint pools from
             # reappearing after a plan that deliberately left them out.
             TableStepRole.INDEX: (
                 []
@@ -753,7 +753,7 @@ def _create_table_plan(
         for step in planned_steps:
             pool = pools.get(step.role)
             # A step that already carries its statement is authoritative: use
-            # it and retire the derivation-built fallback in the same position
+            # it and retire the derivation's own fallback in the same position
             # so the DDL is never applied twice. A step without one falls back
             # to the pool, which keeps the plan order for partially materialised
             # roles.
@@ -818,10 +818,10 @@ def _drop_table_statement(
     restrict: bool = False,
     purge: bool = False,
 ) -> DropTableStatement:
-    """Build a DROP TABLE statement from *source*.
+    """Create a DROP TABLE statement from *source*.
 
     ``cascade``/``restrict``/``purge`` mirror :class:`DropTableStatement`'s
-    dependency-handling flags; capability gating (whether the dialect renders
+    dependency-handling flags; capability gating (whether the dialect formats
     them) stays in the dialect's ``format_drop_table_statement``.
     """
     return DropTableStatement(
@@ -846,7 +846,7 @@ def _drop_table_plan(
     restrict: bool = False,
     purge: bool = False,
 ) -> TableDDLPlan:
-    """Build the ordered plan that drops a table on *dialect*.
+    """Create the ordered plan that drops a table on *dialect*.
 
     It is the reverse of the create order: dependent constraints go first,
     then the table, then sequences that outlive it. ``owned_sequences`` are
@@ -1111,7 +1111,7 @@ def _generated_key_options(source: ModelDDLDeclaration, field: str) -> "Generate
 
 
 def _column_label(column: Any) -> str:
-    """A readable column name for a shape built from an index declaration."""
+    """A readable column name for a shape created from an index declaration."""
     if isinstance(column, str):
         return column
     for attribute in ("column_name", "name"):
@@ -1293,10 +1293,10 @@ def _declared_types(source: ModelDDLDeclaration, field: str) -> tuple:
 
 
 def _resolve_type(source: ModelDDLDeclaration, field: str, dialect: Any) -> Optional[DataType]:
-    """Pick the first declared candidate this dialect can actually render.
+    """Pick the first declared candidate this dialect can actually format.
 
     Each candidate is bound on a **copy**: a ``DataType`` is a value object whose
-    dialect is a mutable rendering attribute, and the declaration belongs to the
+    dialect is a mutable formatting attribute, and the declaration belongs to the
     model, not to this derivation.  Binding the declared instance would leave the
     model's own type pointing at whichever backend derived it last, which goes
     wrong the moment one model is derived for two backends -- sequentially it is
@@ -1305,21 +1305,21 @@ def _resolve_type(source: ModelDDLDeclaration, field: str, dialect: Any) -> Opti
     A field that declares nothing falls back to the dialect's **suggested**
     storage declaration, per Python type.  The suggestion is a default, never a
     replacement: an explicit ``UseSqlType`` is always tried first and a declared
-    candidate that no dialect can render is still reported as such.
+    candidate that no dialect can format is still reported as such.
 
     Only an *answer* moves on to the next candidate: the dialect has no
-    rendering for the concept, or it renders the concept but refuses this
+    formatting for the concept, or it formats the concept but refuses this
     particular declaration (a precision its server cannot honour, say).  Any
     other exception is a defect in the formatter and is deliberately allowed to
     surface -- swallowing it here would report a bug as "no declared type is
     supported", which reads like a capability and sends the reader after the
     wrong thing.
 
-    The refusals are kept. A backend that cannot render a concept already puts
+    The refusals are kept. A backend that cannot format a concept already puts
     its substitute and any loss caveat into the error it raises; discarding
     that text here would turn advice into a bare "unsupported". The caller is
     told why each candidate failed, and can then declare a type the backend
-    really renders instead of guessing.
+    really formats instead of guessing.
     """
     candidates = _declared_types(source, field)
     if not candidates:
@@ -1381,7 +1381,7 @@ def _suggested_storage_type(source: ModelDDLDeclaration, field: str, dialect: An
         raise ValueError(
             f"{source.table_name()}.{field}: {type(dialect).__name__} suggests "
             f"{suggested!r} for {describe_annotation(python_type)}, but cannot "
-            f"render it ({error}). Declare the field with UseSqlType(...)."
+            f"format it ({error}). Declare the field with UseSqlType(...)."
         ) from error
     return bound
 
@@ -1410,7 +1410,7 @@ def _bind(node: Any, dialect: Any) -> Any:
 # Suggestion consumers. A suggestion is a complete decision returned as a
 # frozen value; the protocol resolution lives in backend.suggestion, and these
 # helpers only turn the resolved value's expression payload into the list the
-# caller applies. No rendering layer lives here.
+# caller applies. No formatting layer lives here.
 # ---------------------------------------------------------------------------
 
 

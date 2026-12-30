@@ -46,7 +46,7 @@ class ColumnTypeSuggestionSupport(Protocol):
         An empty table is a legitimate ``satisfied/absent`` answer.
 
     Both are methods, not class attributes, so the answer may depend on the
-    server version or build; both return fresh tables so a caller cannot mutate
+    server version or variant; both return fresh tables so a caller cannot mutate
     what later lookups will read.
     """
 

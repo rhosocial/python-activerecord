@@ -25,7 +25,7 @@ def suggestion_property_reports(
     honoured: Iterable[str],
     reasons: Optional[Mapping[str, str]] = None,
 ) -> Tuple[SuggestionPropertyReport, ...]:
-    """Build one report per requested property, in request order.
+    """Create one report per requested property, in request order.
 
     Duplicates are collapsed and unrequested properties are never reported.
     Every entry in ``requested`` yields a report, which is what a

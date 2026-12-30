@@ -14,7 +14,7 @@ from ..definitions import PartitionBuildRequest, PartitionBuildSuggestion
 
 @runtime_checkable
 class PartitionBuildSuggestionSupport(Protocol):
-    """Answers how to build the initial partitioning of a table."""
+    """Answers how to create the initial partitioning of a table."""
 
     def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         """Answer with an expression chain, or a refusal (``refused``/``absent``)."""

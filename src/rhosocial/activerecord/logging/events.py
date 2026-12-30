@@ -2,7 +2,7 @@
 """Structured event names and helpers for ActiveRecord logging.
 
 Library log records carry a stable ``event`` name and a structured
-``activerecord`` payload.  Human-readable text and JSON formatters can render
+``activerecord`` payload.  Human-readable text and JSON formatters can format
 the same record without changing the event schema.
 """
 
@@ -131,7 +131,7 @@ def render_event(
     fields: Mapping[str, Any],
     templates: Optional[Mapping[str, str]] = None,
 ) -> str:
-    """Render an event using its template, or return the event name."""
+    """Format an event using its template, or return the event name."""
     template = (templates or DEFAULT_EVENT_TEMPLATES).get(event)
     if template is None:
         return event
@@ -160,8 +160,8 @@ def log_event(
         logger: Logger to write to.
         event: Stable event name, usually one of :class:`LogEvent`.
         level: Log level, defaults to INFO.
-        message: Optional pre-rendered message; when omitted the event template
-            renders one.
+        message: Optional pre-formatted message; when omitted the event template
+            formats one.
         templates: Optional template mapping overriding the defaults.
         **fields: Structured event fields.  They are stored in the record's
             ``activerecord`` payload and are never formatted as SQL parameters.

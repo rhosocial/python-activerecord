@@ -118,7 +118,7 @@ def _coerce_param_value(value: Any, annotation: Any) -> Any:
 
 
 def _build_execute_callback(backend: Any) -> Callable[[str, Any, Dict[str, Any]], Dict[str, Any]]:
-    """Build a sync execute callback for ProcedureContext.
+    """Create a sync execute callback for ProcedureContext.
 
     Resolves named expressions and dispatches them to the backend.
     This is the canonical implementation shared by ``ProcedureRunner``
@@ -1142,7 +1142,7 @@ class _BaseProcedureRunner:
         self._allowed_modules = list(allowed_modules) if allowed_modules else None
         if procedure_class is not None:
             # Used by callers that already hold a procedure class, such as a
-            # migration group built from functions.  No import is needed.
+            # migration group created from functions.  No import is needed.
             self._procedure_class = procedure_class
             self._params_info = procedure_class.get_parameters()
             self._qualified_name = getattr(procedure_class, "__qualname__", "<anonymous>")
@@ -1315,8 +1315,8 @@ class ProcedureRunner(_BaseProcedureRunner):
             backend: The database backend (required). Must be a sync backend.
             user_params: User-provided parameters.
             transaction_mode: Transaction mode (auto, step, none).
-            dry_run: Render statements without executing them.
-            context_factory: Optional callable building the procedure context.
+            dry_run: Format statements without executing them.
+            context_factory: Optional callable constructing the procedure context.
 
         Returns:
             ProcedureResult with outputs and logs.
@@ -1501,8 +1501,8 @@ class AsyncProcedureRunner(_BaseProcedureRunner):
             backend: The database backend (required). Must be an async backend.
             user_params: User-provided parameters.
             transaction_mode: Transaction mode (auto, step, none).
-            dry_run: Render statements without executing them.
-            context_factory: Optional callable building the procedure context.
+            dry_run: Format statements without executing them.
+            context_factory: Optional callable constructing the procedure context.
 
         Returns:
             ProcedureResult with outputs and logs.

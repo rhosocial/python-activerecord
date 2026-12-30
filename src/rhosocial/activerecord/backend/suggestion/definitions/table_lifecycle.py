@@ -5,7 +5,7 @@ A request carries *facts only*: the table reference, the shapes the model
 declares (columns, primary key, indexes, constraints, comments), the partition
 declaration, the generated-key preference and the caller's drop modifiers.
 Version, connection and SQL text stay out -- version lives on the dialect,
-the connection belongs to the backend, and the suggestion layer never renders
+the connection belongs to the backend, and the suggestion layer never formats
 SQL.
 
 The property vocabularies name what a caller may ask to have reported.  A
@@ -237,7 +237,7 @@ class CreateTableRequest(_TableLifecycleRequest):
     partition: Optional[Any] = None
     generated_key: Optional[GeneratedKeyRequest] = None
     #: The caller's own CREATE TABLE flags and table-level options.  The
-    #: suggestion layer never renders them; a backend reads them only to
+    #: suggestion layer never formats them; a backend reads them only to
     #: decide where the option belongs in the plan.
     if_not_exists: bool = False
     table_options: Optional[Any] = None

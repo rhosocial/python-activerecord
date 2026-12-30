@@ -13,7 +13,7 @@ class QueryMixin(IActiveRecord):
     """Mixin class providing query functionality for ActiveRecord models.
 
     Provides:
-    - Query builder interface
+    - Query construction interface
     - Custom query class support
     """
 
@@ -24,10 +24,10 @@ class QueryMixin(IActiveRecord):
         """
         Create a new query instance configured for this model class.
 
-        This method serves as the primary entry point for building database queries
+        This method serves as the primary entry point for constructing database queries
         against this model. It returns a fresh query object that is pre-configured
         with the model's table information and can be chained with various query
-        methods to build complex queries.
+        methods to assemble complex queries.
 
         The method uses the model's configured query class (stored in __query_class__)
         to create the appropriate query instance. This allows for customization of
@@ -50,7 +50,7 @@ class QueryMixin(IActiveRecord):
         Note:
             Each call to this method returns a new query instance, so queries
             are not shared between calls. This allows multiple independent queries
-            to be built simultaneously.
+            to be created simultaneously.
 
         Example:
             ```python
@@ -77,7 +77,7 @@ class AsyncQueryMixin:
     """Async query mixin providing query functionality for ActiveRecord models.
 
     Provides:
-    - Query builder interface
+    - Query construction interface
     - Custom query class support
     """
 
@@ -88,10 +88,10 @@ class AsyncQueryMixin:
         """
         Create a new query instance configured for this model class.
 
-        This method serves as the primary entry point for building database queries
+        This method serves as the primary entry point for constructing database queries
         against this model. It returns a fresh query object that is pre-configured
         with the model's table information and can be chained with various query
-        methods to build complex queries.
+        methods to assemble complex queries.
 
         The method uses the model's configured query class (stored in __query_class__)
         to create the appropriate query instance. This allows for customization of
@@ -114,7 +114,7 @@ class AsyncQueryMixin:
         Note:
             Each call to this method returns a new query instance, so queries
             are not shared between calls. This allows multiple independent queries
-            to be built simultaneously.
+            to be created simultaneously.
 
         Example:
             ```python

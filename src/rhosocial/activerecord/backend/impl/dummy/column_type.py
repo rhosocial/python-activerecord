@@ -1,9 +1,9 @@
 # src/rhosocial/activerecord/backend/impl/dummy/column_type.py
 """The dummy dialect's column-type table: core's dialect-less baseline.
 
-The dummy dialect renders the portable SQL surface and stands for no server,
+The dummy dialect formats the portable SQL surface and stands for no server,
 so its table is the portable baseline -- deliberately **not** SQLite's table,
-even though SQLite is the backend built into core and the two are easy to
+even though SQLite is the backend bundled with core and the two are easy to
 conflate. It is the dialect-less default a unit test reads, not a copy of any
 one backend: where a real backend has stated its own answer (sequences as
 JSONColumn, for instance), the dummy keeps the standard-shaped one.

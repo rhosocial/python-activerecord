@@ -382,7 +382,7 @@ class TransactionManagerBase(ABC):
         return f"{self._savepoint_prefix}_{level}"
 
     def _build_begin_sql(self) -> Tuple[str, tuple]:
-        """Build BEGIN TRANSACTION SQL using expression system.
+        """Format BEGIN TRANSACTION SQL with the expression system.
 
         This method creates a BeginTransactionStatement and delegates
         SQL generation to the backend's dialect.
@@ -403,7 +403,7 @@ class TransactionManagerBase(ABC):
         return expr.to_sql()
 
     def _build_commit_sql(self) -> Tuple[str, tuple]:
-        """Build COMMIT SQL using expression system.
+        """Format COMMIT SQL with the expression system.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
@@ -414,7 +414,7 @@ class TransactionManagerBase(ABC):
         return expr.to_sql()
 
     def _build_rollback_sql(self, savepoint: Optional[str] = None) -> Tuple[str, tuple]:
-        """Build ROLLBACK SQL using expression system.
+        """Format ROLLBACK SQL with the expression system.
 
         Args:
             savepoint: Optional savepoint name to rollback to.
@@ -430,7 +430,7 @@ class TransactionManagerBase(ABC):
         return expr.to_sql()
 
     def _build_savepoint_sql(self, name: str) -> Tuple[str, tuple]:
-        """Build SAVEPOINT SQL using expression system.
+        """Format SAVEPOINT SQL with the expression system.
 
         Args:
             name: Savepoint name.
@@ -444,7 +444,7 @@ class TransactionManagerBase(ABC):
         return expr.to_sql()
 
     def _build_release_savepoint_sql(self, name: str) -> Tuple[str, tuple]:
-        """Build RELEASE SAVEPOINT SQL using expression system.
+        """Format RELEASE SAVEPOINT SQL with the expression system.
 
         Args:
             name: Savepoint name.

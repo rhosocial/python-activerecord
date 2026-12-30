@@ -21,7 +21,7 @@ Pydantic's ``BaseModel.__init__`` precedes the mixin in the MRO, so the
 mixin's ``__init__`` never runs and the validation is skipped entirely.
 
 ``__init_subclass__`` is not a usable replacement either — it fires while
-the class body is still being built, before Pydantic has collected
+the class body is still being created, before Pydantic has collected
 ``model_fields``, so ``model_fields`` is empty and every knob would look
 missing.
 

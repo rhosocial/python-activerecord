@@ -13,7 +13,7 @@ from rhosocial.activerecord.backend.suggestion.definitions.state import (
     SuggestionValueState,
 )
 
-#: The access methods the dummy dialect renders.
+#: The access methods the dummy dialect formats.
 DUMMY_INDEX_TYPES = ("BTREE",)
 
 

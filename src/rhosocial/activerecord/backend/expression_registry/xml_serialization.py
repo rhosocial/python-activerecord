@@ -1,8 +1,8 @@
 # src/rhosocial/activerecord/backend/expression_registry/xml_serialization.py
 """
-XML rendering of an expression artifact.
+XML formatting of an expression artifact.
 
-The artifact is produced by the JSON codec first and rendered here, then parsed
+The artifact is produced by the JSON codec first and formatted here, then parsed
 back into the identical dict, so ``deserialize()`` is reused unchanged and the
 two renderings cannot disagree about what a node is.
 

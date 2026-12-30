@@ -4,7 +4,7 @@ Final ActiveRecord classes assembled from modular mixins.
 
 Each mixin contributes a distinct capability:
 - RelationManagementMixin: has_many / belongs_to relation declarations and lazy loading
-- QueryMixin / AsyncQueryMixin: find_one, find_all, query() builder entry point
+- QueryMixin / AsyncQueryMixin: find_one, find_all, query() creator entry point
 - ColumnNameMixin: UseColumn annotation → physical column name mapping
 - FieldAdapterMixin: UseAdapter annotation → per-field type conversion
 - DerivedFieldMixin: DerivedField annotation → database-computed virtual columns

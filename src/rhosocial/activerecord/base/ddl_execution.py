@@ -204,7 +204,7 @@ class TableDDLExecutor:
         self.backend = backend
 
     def execute(self, plan: TableDDLPlan, *, dry_run: bool = False) -> TableDDLResult:
-        """Apply (or only render, under *dry_run*) every statement in *plan*."""
+        """Apply (or only format, under *dry_run*) every statement in *plan*."""
         formatted = self._format(plan)
         if dry_run:
             return TableDDLResult(plan=plan, executed=formatted, dry_run=True)
@@ -231,9 +231,9 @@ class TableDDLExecutor:
 
     @staticmethod
     def _format(plan: TableDDLPlan) -> Tuple[Tuple[str, Any], ...]:
-        """Render every statement before any of them runs.
+        """Format every statement before any of them runs.
 
-        Rendering the whole chain first means a formatting failure surfaces
+        Formatting the whole chain first means a formatting failure surfaces
         before the database is touched, so a plan that cannot be spelled is
         never half-applied.
         """
@@ -289,7 +289,7 @@ class AsyncTableDDLExecutor:
         self.backend = backend
 
     async def execute(self, plan: TableDDLPlan, *, dry_run: bool = False) -> TableDDLResult:
-        """Apply asynchronously (or only render, under *dry_run*) every statement in *plan*."""
+        """Apply asynchronously (or only format, under *dry_run*) every statement in *plan*."""
         formatted = self._format(plan)
         if dry_run:
             return TableDDLResult(plan=plan, executed=formatted, dry_run=True)
