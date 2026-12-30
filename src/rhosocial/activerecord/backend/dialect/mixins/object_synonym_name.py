@@ -19,10 +19,10 @@ __all__ = ["SynonymObjectMixin"]
 
 
 class SynonymObjectMixin(NamespaceMixin):
-    """Renders a synonym as its name."""
+    """Formats a synonym as its name."""
 
     def format_synonym_object(self, expr: "Synonym") -> "Tuple[str, tuple]":
-        """Render *expr* as a synonym name.
+        """Format *expr* as a synonym name.
 
         Args:
             expr: The synonym being named.

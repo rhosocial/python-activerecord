@@ -36,7 +36,7 @@ class CreateTableLikeSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_table_like_statement(self, expr: "CreateTableLikeStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTableLikeStatement`.
+        """Format a :class:`~....expression.statements.CreateTableLikeStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

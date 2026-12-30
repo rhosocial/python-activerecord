@@ -24,7 +24,7 @@ class JsonTableSource(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_json_table"
 
     def __init__(
@@ -39,12 +39,12 @@ class JsonTableSource(TableSource):
         """Project JSON into rows.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             source: Expression producing the JSON document.
             path: JSON path selecting the rows.
             columns: Column projections.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         self.source = source

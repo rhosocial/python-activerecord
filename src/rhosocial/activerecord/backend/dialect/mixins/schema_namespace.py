@@ -8,21 +8,21 @@ Two things live here, and they are deliberately separate:
   namespace levels *expr* carries are ones this dialect can express, and raises
   when they are not.
 
-* :meth:`NamespaceMixin.format_qualified_name` -- the spelling. It builds the
+* :meth:`NamespaceMixin.format_qualified_name` -- the spelling. It creates the
   qualified name, and its ``separator`` says what goes between the levels.
 
 They were one method called ``render_namespace`` until this branch. The name was
 wrong in a way that mattered: the method's body is five checks and three spelling
 steps, and the whole tree is otherwise consistent -- 751 ``format_*`` methods that
-build SQL and 15 ``validate_*`` that do not -- with this as the only ``render_*``
-in the package. A validation wearing a builder's name is hard to reason about, and
+create SQL and 15 ``validate_*`` that do not -- with this as the only ``render_*``
+in the package. A validation wearing a creator's name is hard to reason about, and
 it is hard to notice that the two responsibilities are already separable.
 
 Keeping the spelling here rather than repeating it in every ``format_*_object``
 is deliberate. Those fifteen methods all do the same three things: read the
 object's slots, quote each level, join them. Duplicating that fifteen times would
 make every dialect responsible for keeping fifteen copies in step, and the failure
-mode would be a name rendered one level short.
+mode would be a name formatted one level short.
 
 What this module does *not* do is decide the shape. Engines differ, and they
 differ in the way that matters:
@@ -34,7 +34,7 @@ differ in the way that matters:
 * Firebird has a single unnamed namespace, and no engine qualifies names with it.
 
 A level the caller supplied has to appear in the SQL or be reported as unusable.
-Rendering a name against a dialect that cannot express one of its levels produces
+Formatting a name against a dialect that cannot express one of its levels produces
 a statement naming a different object than the caller asked for, so
 :meth:`validate_namespace` raises rather than dropping it.
 """
@@ -48,7 +48,7 @@ __all__ = ["NamespaceMixin"]
 class NamespaceMixin:
     """Checks the namespace levels a name carries, and spells the name out.
 
-    Mixed into dialects that name objects. It builds no statement of its own:
+    Mixed into dialects that name objects. It creates no statement of its own:
     :meth:`validate_namespace` accepts or refuses, and the per-kind
     ``format_*_object`` asks :meth:`format_qualified_name` for the text.
     """
@@ -75,22 +75,22 @@ class NamespaceMixin:
         return True
 
     def validate_catalog_qualification(self, expr: "SchemaObject") -> bool:
-        """One check: a catalog present on the name is actually rendered."""
+        """One check: a catalog present on the name is actually formatted."""
         from ..exceptions import UnsupportedFeatureError
 
         if expr.catalog_name and not self.supports_catalog_qualification():
             raise UnsupportedFeatureError(
                 self.name,
-                "rendering a catalog qualifier",
+                "formatting a catalog qualifier",
                 suggestion=(
                     f"{self.name} has a catalog but does not qualify names with it; "
-                    f"override supports_catalog_qualification() to render it"
+                    f"override supports_catalog_qualification() to format it"
                 ),
             )
         return True
 
     def validate_schema_qualification(self, expr: "SchemaObject") -> bool:
-        """One check: a schema qualifier is allowed and rendered."""
+        """One check: a schema qualifier is allowed and formatted."""
         from ..exceptions import UnsupportedFeatureError
 
         if expr.schema_name and not self.supports_schema_qualification():
@@ -110,7 +110,7 @@ class NamespaceMixin:
         """Accept or refuse the namespace levels *expr* carries.
 
         The check this class performs for every named object. Called while
-        rendering rather than while constructing, because at construction the
+        formatting rather than while constructing, because at construction the
         dialect may not be settled and the slots may not be complete. It is a
         pure composition of one-check validators, each independently overridable.
         """
@@ -124,7 +124,7 @@ class NamespaceMixin:
         return True
 
     def format_qualified_name(self, expr: "SchemaObject") -> "Tuple[str, tuple]":
-        """Build the qualified name of *expr*, levels joined by the separator.
+        """Create the qualified name of *expr*, levels joined by the separator.
 
         The spelling half of what ``render_namespace`` used to do. The levels and
         their order come from the object's slots; the separator comes from
@@ -132,7 +132,7 @@ class NamespaceMixin:
 
         Call :meth:`validate_namespace` first. This method assumes the levels are
         ones the dialect can express, and a caller who skips the check gets a
-        name built from levels the engine cannot resolve.
+        name created from levels the engine cannot resolve.
 
         Args:
             expr: The object being named.
@@ -163,13 +163,13 @@ class NamespaceMixin:
         Read from this method rather than inferred from which protocols the class
         inherits, because ``runtime_checkable`` protocols match structurally -- a
         dialect can satisfy a catalog protocol while declaring no catalog, and
-        treating that as support renders a name for an engine that cannot resolve
+        treating that as support formats a name for an engine that cannot resolve
         it.
         """
         return False
 
     def supports_catalog_qualification(self) -> bool:
-        """Whether the outer namespace is rendered onto a name that carries one.
+        """Whether the outer namespace is formatted onto a name that carries one.
 
         Distinct from :meth:`supports_catalog`: PostgreSQL has a database and
         normally leaves it implicit, so it answers ``True`` here and ``False``

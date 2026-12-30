@@ -53,10 +53,10 @@ class DDLStatement(CategoryBase, BaseExpression):
 
     The protocol's member is an attribute; declaring it as class data satisfies
     the same contract as the ``statement_type`` property on DQL/DML nodes, and
-    lets the identity be read off the class without building an instance.
+    lets the identity be read off the class without constructing an instance.
 
     ``CategoryBase`` keeps the family base out of the artifact registry: no
-    artifact names it, and admitting it would publish a kind that renders no
+    artifact names it, and admitting it would publish a kind that formats no
     SQL. Concrete members inherit the marker only indirectly, so they stay
     registered and serializable.
     """

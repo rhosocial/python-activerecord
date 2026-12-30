@@ -5,7 +5,7 @@ A conflict clause that writes a column back needs the incoming row's value,
 not the stored one. The spelling differs per engine -- PostgreSQL and SQLite
 name the pseudo-relation ``excluded``, MySQL and MariaDB use ``VALUES(col)`` --
 so the node states *which column*s proposed value is meant and the dialect
-renders it.
+formats it.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ class ProposedValue(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_proposed_value"
 
 

@@ -43,7 +43,7 @@ class ViewMixin:
         server sees it (``DPY-4009``).
 
         A dialect that does not answer refuses the statement by name, with
-        the way out named -- build the query with an inlined literal.
+        the way out named -- create the query with an inlined literal.
         """
         return False
 
@@ -101,7 +101,7 @@ class ViewMixin:
         """Format a CREATE VIEW statement.
 
         Args:
-            expr: The CreateViewStatement to render.
+            expr: The CreateViewStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple where ``params`` holds the parameters
@@ -109,7 +109,7 @@ class ViewMixin:
 
         Raises:
             TypeError: ``CreateViewStatement.view`` is not a View. Another object
-            kind would have had its own name rendered as the view's.
+            kind would have had its own name formatted as the view's.
         """
         if not isinstance(expr.view, View):
             raise TypeError(
@@ -201,14 +201,14 @@ class ViewMixin:
         """Format a DROP VIEW statement.
 
         Args:
-            expr: The DropViewStatement to render.
+            expr: The DropViewStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
 
         Raises:
             TypeError: ``DropViewStatement.view`` is not a View. Another object
-            kind would have had its own name rendered as the view's.
+            kind would have had its own name formatted as the view's.
             UnsupportedFeatureError: If the dialect does not support
                 DROP VIEW, or IF EXISTS / CASCADE / RESTRICT for DROP VIEW.
         """
@@ -251,7 +251,7 @@ class ViewMixin:
         sees it (``DPY-4009``).
 
         A dialect that does not answer refuses the statement by name, with
-        the way out named -- build the query with an inlined literal.
+        the way out named -- create the query with an inlined literal.
         """
         return False
 
@@ -287,7 +287,7 @@ class ViewMixin:
         """Format a CREATE MATERIALIZED VIEW statement.
 
         Args:
-            expr: The CreateMaterializedViewStatement to render.
+            expr: The CreateMaterializedViewStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple where ``params`` holds the parameters
@@ -295,7 +295,7 @@ class ViewMixin:
 
         Raises:
             TypeError: ``CreateMaterializedViewStatement.view`` is not a
-            MaterializedView. A plain view would render as a well-formed CREATE
+            MaterializedView. A plain view would format as a well-formed CREATE
             MATERIALIZED VIEW over that view's name.
             UnsupportedFeatureError: If the dialect does not support
                 materialized views.
@@ -349,14 +349,14 @@ class ViewMixin:
         """Format a DROP MATERIALIZED VIEW statement.
 
         Args:
-            expr: The DropMaterializedViewStatement to render.
+            expr: The DropMaterializedViewStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
 
         Raises:
             TypeError: ``DropMaterializedViewStatement.view`` is not a
-            MaterializedView. A plain view would render as a well-formed DROP
+            MaterializedView. A plain view would format as a well-formed DROP
             MATERIALIZED VIEW over that view's name.
             UnsupportedFeatureError: If the dialect does not support
                 materialized views.
@@ -391,14 +391,14 @@ class ViewMixin:
         """Format a REFRESH MATERIALIZED VIEW statement.
 
         Args:
-            expr: The RefreshMaterializedViewStatement to render.
+            expr: The RefreshMaterializedViewStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
 
         Raises:
             TypeError: ``RefreshMaterializedViewStatement.view`` is not a
-            MaterializedView. A plain view would render as a well-formed REFRESH
+            MaterializedView. A plain view would format as a well-formed REFRESH
             MATERIALIZED VIEW over that view's name.
             UnsupportedFeatureError: If the dialect does not support refreshing
                 materialized views.

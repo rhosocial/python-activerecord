@@ -45,7 +45,7 @@ class Parameter(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_parameter_expression"
 
     #: ``None`` is the SQL ``NULL``, so this required parameter may hold it.

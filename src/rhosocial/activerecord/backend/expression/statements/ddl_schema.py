@@ -56,7 +56,7 @@ class CreateSchemaStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_schema_statement"
 
 
@@ -110,5 +110,5 @@ class DropSchemaStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_schema_statement"

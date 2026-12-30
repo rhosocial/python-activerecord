@@ -18,11 +18,11 @@ described what had been taken away rather than what was left.
 What is deliberately **not** here:
 
 * no ``__init__`` -- a value type declares what operations exist, not how a node
-  is built. A node binds its dialect through :class:`BaseExpression` directly.
-* no ``to_sql`` -- a value type cannot render, because it is not a node. A node
-  renders itself through its own ``format_method``; see
+  is created. A node binds its dialect through :class:`BaseExpression` directly.
+* no ``to_sql`` -- a value type cannot format, because it is not a node. A node
+  formats itself through its own ``format_method``; see
   :class:`~...expression.functions.advanced_functions.DeclaredValueType` for how a node
-  that also names a value type keeps its own rendering.
+  that also names a value type keeps its own formatting.
 * no forwarding -- the value types do not walk MROs to find each other. That
   existed for a wrapper holding a call; a node holding nothing does not need it.
 * no value -- the value at a position belongs to
@@ -74,13 +74,13 @@ class TextValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -105,13 +105,13 @@ class NumericValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -136,13 +136,13 @@ class TemporalValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -161,13 +161,13 @@ class BooleanValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -186,13 +186,13 @@ class ArrayValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -214,13 +214,13 @@ class JSONValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -244,13 +244,13 @@ class OpaqueValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -274,13 +274,13 @@ class XMLValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface for two reasons. The registrar skips
         a class with unimplemented abstract methods, so a surface never enters
         the kind whitelist as a name nothing can produce. And a node that forgets
-        its own ``format_method`` fails when its class is built rather than when
-        it is rendered -- a mistake at import rather than at query time.
+        its own ``format_method`` fails when its class is created rather than when
+        it is formatted -- a mistake at import rather than at query time.
         """
         raise NotImplementedError
 
@@ -311,12 +311,12 @@ class SurfaceOnlyValue(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Never implemented: a surface is not a node and cannot render.
+        """Never implemented: a surface is not a node and cannot format.
 
         Declared abstract in every surface so that the registrar skips it
         (a surface never enters the kind whitelist as a name nothing can
         produce) and so that a node forgetting its own ``format_method``
-        fails when its class is built rather than when it is rendered.
+        fails when its class is created rather than when it is formatted.
         """
         raise NotImplementedError
 

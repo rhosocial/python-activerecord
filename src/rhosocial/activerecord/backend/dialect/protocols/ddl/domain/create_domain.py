@@ -2,7 +2,7 @@
 """
 CreateDomainSupport.
 
-``CREATE DOMAIN`` -- declare a type built from another type plus constraints.
+``CREATE DOMAIN`` -- declare a type created from another type plus constraints.
 
 Naming an object is not here -- that is
 :mod:`~rhosocial.activerecord.backend.dialect.protocols.object`.
@@ -20,7 +20,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class CreateDomainSupport(Protocol):
-    """``CREATE DOMAIN`` -- declare a type built from another type plus constraints.
+    """``CREATE DOMAIN`` -- declare a type created from another type plus constraints.
 
     One protocol per statement expression: the ``format_*`` methods below are
     the counterparts of the ``format_method`` those expressions declare.
@@ -136,7 +136,7 @@ class CreateDomainSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_domain_statement(self, expr: "CreateDomainStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateDomainStatement`.
+        """Format a :class:`~....expression.statements.CreateDomainStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -144,7 +144,7 @@ class CreateDomainSupport(Protocol):
         ...  # pragma: no cover
 
     def format_domain_value_expression(self, expr: "DomainValueExpression") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DomainValueExpression`.
+        """Format a :class:`~....expression.statements.DomainValueExpression`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -152,7 +152,7 @@ class CreateDomainSupport(Protocol):
         ...  # pragma: no cover
 
     def format_domain_check_constraint(self, expr: "DomainCheckConstraint") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DomainCheckConstraint`.
+        """Format a :class:`~....expression.statements.DomainCheckConstraint`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

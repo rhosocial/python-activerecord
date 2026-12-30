@@ -45,7 +45,7 @@ class Table(RelationObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this table."""
+        """The dialect formatting method that formats this table."""
         return "format_table_object"
 
 
@@ -70,7 +70,7 @@ class View(RelationObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this view."""
+        """The dialect formatting method that formats this view."""
         return "format_view_object"
 
 
@@ -79,7 +79,7 @@ class MaterializedView(RelationObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this materialized view."""
+        """The dialect formatting method that formats this materialized view."""
         return "format_materialized_view_object"
 
 
@@ -88,5 +88,5 @@ class ForeignTable(RelationObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this foreign table."""
+        """The dialect formatting method that formats this foreign table."""
         return "format_foreign_table_object"

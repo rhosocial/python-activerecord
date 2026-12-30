@@ -36,7 +36,7 @@ from ..value_types.value_types import (
 )
 
 class DeclaredValueType:
-    """Render this node itself rather than the call a value class would wrap.
+    """Format this node itself rather than the call a value class would wrap.
 
     The typed value classes in :mod:`..core` are *wrappers*: they hold a node
     and delegate ``to_sql`` to it, which is what lets one class stand for
@@ -52,7 +52,7 @@ class DeclaredValueType:
     """
 
     def to_sql(self):
-        """Render through this node's own ``format_method``.
+        """Format through this node's own ``format_method``.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
@@ -63,7 +63,7 @@ class DeclaredValueType:
 class JSONPathMode(str, Enum):
     #: A member *is* the word it carries; see ``SortDirection.__str__``.
     __str__ = str.__str__
-    """How a JSON path expression should be rendered by the dialect.
+    """How a JSON path expression should be formatted by the dialect.
 
     - ``AUTO``: Use arrow operators if supported, else function-based.
     - ``ARROW``: Force arrow operators (-> / ->>); raises if unsupported.
@@ -87,7 +87,7 @@ class JSONPathMode(str, Enum):
 
 #: Annotation class -> the class standing for both a CASE and that annotation.
 #: Populated on first use by :meth:`CaseExpression._class_for`; see there for
-#: why it is built at all and why it is kept.
+#: why it is created at all and why it is kept.
 _CASE_ANNOTATION_CLASSES = {}
 
 
@@ -118,7 +118,7 @@ class CaseExpression(
     a ``Parameter`` declares no kind, so it neither agrees nor disagrees, and what
     matters is that the branches which *do* declare a kind declare the same one.
 
-    When they agree, the node is built as an instance of the agreed value class
+    When they agree, the node is created as an instance of the agreed value class
     so the answer is readable off the object. When they disagree -- integer here
     and float there -- the CASE is legal SQL that answers with neither kind, so
     no typed wrapper is offered and the bare class stands for it. Guessing the
@@ -126,12 +126,12 @@ class CaseExpression(
     have, and "unknown" is a result the caller can handle.
 
     That is why this class declares no single value type of its own: the answer
-    is per-instance, and :class:`DeclaredValueType` keeps it rendering itself
+    is per-instance, and :class:`DeclaredValueType` keeps it formatting itself
     whichever it turns out to be.
     """
 
     def __new__(cls, dialect=None, value=None, cases=None, else_result=None, alias=None):
-        """Build as the agreed value class, when the branches declare one.
+        """Create as the agreed value class, when the branches declare one.
 
         Returns an instance of a class that *is* both this CASE and the agreed
         value class, or of ``cls`` alone when the branches disagree or none of
@@ -164,12 +164,12 @@ class CaseExpression(
     def _class_for(cls, annotation):
         """The class standing for both this CASE and *annotation*.
 
-        Built once per annotation and kept, because building it per expression
+        Created once per annotation and kept, because constructing it per expression
         would make ``type(x)`` differ between two CASE expressions that answer
         with the same thing -- which is the thing being fixed.
 
         The bases are ordered so that ``CaseExpression`` supplies the CASE state,
-        :class:`DeclaredValueType` supplies the rendering, and the annotation's
+        :class:`DeclaredValueType` supplies the formatting, and the annotation's
         **value_type** supplies the operations. The value_type rather than the
         annotation itself, because this class already derives from
         ``DeclaredValueType`` and the annotation derives from it too: asking for
@@ -177,8 +177,8 @@ class CaseExpression(
         only mixins, so it settles cleanly.
 
         What this gives up is the annotation's own ``format_method`` -- the one
-        that renders the node the annotation holds. That is the point: a CASE
-        holds branches, not a node, so it must render as itself.
+        that formats the node the annotation holds. That is the point: a CASE
+        holds branches, not a node, so it must format as itself.
         """
         value_type = annotation.value_type_of()
         try:
@@ -215,7 +215,7 @@ class CaseExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_case_expression"
 
 
@@ -224,7 +224,7 @@ class ExistsPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_exists_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", subquery: Union["Subquery", "BaseExpression"], is_not: bool = False):
@@ -245,7 +245,7 @@ class AnyPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_any_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", expr: "BaseExpression", op: str, array_expr: "BaseExpression"):
@@ -260,7 +260,7 @@ class AllPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_all_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", expr: "BaseExpression", op: str, array_expr: "BaseExpression"):
@@ -287,7 +287,7 @@ class WindowFrameSpecification(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_window_frame_specification"
 
 
@@ -319,7 +319,7 @@ class WindowSpecification(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_window_specification"
 
 
@@ -338,7 +338,7 @@ class WindowDefinition(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_window_definition"
 
 
@@ -355,7 +355,7 @@ class WindowClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_window_clause"
 
 
@@ -407,7 +407,7 @@ class JSONDocumentValue(
         self.mode = JSONPathMode.from_value(mode)
         # DDL positions (a functional index on a JSON key, for instance) cannot
         # carry bind parameters: the server rejects a parameter in an index
-        # expression before it can infer its type. Callers building such an
+        # expression before it can infer its type. Callers constructing such an
         # expression opt into an escaped inline literal here. The default stays
         # parameterized so an untrusted, document-driven path cannot change the
         # shape of an ordinary query.
@@ -415,7 +415,7 @@ class JSONDocumentValue(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_json_expression"
 
 
@@ -438,7 +438,7 @@ class JSONTextValue(
     :class:`~...expression.value_types.value_types.TextValue` and its operations.
 
     One consequence of inheriting the document class is that the JSON accessors
-    stay reachable here too: ``DeclaredValueType`` renders the node and this
+    stay reachable here too: ``DeclaredValueType`` formats the node and this
     class does not hold one, so it cannot drop the mixin without also losing
     ``json_value``. That is a known over-offer -- a scalar is not navigable --
     and it is stated in the test that covers it rather than papered over.
@@ -477,7 +477,7 @@ class ArrayOperation(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_array_expression"
 
 
@@ -502,9 +502,9 @@ class TrimExpression(
 
     The node exists for one reason: the standard form is a syntax error on
     SQLite, so the spelling has to be a dialect decision. When the factory
-    built a raw SQL string instead, no dialect hook could reach it -- the
+    created a raw SQL string instead, no dialect hook could reach it -- the
     string was already text by the time anyone could vote. As a node, the
-    standard form is the default rendering and SQLite overrides
+    standard form is the default formatting and SQLite overrides
     ``format_trim_expression`` with its function forms.
 
     Attributes:
@@ -534,7 +534,7 @@ class TrimExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_trim_expression"
 
 
@@ -577,7 +577,7 @@ class RepeatFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_repeat_expression"
 
 
@@ -624,7 +624,7 @@ class LpadFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_lpad_expression"
 
 
@@ -662,7 +662,7 @@ class RpadFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_rpad_expression"
 
 
@@ -699,5 +699,5 @@ class OrderedSetAggregation(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_ordered_set_aggregation"

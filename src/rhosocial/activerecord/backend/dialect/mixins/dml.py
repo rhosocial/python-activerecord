@@ -1,11 +1,10 @@
 # .../mixins/dml.py
-"""Base DML rendering mixin. Returning lives in its own mixin."""
+"""Base DML formatting mixin. Returning lives in its own mixin."""
 
 from typing import TYPE_CHECKING, Tuple, List, Any
 from ..exceptions import UnsupportedFeatureError
 from ...expression.bases.bases import BaseExpression
 from ...expression.objects import Table
-from ..protocols.query.insert_or_clause import InsertOrClauseSupport
 from .partition_selection import PartitionSelectionMixin
 from .returning_mixin import ReturningMixin
 
@@ -26,7 +25,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             """Format an INSERT statement.
 
             Args:
-                expr: The InsertStatement to render.
+                expr: The InsertStatement to format.
 
             Returns:
                 A ``(sql, params)`` tuple of the statement text and its bind
@@ -34,7 +33,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
 
             Raises:
                 TypeError: ``InsertStatement.into`` is not a Table. Another object kind
-                would have had its own name rendered as the INTO target.
+                would have had its own name formatted as the INTO target.
                 UnsupportedFeatureError: If a RETURNING clause is requested but the
                     dialect does not support it.
             """
@@ -80,14 +79,14 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             return sql, tuple(all_params)
 
         def format_insert_values_source(self, expr: "ValuesSource") -> Tuple[str, tuple]:
-            """Render a ``VALUES`` list as an INSERT's data source.
+            """Format a ``VALUES`` list as an INSERT's data source.
 
-            A cell is either an expression (rendered through its own ``to_sql()``)
+            A cell is either an expression (formatted through its own ``to_sql()``)
             or a plain host value, which becomes a bind parameter directly -- the
             node stores what the caller gave it and this formatter decides how each
-            cell renders. A bare value's driver compatibility is the caller's
+            cell formats. A bare value's driver compatibility is the caller's
             concern: a scalar always binds, and an object the driver rejects
-            surfaces at ``execute`` rather than being silently re-rendered here.
+            surfaces at ``execute`` rather than being silently re-formatted here.
 
             Args:
                 expr: The :class:`ValuesSource` holding the rows to insert.
@@ -112,7 +111,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             return "VALUES " + ", ".join(rows_sql), tuple(all_params)
 
         def format_insert_select_source(self, expr: "SelectSource") -> Tuple[str, tuple]:
-            """Render the query an INSERT selects its rows from.
+            """Format the query an INSERT selects its rows from.
 
             Args:
                 expr: The :class:`SelectSource` carrying the query.
@@ -123,7 +122,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             return expr.select_query.to_sql()
 
         def format_insert_default_values_source(self, expr: "DefaultValuesSource") -> Tuple[str, tuple]:
-            """Render the ``DEFAULT VALUES`` keyword.
+            """Format the ``DEFAULT VALUES`` keyword.
 
             Args:
                 expr: The :class:`DefaultValuesSource`; it carries nothing, and the
@@ -177,7 +176,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             """Format an UPDATE statement.
 
             Args:
-                expr: The UpdateStatement to render.
+                expr: The UpdateStatement to format.
 
             Returns:
                 A ``(sql, params)`` tuple of the statement text and its bind
@@ -185,7 +184,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
 
             Raises:
                 TypeError: ``UpdateStatement.table`` is not a Table. Another object
-                kind would have had its own name rendered as the UPDATE target.
+                kind would have had its own name formatted as the UPDATE target.
                 UnsupportedFeatureError: If a partition selection or a RETURNING
                     clause is requested but the dialect does not support it.
             """
@@ -194,7 +193,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
         def _format_update_statement(
             self, expr: "UpdateStatement", *, partition_after_set: bool
         ) -> Tuple[str, tuple]:
-            """Render UPDATE, placing the partition clause where *partition_after_set* says.
+            """Format UPDATE, placing the partition clause where *partition_after_set* says.
 
             A helper, not a capability member: the dialects that spell the
             partition clause after the SET list (ClickHouse) override the public
@@ -236,7 +235,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
                 from_params: List[Any] = []
 
                 def _fmt_from(source):
-                    """Render a single FROM source and return ``(sql, params)``.
+                    """Format a single FROM source and return ``(sql, params)``.
 
                     Handles raw table names, subqueries, and general expressions.
                     """
@@ -283,7 +282,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
             """Format a DELETE statement.
 
             Args:
-                expr: The DeleteStatement to render.
+                expr: The DeleteStatement to format.
 
             Returns:
                 A ``(sql, params)`` tuple of the statement text and its bind
@@ -291,7 +290,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
 
             Raises:
                 TypeError: An entry of ``DeleteStatement.tables`` is not a Table.
-                Another object kind would have had its own name rendered after DELETE
+                Another object kind would have had its own name formatted after DELETE
                 FROM.
                 UnsupportedFeatureError: If a RETURNING clause is requested but the
                     dialect does not support it.
@@ -330,7 +329,7 @@ class DMLMixin(ReturningMixin, PartitionSelectionMixin):
                 using_params: List[Any] = []
 
                 def _fmt_using(source):
-                    """Render a single USING source and return ``(sql, params)``.
+                    """Format a single USING source and return ``(sql, params)``.
 
                     Handles raw names, subqueries, general expressions, and other
                     values (stringified as a fallback).

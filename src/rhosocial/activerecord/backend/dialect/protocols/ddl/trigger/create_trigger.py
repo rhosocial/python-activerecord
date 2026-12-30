@@ -90,7 +90,7 @@ class CreateTriggerSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_trigger_statement(self, expr: "CreateTriggerStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTriggerStatement`.
+        """Format a :class:`~....expression.statements.CreateTriggerStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

@@ -6,10 +6,10 @@ The two ``INSERT`` modifiers the core statement node declares are
 but replace an existing row" and "insert, but ignore a conflicting row".
 
 A dialect that cannot spell one of them has no way to honour the request by
-rendering a plain ``INSERT`` -- that would silently change the statement's
+formatting a plain ``INSERT`` -- that would silently change the statement's
 meaning. Such a dialect therefore declares ``False`` here and the formatter
 refuses the statement instead of emitting it. A dialect that can spell it
-declares ``True`` and renders its own form.
+declares ``True`` and formats its own form.
 """
 
 from typing import Protocol, runtime_checkable

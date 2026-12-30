@@ -61,7 +61,7 @@ class DomainCheckConstraint(BaseExpression):
     """A domain ``CHECK`` constraint with an optional constraint name.
 
     A CHECK position accepts no bind parameters, so the class declares
-    the literals are marked inline; the dialect renders the condition inline-only
+    the literals are marked inline; the dialect formats the condition inline-only
     and refuses any residual bind value.
     """
 
@@ -163,7 +163,7 @@ class AddDomainCheckAction(DomainAlterAction):
             check = DomainCheckConstraint(dialect, check)
         # A predicate is widened here -- that is normalisation. Whether the
         # result is a constraint at all is judged by check_renderable(), so a
-        # node read back from an artifact always builds.
+        # node read back from an artifact always creates.
         self.check = check
 
     def check_renderable(self) -> None:
@@ -237,7 +237,7 @@ class CreateDomainStatement(DDLStatement):
             _validate_name(collation, "collation")
             # A collation is a schema-qualified object at most (PostgreSQL's
             # ``schema.collation``); the parts are read here, where the value
-            # arrives, so the formatter renders a structural carrier instead
+            # arrives, so the formatter formats a structural carrier instead
             # of re-parsing a dotted string.
             collation_parts = collation.split(".")
             if any(not part.strip() for part in collation_parts):
@@ -290,8 +290,8 @@ class CreateDomainStatement(DDLStatement):
 class AlterDomainStatement(DDLStatement):
     """One ``ALTER DOMAIN`` statement carrying exactly one action.
 
-    One expression renders one statement, and that statement carries one action;
-    a caller with several changes builds one statement per action and orders
+    One expression formats one statement, and that statement carries one action;
+    a caller with several changes creates one statement per action and orders
     them itself.
     """
 

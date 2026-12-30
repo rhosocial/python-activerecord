@@ -33,7 +33,7 @@ class DropTableMixin:
         """Whether DROP TABLE accepts the CASCADE keyword (SQL-standard form).
 
         Defaults to True (optimistic) so that DummyDialect exercises the full
-        generic rendering path; actual backends override to reflect whether the
+        generic formatting path; actual backends override to reflect whether the
         CASCADE token is valid syntax for their DROP TABLE statement. The
         switch governs syntax only and is silent on whether the database truly
         drops dependent objects (e.g. MySQL/MariaDB parse-but-ignore CASCADE
@@ -41,7 +41,7 @@ class DropTableMixin:
 
         Oracle-specific CASCADE CONSTRAINTS / PURGE handling lives in the Oracle
         backend protocol and overrides format_drop_table_statement; this default
-        only renders the standard CASCADE token.
+        only formats the standard CASCADE token.
         """
         return True
 
@@ -102,7 +102,7 @@ class DropTableMixin:
     def format_drop_table_statement(self, expr: "DropTableStatement") -> Tuple[str, tuple]:
         """Format DROP TABLE statement (generic implementation).
 
-        Renders ``DROP TABLE [IF EXISTS] <table> [CASCADE | RESTRICT]`` with
+        Formats ``DROP TABLE [IF EXISTS] <table> [CASCADE | RESTRICT]`` with
         capability gating: if the dialect reports ``supports_drop_table_cascade``
         (resp. ``supports_drop_table_restrict``) as False, asking for the
         corresponding behavior raises ``UnsupportedFeatureError`` instead of
@@ -110,7 +110,7 @@ class DropTableMixin:
 
         Backend-specific cascade forms that have no cross-vendor commonality
         (e.g. Oracle's CASCADE CONSTRAINTS plus PURGE) are NOT handled here;
-        backends override this method to render their own form.
+        backends override this method to format their own form.
 
         Args:
             expr: DropTableStatement carrying the table reference, optional
@@ -121,7 +121,7 @@ class DropTableMixin:
 
         Raises:
             TypeError: ``DropTableStatement.table`` is not a Table. Another object
-            kind would have had its own name rendered as the table's.
+            kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If CASCADE or RESTRICT is requested but not
                 supported by the dialect.
         """

@@ -33,7 +33,7 @@ class UUIDSupport(Protocol):
         """Whether the database can produce a UUID on its own.
 
         False means :class:`UUIDGenerationExpression` raises
-        ``UnsupportedFeatureError`` at render time, with a suggestion to
+        ``UnsupportedFeatureError`` at format time, with a suggestion to
         generate the value in Python.
         """
         ...  # pragma: no cover
@@ -51,7 +51,7 @@ class UUIDSupport(Protocol):
         ...  # pragma: no cover
 
     def format_uuid_generation_expression(self, expr: "UUIDGenerationExpression") -> Tuple[str, Tuple]:
-        """Render a fresh-UUID expression.
+        """Format a fresh-UUID expression.
 
         Args:
             expr: UUIDGenerationExpression node.
@@ -62,7 +62,7 @@ class UUIDSupport(Protocol):
         ...  # pragma: no cover
 
     def format_uuid_constant_expression(self, expr: "UUIDConstantExpression") -> Tuple[str, Tuple]:
-        """Render the nil or max UUID constant.
+        """Format the nil or max UUID constant.
 
         Args:
             expr: UUIDConstantExpression node.
@@ -73,7 +73,7 @@ class UUIDSupport(Protocol):
         ...  # pragma: no cover
 
     def format_uuid_cast(self, expr: "UUIDCastFunction") -> Tuple[str, Tuple]:
-        """Render a text-to-UUID conversion.
+        """Format a text-to-UUID conversion.
 
         Args:
             expr: UUIDCastFunction node.

@@ -164,9 +164,9 @@ class IndexMixin:
 
         Raises:
             TypeError: ``CreateIndexStatement.index`` is not an Index. Another
-            object kind would have had its own name rendered as the index's.
+            object kind would have had its own name formatted as the index's.
             TypeError: ``CreateIndexStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
+            object kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If the dialect does not support
                 specific index options.
         """
@@ -223,7 +223,7 @@ class IndexMixin:
         if expr.where:
             self.validate_create_index_partial_supported(expr)
             # The WHERE of a partial index is a DDL position: the condition
-            # renders inline-only (its literals are lifted to the DDL
+            # formats inline-only (its literals are lifted to the DDL
             # literal class by the condition preparer).
             where_sql, where_params = expr.where.to_sql()
             parts.append(f"WHERE {where_sql}")
@@ -293,9 +293,9 @@ class IndexMixin:
 
         Raises:
             TypeError: ``DropIndexStatement.index`` is not an Index. Another object
-            kind would have had its own name rendered as the index's.
+            kind would have had its own name formatted as the index's.
             TypeError: ``DropIndexStatement.table`` is not a Table. Another object
-            kind would have had its own name rendered as the table's.
+            kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If the dialect does not support
                 DROP INDEX IF EXISTS.
         """
@@ -390,9 +390,9 @@ class IndexMixin:
 
         Raises:
             TypeError: ``CreateFulltextIndexStatement.index`` is not an Index.
-            Another object kind would have had its own name rendered as the index's.
+            Another object kind would have had its own name formatted as the index's.
             TypeError: ``CreateFulltextIndexStatement.table`` is not a Table.
-            Another object kind would have had its own name rendered as the table's.
+            Another object kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If the dialect does not support full-text
                 indexing.
         """
@@ -451,9 +451,9 @@ class IndexMixin:
 
         Raises:
             TypeError: ``DropFulltextIndexStatement.index`` is not an Index.
-            Another object kind would have had its own name rendered as the index's.
+            Another object kind would have had its own name formatted as the index's.
             TypeError: ``DropFulltextIndexStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
+            object kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If the dialect does not support full-text
                 indexing.
         """

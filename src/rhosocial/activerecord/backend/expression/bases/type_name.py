@@ -4,12 +4,12 @@
 Two positions in a statement take a type name and neither accepts a bound
 parameter: ``CAST(expr AS type)`` and PostgreSQL's ``expr::type``. Both are
 grammar productions rather than expressions, so there is no ``?`` to bind and
-the name has to be rendered into the statement. Anything that ends the type
+the name has to be formatted into the statement. Anything that ends the type
 and starts a new statement, or opens a subquery, goes straight through.
 
 So the defence is the grammar. A type name is an identifier, optionally
 qualified, optionally carrying a precision or an array marker — plus the
-multi-word built-in names, which are the one thing that is not a bare
+multi-word created-in names, which are the one thing that is not a bare
 identifier. Restricting *characters* rather than the *set of names* is what
 keeps user-defined and extension types working: ``vector``, ``hstore``,
 ``ltree`` and ``myschema.mytype`` are all ordinary identifiers, and nothing in
@@ -24,7 +24,7 @@ per-formatter check is a per-formatter bug waiting to happen — PostgreSQL's
 # src/rhosocial/activerecord/backend/expression/type_name.py
 
 
-#: Multi-word built-in type names. The only reason a type name is not a bare
+#: Multi-word created-in type names. The only reason a type name is not a bare
 #: identifier, and enumerated rather than allowed through by permitting
 #: spaces, so that ``INTEGER, (SELECT ...)`` still cannot be spelled.
 MULTI_WORD_TYPE_NAMES = frozenset({
@@ -148,7 +148,7 @@ def _is_type_name(value: str) -> bool:
 def _bare_word(word: str) -> str:
     """The identifier of *word* when it carries a trailing ``(n)``, else *word*.
 
-    A multi-word built-in may put its precision on either side of the words --
+    A multi-word created-in may put its precision on either side of the words --
     PostgreSQL writes ``timestamp(3) with time zone`` -- so each word is
     compared without its precision. ``timestamp(3)`` reads as ``timestamp``;
     anything else is returned unchanged.
@@ -192,7 +192,7 @@ class InvalidTypeNameError(ValueError):
 
 
 def is_valid_type_name(value: object) -> bool:
-    """Whether *value* is a SQL type name this package will render.
+    """Whether *value* is a SQL type name this package will format.
 
     Args:
         value: The candidate, normally a string.
@@ -217,11 +217,11 @@ def validate_type_name(value: object) -> str:
         The name, unchanged, so this can wrap a constructor argument.
 
     Raises:
-        InvalidTypeNameError: If the name cannot be rendered safely.
+        InvalidTypeNameError: If the name cannot be formatted safely.
     """
     if not isinstance(value, str):
         raise InvalidTypeNameError(value)
-    # A multi-word built-in may carry a precision or array markers, and the
+    # A multi-word created-in may carry a precision or array markers, and the
     # precision is not always at the end: PostgreSQL spells it
     # `timestamp(3) with time zone`. So the words are matched rather than the
     # string, with each word stripped of a trailing precision on the way.

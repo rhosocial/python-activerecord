@@ -3,7 +3,7 @@ from ..column_types.column_types import ColumnBase
 
 
 class Column(ColumnBase):
-    """A column reference whose type is not known: it renders, and that is all.
+    """A column reference whose type is not known: it formats, and that is all.
 
     This is the **bare** column. Nothing established what it holds, so it
     offers no operation at all — not comparison, not ``LIKE``, not arithmetic.
@@ -12,7 +12,7 @@ class Column(ColumnBase):
     prevent: a caller compared two of them and got Python's *identity*
     answer, silently, instead of SQL. A bare reference that cannot say what
     it holds cannot promise an operation the database will accept either, so
-    it promises nothing and the query layer builds its predicates
+    it promises nothing and the query layer creates its predicates
     explicitly — :class:`~...expression.predicates.predicates.ComparisonPredicate`,
     ``InPredicate``, ``IsNullPredicate`` — which work on any column because
     they ask the *dialect*, not the column, for the SQL.
@@ -29,7 +29,7 @@ class Column(ColumnBase):
       class that guessed them would be the bug the narrow classes prevent.
 
     An explicit ``UseColumnType(Column)`` declaration reaches this class too;
-    what it says is "render the reference and build predicates elsewhere".
+    what it says is "format the reference and create predicates elsewhere".
     When the type *is* known,
     :class:`FieldProxy<rhosocial.activerecord.base.field_proxy.FieldProxy>`
     returns the narrow class instead, so ``User.c.age`` is an
@@ -40,5 +40,5 @@ class Column(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"

@@ -18,7 +18,7 @@ class ArrayType(DataType):
     for ``INTEGER[]``), and ``dimensions`` records the array dimensionality
     (1 for ``T[]``, 2 for ``T[][]``, etc.).  Both are required — an array with
     no element type is not a type, so a missing one is rejected at construction
-    rather than at render time.
+    rather than at format time.
 
     The element type may be any ``DataType``, core or backend-specific::
 
@@ -28,16 +28,16 @@ class ArrayType(DataType):
     Nesting versus dimensionality
     ----------------------------
     ``dimensions`` and an array-valued ``element_type`` are **different types
-    that render identically**.  PostgreSQL's ``int[][]`` is genuinely
+    that format identically**.  PostgreSQL's ``int[][]`` is genuinely
     two-dimensional, so it is ``dimensions=2``; ClickHouse's
     ``Array(Array(Int32))`` is an array whose element is an array, so it is
-    ``element_type=ArrayType(...)``.  Both render ``INTEGER[][]``, so writing
+    ``element_type=ArrayType(...)``.  Both format ``INTEGER[][]``, so writing
     the same PostgreSQL column the two ways produces two unequal instances of
     one column.  ``dimensions`` is the portable spelling — it is what the SQL
     standard's multi-dimensional array is — so prefer it and keep nesting for
     the backends that spell it that way.
 
-    A dialect that forbids nesting must reject it while rendering; it cannot be
+    A dialect that forbids nesting must reject it while formatting; it cannot be
     refused here, because whether ``Array(Array(T))`` is legal is a fact about
     the backend, not about arrays.
 
@@ -45,7 +45,7 @@ class ArrayType(DataType):
     ------------
     PostgreSQL also accepts explicit extent and lower bounds —
     ``int[3][3]``, ``[1:10]``, ``[1:]`` — and those are **silently dropped**:
-    ``ArrayType(IntegerType(), 2)`` renders ``INTEGER[][]``, not
+    ``ArrayType(IntegerType(), 2)`` formats ``INTEGER[][]``, not
     ``INTEGER[3][3]``.  A lower bound need not be 1 at all, so this is
     information the type cannot currently carry.  Nothing is gained by
     pretending otherwise, but a caller who needs the bounds written must reach

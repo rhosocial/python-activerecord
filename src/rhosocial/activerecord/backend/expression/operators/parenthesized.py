@@ -10,10 +10,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class ParenthesizedExpression(BaseExpression):
-    """Renders ``(expression)``: grouping stated by the tree, not by text.
+    """Formats ``(expression)``: grouping stated by the tree, not by text.
 
     Needed wherever an embedded expression's precedence is not guaranteed by
-    its own rendering -- for example a disjunction placed inside a conjunction,
+    its own formatting -- for example a disjunction placed inside a conjunction,
     or a compound operand of the ``::`` cast.
     """
 
@@ -23,5 +23,5 @@ class ParenthesizedExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_parenthesized_expression"

@@ -65,7 +65,7 @@ class CreateRoutineSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_function_statement(self, expr: "CreateFunctionStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateFunctionStatement`.
+        """Format a :class:`~....expression.statements.CreateFunctionStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

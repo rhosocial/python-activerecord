@@ -2,7 +2,7 @@
 """Dialect mixin for the TRIM family of string expressions.
 
 One node, one formatter: :class:`~...expression.functions.advanced_functions.TrimExpression`
-renders through :meth:`format_trim_expression`, and the default is the standard
+formats through :meth:`format_trim_expression`, and the default is the standard
 ``TRIM([BOTH|LEADING|TRAILING] [chars] FROM expr)`` form. A dialect that spells
 it differently overrides the formatter rather than assembling SQL by hand --
 SQLite does exactly that, because it parses no ``trim(... from ...)`` syntax
@@ -16,7 +16,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class TrimMixin():
-    """Mixin rendering the standard TRIM expression."""
+    """Mixin formatting the standard TRIM expression."""
     
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False

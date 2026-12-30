@@ -11,7 +11,7 @@ columns back into rows. Both are supported natively by SQL Server, Oracle
 The ``*Expression`` suffix is dropped on purpose: SQL writes these two in one
 word and there is nothing left over for a suffix to say, so the spec's naming
 table records the core spelling as ``Pivot`` / ``Unpivot``. They are still
-nodes with a formatter, not clause wrappers -- ``format_pivot_value`` renders
+nodes with a formatter, not clause wrappers -- ``format_pivot_value`` formats
 one member of an ``IN (...)`` list and is deliberately not renamed, since it is
 a value helper rather than a node formatter.
 
@@ -55,7 +55,7 @@ class Pivot(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_pivot"
 
 
@@ -89,5 +89,5 @@ class Unpivot(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_unpivot"

@@ -17,9 +17,9 @@ This node states the missing predicate. Two rules make it safe:
   to validate it against; the enum keeps the set of operators enumerable, and
   the dialect maps each member to the symbol it writes
   (:meth:`~...dialect.mixins.predicate.OperatorPredicateSupport.operator_symbol`).
-  A member no dialect maps is refused at render time by name;
+  A member no dialect maps is refused at format time by name;
 * both operands are **expressions**. A bare value is refused instead of being
-  turned into a bind parameter here, because the renderer does not decide what
+  turned into a bind parameter here, because the formatter does not decide what
   the caller meant.
 
 The node is an :class:`~...expression.bases.bases.SQLPredicate`, so it composes
@@ -47,7 +47,7 @@ class OperatorPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_operator_predicate"
 
     def __init__(

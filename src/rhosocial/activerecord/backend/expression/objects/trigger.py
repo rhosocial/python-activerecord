@@ -22,5 +22,5 @@ class Trigger(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this trigger."""
+        """The dialect formatting method that formats this trigger."""
         return "format_trigger_object"

@@ -81,7 +81,7 @@ class PartitionSupport(Protocol):
         partition boundary syntax is backend-specific.
 
         Args:
-            expr: PartitionDefinitionExpression to render.
+            expr: PartitionDefinitionExpression to format.
 
         Returns:
             Tuple of (SQL string, parameters tuple).

@@ -19,10 +19,10 @@ __all__ = ["MaterializedViewObjectMixin"]
 
 
 class MaterializedViewObjectMixin(NamespaceMixin):
-    """Renders a materialized view as its name."""
+    """Formats a materialized view as its name."""
 
     def format_materialized_view_object(self, expr: "MaterializedView") -> "Tuple[str, tuple]":
-        """Render *expr* as a materialized view name.
+        """Format *expr* as a materialized view name.
 
         Args:
             expr: The materialized view being named.

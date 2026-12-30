@@ -69,9 +69,9 @@ class TypeMixin:
 
         Raises:
             TypeError: ``CreateTypeStatement.type`` is not a Type. Another object
-            kind would have had its own name rendered as the type's.
+            kind would have had its own name formatted as the type's.
             TypeError: ``CreateTypeStatement.definition`` is not an implementation
-            of TypeDefinition. Without a definition there is no body to render, so
+            of TypeDefinition. Without a definition there is no body to format, so
             the statement would name a type and stop.
         """
         if not isinstance(expr.type, Type):
@@ -118,7 +118,7 @@ class TypeMixin:
         )
 
     def supported_type_definitions(self) -> Tuple[TypingType["TypeDefinition"], ...]:
-        """Return the concrete type-definition classes this dialect renders."""
+        """Return the concrete type-definition classes this dialect formats."""
         return ()
 
     def supports_alter_type(self) -> bool:
@@ -147,16 +147,16 @@ class TypeMixin:
     ) -> Tuple[str, tuple]:
         """Format an ALTER TYPE statement carrying one action.
 
-        One expression renders one statement, and that statement carries one
-        action; a caller with several changes builds one statement per action
+        One expression formats one statement, and that statement carries one
+        action; a caller with several changes creates one statement per action
         and orders them itself.
 
         Raises:
             TypeError: ``AlterTypeStatement.type`` is not a Type. Another object
-            kind would have had its own name rendered as the type's.
+            kind would have had its own name formatted as the type's.
             TypeError: ``AlterTypeStatement.action`` is not an implementation
             of TypeAlterAction. Another kind has no action clause to dispatch
-            on, so nothing would be rendered for it.
+            on, so nothing would be formatted for it.
         """
         if not isinstance(expr.type, Type):
             raise TypeError(
@@ -220,7 +220,7 @@ class TypeMixin:
 
         Raises:
             TypeError: ``DropTypeStatement.type`` is not a Type. Another object
-            kind would have had its own name rendered as the type's.
+            kind would have had its own name formatted as the type's.
         """
         if not isinstance(expr.type, Type):
             raise TypeError(

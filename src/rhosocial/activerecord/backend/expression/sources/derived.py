@@ -20,7 +20,7 @@ class DerivedTableSource(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_derived_table"
 
     def __init__(
@@ -33,11 +33,11 @@ class DerivedTableSource(TableSource):
         """Wrap *query* as a derived table.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             query: The query expression producing the rows.
             alias: Name this source is known by inside the query. Engines
                 differ on whether an alias is optional here.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         self.query = query
@@ -50,7 +50,7 @@ class ValuesTableSource(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_values_table"
 
     def __init__(
@@ -64,12 +64,12 @@ class ValuesTableSource(TableSource):
         """Wrap literal rows as a table source.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             rows: The literal row values.
             column_names: Column names for the constructed relation, if the
                 engine accepts them.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         self.rows = rows

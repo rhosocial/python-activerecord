@@ -527,7 +527,7 @@ class InsertDataSource(CategoryBase, BaseExpression, abc.ABC):
     source survives ``serialize()`` / ``serialize_json()`` / ``serialize_xml()``
     and comes back as the same class. An ``InsertStatement`` holding a source
     is therefore portable, which is the whole point of an expression tree: the
-    statement can be built once and sent to any dialect.
+    statement can be created once and sent to any dialect.
 
     It is deliberately *not* a standalone formatable: an INSERT's data source
     has no SQL of its own — ``VALUES (...), (...)``, a sub-select and

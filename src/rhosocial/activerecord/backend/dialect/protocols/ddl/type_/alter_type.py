@@ -48,7 +48,7 @@ class AlterTypeSupport(Protocol):
         ...  # pragma: no cover
 
     def format_alter_type_statement(self, expr: "AlterTypeStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.AlterTypeStatement`.
+        """Format a :class:`~....expression.statements.AlterTypeStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -56,7 +56,7 @@ class AlterTypeSupport(Protocol):
         ...  # pragma: no cover
 
     def format_type_alter_action(self, expr: "TypeAlterAction") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.TypeAlterAction`.
+        """Format a :class:`~....expression.statements.TypeAlterAction`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

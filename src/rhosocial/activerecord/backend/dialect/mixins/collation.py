@@ -11,7 +11,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class CollationMixin:
     """Mixin adding support for expression-level ``COLLATE`` clauses.
 
-    Provides a hook for validating collation names and rendering the
+    Provides a hook for validating collation names and formatting the
     ``<expr> COLLATE <collation>`` form.
     """
 

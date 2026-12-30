@@ -71,7 +71,7 @@ class JSONMixin:
 
         # A dialect whose server has no way to read a JSON path must not be
         # handed JSON SQL. The docstring below has always promised this
-        # refusal and the code did not keep it: rendering went straight to the
+        # refusal and the code did not keep it: formatting went straight to the
         # function-based fallback, which is MySQL's shape, so Snowflake and
         # BigQuery answered a JSON path with JSON_EXTRACT — a function neither
         # has.
@@ -235,7 +235,7 @@ class JSONMixin:
         return sql, params
 
     def supports_json_path(self) -> bool:
-        """Whether a JSON path can be rendered at all.
+        """Whether a JSON path can be formatted at all.
 
         Separate from :meth:`supports_json_type` on purpose. A dialect can
         have the functions that read a path without having a native JSON type
@@ -248,7 +248,7 @@ class JSONMixin:
         than a wrong gate.
 
         Defaults to True because a dialect that says nothing is expected to
-        render paths; a dialect whose server has no such function should
+        format paths; a dialect whose server has no such function should
         override this to False and refuse with a suggestion.
         """
         return True

@@ -3,7 +3,7 @@
 Mixin classes that provide operator-overloading capabilities to expression classes.
 
 This module implements Python's magic methods (dunder methods) to allow intuitive
-SQL expression building using familiar operators like ==, !=, +, -, &, |, etc.
+SQL expression constructing using familiar operators like ==, !=, +, -, &, |, etc.
 
 Key Architecture Concepts:
 - Each mixin provides specific types of operations (comparisons, arithmetic, logical)
@@ -92,7 +92,7 @@ class AliasableMixin:
         >>> # Results in: "name AS user_name" in SQL
     """
 
-    #: The alias this expression renders as, or ``None`` when unaliased.
+    #: The alias this expression formats as, or ``None`` when unaliased.
     alias: Optional[str] = None
 
     def as_(self: T, alias: str) -> T:
@@ -209,7 +209,7 @@ class ComparisonMixin(NullTestMixin):
         most likely looking for. ``IS DISTINCT FROM`` is the NULL-safe spelling
         and is what :meth:`is_not_distinct_from` negates.
 
-        The renderer is a dialect hook, because the spelling is not universal:
+        The formatter is a dialect hook, because the spelling is not universal:
         PostgreSQL, Firebird, Snowflake, BigQuery, SQL Server (2022+) and
         SQLite (3.39+) have it, while Oracle answers ``NOT LNNVL(a = b)``,
         ``IS NOT DISTINCT FROM`` is ``ORA-00908`` there, and an older SQL Server
@@ -220,7 +220,7 @@ class ComparisonMixin(NullTestMixin):
             other: Right operand, wrapped as a literal when not an expression.
 
         Returns:
-            A predicate rendering ``<left> IS DISTINCT FROM <right>``.
+            A predicate formatting ``<left> IS DISTINCT FROM <right>``.
 
         Example:
             >>> Column(dialect, "name").is_distinct_from("root").to_sql()
@@ -243,7 +243,7 @@ class ComparisonMixin(NullTestMixin):
             other: Right operand, wrapped as a literal when not an expression.
 
         Returns:
-            A predicate rendering ``<left> IS NOT DISTINCT FROM <right>``.
+            A predicate formatting ``<left> IS NOT DISTINCT FROM <right>``.
 
         Example:
             >>> Column(dialect, "name").is_not_distinct_from("root").to_sql()
@@ -459,15 +459,15 @@ class ComparisonMixin(NullTestMixin):
         from ..value_types.parameter import Parameter
         from ..predicates.predicates import InPredicate
 
-        # An ActiveQuery renders as an IN subquery. The capability is asked of
+        # An ActiveQuery formats as an IN subquery. The capability is asked of
         # the declared protocol rather than looked for by name: `values` is
         # either an ActiveQuery, which has the method, or a plain sequence of
         # values, which cannot have it.
         to_query_expression = getattr(values, "to_query_expression", None)
         if callable(to_query_expression):
-            # An ActiveQuery-like object: render as an IN subquery. The
+            # An ActiveQuery-like object: format as an IN subquery. The
             # Subquery is bound to the same dialect as the two branches below
-            # it: rendering reaches it through format_in_predicate, which calls
+            # it: formatting reaches it through format_in_predicate, which calls
             # to_sql() on anything that is not a Parameter, and to_sql() resolves
             # the formatter on the node's own dialect.
             from ..sources.subquery import Subquery
@@ -602,7 +602,7 @@ class ArithmeticMixin:
         return ArithmeticOperation(self._dialect, "mul", self, other_expr)
 
     def __truediv__(self: "SQLValue", other: Union["SQLValue", Any]) -> "SQLValue":
-        """Division, rendered as the portable ``/`` — and what ``/`` means is
+        """Division, formatted as the portable ``/`` — and what ``/`` means is
         **the backend's**, not this operator's.
 
         Measured on four backends, ``SELECT 7 / 2``:
@@ -627,7 +627,7 @@ class ArithmeticMixin:
         What is *not* deliberate is a caller discovering this from a wrong
         number. The plan's open question (``suggested-mappings.md`` §8.6 item 1)
         is whether ``/`` on a numeric column should stay portable or move behind
-        a capability gate; until that is decided, this operator renders the
+        a capability gate; until that is decided, this operator formats the
         portable spelling and the difference stays a documented property of the
         backends rather than a silent property of the model.
         """
@@ -693,7 +693,7 @@ class NotANumberMixin:
     """
 
     def _not_a_number(self, symbol: str, dunder: str) -> "AttributeError":
-        """Build the refusal for *symbol*, to be raised by the operator named."""
+        """Create the refusal for *symbol*, to be raised by the operator named."""
         return AttributeError(
             f"{type(self).__name__} has no attribute {dunder!r}: it does not "
             f"support {symbol!r}. It is a {type(self).__name__}, not a number, "
@@ -752,7 +752,7 @@ class TemporalArithmeticMixin(NotANumberMixin):
     Everything else is refused at construction, in the package's refusal
     vocabulary (``AttributeError``; see :class:`NotANumberMixin`). The
     combination this class exists for is ``created_at + created_at``: two
-    points in time have no sum, and without the gate it rendered
+    points in time have no sum, and without the gate it formatted
     ``"created_at" + "created_at"`` -- SQL only the database rejected. The
     failure belongs at the call, where the mistake was made.
 
@@ -811,7 +811,7 @@ class TemporalArithmeticMixin(NotANumberMixin):
             return not self._is_temporal_operand(other) and not self._is_interval_operand(other)
         return False
 
-    # -- building and refusing -----------------------------------------------
+    # -- constructing and refusing -----------------------------------------------
 
     def _temporal_binary(self, symbol: str, other, subtracting: bool):
         if self._is_interval_value():
@@ -907,7 +907,7 @@ class NotComparableMixin:
     """
 
     def _not_comparable(self, symbol: str, dunder: str) -> "AttributeError":
-        """Build the refusal for *symbol*, to be raised by the operator named."""
+        """Create the refusal for *symbol*, to be raised by the operator named."""
         return AttributeError(
             f"{type(self).__name__} has no attribute {dunder!r}: it does not "
             f"support {symbol!r}. An XML value cannot be compared on any "
@@ -941,9 +941,9 @@ class _LogicalOperators:
 
     The receiver decides the result class, and that is the whole difference: a
     predicate stays a predicate -- combining predicates is how ``WHERE``
-    clauses are built -- while a truth *value* keeps its value type
+    clauses are created -- while a truth *value* keeps its value type
     (:class:`~...core.LogicalValue`), so the result can be aliased
-    into a ``SELECT`` list, compared, cast, and combined further. Both render
+    into a ``SELECT`` list, compared, cast, and combined further. Both format
     through the same dialect entry point (``format_logical_predicate``).
 
     Deliberately private: the two public mixins below are the vocabulary
@@ -983,7 +983,7 @@ class LogicalMixin(_LogicalOperators):
     """
     Provides logical operators (&, |, ~) for SQL predicates.
 
-    The result stays a predicate: this is the receiver for ``WHERE``-building
+    The result stays a predicate: this is the receiver for ``WHERE``-constructing
     combinations. A truth *value* carries :class:`BooleanLogicMixin` instead,
     and the two share one implementation (:class:`_LogicalOperators`).
 
@@ -1014,8 +1014,8 @@ class BooleanLogicMixin(_LogicalOperators):
     needs the same three because ``IS TRUE`` / ``IS FALSE`` is a predicate in
     SQL but the column is what the caller has in hand::
 
-        Model.c.flag.is_true() & Model.c.other.is_true()   # renders AND
-        ~Model.c.flag.is_true()                            # renders NOT
+        Model.c.flag.is_true() & Model.c.other.is_true()   # formats AND
+        ~Model.c.flag.is_true()                            # formats NOT
 
     Neither mixin extends the other: a value expression is not a predicate,
     and giving every value expression boolean operators would hand ``str`` an
@@ -1027,10 +1027,10 @@ class BooleanLogicMixin(_LogicalOperators):
 
     ``is_true`` / ``is_false`` are **not** redeclared here. They already come
     from :class:`ComparisonMixin`, which every comparable family carries, and
-    they render through the same ``IsBooleanPredicate`` a comparison uses --
+    they format through the same ``IsBooleanPredicate`` a comparison uses --
     ``IS TRUE`` / ``IS FALSE``, three-valued-logic-correct, and with the boolean
     literal spelled as the keyword rather than ``1``/``0``. Declaring them again
-    would be a second source of truth for a rendering that already exists, and
+    would be a second source of truth for a formatting that already exists, and
     the keyword discipline that keeps ``flag = 1`` from exploding on PostgreSQL
     would then be maintained in two places.
 
@@ -1303,7 +1303,7 @@ class NumericValueMixin:
         Not the same as ``round`` for a negative value: truncation drops the
         digits, rounding moves them.
 
-        The core name is ``TRUNCATE``; the rendered one is the backend's, and
+        The core name is ``TRUNCATE``; the formatted one is the backend's, and
         the backends are not even spelling-compatible among themselves --
         measured 2026-10-09: ``TRUNC`` on PostgreSQL, Oracle, Firebird,
         BigQuery, SQLite and ClickHouse, ``TRUNCATE`` on MySQL, MariaDB and
@@ -1476,7 +1476,7 @@ class StringToIntegerMixin:
 
         The needle comes first here, matching the standard spelling, while
         :meth:`strpos` takes the haystack first like its native function. Both
-        are one operation with two spellings, and each backend renders whichever
+        are one operation with two spellings, and each backend formats whichever
         of them it has: PostgreSQL takes only ``POSITION(sub IN s)`` -- its
         comma form is a syntax error -- SQL Server spells it ``CHARINDEX``,
         ClickHouse and BigQuery put the haystack first, MySQL and MariaDB
@@ -1518,7 +1518,7 @@ class StringToIntegerMixin:
         is the one written, and the difference is a property of the backends
         rather than of the operation — the same shape as the ``= 1`` boolean
         literal, where the framework refuses the non-portable spelling instead
-        of rendering it and hoping.
+        of formatting it and hoping.
         """
         return self._string_functions().length(self._dialect, self)
 
@@ -1539,7 +1539,7 @@ class StringToIntegerMixin:
 
         The mirror spelling of :meth:`position`: haystack first, as every
         native ``STRPOS``/``LOCATE``/``INSTR``/``CHARINDEX`` takes it. On
-        backends with no such function a dialect renders the other spelling.
+        backends with no such function a dialect formats the other spelling.
         """
         return self._string_functions().strpos(self._dialect, self, substring)
 
@@ -1706,11 +1706,11 @@ class StringValueMixin:
 
         The operator is resolved by the dialect, not baked in: MySQL, MariaDB
         and SQL Server read a literal ``||`` as logical OR, and BigQuery does
-        not accept it as concatenation, so those render ``CONCAT(a, b)`` while
+        not accept it as concatenation, so those format ``CONCAT(a, b)`` while
         the rest emit ``a || b``. Either way the *intent* is concatenation.
 
         Prefer :meth:`concat` unless the operator form is specifically wanted;
-        it renders the same thing but reads more clearly at the call site.
+        it formats the same thing but reads more clearly at the call site.
         """
         from ..functions import string as _string
         from ..bases.bases import BaseExpression
@@ -1804,7 +1804,7 @@ class StringPatternPredicateMixin:
         This is the one spelling in the framework that *means*
         case-insensitive, where :meth:`like` makes no such promise (its
         sensitivity is the backend's). Backends with a native ``ILIKE``
-        (PostgreSQL, ClickHouse, Snowflake) render it; the rest are meant to
+        (PostgreSQL, ClickHouse, Snowflake) format it; the rest are meant to
         emulate it as ``LOWER(x) LIKE LOWER(y)`` through the dialect, which
         folds ASCII rather than the full Unicode case the native operators do.
         Check the operation-groups survey for the per-backend state before
@@ -1835,7 +1835,7 @@ class TypeCastingMixin:
     A type cast is a proper AST node (:class:`CastExpression`) whose single
     child is the wrapped expression — never decoration state stored on the
     casted expression. ``cast()`` therefore **wraps** ``self`` in a new node,
-    exactly like every other operator-overload in this package builds a new
+    exactly like every other operator-overload in this package creates a new
     parent node over its operands.
 
     Chained calls nest like any other expression:
@@ -1871,10 +1871,10 @@ class TypeCastingMixin:
         """
         from ..functions.cast_expression import CastExpression
 
-        # Alias decorates the outermost rendered form: wrapping an aliased
+        # Alias decorates the outermost formatted form: wrapping an aliased
         # expression in a CAST moves the alias onto the CAST node, so
         # `col.cast(IntegerType(...)).as_("v")` and `col.as_("v").cast(IntegerType(...))`
-        # both render `CAST(col AS INTEGER) AS v`. The original expression
+        # both format `CAST(col AS INTEGER) AS v`. The original expression
         # is only mutated when it is itself a temporary copy (the as_()
         # convention returns copies), so shared nodes stay untouched.
         alias = self.alias if isinstance(self, AliasableMixin) else None
@@ -1910,9 +1910,9 @@ class DateTimeMixin:
     """Temporal operations available on a value known to hold a date/time.
 
     Every method here wraps *this* expression in a proper AST node and hands
-    rendering to the dialect (``format_extract_expression``,
+    formatting to the dialect (``format_extract_expression``,
     ``format_date_trunc_expression``, ``format_datetime_add_expression``, …).
-    No SQL is built by this mixin, and the expression nodes it constructs
+    No SQL is created by this mixin, and the expression nodes it constructs
     already exist — this is a thin, dialect-neutral façade over them.
 
     The mixin is mixed into :class:`~...expression.column_types.column_types.TimestampColumn`
@@ -1948,13 +1948,13 @@ class DateTimeMixin:
       preserves the offset as ``2026-01-01 12:00:00.0000000 +08:00``. So a
       ``DATETIME`` on SQL Server and a ``DATETIME`` on MySQL fail in opposite
       ways — one refuses, one accepts and forgets;
-    * **PostgreSQL renders a ``timestamptz`` through the *session* time zone.**
+    * **PostgreSQL formats a ``timestamptz`` through the *session* time zone.**
       One row holding ``2026-01-01 12:00:00+08:00`` reads back as
       ``04:00+00`` under ``SET TIME ZONE 'UTC'`` and ``12:00+08`` under
       ``Asia/Shanghai`` — five sessions, five strings. The *instant* does not
       move: ``extract(epoch FROM ts)`` is ``1767240000`` under both. So this is
-      a rendering dependency and not a corruption, which is what makes it easy
-      to miss: a comparison of two rendered strings from two sessions looks like
+      a formatting dependency and not a corruption, which is what makes it easy
+      to miss: a comparison of two formatted strings from two sessions looks like
       a data difference and is not one;
     * **ClickHouse** converts on parse: ``parseDateTimeBestEffort`` on the same
       literal yields ``04:00``, and ``toDateTime(v, 'Asia/Shanghai')`` yields
@@ -1968,17 +1968,17 @@ class DateTimeMixin:
     What follows for a caller: a naive ``datetime`` is portable everywhere here,
     and an aware one is not. The same field annotated with an aware datetime
     will store the instant on PostgreSQL and ClickHouse, the wall-clock string on
-    MySQL, and fail to build at all on SQL Server. Deciding which of those a
+    MySQL, and fail to create at all on SQL Server. Deciding which of those a
     model means is the model author's, and this façade does not choose it by
-    rendering a conversion the caller did not ask for.
+    formatting a conversion the caller did not ask for.
     """
 
     def _temporal_node(self, node_class, *args, **kwargs):
-        """Build *node_class* over this expression, hoisting the alias.
+        """Create *node_class* over this expression, hoisting the alias.
 
         Mirrors :meth:`TypeCastingMixin.cast`: the alias decorates the
-        outermost rendered form, so ``col.as_("d").date_trunc("day")`` and
-        ``col.date_trunc("day").as_("d")`` both render the same SQL. The
+        outermost formatted form, so ``col.as_("d").date_trunc("day")`` and
+        ``col.date_trunc("day").as_("d")`` both format the same SQL. The
         receiver is only mutated when it is itself a temporary copy (the
         ``as_()`` convention returns copies).
         """
@@ -2038,7 +2038,7 @@ class DateTimeMixin:
 def _as_interval(dialect, value, unit: Optional[str]):
     """Coerce ``(value, unit)`` or an ``IntervalExpression`` to an interval.
 
-    A bare number needs its unit; an already-built interval must not be given
+    A bare number needs its unit; an already-created interval must not be given
     one, since that would be ambiguous.
     """
     from ..functions.datetime import IntervalExpression
@@ -2105,7 +2105,7 @@ class JSONAccessorMixin:
         )
 
         alias = self.alias if isinstance(self, AliasableMixin) else None
-        # The two operations yield different types, so they build different
+        # The two operations yield different types, so they create different
         # nodes: `->>` is text and offers the text operations, `->` is a
         # document and offers the path accessors again.
         node_class = JSONTextValue if as_text else JSONDocumentValue
@@ -2122,22 +2122,22 @@ class JSONAccessorMixin:
         return node
 
     def json_path(self, *keys, mode=None) -> "JSONTextValue":
-        """Extract a scalar at *keys* (renders ``->>``).
+        """Extract a scalar at *keys* (formats ``->>``).
 
         Args:
-            *keys: Path segments. An ``int`` is an array index and renders
+            *keys: Path segments. An ``int`` is an array index and formats
                 as ``[n]``; a ``str`` is always an object key, so ``"0"``
-                renders ``.0`` (a key literally named ``0``) — pass the int
+                formats ``.0`` (a key literally named ``0``) — pass the int
                 ``0`` for the first element. A string that already starts
                 with ``[`` is passed through, so a caller can express a
                 native path segment this helper does not model.
             mode: Optional :class:`JSONPathMode` (or its string value) to
-                force arrow or function-based rendering.
+                force arrow or function-based formatting.
         """
         return self._json_path(keys, as_text=True, mode=mode)
 
     def json_value(self, *keys, mode=None) -> "JSONDocumentValue":
-        """Extract JSON at *keys* (renders ``->``), preserving the JSON type.
+        """Extract JSON at *keys* (formats ``->``), preserving the JSON type.
 
         Chainable: the result is itself a JSON expression, so further
         segments can be appended.
@@ -2148,7 +2148,7 @@ class JSONAccessorMixin:
 def create_json_path(*keys) -> str:
     """Join path *keys* into a JSONPath rooted at ``$``.
 
-    Array indices must render as ``[n]``: ``$.tags.0`` is an object key
+    Array indices must format as ``[n]``: ``$.tags.0`` is an object key
     literally named ``0`` and matches nothing, while ``$.tags[0]`` is the
     first element. A segment that already looks like a native path segment
     (starts with ``[``) is passed through untouched so callers can express

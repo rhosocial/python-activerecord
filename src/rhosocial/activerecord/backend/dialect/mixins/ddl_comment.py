@@ -5,7 +5,7 @@
 object — it is *not* an inline CREATE TABLE clause.  Backends whose only
 comment mechanism is the standalone statement (PostgreSQL / Oracle /
 Firebird / Snowflake) advertise :meth:`CommentMixin.supports_comment_on`
-and inherit the generic rendering here, overriding only when their grammar
+and inherit the generic formatting here, overriding only when their grammar
 differs (version gates, parameter binding, extra object kinds).
 """
 
@@ -43,14 +43,14 @@ class CommentMixin:
     ) -> Tuple[str, tuple]:
         """Format a standalone ``COMMENT ON <object> IS '<text>'`` statement.
 
-        Renders the portable de-facto vendor form::
+        Formats the portable de-facto vendor form::
 
             COMMENT ON <OBJECT TYPE> [<schema>.]<object> IS '<text>'
 
-        The object renders itself, so a qualified name comes out of the
+        The object formats itself, so a qualified name comes out of the
         namespace machinery rather than being assembled here; a ``column`` is
         appended after it when the target is a column of that object.
-        ``comment=None`` renders ``IS NULL`` (clears the comment).  The text is
+        ``comment=None`` formats ``IS NULL`` (clears the comment).  The text is
         inlined (DDL carries no bind parameters).
 
         Args:

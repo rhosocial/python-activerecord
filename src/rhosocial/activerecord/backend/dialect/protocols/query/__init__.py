@@ -5,7 +5,7 @@ locking, JSON, the graph pattern language, and the scalar functions a dialect
 advertises. Grouped by feature rather than by statement, because the grouping
 that matters when adding a switch is the neighbouring feature.
 
-``:mod:`data_type`` also lives here: a data type is rendered where an
+``:mod:`data_type`` also lives here: a data type is formatted where an
 expression is, not by a DDL statement.
 """
 

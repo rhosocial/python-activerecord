@@ -44,7 +44,7 @@ class ConstraintMixin:
         """Whether ``ALTER TABLE ... DROP COLUMN`` is supported.
 
         DROP COLUMN is a baseline ALTER capability across SQL dialects, and the
-        generic ``format_drop_column_action`` renders a portable spelling. A
+        generic ``format_drop_column_action`` formats a portable spelling. A
         backend that genuinely cannot drop a column overrides this to False
         (e.g. Oracle in this codebase). Defaulting to False here silently
         suppressed a valid capability on backends that never needed to override
@@ -74,7 +74,7 @@ class ConstraintMixin:
         """Whether a column-level ``COLLATE <name>`` attribute is supported.
 
         Defaults to True — the SQL-standard form is valid on every backend
-        that renders column definitions; backends whose column COLLATE is
+        that formats column definitions; backends whose column COLLATE is
         meaningless override this to return False.
         """
         return True
@@ -191,7 +191,7 @@ class ConstraintMixin:
     def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, Tuple]:
         """Format a ``REFERENCES`` clause (shared by column/table foreign keys).
 
-        Renders ``REFERENCES <table>(<cols>)`` plus the referential actions and
+        Formats ``REFERENCES <table>(<cols>)`` plus the referential actions and
         deferrability. Backends with different syntax override this.
 
         Args:
@@ -203,7 +203,7 @@ class ConstraintMixin:
 
         Raises:
             TypeError: ``ReferencesClause.referenced_table`` is not a Table. Another
-            object kind would have had its own name rendered as the referenced
+            object kind would have had its own name formatted as the referenced
             relation.
             ValueError: If the referenced table has no columns.
         """
@@ -262,11 +262,11 @@ class ConstraintMixin:
         """Format a column-level ``REFERENCES`` branch.
 
         Delegates the reference body to :meth:`format_references_clause`. The
-        deferral traits are the production's to render (see
+        deferral traits are the production's to format (see
         :meth:`format_constraint_traits`), so they are not passed down here.
 
         Args:
-            expr: The branch whose ``references`` are rendered.
+            expr: The branch whose ``references`` are formatted.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
@@ -450,7 +450,7 @@ class ConstraintMixin:
     def supports_drop_constraint_by_kind(self) -> bool:
         """Whether a constraint may be dropped by its declaration's kind.
 
-        ``True`` means the dialect renders ``DROP PRIMARY KEY`` /
+        ``True`` means the dialect formats ``DROP PRIMARY KEY`` /
         ``DROP UNIQUE (<cols>)`` / ``DROP FOREIGN KEY (<cols>)`` rather than
         ``DROP CONSTRAINT <name>``.  Defaults to ``False`` so no existing
         backend changes behaviour.

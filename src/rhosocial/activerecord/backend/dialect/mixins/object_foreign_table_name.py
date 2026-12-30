@@ -19,10 +19,10 @@ __all__ = ["ForeignTableObjectMixin"]
 
 
 class ForeignTableObjectMixin(NamespaceMixin):
-    """Renders a foreign table as its name."""
+    """Formats a foreign table as its name."""
 
     def format_foreign_table_object(self, expr: "ForeignTable") -> "Tuple[str, tuple]":
-        """Render *expr* as a foreign table name.
+        """Format *expr* as a foreign table name.
 
         Args:
             expr: The foreign table being named.

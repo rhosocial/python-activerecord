@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 def _version_text(version: Tuple[int, int, int]) -> str:
-    """Render a ``(major, minor, patch)`` tuple the way a server reports it.
+    """Format a ``(major, minor, patch)`` tuple the way a server reports it.
 
     Used by messages that tell a caller which version a feature arrived in and
     which one is in force, so both read the same way.
@@ -95,7 +95,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
     def version(self) -> Tuple[int, int, int]:
         """The adapted server version, or a raise when there is none.
 
-        Strict on purpose: a renderer that gates SQL on a version must know
+        Strict on purpose: a formatter that gates SQL on a version must know
         which version it is gating against, so silence would be worse than a
         failure. A caller that only needs to *report* or *probe* uses
         :attr:`version_or_none` / :meth:`version_at_least`, which never raise.
@@ -169,13 +169,13 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         return self.get_parameter_placeholder(position)
 
     def inline_sql_literal(self, value: Any) -> str:
-        """Render a Python value as a safe, inline SQL literal.
+        """Format a Python value as a safe, inline SQL literal.
 
         DDL clauses (CHECK / DEFAULT / partition boundaries / partial-index
-        WHERE) accept no bind parameters, so their literal values render
+        WHERE) accept no bind parameters, so their literal values format
         inline with dialect-controlled escaping — this is the single point
-        of control for that rendering, backed by the three-level literal
-        construction (built-in scalars → backend overrides → the
+        of control for that formatting, backed by the three-level literal
+        construction (created-in scalars → backend overrides → the
         literal-construction protocol; no ``str()`` fallback).
         """
         return self.format_literal(value)
@@ -241,7 +241,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         """Why this dialect refuses to execute *statements*, as plain reasons.
 
         The classification is **structural**: it reads the expression classes
-        the backend owns, never the rendered SQL. The default recognises the
+        the backend owns, never the formatted SQL. The default recognises the
         core statement kinds that destroy data; a backend whose proprietary
         statements can drop or move data (a partition drop, an unpaired
         ``SWITCH``, ...) overrides this method and adds its own rules in its
@@ -291,11 +291,11 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         spelling a function at, read from :attr:`function_version_floors`.
         ``None`` means no floor is recorded, which is not the same as
         "unsupported" -- a name nobody has measured is simply not gated here.
-        Rendering consults it through :meth:`check_function_version`, so a
+        Formatting consults it through :meth:`check_function_version`, so a
         recorded floor is a refusal rather than a documented observation.
 
         Names match case-insensitively: the core and backend factories spell
-        them lower-case, the renderer spells them upper, and a caller may hand
+        them lower-case, the formatter spells them upper, and a caller may hand
         either to a :class:`~...expression.functions.function_call.FunctionCall`.
 
         Args:
@@ -320,10 +320,10 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
 
         Reads :meth:`function_version_floor` and refuses when the version in
         force is below it. This is what turns a declared floor into a gate:
-        the alternative is a renderer that emits SQL the server will reject,
+        the alternative is a formatter that emits SQL the server will reject,
         which is the failure the floor was recorded to prevent.
 
-        :class:`~.mixins.function.FunctionCallMixin` calls it while rendering a
+        :class:`~.mixins.function.FunctionCallMixin` calls it while formatting a
         call, so the gate holds for every dialect that composes that mixin and
         for every caller.
 
@@ -339,7 +339,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
             A dialect that has not been adapted has no version to compare
             against, so there is nothing to refuse: adaptation
             (``backend.introspect_and_adapt()``) is what makes the gate bite,
-            and rendering an un-adapted dialect keeps its old permissiveness.
+            and formatting an un-adapted dialect keeps its old permissiveness.
         """
         floor = self.function_version_floor(func_name)
         if floor is None:
@@ -435,7 +435,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
     def format_literal(
         self, expr: "Optional[Union[bool, int, float, Decimal, _dt.datetime, _dt.date]]"
     ) -> str:
-        """Render a expr as a safe inline SQL literal — the three-level
+        """Format a expr as a safe inline SQL literal — the three-level
         construction.
 
         Used by DDL clauses (CHECK / DEFAULT / partition boundaries /
@@ -444,8 +444,8 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         is attempted at three levels, in order, and an unrenderable expr
         fails explicitly — there is no ``str()`` fallback:
 
-        1. **Dialect base class built-ins** — the host scalars whose inline
-           form is portable or dialect-spelled: ``NULL`` and booleans render
+        1. **Dialect base class created-ins** — the host scalars whose inline
+           form is portable or dialect-spelled: ``NULL`` and booleans format
            as keywords, numbers as numeric text (with a range check: ``NaN``
            and ``±Inf`` must never reach SQL text — ``float('inf')``
            stringifies as ``'inf'`` and would degrade to an identifier), and
@@ -461,7 +461,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         3. **The literal-construction protocol** — a user-defined or
            backend-specific expr type implements
            :class:`SQLLiteral`: the returned text is embedded verbatim as an
-           atom. The protocol is a rendering duty, distinct from
+           atom. The protocol is a formatting duty, distinct from
            ``DataType`` column-type declaration.
 
         The returned literal is an **escaped atom** (string values are quoted
@@ -542,7 +542,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
         core mixins, not here, because this class sits early in a dialect's
         MRO and a default here would shadow every backend's own answer.
 
-        The way out is always the same: build the query with an inlined
+        The way out is always the same: create the query with an inlined
         literal, so the value is in the statement's text and not in a
         parameter.
         """
@@ -551,7 +551,7 @@ class SQLDialectBase(IsolationLevelsSuggestionMixin):
             feature,
             suggestion=(
                 f"{self._ddl_bind_parameter_reason(feature)} "
-                "Build the query with an inlined literal instead."
+                "Create the query with an inlined literal instead."
             ),
         )
 

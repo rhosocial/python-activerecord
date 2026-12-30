@@ -78,7 +78,7 @@ class DropTableSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_table_statement(self, expr: "DropTableStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropTableStatement`.
+        """Format a :class:`~....expression.statements.DropTableStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

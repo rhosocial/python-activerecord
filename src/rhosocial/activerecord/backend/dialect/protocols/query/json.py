@@ -34,7 +34,7 @@ class JSONSupport(Protocol):
         """Whether JSON_TABLE function is supported.
 
         A support switch takes no arguments and answers a plain bool: it says
-        whether this dialect can build the function at all. Choices that vary
+        whether this dialect can create the function at all. Choices that vary
         per statement (e.g. an error behaviour) belong to the formatter, not to
         this switch.
         """
@@ -63,7 +63,7 @@ class JSONSupport(Protocol):
         """
         Force-arrow JSON path formatting.
 
-        Always renders the JSON path using arrow operators (-> / ->>).
+        Always formats the JSON path using arrow operators (-> / ->>).
         Raises ``UnsupportedFeatureError`` when the dialect does not
         support them.
         """
@@ -73,7 +73,7 @@ class JSONSupport(Protocol):
         """
         Force-function JSON path formatting.
 
-        Always renders the JSON path via function-based equivalents
+        Always formats the JSON path via function-based equivalents
         such as JSON_EXTRACT / JSON_UNQUOTE or backend-specific
         functions (e.g. Snowflake VARIANT colon notation).
         """

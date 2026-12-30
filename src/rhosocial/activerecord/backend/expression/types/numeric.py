@@ -60,10 +60,10 @@ class FloatType(DataType):
 
         Resolving at read time rather than in ``__init__`` is what makes the
         deferred binding work: ``FloatType()`` bound to a server afterwards
-        resolves the same way as ``FloatType(dialect)`` built with one.  The cost
+        resolves the same way as ``FloatType(dialect)`` created with one.  The cost
         is stated rather than hidden — this type's identity is settled only once
         a dialect is bound, so bind one before using it as a dictionary key or a
-        set member, exactly as rendering already requires.
+        set member, exactly as formatting already requires.
         """
         return self._precision
 
@@ -104,7 +104,7 @@ class RealType(DataType):
     ``FLOAT``. Which is why this class stays separate from :class:`DoubleType`
     instead of becoming one of its spellings.
 
-    Because of that mode-dependence MySQL and MariaDB do not render this
+    Because of that mode-dependence MySQL and MariaDB do not format this
     concept at all: the catalog reports the resolved storage (``double``, or
     ``float`` under the mode) and never the word, so a declared ``RealType``
     could not round-trip. Both dialects substitute :class:`DoubleType` and say
@@ -174,7 +174,7 @@ class DecimalType(DataType):
         Snowflake is the case this exists for: a bare ``NUMBER`` there **is**
         ``NUMBER(38, 0)`` — "By default, precision is 38, and scale is 0; that
         is, NUMBER(38, 0)", in the manual's own words — and ``DESC TABLE``
-        renders the two spellings identically, so a declaration that named no
+        formats the two spellings identically, so a declaration that named no
         precision and a column of 38 are one column and the differ has to be
         able to say so.  A dialect with nothing to declare keeps ``None``,
         which is what PostgreSQL says about its own exact numerics by having
@@ -182,10 +182,10 @@ class DecimalType(DataType):
 
         Resolving at read time rather than in ``__init__`` is what makes the
         deferred binding work: ``DecimalType()`` bound to a server afterwards
-        resolves the same way as ``DecimalType(dialect)`` built with one.  The
+        resolves the same way as ``DecimalType(dialect)`` created with one.  The
         cost is stated rather than hidden — this type's identity is settled only
         once a dialect is bound, so bind one before using it as a dictionary key
-        or a set member, exactly as rendering already requires.
+        or a set member, exactly as formatting already requires.
         """
         return self._precision
 

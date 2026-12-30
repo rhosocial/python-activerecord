@@ -160,7 +160,7 @@ class LateralJoinMixin:
         return sql, tuple(all_params)
 
     def _format_column_type(self, type_name: str) -> str:
-        """Render a declared column type from a set-returning function.
+        """Format a declared column type from a set-returning function.
 
         Type names are DDL vocabulary (``int``, ``double precision``,
         ``numeric(10, 2)``), not identifiers, so they cannot go through
@@ -176,7 +176,7 @@ class JoinMixin:
     """Mixin for JOIN clause support.
 
     Dialects advertise which JOIN families they implement through the
-    ``supports_*_join`` probes, and :meth:`format_join_clause` renders the
+    ``supports_*_join`` probes, and :meth:`format_join_clause` formats the
     clause while validating that support.
     """
     #: No group-level master gate: each member probe answers its own question.
@@ -228,7 +228,7 @@ class JoinMixin:
         """Format a JOIN expression into dialect SQL.
 
         Validates support for the given join type using the ``supports_*``
-        protocol methods before rendering the clause.
+        protocol methods before formatting the clause.
 
         Args:
             expr: The JoinClause node to format.
@@ -282,7 +282,7 @@ class JoinMixin:
             right_sql = f"({right_sql})"
         all_params.extend(right_params)
 
-        # Build the join clause
+        # Create the join clause
         join_parts = [left_sql]
 
         if expr.natural:

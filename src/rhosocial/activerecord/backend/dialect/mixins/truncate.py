@@ -89,14 +89,14 @@ class TruncateMixin:
         """Format a TRUNCATE statement.
 
         Args:
-            expr: The TruncateStatement to render.
+            expr: The TruncateStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
 
         Raises:
             TypeError: ``TruncateStatement.table`` is not a Table. Another object
-            kind would have had its own name rendered after TRUNCATE.
+            kind would have had its own name formatted after TRUNCATE.
             UnsupportedFeatureError: If the dialect does not support TRUNCATE,
                 or does not support RESTART IDENTITY or CASCADE for TRUNCATE.
         """

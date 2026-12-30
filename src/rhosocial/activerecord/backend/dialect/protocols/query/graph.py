@@ -91,7 +91,7 @@ class GraphSupport(Protocol):
         ...  # pragma: no cover
 
     def validate_quantified_edge_no_params(self, expr: "QuantifiedPath") -> bool:
-        """One check: a quantified edge renders without parameters. Returns True or raises."""
+        """One check: a quantified edge formats without parameters. Returns True or raises."""
         ...  # pragma: no cover
 
     def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:

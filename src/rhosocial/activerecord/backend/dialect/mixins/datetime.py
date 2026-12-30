@@ -17,7 +17,7 @@ class DateTimeMixin():
         """Append ``AS alias`` when the expression carries an alias.
 
         Args:
-            sql: The rendered SQL fragment.
+            sql: The formatted SQL fragment.
             params: The bind parameters for the fragment.
             expr: The expression whose optional ``alias`` is applied.
 
@@ -53,7 +53,7 @@ class DateTimeMixin():
         return self.apply_alias(sql, source_params, expr)
 
     def _format_temporal_now(self, name: str, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Render a current-time/timestamp node, with or without a precision.
+        """Format a current-time/timestamp node, with or without a precision.
 
         No precision means the bare keyword -- but "bare" is not the same as
         "without parentheses", and which one it is depends on the node:
@@ -70,23 +70,23 @@ class DateTimeMixin():
         return self.apply_alias(sql, precision_params, expr)
 
     def format_now_function(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Render ``NOW()`` -- a timestamp."""
+        """Format ``NOW()`` -- a timestamp."""
         return self._format_temporal_now("NOW", expr)
 
     def format_current_date_function(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Render ``CURRENT_DATE`` -- a date, with no precision to give it."""
+        """Format ``CURRENT_DATE`` -- a date, with no precision to give it."""
         return self._format_temporal_now("CURRENT_DATE", expr)
 
     def format_current_time_function(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Render ``CURRENT_TIME`` -- a time of day."""
+        """Format ``CURRENT_TIME`` -- a time of day."""
         return self._format_temporal_now("CURRENT_TIME", expr)
 
     def format_current_timestamp_function(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Render ``CURRENT_TIMESTAMP`` -- a timestamp."""
+        """Format ``CURRENT_TIMESTAMP`` -- a timestamp."""
         return self._format_temporal_now("CURRENT_TIMESTAMP", expr)
 
     def format_localtimestamp_function(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
-        """Render ``LOCALTIMESTAMP`` -- a timestamp in the session's zone."""
+        """Format ``LOCALTIMESTAMP`` -- a timestamp in the session's zone."""
         return self._format_temporal_now("LOCALTIMESTAMP", expr)
 
     def format_date_part_expression(self, expr: "bases.BaseExpression") -> Tuple[str, Tuple]:
@@ -195,5 +195,5 @@ class DateTimeMixin():
             self.name,
             "seconds_between(start, end)",
             "Override format_seconds_between_expression() in the target dialect "
-            "so it renders end - start in seconds.",
+            "so it formats end - start in seconds.",
         )

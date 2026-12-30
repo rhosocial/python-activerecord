@@ -140,7 +140,7 @@ class CreateDatabaseSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_database_statement(self, expr: "CreateDatabaseStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateDatabaseStatement`.
+        """Format a :class:`~....expression.statements.CreateDatabaseStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

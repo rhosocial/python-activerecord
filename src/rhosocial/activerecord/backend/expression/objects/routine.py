@@ -8,7 +8,7 @@ where it lives. Both are called, never selected from.
 
 A function *may* additionally be readable as a table, but only when it
 returns a set -- and that is a property of the function's return type, not
-of its identity. It is expressed where the query is built (see
+of its identity. It is expressed where the query is created (see
 :mod:`..sources`), not by making the object a source.
 """
 
@@ -32,7 +32,7 @@ class Function(RoutineObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this function."""
+        """The dialect formatting method that formats this function."""
         return "format_function_object"
 
 
@@ -41,5 +41,5 @@ class Procedure(RoutineObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this procedure."""
+        """The dialect formatting method that formats this procedure."""
         return "format_procedure_object"

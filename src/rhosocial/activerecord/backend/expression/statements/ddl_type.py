@@ -66,8 +66,8 @@ class CreateTypeStatement(DDLStatement):
 class AlterTypeStatement(DDLStatement):
     """One ``ALTER TYPE`` statement carrying exactly one action.
 
-    One expression renders one statement, and that statement carries one action;
-    a caller with several changes builds one statement per action and orders
+    One expression formats one statement, and that statement carries one action;
+    a caller with several changes creates one statement per action and orders
     them itself.
     """
 

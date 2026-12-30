@@ -39,7 +39,7 @@ class SetOperationKind(str, Enum):
     EXCEPT = "except"
 
     #: A member *is* the word it carries: str() and f-string interpolation must
-    #: yield the value, not ``ClassName.MEMBER``, or the rendered SQL and the
+    #: yield the value, not ``ClassName.MEMBER``, or the formatted SQL and the
     #: artifact would carry the Python spelling. ``(str, Enum)`` alone does not
     #: give that -- ``Enum.__str__`` wins -- so it is stated here once.
     __str__ = str.__str__
@@ -178,7 +178,7 @@ class SetOperation(TableSource, BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_set_operation"
 
 
@@ -287,7 +287,7 @@ class CTEClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_cte_clause"
 
 
@@ -298,19 +298,19 @@ class WithStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
     be sent to the database as is. The ``WITH`` keyword itself is grammar
     structure the formatter emits, not a node; the grammar's other half,
     the query the clause precedes, is :attr:`query`, a sibling expression
-    rendered by its own formatter.
+    formatted by its own formatter.
 
     The ``WITH`` side is held here rather than in a separate clause node:
     apart from ``ctes`` and ``recursive`` it has no state, lifecycle, or
     probe family of its own, so a clause node would only add an indirection
     over the same data. A single :class:`CTEClause` does earn a node -- it
     holds independent data (name, columns, materialization hints, its own
-    query), consults its own probes, and renders on its own.
+    query), consults its own probes, and formats on its own.
 
-    Rendered by the dialect's public ``format_with_statement``, which
+    Formatted by the dialect's public ``format_with_statement``, which
     gates on the ``supports_basic_cte`` / ``supports_recursive_cte`` probes
     where the construct is spelled instead of leaving them decorative. With
-    no CTE definitions the statement renders the bare query, so a plain
+    no CTE definitions the statement formats the bare query, so a plain
     query needs no wrapper at all. The former ``WithQueryExpression`` --
     whose only difference was the class name -- is retired.
 
@@ -380,7 +380,7 @@ class WithStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_with_statement"
 
 
@@ -442,7 +442,7 @@ class ValuesExpression(TableSource, BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_values_expression"
 
 
@@ -494,7 +494,7 @@ class TableFunctionExpression(TableSource, BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_function_expression"
 
 
@@ -505,7 +505,7 @@ class LateralExpression(TableSource, BaseExpression):
     type: the join around a lateral source belongs to the
     :class:`~...expression.query_parts.JoinClause` that places it on the
     right side (``CROSS JOIN LATERAL ...``, ``LEFT JOIN LATERAL ...`` and so
-    on). Rendering the source on its own therefore yields only the ``LATERAL``
+    on). Formatting the source on its own therefore yields only the ``LATERAL``
     marker, its wrapped expression and the source alias -- never a leading
     ``CROSS JOIN``.
 
@@ -543,7 +543,7 @@ class LateralExpression(TableSource, BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_lateral_expression"
 
 
@@ -553,7 +553,7 @@ class JSONTableColumn:
 
     ``data_type`` is the column's type: a type node, or a type name, which
     the framework's name node claims and the grammar validates.  The option
-    object itself does not render, but declares the expressions it holds so
+    object itself does not format, but declares the expressions it holds so
     dialect propagation reaches them.
     """
 
@@ -608,7 +608,7 @@ class JSONTableExpression(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_json_table_expression"
 
     @property

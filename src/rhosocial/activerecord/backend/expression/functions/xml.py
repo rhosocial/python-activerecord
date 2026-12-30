@@ -119,7 +119,7 @@ class XMLParseExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_parse_expression"
 
 
@@ -154,7 +154,7 @@ class XMLSerializeExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_serialize_expression"
 
 
@@ -185,7 +185,7 @@ class XMLAttributesExpression(SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_attributes_expression"
 
 
@@ -210,7 +210,7 @@ class XMLElementExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_element_expression"
 
 
@@ -242,7 +242,7 @@ class XMLForestExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_forest_expression"
 
 
@@ -259,7 +259,7 @@ class XMLConcatExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_concat_expression"
 
 
@@ -276,7 +276,7 @@ class XMLCommentExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_comment_expression"
 
 
@@ -299,7 +299,7 @@ class XMLPIExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xmlpi_expression"
 
 
@@ -324,7 +324,7 @@ class XMLRootExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_root_expression"
 
 
@@ -347,7 +347,7 @@ class XMLAggExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_agg_expression"
 
 
@@ -360,14 +360,14 @@ class PassingClause(BaseExpression):
     public ``format_passing_clause`` as its formatter — instead of the
     unpacked pieces every XML formatter used to pass to a private helper,
     which gave the shared state no home and gave backends nothing to
-    override. Carrying no expressions renders as ``("", ())``.
+    override. Carrying no expressions formats as ``("", ())``.
 
-    Renders as, for example: ``PASSING BY VALUE 'x', y``.
+    Formats as, for example: ``PASSING BY VALUE 'x', y``.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_passing_clause"
 
     def __init__(
@@ -404,7 +404,7 @@ class XMLQueryExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_query_expression"
 
 
@@ -423,7 +423,7 @@ class XMLExistsPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xmlexists_predicate"
 
 
@@ -460,7 +460,7 @@ class XMLTableExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_xml_table_expression"
 
 XMLValue = Union[str, BaseExpression]
@@ -501,7 +501,7 @@ def xmlserialize(
         dialect: The dialect the expression belongs to.
         content: The XML value to serialize.
         target_type: The character type the result is cast to. A type
-            position holds a type: ``TextType(dialect)`` for a built-in, or
+            position holds a type: ``TextType(dialect)`` for a created-in, or
             ``CustomType(dialect, "name")`` for a name this package does not
             model.
         document: Whether the result is a document rather than content.
@@ -621,12 +621,12 @@ def passing_clause(
     """Create the SQL/XML ``PASSING`` clause, or ``None`` when there is none.
 
     The querying XML expressions take a ready-made clause rather than the
-    unpacked pieces, so callers that build one of those nodes directly can
+    unpacked pieces, so callers that create one of those nodes directly can
     use this factory too. The unpacking lives here instead of at each call
     site because the three querying factories share it.
 
     Args:
-        dialect: The SQL dialect the clause renders against.
+        dialect: The SQL dialect the clause formats against.
         passing: Values to pass into the XML function.
         mechanism: Optional mechanism (``BY VALUE`` / ``BY REF``).
 

@@ -18,7 +18,7 @@ class CustomType(DataType):
     type still passes without being registered.
 
     For a type used often enough to deserve a class, subclass DataType instead —
-    then the name is rendered through the dialect and cannot be wrong.
+    then the name is formatted through the dialect and cannot be wrong.
     """
 
     name = "custom"
@@ -29,7 +29,7 @@ class CustomType(DataType):
                  ):
         super().__init__(dialect)
         # Validated here rather than in each dialect's formatter: six of the
-        # ten backends rendered data_type.raw unchecked, and the four that
+        # ten backends formatted data_type.raw unchecked, and the four that
         # refused did so only because they happened to lack the formatter.
         from ..bases.type_name import validate_type_name
 

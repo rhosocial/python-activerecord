@@ -90,7 +90,7 @@ class DataProfileIntrospectionSupport(Protocol):
 
         The contract: one row per column, carrying the column address and the
         figures the engine measures, with the projection *omitting* a figure
-        the engine does not keep rather than rendering a constant. Provenance
+        the engine does not keep rather than formatting a constant. Provenance
         (estimate versus aggregate) is the backend's to attach, and it is part
         of the answer rather than a comment on it.
 

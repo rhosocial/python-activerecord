@@ -7,7 +7,7 @@ from ...expression.objects import Domain
 
 class TypeObjectMixin:
     def format_type_object(self, expr: "Type") -> "Tuple[str, tuple]":
-            """Render *expr* as a type name.
+            """Format *expr* as a type name.
 
             Args:
                 expr: The type being named.
@@ -24,7 +24,7 @@ class TypeObjectMixin:
             return self.format_qualified_name(expr)
 
     def format_domain_object(self, expr: "Domain") -> "Tuple[str, tuple]":
-            """Render *expr* as a domain name.
+            """Format *expr* as a domain name.
 
             Args:
                 expr: The domain being named.

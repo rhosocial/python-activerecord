@@ -33,7 +33,7 @@ class Identifier(ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_identifier_expression"
 
     def __repr__(self) -> str:

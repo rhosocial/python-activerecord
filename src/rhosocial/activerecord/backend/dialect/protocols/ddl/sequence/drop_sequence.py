@@ -59,7 +59,7 @@ class DropSequenceSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_sequence_statement(self, expr: "DropSequenceStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropSequenceStatement`.
+        """Format a :class:`~....expression.statements.DropSequenceStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

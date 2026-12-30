@@ -86,7 +86,7 @@ class AlterTableSupport(Protocol):
         ...  # pragma: no cover
 
     def format_alter_table_statement(self, expr: "AlterTableStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.AlterTableStatement`.
+        """Format a :class:`~....expression.statements.AlterTableStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

@@ -74,10 +74,10 @@ class MaterializedViewSupport(Protocol):
     def supports_with_data_clause(self) -> bool:
         """Whether the ``WITH [NO] DATA`` population clause is supported.
 
-        The clause is shared by ``CREATE TABLE ... AS`` (whose renderer is
+        The clause is shared by ``CREATE TABLE ... AS`` (whose formatter is
         declared by :class:`CreateTableAsSupport`), ``CREATE MATERIALIZED
         VIEW`` and ``REFRESH MATERIALIZED VIEW``.  The probe is declared once,
-        here, and consulted by all three renderers; the parameters
+        here, and consulted by all three formatters; the parameters
         ``with_data`` / ``no_data`` select the spelling.
 
         Defaults to ``False``; a dialect that accepts the clause returns
@@ -86,7 +86,7 @@ class MaterializedViewSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_materialized_view_statement(self, expr: "CreateMaterializedViewStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateMaterializedViewStatement`.
+        """Format a :class:`~....expression.statements.CreateMaterializedViewStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -94,7 +94,7 @@ class MaterializedViewSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_materialized_view_statement(self, expr: "DropMaterializedViewStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropMaterializedViewStatement`.
+        """Format a :class:`~....expression.statements.DropMaterializedViewStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -104,7 +104,7 @@ class MaterializedViewSupport(Protocol):
     def format_refresh_materialized_view_statement(
         self, expr: "RefreshMaterializedViewStatement"
     ) -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.RefreshMaterializedViewStatement`.
+        """Format a :class:`~....expression.statements.RefreshMaterializedViewStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

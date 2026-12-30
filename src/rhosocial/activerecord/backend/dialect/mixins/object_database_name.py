@@ -15,10 +15,10 @@ __all__ = ["DatabaseNameMixin"]
 
 
 class DatabaseNameMixin(NamespaceMixin):
-    """Renders a database as its name."""
+    """Formats a database as its name."""
 
     def format_database_object(self, expr: "Database") -> Tuple[str, tuple]:
-        """Render *expr* as a database name.
+        """Format *expr* as a database name.
 
         Args:
             expr: The database being named.

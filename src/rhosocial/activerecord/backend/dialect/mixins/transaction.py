@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/transaction.py
 """Transaction control statement formatting for the dialect layer.
 
-Provides default SQL rendering for BEGIN, COMMIT, ROLLBACK, savepoints, and
+Provides default SQL formatting for BEGIN, COMMIT, ROLLBACK, savepoints, and
 SET TRANSACTION statements.
 """
 from typing import Tuple, TYPE_CHECKING

@@ -175,7 +175,7 @@ class IdentityColumnSupport(Protocol):
         ...  # pragma: no cover
 
     def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, tuple]:
-        """Render the dialect's identity column clause.
+        """Format the dialect's identity column clause.
 
         Raises rather than emitting an unsupported form: a clause the engine
         cannot parse is not a clause worth producing. An option the dialect

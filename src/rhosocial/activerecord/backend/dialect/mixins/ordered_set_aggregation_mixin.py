@@ -16,7 +16,7 @@ class OrderedSetAggregationMixin:
     def supports_ordered_set_aggregation(self) -> bool:
         """Whether ordered-set aggregate functions are supported.
 
-        Defaults to False; dialects that render ``WITHIN GROUP`` override this
+        Defaults to False; dialects that format ``WITHIN GROUP`` override this
         to return True.
         """
         return False

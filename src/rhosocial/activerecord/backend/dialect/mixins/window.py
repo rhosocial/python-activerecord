@@ -1,9 +1,9 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/window.py
 """Window function and WINDOW clause formatting for the dialect layer.
 
-Provides capability probes and SQL rendering for window specifications,
+Provides capability probes and SQL formatting for window specifications,
 frames, and named window definitions. Function *calls* with an ``OVER``
-clause are rendered by :meth:`FunctionCallMixin.format_function_call`, which
+clause are formatted by :meth:`FunctionCallMixin.format_function_call`, which
 composes this module's specification formatters; there is no separate
 window-call formatter.
 """

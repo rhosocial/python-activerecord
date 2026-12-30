@@ -17,7 +17,7 @@ at all when this server has no default to supply.  See
 here, and :attr:`VarCharType.length` for what resolution means for identity.
 
 ``BinaryType`` and ``VarBinaryType`` take a width too and deliberately do **not**
-do this.  A backend that has no width-bearing byte string renders the unbounded
+do this.  A backend that has no width-bearing byte string formats the unbounded
 one — Firebird and core's dummy dialect both answer a bare ``BinaryType`` with
 ``BLOB``, and SQL Server answers a bare ``VarBinaryType`` with ``VARBINARY(MAX)``
 — so there is no server here whose bare form names a particular width, and no
@@ -63,10 +63,10 @@ class CharType(DataType):
 
         Resolving at read time rather than in ``__init__`` is what makes the
         deferred binding work: ``CharType()`` bound to a server afterwards
-        resolves the same way as ``CharType(dialect)`` built with one.  The cost
+        resolves the same way as ``CharType(dialect)`` created with one.  The cost
         is stated rather than hidden — this type's identity is settled only once
         a dialect is bound, so bind one before using it as a dictionary key or a
-        set member, exactly as rendering already requires.
+        set member, exactly as formatting already requires.
         """
         return self._length
 

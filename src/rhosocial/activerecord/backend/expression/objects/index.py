@@ -16,7 +16,7 @@ __all__ = ["Index"]
 class Index(SchemaObject):
     """An index.
 
-    The relation an index is built over is *not* part of the index's
+    The relation an index is created over is *not* part of the index's
     identity -- ``CREATE INDEX ix ON users`` names two objects in two
     namespaces, and each carries its own. That is why this class adds no
     slot for the target table.
@@ -24,5 +24,5 @@ class Index(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this index."""
+        """The dialect formatting method that formats this index."""
         return "format_index_object"

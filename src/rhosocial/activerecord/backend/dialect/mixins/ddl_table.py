@@ -85,24 +85,24 @@ class TableMixin(CreateTableMixin, DropTableMixin):
     def format_alter_table_statement(self, expr: "AlterTableStatement") -> Tuple[str, tuple]:
         """Format an ALTER TABLE statement carrying one action.
 
-        One expression renders one statement, and that statement carries one
+        One expression formats one statement, and that statement carries one
         action: the action is the unit the caller plans, authorizes and
         reports. The caller emits one ``AlterTableStatement`` per action and
         orders them itself.
 
         Args:
             expr: AlterTableStatement carrying the table name and the action
-                to render.
+                to format.
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the statement.
 
         Raises:
             TypeError: ``AlterTableStatement.table`` is not a Table. Another object
-            kind would have had its own name rendered as the table's.
+            kind would have had its own name formatted as the table's.
             TypeError: ``AlterTableStatement.action`` is not an implementation
             of AlterTableAction. Another kind has no action clause to dispatch
-            on, so nothing would be rendered for it.
+            on, so nothing would be formatted for it.
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -150,7 +150,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
         """Whether ``CREATE TABLE ... AS <query>`` (CTAS) is supported.
 
         Defaults to ``True``: CTAS is broadly portable and the generic
-        renderer emits the portable ``AS <query>`` form (no parentheses).
+        formatter emits the portable ``AS <query>`` form (no parentheses).
         """
         return True
 
@@ -177,7 +177,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
           required but 1 were provided``).
 
         A dialect that does not answer refuses the statement by name, with
-        the way out named -- build the query with an inlined literal.
+        the way out named -- create the query with an inlined literal.
         """
         return False
 
@@ -207,7 +207,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
             CREATE [TEMPORARY] TABLE [IF NOT EXISTS] <table>
                 [<storage options>] AS <query> [WITH [NO] DATA]
 
-        The query is rendered **without parentheses** -- parenthesising is
+        The query is formatted **without parentheses** -- parenthesising is
         rejected by SQLite (and several other engines). ``WITH [NO] DATA`` is
         only appended when :attr:`CreateTableAsStatement.with_data` is set
         (PostgreSQL semantics).
@@ -220,7 +220,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
 
         Raises:
             TypeError: ``CreateTableAsStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
+            object kind would have had its own name formatted as the table's.
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -261,7 +261,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
 
         Defaults to ``False``. Backends that support the vendor extension
         override this to return ``True`` and inherit the generic
-        :meth:`format_create_table_like_statement` rendering; backends with a
+        :meth:`format_create_table_like_statement` formatting; backends with a
         different grammar override the formatter instead.
         """
         return False
@@ -277,12 +277,12 @@ class TableMixin(CreateTableMixin, DropTableMixin):
     ) -> Tuple[str, tuple]:
         """Format ``CREATE TABLE ... LIKE`` (generic reusable implementation).
 
-        Renders the common vendor form::
+        Formats the common vendor form::
 
             CREATE [TEMPORARY] TABLE [IF NOT EXISTS] <table> LIKE <source>
 
         Dialects that advertise :meth:`supports_create_table_like` inherit
-        this rendering as-is (e.g. MySQL/MariaDB/Snowflake/BigQuery);
+        this formatting as-is (e.g. MySQL/MariaDB/Snowflake/BigQuery);
         dialects with a different grammar (PostgreSQL's column-list
         ``(LIKE ... [INCLUDING ...])`` clause, ClickHouse's ``AS``) override
         it. Dialects that do not support the form keep
@@ -300,9 +300,9 @@ class TableMixin(CreateTableMixin, DropTableMixin):
 
         Raises:
             TypeError: ``CreateTableLikeStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
+            object kind would have had its own name formatted as the table's.
             TypeError: ``CreateTableLikeStatement.like_table`` is not a Table.
-            Another object kind would have had its own name rendered as the copied
+            Another object kind would have had its own name formatted as the copied
             table's.
             UnsupportedFeatureError: If :meth:`supports_create_table_like` is
                 False for the dialect.
@@ -348,7 +348,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
     ) -> Tuple[str, tuple]:
         """Format ``CREATE TABLE ... CLONE/COPY`` (generic reusable implementation).
 
-        Renders::
+        Formats::
 
             CREATE [TEMPORARY] TABLE [IF NOT EXISTS] <table> {CLONE|COPY} <source>
                 [COPY GRANTS]
@@ -367,9 +367,9 @@ class TableMixin(CreateTableMixin, DropTableMixin):
 
         Raises:
             TypeError: ``CreateTableCloneStatement.table`` is not a Table. Another
-            object kind would have had its own name rendered as the table's.
+            object kind would have had its own name formatted as the table's.
             TypeError: ``CreateTableCloneStatement.source_table`` is not a Table.
-            Another object kind would have had its own name rendered as the
+            Another object kind would have had its own name formatted as the
             source's.
             UnsupportedFeatureError: If :meth:`supports_create_table_clone` is
                 False for the dialect.
@@ -418,7 +418,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
     ) -> Tuple[str, tuple]:
         """Format ``CREATE TABLE ... USING TEMPLATE`` (generic reusable implementation).
 
-        Renders::
+        Formats::
 
             CREATE [TEMPORARY] TABLE [IF NOT EXISTS] <table>
                 USING TEMPLATE <template>
@@ -432,7 +432,7 @@ class TableMixin(CreateTableMixin, DropTableMixin):
 
         Raises:
             TypeError: ``CreateTableFromTemplateStatement.table`` is not a Table.
-            Another object kind would have had its own name rendered as the table's.
+            Another object kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If
                 :meth:`supports_create_table_using_template` is False for the
                 dialect.

@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/predicate.py
 """Predicate formatting helpers for the SQL dialect layer.
 
-Renders comparison, logical, membership, null/boolean, existence, quantified,
+Formats comparison, logical, membership, null/boolean, existence, quantified,
 and pattern predicates into ``(sql, params)`` tuples.
 """
 
@@ -44,7 +44,7 @@ def _connective_precedence(predicate: Any) -> int:
     Returns:
         The operand's connective precedence, or :data:`_BINDS_TIGHTEST` for
         anything that is not a logical connective. An unknown connective is
-        treated as binding tightest, which keeps the previous rendering for
+        treated as binding tightest, which keeps the previous formatting for
         operators this layer does not model.
     """
     if isinstance(predicate, LogicalPredicate):
@@ -113,7 +113,7 @@ class PredicateMixin(OperatorPredicateMixin):
         """Format a logical predicate (AND/OR/NOT), bracketing where it matters.
 
         SQL binds ``NOT`` tighter than ``AND`` and ``AND`` tighter than ``OR``,
-        so a flat rendering of the operands keeps the tree's meaning only while
+        so a flat formatting of the operands keeps the tree's meaning only while
         the nesting follows that order. ``a AND (b OR c)`` written flat becomes
         ``a AND b OR c``, which is ``(a AND b) OR c`` -- a different predicate,
         with no error to show for it. An operand whose connective binds looser
@@ -152,14 +152,14 @@ class PredicateMixin(OperatorPredicateMixin):
     def format_in_predicate(self, expr: InPredicate) -> Tuple[str, tuple]:
         """Format an ``IN`` predicate.
 
-        A ``Parameter`` wrapping a collection renders as a value list; anything
-        else (e.g. a subquery) renders through its own ``to_sql()``.
+        A ``Parameter`` wrapping a collection formats as a value list; anything
+        else (e.g. a subquery) formats through its own ``to_sql()``.
 
         The whole ``Parameter`` is honoured rather than just its ``value``: its
-        ``inline`` decision selects between inline rendering and bind
+        ``inline`` decision selects between inline formatting and bind
         parameters. DDL positions (``CHECK``, partial-index ``WHERE``) set that
         decision on the literals they hold, which is how ``IN`` becomes usable
-        inside a CHECK constraint. Inline rendering goes through
+        inside a CHECK constraint. Inline formatting goes through
         ``format_literal`` so escaping and quoting match every other inline
         literal.
 
@@ -189,7 +189,7 @@ class PredicateMixin(OperatorPredicateMixin):
             )
         if isinstance(expr.values, (list, tuple)):
             # A structural member list: each node carries its own inline
-            # decision and renders itself, so an IN list can mix binds and
+            # decision and formats itself, so an IN list can mix binds and
             # literals without the formatter knowing either.
             formatted = [value.to_sql() for value in expr.values]
             if not formatted:
@@ -310,7 +310,7 @@ class PredicateMixin(OperatorPredicateMixin):
             array_params = (tuple(array_expr.value),)
         else:
             array_sql, array_params = array_expr.to_sql()
-        # A subquery renders itself already parenthesised; wrapping it again
+        # A subquery formats itself already parenthesised; wrapping it again
         # would turn ``ANY (SELECT ...)`` into ``ANY ((SELECT ...))``.
         operand_sql = array_sql if isinstance(array_expr, Subquery) else f"({array_sql})"
         return self._with_predicate_alias(f"({expr_sql} {expr.op} ANY {operand_sql})", expr), tuple(
@@ -339,7 +339,7 @@ class PredicateMixin(OperatorPredicateMixin):
             array_params = (tuple(array_expr.value),)
         else:
             array_sql, array_params = array_expr.to_sql()
-        # A subquery renders itself already parenthesised; wrapping it again
+        # A subquery formats itself already parenthesised; wrapping it again
         # would turn ``ALL (SELECT ...)`` into ``ALL ((SELECT ...))``.
         operand_sql = array_sql if isinstance(array_expr, Subquery) else f"({array_sql})"
         return self._with_predicate_alias(f"({expr_sql} {expr.op} ALL {operand_sql})", expr), tuple(

@@ -79,7 +79,7 @@ class UpperFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_upper_function"
 
 
@@ -101,7 +101,7 @@ class LowerFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_lower_function"
 
 
@@ -148,7 +148,7 @@ class CharLengthFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_char_length_function"
 
 
@@ -217,7 +217,7 @@ class ConcatFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_concat_function"
 
 
@@ -250,7 +250,7 @@ class CoalesceFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_coalesce_function"
 
 
@@ -273,7 +273,7 @@ class SubstringExpression(
     disagree on the spelling and the formatter picks it.
 
     ``start`` is 1-based and ``length`` counts forward. Both edges were measured
-    across the ten backends (2026-10-09) and are refused rather than rendered:
+    across the ten backends (2026-10-09) and are refused rather than formatted:
     a position below 1 is consumed by the length on PostgreSQL, SQL Server,
     Firebird and SQLite, yields an empty string on MySQL, MariaDB and
     ClickHouse, and is read as 1 on Oracle; a negative length is an error on
@@ -311,7 +311,7 @@ class SubstringExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_substring_expression"
 
 
@@ -359,7 +359,7 @@ class OverlayExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_overlay_expression"
 
 
@@ -388,7 +388,7 @@ class PositionExpression(
     """
 
 
-    #: The spellings this node can be asked for. The base renders both as a
+    #: The spellings this node can be asked for. The base formats both as a
     #: function call; a backend needing ``POSITION(needle IN haystack)`` as the
     #: standard writes it overrides the formatter.
     SPELLINGS = ("STRPOS", "POSITION")
@@ -407,7 +407,7 @@ class PositionExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_position_expression"
 
 
@@ -445,7 +445,7 @@ class ReplaceFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_replace_function"
 
 
@@ -470,7 +470,7 @@ class InitcapFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_initcap_function"
 
 
@@ -492,7 +492,7 @@ class LeftFunction(
     answer four different ways -- PostgreSQL and ClickHouse drop the trailing
     ``|n|`` characters, MySQL, MariaDB and Snowflake return an empty string,
     SQL Server and Firebird raise, and BigQuery raises -- so a negative count is
-    refused here rather than rendered four ways.
+    refused here rather than formatted four ways.
     """
 
 
@@ -513,7 +513,7 @@ class LeftFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_left_function"
 
 
@@ -547,7 +547,7 @@ class RightFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_right_function"
 
 
@@ -572,7 +572,7 @@ class ReverseFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_reverse_function"
 
 
@@ -609,7 +609,7 @@ class TranslateFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_translate_function"
 
 
@@ -640,7 +640,7 @@ class SpaceFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_space_function"
 
 
@@ -672,7 +672,7 @@ class ChrFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_chr_function"
 
 
@@ -696,7 +696,7 @@ class AsciiFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_ascii_function"
 
 
@@ -727,7 +727,7 @@ class OctetLengthFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_octet_length_function"
 
 
@@ -751,7 +751,7 @@ class BitLengthFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bit_length_function"
 
 
@@ -852,7 +852,7 @@ def substring(
     Contract:
         ``start`` is 1-based and ``length`` counts forward. Both edges were
         measured across the ten backends (2026-10-09) and are refused here
-        rather than rendered, because the backends do not agree on what an
+        rather than formatted, because the backends do not agree on what an
         out-of-range argument means: a position below 1 is consumed by the
         length on PostgreSQL, SQL Server, Firebird and SQLite, yields an empty
         string on MySQL, MariaDB and ClickHouse, and is read as 1 on Oracle; a
@@ -863,7 +863,7 @@ def substring(
     target_expr = expr if isinstance(expr, BaseExpression) else Parameter(dialect, expr)
     start_expr = start if isinstance(start, BaseExpression) else Parameter(dialect, start)
     # An absent length stays None rather than becoming Parameter(None): the
-    # formatter drops a trailing None, and a node holding NULL would render a
+    # formatter drops a trailing None, and a node holding NULL would format a
     # fourth argument instead.
     if length is None:
         length_expr = None
@@ -897,7 +897,7 @@ def trim(
 
     Returns:
         A :class:`~...expression.functions.advanced_functions.TrimExpression` node, which
-        the dialect renders through its ``format_trim_expression`` hook.
+        the dialect formats through its ``format_trim_expression`` hook.
 
     Raises:
         ValueError: An unknown *direction*, or a trim set that is not exactly
@@ -910,7 +910,7 @@ def trim(
         wild -- a character set on PostgreSQL, SQL Server, ClickHouse and
         Snowflake, a whole string repeated on MySQL, MariaDB and Firebird, and
         ``ORA-30001`` on Oracle -- so it is refused at construction instead of
-        rendered into whichever of the three the backend happens to implement.
+        formatted into whichever of the three the backend happens to implement.
         The node, not a raw SQL string, is what makes the dialect's spelling a
         formatter's decision: SQLite overrides the hook because it parses no
         ``trim(... from ...)`` syntax at all.
@@ -1050,7 +1050,7 @@ def left(dialect: "SQLDialectBase", expr: Union[str, "BaseExpression"], n: int) 
         the backends answer four different ways -- PostgreSQL and ClickHouse
         drop the trailing ``|n|`` characters, MySQL, MariaDB and Snowflake
         return an empty string, SQL Server and Firebird raise, and BigQuery
-        raises -- so a negative count is refused rather than rendered.
+        raises -- so a negative count is refused rather than formatted.
     """
     target_expr = expr if isinstance(expr, BaseExpression) else Parameter(dialect, expr)
     n_expr = n if isinstance(n, BaseExpression) else Parameter(dialect, n)
@@ -1107,7 +1107,7 @@ def lpad(
 
     Returns:
         A :class:`~...expression.functions.advanced_functions.LpadFunction` node, which
-        the dialect renders through ``format_lpad_expression`` -- a spelling
+        the dialect formats through ``format_lpad_expression`` -- a spelling
         where the function exists (PostgreSQL, MySQL, MariaDB, Oracle,
         Firebird, ClickHouse, Snowflake, BigQuery) and an emulation composed
         from ordinary nodes where it does not (SQLite).
@@ -1160,7 +1160,7 @@ def rpad(
 
     Returns:
         A :class:`~...expression.functions.advanced_functions.RpadFunction` node,
-        rendered through ``format_rpad_expression`` -- a spelling where the
+        formatted through ``format_rpad_expression`` -- a spelling where the
         function exists and a one-branch emulation where it does not.
 
     Raises:
@@ -1253,7 +1253,7 @@ def concat_op(
 
     Returns:
         A :class:`~...expression.operators.operators.ConcatenationOperation` node, whose
-        kind states the intent and whose rendering this dialect chooses.
+        kind states the intent and whose formatting this dialect chooses.
     """
     if len(exprs) < 2:
         raise ValueError("Concatenation operation requires at least 2 expressions")
@@ -1456,7 +1456,7 @@ def repeat(dialect: "SQLDialectBase", expr: Union[str, "BaseExpression"], count:
 
     Returns:
         A :class:`~...expression.functions.advanced_functions.RepeatFunction` node,
-        rendered through ``format_repeat_expression`` -- a spelling where the
+        formatted through ``format_repeat_expression`` -- a spelling where the
         function exists (PostgreSQL, MySQL, MariaDB, ClickHouse, BigQuery) and
         an emulation composed from ordinary nodes where it does not (SQLite,
         Oracle, Firebird).

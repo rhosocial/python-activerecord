@@ -18,7 +18,7 @@ class DataTypeSupport(Protocol):
 
     Dialects that implement this protocol (usually via ``DataTypeMixin``) can:
 
-    * Render ``DataType`` expressions into backend-specific SQL strings
+    * Format ``DataType`` expressions into backend-specific SQL strings
       via ``format_data_type()`` — called by ``DataType.to_sql()``.
     * Parse raw SQL type strings from introspection back into ``DataType``
       instances via ``parse_type()`` — called by
@@ -31,7 +31,7 @@ class DataTypeSupport(Protocol):
         The **total dispatcher**. It validates that ``data_type`` is a
         ``DataType`` instance and routes by ``data_type.name`` to the
         corresponding ``format_data_type_<name>`` method of the naming
-        family. A dialect never renders a type directly inside
+        family. A dialect never formats a type directly inside
         ``format_data_type()``; it only dispatches.
 
     ``format_data_type_<name>(data_type)`` / ``supports_data_type_<name>()``
@@ -40,7 +40,7 @@ class DataTypeSupport(Protocol):
         from the type's generic ``name``. The formatter is the declaration
         of support: ``supports_data_types()`` derives the mapping from the
         formatter family, and a ``supports_data_type_X() -> bool`` probe,
-        where a dialect owns one, is the only thing that may opt a rendered
+        where a dialect owns one, is the only thing that may opt a formatted
         name **out** (a version-gated feature — a number of backends'
         ``<backend>_*`` probes do exactly that). Backends that keep the
         pair keep the **1:1** discipline: for every ``format_data_type_X``
@@ -54,10 +54,10 @@ class DataTypeSupport(Protocol):
     A dialect that does not support a type simply does **not** implement
     its ``format_data_type_X`` — it never fakes a formatter, and never
     hard-codes a ``supports_data_type_X() -> False`` probe for a type it
-    cannot render at all. Dispatch on an unsupported type raises
+    cannot format at all. Dispatch on an unsupported type raises
     ``TypeError`` (there is no ``format_data_type_<name>`` to route to),
-    which is the honest "unsupported here" signal. Rendering a declaration
-    the formatter cannot express raises at render time, which is also a
+    which is the honest "unsupported here" signal. Formatting a declaration
+    the formatter cannot express raises at format time, which is also a
     legitimate state.
 
     Backend-specific protocol layering (D8)
@@ -88,7 +88,7 @@ class DataTypeSupport(Protocol):
     one of two explicit answers from every dialect that implements this
     protocol:
 
-    * the concept is **rendered** — its ``format_data_type_<name>``
+    * the concept is **formatted** — its ``format_data_type_<name>``
       exists.  (The formatter may still refuse *particular declarations*
       with ``UnsupportedFeatureError`` plus a ``suggestion`` — a concept
       the dialect models but cannot express every declaration of; that is
@@ -98,8 +98,8 @@ class DataTypeSupport(Protocol):
       stores for it, so the caller reads the substitution instead of a
       bare ``TypeError``.
 
-    The two sets are disjoint: a rendered concept needs no substitute.
-    **Silence is not an answer.**  A concept that is neither rendered nor
+    The two sets are disjoint: a formatted concept needs no substitute.
+    **Silence is not an answer.**  A concept that is neither formatted nor
     substituted reaches the caller as a ``TypeError`` with no route
     forward, and the hole is invisible until someone happens to declare
     that concept.
@@ -110,8 +110,8 @@ class DataTypeSupport(Protocol):
     Each backend's own test file should walk the core concepts —
     **discovered, not listed**, so a concept added to core later cannot
     slip past a stale list — and assert: the coverage above; that
-    rendered and substituted keys are disjoint; that every substitute
-    actually renders on the dialect; and that every suggested key still
+    formatted and substituted keys are disjoint; that every substitute
+    actually formats on the dialect; and that every suggested key still
     names an existing concept, so a core rename cannot leave dead
     entries.  BigQuery's ``test_every_core_concept_is_declared`` is the
     pattern to copy.
@@ -147,7 +147,7 @@ class DataTypeSupport(Protocol):
 
 
     def format_data_type(self, expr: "DataType") -> "Tuple[str, tuple]":
-        """Render a ``DataType`` expression into a SQL type string and params.
+        """Format a ``DataType`` expression into a SQL type string and params.
 
         Total dispatcher: routes by ``expr.name`` to the
         ``format_data_type_<name>`` naming-family member. Raises

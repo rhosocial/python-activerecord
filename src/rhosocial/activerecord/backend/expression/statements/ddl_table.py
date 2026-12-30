@@ -29,7 +29,7 @@ class DefaultValueClause(BaseExpression):
     carries it is DDL, and DDL has no place to put a driver's parameters. So
     the clause states that once, here, at construction: a bare value arrives
     wrapped in a :class:`~...expression.value_types.parameter.Parameter` with ``inline=True``,
-    and a caller who already built a ``Parameter`` gets it marked rather than
+    and a caller who already created a ``Parameter`` gets it marked rather than
     refused, because the position has no other answer to give.
 
     This is the one place the decision is not the caller's to make. A caller
@@ -42,7 +42,7 @@ class DefaultValueClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_default_value_clause"
 
     def __init__(self, dialect: "SQLDialectBase", value: Any):
@@ -50,7 +50,7 @@ class DefaultValueClause(BaseExpression):
         from ..value_types.parameter import Parameter
 
         if isinstance(value, Parameter):
-            # A caller who built the literal themselves still said nothing
+            # A caller who created the literal themselves still said nothing
             # about binding, and this position cannot bind.
             value.inline = True
         elif not isinstance(value, BaseExpression):
@@ -86,7 +86,7 @@ class ColumnClause(CategoryBase, BaseExpression):
 class CollationClause(ColumnClause):
     """The ``COLLATE <name>`` clause of a column definition.
 
-    A DDL clause node rendered through the dialect's ``format_collation_clause``.
+    A DDL clause node formatted through the dialect's ``format_collation_clause``.
     ``COLLATE`` is part of the SQL-standard column-constraint grammar, so the
     capability defaults to True and a dialect overrides
     :meth:`supports_column_collation` only for a version boundary.
@@ -100,7 +100,7 @@ class CollationClause(ColumnClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_collation_clause"
 
     def __init__(self, dialect: "SQLDialectBase", name: str):
@@ -113,7 +113,7 @@ class CollationClause(ColumnClause):
 class CharacterSetClause(ColumnClause):
     """The ``CHARACTER SET <name>`` clause of a column definition.
 
-    A DDL clause node rendered through the dialect's
+    A DDL clause node formatted through the dialect's
     ``format_character_set_clause``. This is a MySQL/MariaDB family construct,
     so :meth:`supports_column_character_set` defaults to False and those
     backends (plus Firebird) opt in.
@@ -121,7 +121,7 @@ class CharacterSetClause(ColumnClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_character_set_clause"
 
     def __init__(self, dialect: "SQLDialectBase", name: str):
@@ -134,11 +134,11 @@ class CharacterSetClause(ColumnClause):
 class IdentityClause(BaseExpression):
     """The SQL-standard identity clause of a column definition.
 
-    A DDL clause node rendered through the dialect's ``format_identity_clause``.
+    A DDL clause node formatted through the dialect's ``format_identity_clause``.
     It carries the identity **parameters** (generation, start, increment,
     bounds, cycle) for the SQL-standard
     ``GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY (START WITH ... INCREMENT BY ...)``
-    grammar. SQL Server and Snowflake override the formatter to render their
+    grammar. SQL Server and Snowflake override the formatter to format their
     own ``IDENTITY(seed, inc)`` spelling.
 
     ``AUTO_INCREMENT`` is **not** this node: it has no parameter space (its
@@ -163,7 +163,7 @@ class IdentityClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_identity_clause"
 
     def __init__(
@@ -232,7 +232,7 @@ class IdentityClause(BaseExpression):
 class AutoIncrementClause(BaseExpression):
     """The bare ``AUTO_INCREMENT`` marker of a column definition.
 
-    A DDL clause node rendered through the dialect's
+    A DDL clause node formatted through the dialect's
     ``format_auto_increment_clause``. It carries **no parameters**, and that is
     the point: ``AUTO_INCREMENT`` has no column-level parameter space. Its seed
     and increment are table-level options (``AUTO_INCREMENT = 100``), a
@@ -241,13 +241,13 @@ class AutoIncrementClause(BaseExpression):
 
     The node names the generic mechanism — "this column's value is generated
     by the server, with no parameters" — and the dialect decides the spelling:
-    core renders `` AUTO_INCREMENT``; a dialect that cannot express the
+    core formats `` AUTO_INCREMENT``; a dialect that cannot express the
     mechanism refuses through its ``supports_auto_increment_column()`` probe.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_auto_increment_clause"
 
     def __init__(self, dialect: "SQLDialectBase"):
@@ -257,7 +257,7 @@ class AutoIncrementClause(BaseExpression):
 class ReferencesClause(BaseExpression):
     """The ``REFERENCES`` clause of a foreign key.
 
-    A DDL clause node rendered through the dialect's ``format_references_clause``.
+    A DDL clause node formatted through the dialect's ``format_references_clause``.
     Shared by column-level (``ColumnConstraint``) and table-level
     (``ForeignKeyConstraint``) foreign keys so the reference syntax lives in one
     place: the referenced table/columns plus the referential actions
@@ -270,7 +270,7 @@ class ReferencesClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_references_clause"
 
     def __init__(
@@ -309,13 +309,13 @@ class ReferencesClause(BaseExpression):
 class ColumnCommentClause(BaseExpression):
     """The inline comment clause of a column definition.
 
-    A CREATE TABLE / ALTER TABLE **clause** node rendered through the
+    A CREATE TABLE / ALTER TABLE **clause** node formatted through the
     dialect's ``format_column_comment_clause``.  It is deliberately distinct
     from the standalone ``COMMENT ON`` statement (:class:`CommentOnStatement`):
     the inline clause is part of the *column-definition grammar* and only
     exists on dialects that advertise :meth:`supports_column_comment`.
 
-    Dialects render it differently — MySQL/MariaDB/SQLite-family emit
+    Dialects format it differently — MySQL/MariaDB/SQLite-family emit
     ``COMMENT '<text>'``, BigQuery emits ``OPTIONS(description='<text>')``;
     PostgreSQL/Oracle/Firebird/SQL Server have no inline column-comment
     grammar and raise ``UnsupportedFeatureError`` instead of silently
@@ -324,7 +324,7 @@ class ColumnCommentClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_comment_clause"
 
     def __init__(self, dialect: "SQLDialectBase", comment: str):
@@ -335,15 +335,15 @@ class ColumnCommentClause(BaseExpression):
 class TableCommentClause(BaseExpression):
     """The inline table-comment clause of ``CREATE TABLE``.
 
-    A CREATE TABLE **clause** node rendered through the dialect's
+    A CREATE TABLE **clause** node formatted through the dialect's
     ``format_table_comment_clause``.  There is no SQL-standard table-comment
     mechanism: the bare ``COMMENT '<text>'`` table option is a
-    MySQL/MariaDB/ClickHouse-family convenience (Snowflake renders
+    MySQL/MariaDB/ClickHouse-family convenience (Snowflake formats
     ``COMMENT = '<text>'``, BigQuery ``OPTIONS(description='<text>')``), while
     the standalone ``COMMENT ON`` statement is a separate de-facto vendor
     mechanism (:class:`CommentOnStatement`), not this clause.
 
-    Rendering is capability-gated: the statement renderer emits this clause
+    Formatting is capability-gated: the statement formatter emits this clause
     only on dialects whose :meth:`supports_table_comment` is True, and raises
     ``UnsupportedFeatureError`` on the others instead of silently dropping a
     declared comment.
@@ -351,7 +351,7 @@ class TableCommentClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_comment_clause"
 
     def __init__(self, dialect: "SQLDialectBase", comment: str):
@@ -362,19 +362,19 @@ class TableCommentClause(BaseExpression):
 class ColumnDefinition(BaseExpression):
     """Represents a column definition clause within CREATE/ALTER TABLE.
 
-    A DDL clause node rendered through the dialect's
+    A DDL clause node formatted through the dialect's
     ``format_column_definition``; its children (data type, constraints,
     generated-column expression, inline comment clause) are proper expression
     nodes, so dialect propagation reaches the whole clause subtree.
 
     ``comment`` is a :class:`ColumnCommentClause` (or ``None``); bare comment
-    text is **not** accepted here — build the clause node explicitly so the
+    text is **not** accepted here — create the clause node explicitly so the
     inline comment always flows through the clause channel.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_definition"
 
     def __init__(
@@ -492,7 +492,7 @@ class ForeignKeyMatchType(str, Enum):
 
     ``__str__`` returns the SQL spelling rather than ``ForeignKeyMatchType.FULL``
     because a dialect formatter may interpolate the member directly, and a
-    member that renders as its Python name would put invalid SQL on the wire.
+    member that formats as its Python name would put invalid SQL on the wire.
     """
 
     #: A member *is* the word it carries; see ``SortDirection.__str__``.
@@ -513,7 +513,7 @@ class ColumnConstraintBranch(CategoryBase, BaseExpression, ABC):
     branch rather than being one, because the two live at different levels of
     the grammar (规则文档 E1/E2, Layout).
 
-    A branch never renders itself: :meth:`format_column_constraint` renders
+    A branch never formats itself: :meth:`format_column_constraint` formats
     the production and dispatches to the branch's own formatter.
     """
 
@@ -531,7 +531,7 @@ class ColumnPrimaryKeyConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_primary_key_constraint"
 
 
@@ -540,7 +540,7 @@ class ColumnUniqueConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_unique_constraint"
 
 
@@ -549,7 +549,7 @@ class ColumnNotNullConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_not_null_constraint"
 
 
@@ -564,7 +564,7 @@ class ColumnNullableConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_nullable_constraint"
 
 
@@ -572,7 +572,7 @@ class ColumnCheckConstraint(ColumnConstraintBranch):
     """``CHECK (<condition>)``.
 
     A CHECK position accepts no bind parameters, so the class declares
-    the literals are marked inline; the dialect renders the condition inline-only
+    the literals are marked inline; the dialect formats the condition inline-only
     and refuses any residual bind value.
     """
 
@@ -592,7 +592,7 @@ class ColumnCheckConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_check_constraint"
 
 
@@ -604,7 +604,7 @@ class ColumnDefaultConstraint(ColumnConstraintBranch):
     ask for it.
 
     A DEFAULT position accepts no bind parameters, so the class declares
-    the literals are marked inline; the value renders inline only.
+    the literals are marked inline; the value formats inline only.
     """
 
 
@@ -616,15 +616,15 @@ class ColumnDefaultConstraint(ColumnConstraintBranch):
         if value is None:
             raise ValueError(
                 "ColumnDefaultConstraint needs a value: DEFAULT without one "
-                "states nothing. The refusal is here rather than at render "
-                "time because a clause with no value cannot be rendered at all."
+                "states nothing. The refusal is here rather than at format "
+                "time because a clause with no value cannot be formatted at all."
             )
         super().__init__(dialect)
         self.value = value
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_default_constraint"
 
 
@@ -658,7 +658,7 @@ class ColumnForeignKeyConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_fk_constraint"
 
 
@@ -670,7 +670,7 @@ class ColumnGeneratedConstraint(ColumnConstraintBranch):
     column constraint rides and answers to the same level's prefix.
 
     A generated-column expression is a DDL position, so the class declares
-    the literals are marked inline; the expression renders inline-only.
+    the literals are marked inline; the expression formats inline-only.
     """
 
 
@@ -688,7 +688,7 @@ class ColumnGeneratedConstraint(ColumnConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_generated_constraint"
 
 
@@ -705,7 +705,7 @@ class ColumnConstraint(BaseExpression):
     cannot honour impossible to express at all.
 
     Args:
-        dialect: The dialect that renders the clause.
+        dialect: The dialect that formats the clause.
         branch: The alternative this clause states -- a
             :class:`ColumnConstraintBranch`. Required: a constraint clause
             without one says nothing.
@@ -724,7 +724,7 @@ class ColumnConstraint(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_constraint"
 
     def __init__(
@@ -863,7 +863,7 @@ class TablePrimaryKeyConstraint(TableConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_primary_key_constraint"
 
 
@@ -880,7 +880,7 @@ class TableUniqueConstraint(TableConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_unique_constraint"
 
 
@@ -888,7 +888,7 @@ class TableCheckConstraint(TableConstraintBranch):
     """A table-level ``CHECK (<condition>)``.
 
     A CHECK position accepts no bind parameters, so the class declares
-    the literals are marked inline; the dialect renders the condition inline-only
+    the literals are marked inline; the dialect formats the condition inline-only
     and refuses any residual bind value.
     """
 
@@ -908,7 +908,7 @@ class TableCheckConstraint(TableConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_check_constraint"
 
 
@@ -938,7 +938,7 @@ class TableForeignKeyConstraint(TableConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_foreign_key_constraint"
 
 
@@ -947,7 +947,7 @@ class TableExcludeConstraint(TableConstraintBranch):
 
     Enumerable, so it is modelled rather than refused: one branch, and the
     dialects that cannot spell it refuse it by name through
-    :meth:`supports_exclude_constraint` instead of rendering SQL their server
+    :meth:`supports_exclude_constraint` instead of formatting SQL their server
     will reject. Only PostgreSQL can spell it today; the probe is what says so
     per dialect.
     """
@@ -978,7 +978,7 @@ class TableExcludeConstraint(TableConstraintBranch):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_exclude_constraint"
 
 
@@ -994,7 +994,7 @@ class TableConstraint(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_constraint"
 
     def __init__(
@@ -1113,7 +1113,7 @@ class ForeignKeyConstraint(TableConstraint):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_constraint"
 
     def __init__(
@@ -1210,7 +1210,7 @@ class IndexDefinition(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_definition"
 
     def __init__(
@@ -1258,12 +1258,12 @@ class CreateTableOptions(BaseExpression):
     * ``comment`` -- inline table-comment clause, carried as a
       :class:`TableCommentClause`. There is **no** SQL-standard table comment
       mechanism: the bare ``COMMENT '<text>'`` table option is a
-      MySQL/MariaDB/ClickHouse-family dialect convenience (Snowflake renders
+      MySQL/MariaDB/ClickHouse-family dialect convenience (Snowflake formats
       ``COMMENT = '<text>'``, BigQuery ``OPTIONS(description='<text>')``), and
       the standalone ``COMMENT ON`` statement is a separate de-facto vendor
       mechanism (:class:`CommentOnStatement`), not this clause. Bare comment
-      text is **not** accepted — build the clause node explicitly; rendering
-      is capability-gated by the statement renderer through
+      text is **not** accepted — create the clause node explicitly; formatting
+      is capability-gated by the statement formatter through
       :meth:`supports_table_comment`, which raises ``UnsupportedFeatureError``
       on dialects without the grammar instead of silently dropping a declared
       comment.
@@ -1274,15 +1274,15 @@ class CreateTableOptions(BaseExpression):
     subclass — they are **not** generic and there is no ``dialect_options``
     bag.
 
-    ``or_replace`` is rendered by ``format_create_table_options``; the
-    statement renderer composes the returned qualifier right after ``CREATE``.
-    ``comment`` is a clause node rendered by the statement renderer after the
+    ``or_replace`` is formatted by ``format_create_table_options``; the
+    statement formatter composes the returned qualifier right after ``CREATE``.
+    ``comment`` is a clause node formatted by the statement formatter after the
     column list.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_table_options"
 
     def __init__(
@@ -1349,7 +1349,7 @@ class CreateTableStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_table_statement"
 
 
@@ -1360,14 +1360,14 @@ class CreateTableAsStatement(DDLStatement):
     explicit-schema form (:class:`CreateTableStatement`), the body is a query,
     not a column list.
 
-    Rendering is delegated to the dialect's ``format_create_table_as_statement``.
+    Formatting is delegated to the dialect's ``format_create_table_as_statement``.
     The generic implementation emits ``AS <query>`` **without parentheses**
     (parenthesising the query is rejected by SQLite and several other engines).
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_table_as_statement"
 
     def __init__(
@@ -1423,7 +1423,7 @@ class CreateTableLikeStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_table_like_statement"
 
     def __init__(
@@ -1475,7 +1475,7 @@ class CreateTableCloneStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_table_clone_statement"
 
     def __init__(
@@ -1493,7 +1493,7 @@ class CreateTableCloneStatement(DDLStatement):
     ):
         super().__init__(dialect)
         # An artifact carries the enum as its string spelling. Coercing here
-        # keeps the wire readable by the same constructor that builds it;
+        # keeps the wire readable by the same constructor that creates it;
         # an out-of-domain word still fails with the enum's own ValueError.
         if not isinstance(mode, CreateTableCloneMode):
             mode = CreateTableCloneMode(mode)
@@ -1523,7 +1523,7 @@ class CreateTableFromTemplateStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_table_from_template_statement"
 
     def __init__(
@@ -1575,7 +1575,7 @@ class DropTableStatement(DDLStatement):
       semantics. Refer to the dialect docstring for the no-op caveat.
     - Oracle: Uses the backend-specific ``CASCADE CONSTRAINTS [PURGE]`` form
       (narrower than SQL-standard CASCADE: only drops referencing constraints,
-      not views/triggers). Declared via Oracle's backend protocol and rendered
+      not views/triggers). Declared via Oracle's backend protocol and formatted
       by an Oracle-specific override of ``format_drop_table_statement``.
     - SQLite: CASCADE/RESTRICT not recognized; both switches False -> raising.
     - SQL Server: No CASCADE/RESTRICT support; both switches False -> raising.
@@ -1603,7 +1603,7 @@ class DropTableStatement(DDLStatement):
         DropTableStatement(dialect, "users", cascade=True)
         # -> DROP TABLE users CASCADE
 
-        # With CASCADE on Oracle (dialect renders its own form)
+        # With CASCADE on Oracle (dialect formats its own form)
         DropTableStatement(oracle_dialect, "users", cascade=True, purge=True)
         # -> DROP TABLE users CASCADE CONSTRAINTS PURGE
 
@@ -1614,7 +1614,7 @@ class DropTableStatement(DDLStatement):
     
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_table_statement"
     
     def __init__(
@@ -1638,12 +1638,12 @@ class DropTableStatement(DDLStatement):
 class StorageOptionsExpression(BaseExpression):
     """Represents a ``WITH (...)`` or storage-options clause.
 
-    Holds a mapping of option names to values.  The dialect formatter renders
+    Holds a mapping of option names to values.  The dialect formatter formats
     each pair as ``key = <value>`` where the value is inlined via
     ``inline_sql_literal``.
 
     Storage options are a DDL position, so the class declares
-    the literals are marked inline: values render inline only.
+    the literals are marked inline: values format inline only.
     """
 
 
@@ -1661,5 +1661,5 @@ class StorageOptionsExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_storage_options_expression"

@@ -9,7 +9,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class CTEMixin:
     """Mixin adding support for Common Table Expressions.
 
-    Covers basic, recursive, and materialized CTEs as well as rendering of a
+    Covers basic, recursive, and materialized CTEs as well as formatting of a
     complete ``WITH`` clause.
     """
     #: No group-level master gate: each member probe answers its own question.
@@ -99,11 +99,11 @@ class CTEMixin:
 
         The probes this construct consults used to be decorative: a dialect
         that declares no basic CTE support refused nothing and the clause
-        rendered anyway, and a ``RECURSIVE`` request on a dialect without
+        formatted anyway, and a ``RECURSIVE`` request on a dialect without
         recursive CTEs was silently spelled. Both are refused by name now,
         where the construct is spelled.
 
-        Each CTE definition renders through its own formatter
+        Each CTE definition formats through its own formatter
         (``format_cte_clause``), so a backend re-spells a single CTE there
         rather than re-implementing the composition around it.
 
@@ -113,7 +113,7 @@ class CTEMixin:
 
         Returns:
             Tuple of (SQL string, parameters tuple) for the full statement.
-            A statement with no CTE definitions renders the bare query.
+            A statement with no CTE definitions formats the bare query.
 
         Raises:
             UnsupportedFeatureError: If CTEs are present but the dialect

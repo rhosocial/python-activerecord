@@ -89,7 +89,7 @@ class CreateViewSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_view_statement(self, expr: "CreateViewStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateViewStatement`.
+        """Format a :class:`~....expression.statements.CreateViewStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

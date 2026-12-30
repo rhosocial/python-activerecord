@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/index.py
-"""Rendering an index name."""
+"""Formatting an index name."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
@@ -21,11 +21,11 @@ class IndexObjectSupport(NamespaceSupport, Protocol):
     """
 
     def format_index_object(self, expr: "Index") -> Tuple[str, tuple]:
-        """Render *expr* as an index name.
+        """Format *expr* as an index name.
 
         This is the name ``CREATE INDEX`` and ``DROP INDEX`` act on and the name
         a table's inline index definition carries. Distinct from
-        ``format_create_index_statement``, which renders the statement.
+        ``format_create_index_statement``, which formats the statement.
 
         Args:
             expr: The index being named.

@@ -85,7 +85,7 @@ class AlterSequenceSupport(Protocol):
         ...  # pragma: no cover
 
     def format_alter_sequence_statement(self, expr: "AlterSequenceStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.AlterSequenceStatement`.
+        """Format a :class:`~....expression.statements.AlterSequenceStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

@@ -149,7 +149,7 @@ class CreateSequenceSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_sequence_statement(self, expr: "CreateSequenceStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateSequenceStatement`.
+        """Format a :class:`~....expression.statements.CreateSequenceStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

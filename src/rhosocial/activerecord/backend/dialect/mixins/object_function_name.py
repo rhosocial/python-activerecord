@@ -19,10 +19,10 @@ __all__ = ["FunctionNameMixin"]
 
 
 class FunctionNameMixin(NamespaceMixin):
-    """Renders a function as its name."""
+    """Formats a function as its name."""
 
     def format_function_object(self, expr: "Function") -> "Tuple[str, tuple]":
-        """Render *expr* as a function name.
+        """Format *expr* as a function name.
 
         Args:
             expr: The function being named.

@@ -24,7 +24,7 @@ class GraphTableSource(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_graph_table"
 
     def __init__(
@@ -38,11 +38,11 @@ class GraphTableSource(TableSource):
         """Evaluate a graph pattern as a row source.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             query: The graph pattern expression.
             columns_clause: Column projection for the matched rows.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         self.query = query

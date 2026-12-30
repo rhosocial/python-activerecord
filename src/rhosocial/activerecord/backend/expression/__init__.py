@@ -475,7 +475,7 @@ from .bases.bases import (
 )
 # src/rhosocial/activerecord/backend/expression/__init__.py
 """
-SQL Expression building blocks.
+SQL Expression components.
 
 Architecture Principles:
 - Expression classes implement the ToSQLProtocol and define how to generate SQL

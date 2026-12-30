@@ -4,7 +4,7 @@
 Every object the engine persists is a :class:`SchemaObject`: a name plus up
 to two fixed namespace slots. The subclasses name the kind, which lets the
 type system reject statements wired to the wrong thing -- creating an index
-from a :class:`Table` should not compile, and rendering an index name with a
+from a :class:`Table` should not compile, and formatting an index name with a
 table expression should not be reachable.
 
 The tree separates the kinds that share an identity from the kinds that

@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/expression/collect_columns.py
 """Which columns a condition mentions, walked out of an expression tree.
 
-The question a *policy* asks, not a rendering one: "does this WHERE constrain
+The question a *policy* asks, not a formatting one: "does this WHERE constrain
 the column I care about?" -- whether to warn a reader that a lookup is not a
 row address, to refuse a write, or to report anything else about scope. Nothing
 here formats SQL or touches a database.
@@ -62,7 +62,7 @@ def iter_columns(node: Any) -> Iterator[ColumnBase]:
 
 
 def referenced_columns(node: Any) -> Set[str]:
-    """Column names ``node``'s tree mentions, as the renderer would spell them.
+    """Column names ``node``'s tree mentions, as the formatter would spell them.
 
     Names, not column objects, because the caller is asking about *which
     columns* and a model's declared key is a set of names. Two columns of the

@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/pivot.py
 """Dialect mixin for PIVOT / UNPIVOT clause support.
 
-Provides the support switches and the core SQL rendering shared by the
+Provides the support switches and the core SQL formatting shared by the
 backends that support PIVOT / UNPIVOT. Dialects override
 :meth:`format_pivot_value` and/or the whole formatter when their value
 semantics or extensions differ.
@@ -66,10 +66,10 @@ class PivotMixin:
         return sql, tuple(all_params)
 
     def format_pivot_value(self, expr: "Union[BaseExpression, str, int, float]") -> Tuple[str, tuple]:
-        """Render a single expr in a PIVOT ``IN (...)`` list.
+        """Format a single expr in a PIVOT ``IN (...)`` list.
 
-        Strings/numbers are rendered as inline SQL literals; expression
-        instances are rendered through ``to_sql()``. Dialects whose PIVOT
+        Strings/numbers are formatted as inline SQL literals; expression
+        instances are formatted through ``to_sql()``. Dialects whose PIVOT
         values are identifiers (e.g. SQL Server) override this.
         """
         from ...expression.bases.bases import BaseExpression

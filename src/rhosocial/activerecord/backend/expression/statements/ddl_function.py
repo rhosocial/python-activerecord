@@ -47,7 +47,7 @@ class CreateFunctionStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_function_statement"
 
 
@@ -81,5 +81,5 @@ class DropFunctionStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_function_statement"

@@ -57,7 +57,7 @@ class ToCharFunction(
     does not.
 
     :attr:`format` is a mask, and it is optional in a way that matters -- absent
-    means the backend's default rendering, which is not the same as an explicit
+    means the backend's default formatting, which is not the same as an explicit
     mask. So it is ``None`` rather than an empty string when not given.
     """
 
@@ -70,7 +70,7 @@ class ToCharFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_to_char_function"
 
 
@@ -95,7 +95,7 @@ class ToNumberFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_to_number_function"
 
 
@@ -120,25 +120,25 @@ class ToDateFunction(
     def __init__(self, dialect: "SQLDialectBase", target, format=None):
         # BaseExpression directly, not super(): DateValue is a *wrapper* whose
         # __init__ takes the call it delegates to, and this node has no call --
-        # it renders itself. DeclaredValueType is what keeps that from mattering.
+        # it formats itself. DeclaredValueType is what keeps that from mattering.
         BaseExpression.__init__(self, dialect)
         self.target = self._operand(dialect, target)
         self.format = self._operand(dialect, format)
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_to_date_function"
 
 
 def _cast_class_for(annotation):
     """The class standing for both a CAST and *annotation*.
 
-    Built once per annotation and kept, so ``type(x)`` does not differ between
+    Created once per annotation and kept, so ``type(x)`` does not differ between
     two casts that produce the same thing.
 
     ``CastExpression`` comes first: it supplies the node's own state and
-    ``format_method``. ``DeclaredValueType`` supplies the rendering. The third
+    ``format_method``. ``DeclaredValueType`` supplies the formatting. The third
     base is the annotation's **value_type**, not the annotation: ``CastExpression``
     already derives from ``DeclaredValueType`` and so does the annotation, and
     asking for both leaves two orders to satisfy and no linearization. The
@@ -194,7 +194,7 @@ def _annotation_for(target_type):
 
 @lru_cache(maxsize=1)
 def _type_annotations():
-    """The ``DataType`` class -> annotation table, built on first use.
+    """The ``DataType`` class -> annotation table, created on first use.
 
     Deferred because :mod:`..types` and :mod:`..core` both import from this
     package's expression module, so neither can be imported at module scope here.
@@ -296,7 +296,7 @@ def cast(
     Creates a type cast around an expression.
 
     ``CAST(expr AS type)`` is a proper AST node (``CastExpression``) that
-    wraps the given expression; the cast() method on the expression builds
+    wraps the given expression; the cast() method on the expression creates
     exactly this node.
 
     Usage rules:
@@ -329,7 +329,7 @@ def cast(
         return node
     # A cast is the one place a result's type is stated by something other than
     # the input: CAST(x AS t) is a t by definition, whatever x was. So the node
-    # is built as an instance of that class, and carries the annotation's
+    # is created as an instance of that class, and carries the annotation's
     # operations rather than holding one.
     combined = _cast_class_for(annotation)
     # The state is already set by CastExpression.__init__ above; re-point the

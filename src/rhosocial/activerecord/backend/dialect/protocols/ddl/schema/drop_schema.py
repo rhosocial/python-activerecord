@@ -69,7 +69,7 @@ class DropSchemaSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_schema_statement(self, expr: "DropSchemaStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropSchemaStatement`.
+        """Format a :class:`~....expression.statements.DropSchemaStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

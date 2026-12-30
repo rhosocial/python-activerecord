@@ -58,7 +58,7 @@ class FunctionCall(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_function_call"
 
     def __init__(
@@ -104,13 +104,13 @@ class FunctionCall(
         """Attach an ``OVER (...)`` clause to this call.
 
         The working replacement for assigning ``window_spec`` on the object:
-        a typed wrapper stores an assignment on itself while rendering reads
+        a typed wrapper stores an assignment on itself while formatting reads
         the node it holds, so the assignment is a silent no-op there. This
-        method lives on the node, where the renderer looks. Returns this
+        method lives on the node, where the formatter looks. Returns this
         node, so the fluent chain continues on it.
 
         *window_spec* is an inline :class:`WindowSpecification` or the name
-        of a window defined elsewhere in the query, which renders as an
+        of a window defined elsewhere in the query, which formats as an
         identifier.
         """
         self.window_spec = window_spec

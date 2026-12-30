@@ -126,7 +126,7 @@ class CreateViewStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_view_statement"
 
 
@@ -179,7 +179,7 @@ class DropViewStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_view_statement"
 
 
@@ -251,7 +251,7 @@ class CreateMaterializedViewStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_materialized_view_statement"
 
 
@@ -305,7 +305,7 @@ class DropMaterializedViewStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_materialized_view_statement"
 
 
@@ -355,5 +355,5 @@ class RefreshMaterializedViewStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_refresh_materialized_view_statement"

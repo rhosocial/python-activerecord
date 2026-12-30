@@ -3,7 +3,7 @@
 SQL operations like binary, unary, and arithmetic expressions.
 
 Every class here is a pure tree node: it declares its dialect formatting
-method and holds construction parameters. Rendering is centralized in
+method and holds construction parameters. Formatting is centralized in
 ``BaseExpression.to_sql()``, which re-instantiates the node, propagates the
 dialect through the subtree, and hands it to the declared formatter.
 """
@@ -31,7 +31,7 @@ class SQLOperation(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sql_operation"
 
     def __init__(self, dialect: "SQLDialectBase", op: str, *operands: "BaseExpression"):
@@ -45,7 +45,7 @@ class BinaryExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_binary_expression"
 
     def __init__(self, dialect: "SQLDialectBase", op: str, left: "BaseExpression", right: "BaseExpression"):
@@ -92,7 +92,7 @@ class ConcatenationOperation(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_concatenation_operation"
 
     def __init__(
@@ -108,7 +108,7 @@ class UnaryExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_unary_expression"
 
     def __init__(self, dialect: "SQLDialectBase", op: str, operand: "BaseExpression", pos: str = "before"):
@@ -126,9 +126,9 @@ def _bind_values(dialect: "SQLDialectBase", params) -> tuple:
     values a raw statement binds are the one place a non-JSON type is allowed,
     and they are allowed only because a node names what they are.
 
-    The caller may pass the bare value or an already-built ``Parameter``; both
+    The caller may pass the bare value or an already-created ``Parameter``; both
     arrive as the same thing. Passing an empty sequence yields an empty tuple,
-    so a statement with no placeholders has nothing to unwrap at render time.
+    so a statement with no placeholders has nothing to unwrap at format time.
     """
     return tuple(p if isinstance(p, Parameter) else Parameter(dialect, p)
                  for p in (params or ()))
@@ -142,7 +142,7 @@ class RawSQL(ArithmeticMixin, ComparisonMixin, StringPatternPredicateMixin, SQLV
     bare ``RawSQL`` says what it is -- text the caller vouched for.
 
     Note: This class should be used with caution. It bypasses the normal expression
-    building mechanism and directly embeds raw SQL. This can lead to SQL injection
+    constructing mechanism and directly embeds raw SQL. This can lead to SQL injection
     vulnerabilities if user input is not properly sanitized. It should only be used
     when the expression is completely trusted or properly validated.
 
@@ -163,7 +163,7 @@ class RawSQL(ArithmeticMixin, ComparisonMixin, StringPatternPredicateMixin, SQLV
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_raw_sql"
 
     def __init__(self, dialect: "SQLDialectBase", expression: str, params: tuple = ()):
@@ -176,7 +176,7 @@ class RawSQLPredicate(SQLPredicate):
     """Represents a raw SQL predicate string that is directly embedded as a predicate.
 
     Note: This class should be used with caution. It bypasses the normal expression
-    building mechanism and directly embeds raw SQL. This can lead to SQL injection
+    constructing mechanism and directly embeds raw SQL. This can lead to SQL injection
     vulnerabilities if user input is not properly sanitized. It should only be used
     when the predicate is completely trusted or properly validated.
 
@@ -196,7 +196,7 @@ class RawSQLPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_raw_sql_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", expression: str, params: tuple = ()):
@@ -209,7 +209,7 @@ class ArithmeticOperator(str, Enum):
     """The five binary arithmetic operations, as the wire word form.
 
     ``str`` so a member *is* the word it carries. :attr:`ArithmeticOperation.op`
-    is one of these, and the character the rendered SQL writes is a per-member
+    is one of these, and the character the formatted SQL writes is a per-member
     property -- a symbol in the artifact would pin one language's spelling into
     a language-neutral payload.
     """
@@ -221,7 +221,7 @@ class ArithmeticOperator(str, Enum):
     MOD = "mod"
 
     #: A member *is* the word it carries: str() and f-string interpolation must
-    #: yield the value, not ``ClassName.MEMBER``, or the rendered SQL and the
+    #: yield the value, not ``ClassName.MEMBER``, or the formatted SQL and the
     #: artifact would carry the Python spelling. ``(str, Enum)`` alone does not
     #: give that -- ``Enum.__str__`` wins -- so it is stated here once.
     __str__ = str.__str__
@@ -252,12 +252,12 @@ class ArithmeticOperation(
     (``arithmetic_operation``). ``op`` carries the operation as a word, not as
     the character one backend's lexer writes: ``add``/``sub``/``mul``/``div``/
     ``mod`` are the wire forms, and the dialect formatter maps each word to
-    the character the rendered SQL writes (:attr:`OPERATOR_SYMBOLS`). A symbol
+    the character the formatted SQL writes (:attr:`OPERATOR_SYMBOLS`). A symbol
     in the artifact would pin one language's spelling into a language-neutral
     payload; the word does not.
 
     The word set is closed and checked at construction — an unknown word is
-    refused where it is written, not rendered into whatever the formatter
+    refused where it is written, not formatted into whatever the formatter
     falls back to.
 
     Parenthesization follows the operator-precedence table carried on this
@@ -271,7 +271,7 @@ class ArithmeticOperation(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_arithmetic_operation"
 
     def __init__(

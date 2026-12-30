@@ -55,7 +55,7 @@ class CreateTableAsSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_table_as_statement(self, expr: "CreateTableAsStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTableAsStatement`.
+        """Format a :class:`~....expression.statements.CreateTableAsStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

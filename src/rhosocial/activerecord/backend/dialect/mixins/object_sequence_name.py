@@ -19,10 +19,10 @@ __all__ = ["SequenceObjectMixin"]
 
 
 class SequenceObjectMixin(NamespaceMixin):
-    """Renders a sequence as its name."""
+    """Formats a sequence as its name."""
 
     def format_sequence_object(self, expr: "Sequence") -> "Tuple[str, tuple]":
-        """Render *expr* as a sequence name.
+        """Format *expr* as a sequence name.
 
         Args:
             expr: The sequence being named.

@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/sequence.py
-"""Rendering a sequence name."""
+"""Formatting a sequence name."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING, Sequence
 
@@ -22,10 +22,10 @@ class SequenceObjectSupport(NamespaceSupport, Protocol):
     """
 
     def format_sequence_object(self, expr: "Sequence") -> Tuple[str, tuple]:
-        """Render *expr* as a sequence name.
+        """Format *expr* as a sequence name.
 
         This is the name the sequence is created and altered by. Distinct from
-        ``format_create_sequence_statement``, which renders the statement.
+        ``format_create_sequence_statement``, which formats the statement.
 
         Args:
             expr: The sequence being named.

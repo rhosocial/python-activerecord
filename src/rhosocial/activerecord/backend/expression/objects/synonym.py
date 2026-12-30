@@ -24,5 +24,5 @@ class Synonym(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this synonym."""
+        """The dialect formatting method that formats this synonym."""
         return "format_synonym_object"

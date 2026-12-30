@@ -13,7 +13,7 @@ class NamespaceSupport(Protocol):
 
     Shared by every object protocol because every object has the same three
     slots -- catalog, schema, name -- and the same question about each: does
-    this engine have that level, and is it rendered?
+    this engine have that level, and is it formatted?
 
     Support is asymmetric across engines, which is why there are two switches
     rather than one:
@@ -36,7 +36,7 @@ class NamespaceSupport(Protocol):
     Read these from the dialect rather than inferring them from which protocols
     a class happens to inherit: ``runtime_checkable`` protocols match
     structurally, so a dialect can satisfy a protocol while declaring it has no
-    such namespace, and treating that as support renders a name for an engine
+    such namespace, and treating that as support formats a name for an engine
     that cannot resolve it.
     """
 
@@ -45,11 +45,11 @@ class NamespaceSupport(Protocol):
         ...  # pragma: no cover
 
     def validate_catalog_qualification(self, expr: "SchemaObject") -> bool:
-        """One check: a catalog on the name is rendered. Returns True or raises."""
+        """One check: a catalog on the name is formatted. Returns True or raises."""
         ...  # pragma: no cover
 
     def validate_schema_qualification(self, expr: "SchemaObject") -> bool:
-        """One check: a schema qualifier is allowed and rendered."""
+        """One check: a schema qualifier is allowed and formatted."""
         ...  # pragma: no cover
 
     def validate_namespace(self, expr: "SchemaObject") -> bool:
@@ -57,13 +57,13 @@ class NamespaceSupport(Protocol):
 
         A pure composition of one-check validators, each independently
         overridable. Returns ``True`` when every check passes, raises otherwise.
-        Called while rendering rather than while constructing: at construction
+        Called while formatting rather than while constructing: at construction
         the dialect may not be settled and the slots may not be complete.
         """
         ...  # pragma: no cover
 
     def format_qualified_name(self, expr: "SchemaObject") -> "Tuple[str, tuple]":
-        """Build the qualified name of *expr*, levels joined by the separator.
+        """Create the qualified name of *expr*, levels joined by the separator.
 
         The spelling half. It assumes the levels have been accepted, so call
         :meth:`validate_namespace` first.
@@ -75,11 +75,11 @@ class NamespaceSupport(Protocol):
         ...  # pragma: no cover
 
     def supports_catalog_qualification(self) -> bool:
-        """Whether the outer namespace is rendered onto a name carrying one."""
+        """Whether the outer namespace is formatted onto a name carrying one."""
         ...  # pragma: no cover
 
     def supports_schema_qualification(self) -> bool:
-        """Whether the inner namespace is rendered onto a name carrying one.
+        """Whether the inner namespace is formatted onto a name carrying one.
 
         Named apart from ``supports_schema`` deliberately. That switch is a DDL
         question -- does the engine have schemas, can it ``CREATE SCHEMA`` -- and

@@ -42,7 +42,7 @@ class AutoIncrementColumnSupport(Protocol):
         ...  # pragma: no cover
 
     def format_auto_increment_clause(self, expr: "AutoIncrementClause") -> Tuple[str, tuple]:
-        """Render the dialect's ``AUTO_INCREMENT`` column marker.
+        """Format the dialect's ``AUTO_INCREMENT`` column marker.
 
         Raises rather than emitting an unsupported form: a marker the engine
         cannot parse is not a marker worth producing.

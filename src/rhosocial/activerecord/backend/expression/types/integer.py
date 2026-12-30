@@ -64,7 +64,7 @@ class IntegerType(DataType):
     Being in the list does not oblige any dialect to **write** it. PostgreSQL
     uses ``int4`` as an internal catalog name only -- it is not in the DDL
     grammar -- so that backend refuses the spelling explicitly rather than
-    rendering a word the server's own ``CREATE TABLE`` does not accept.
+    formatting a word the server's own ``CREATE TABLE`` does not accept.
     """
 
     name = "integer"

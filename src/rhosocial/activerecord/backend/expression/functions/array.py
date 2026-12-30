@@ -34,7 +34,7 @@ class UnnestFunction(
 
         # BaseExpression directly, not super(): the value class is a *wrapper*
         # whose __init__ takes the call it delegates to, and this node has no
-        # call -- it renders itself. DeclaredValueType keeps that from mattering.
+        # call -- it formats itself. DeclaredValueType keeps that from mattering.
         BaseExpression.__init__(self, dialect)
         # See ArrayLengthFunction: an array is not text and not a number, so a
         # bare host value becomes the untyped literal for now.
@@ -42,7 +42,7 @@ class UnnestFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_unnest_function"
 
 
@@ -63,14 +63,14 @@ class ArrayLengthFunction(
 
         # BaseExpression directly, not super(): the value class is a *wrapper*
         # whose __init__ takes the call it delegates to, and this node has no
-        # call -- it renders itself. DeclaredValueType keeps that from mattering.
+        # call -- it formats itself. DeclaredValueType keeps that from mattering.
         BaseExpression.__init__(self, dialect)
         # An array is not text and not a number, so there is no typed value node
         # for it; a bare host value becomes the untyped literal until the array
         # value type lands.
         self.target = target if isinstance(target, BaseExpression) else Parameter(dialect, target)
         # Normalised here so the count is a node however it arrived; a bare int
-        # reaching the formatter is what made it fail at render instead of here.
+        # reaching the formatter is what made it fail at format instead of here.
         self.dimension = (
             None
             if dimension is None
@@ -79,7 +79,7 @@ class ArrayLengthFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_array_length_function"
 
 class ArrayAggregateFunction(
@@ -99,7 +99,7 @@ class ArrayAggregateFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_array_agg_function"
 
 

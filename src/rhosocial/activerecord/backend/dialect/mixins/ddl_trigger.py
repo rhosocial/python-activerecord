@@ -144,7 +144,7 @@ class TriggerMixin:
     ) -> Tuple[str, tuple]:
         """Format a ``CREATE TRIGGER`` statement per SQL:1999.
 
-        Renders the optional ``IF NOT EXISTS`` qualifier, timing, events
+        Formats the optional ``IF NOT EXISTS`` qualifier, timing, events
         (or ``UPDATE OF`` columns), target table, optional ``REFERENCING``
         and ``WHEN`` clauses, and the executed function.
 
@@ -157,11 +157,11 @@ class TriggerMixin:
 
         Raises:
             TypeError: ``CreateTriggerStatement.trigger`` is not a Trigger. Another
-                object kind would have had its own name rendered as the trigger's.
+                object kind would have had its own name formatted as the trigger's.
                 TypeError: ``CreateTriggerStatement.table`` is not a Table. Another
-                object kind would have had its own name rendered as the watched table's.
+                object kind would have had its own name formatted as the watched table's.
                 TypeError: ``CreateTriggerStatement.function`` is not a Function.
-                Another object kind would have had its own name rendered as the trigger
+                Another object kind would have had its own name formatted as the trigger
                 body's.
                 UnsupportedFeatureError: If the dialect does not support triggers.
         """
@@ -248,9 +248,9 @@ class TriggerMixin:
 
         Raises:
             TypeError: ``DropTriggerStatement.trigger`` is not a Trigger. Another
-                object kind would have had its own name rendered as the trigger's.
+                object kind would have had its own name formatted as the trigger's.
                 TypeError: ``DropTriggerStatement.table`` is not a Table. Another
-                object kind would have had its own name rendered as the table's.
+                object kind would have had its own name formatted as the table's.
                 UnsupportedFeatureError: If the dialect does not support triggers.
         """
         if not isinstance(expr.trigger, Trigger):

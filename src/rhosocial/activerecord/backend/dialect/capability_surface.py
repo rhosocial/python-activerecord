@@ -7,12 +7,12 @@ composition or in the behaviour of a shared group.
 
 The kernel compares *dialect instances*, not connection configs: the optional
 dialect configuration is whatever affects the resolved capability values, so the
-caller builds two dialect objects and diffs their resolved surface.
+caller creates two dialect objects and diffs their resolved surface.
 
 Two things here are deliberately separated, because they have different
 audiences:
 
-* the **kernel** -- group naming, snapshot, diff, rendering -- is backend-neutral
+* the **kernel** -- group naming, snapshot, diff, formatting -- is backend-neutral
   and lives in this module so every backend imports the same one;
 * the **CLI** -- argument parsing, exit codes, process wiring -- lives in the
   skill script that wraps this module.
@@ -57,7 +57,7 @@ SUPPORT_PREFIX = "supports_"
 #: A validator judges whether a node's arguments are legal in this dialect.
 VALIDATOR_PREFIX = "validate_"
 
-#: A formatter renders a node as SQL.
+#: A formatter formats a node as SQL.
 FORMATTER_PREFIX = "format_"
 
 #: A gated group's gate validator is named ``validate_<group>_gate``; the suffix
@@ -427,7 +427,7 @@ NON_GROUP_MODULES = (
 )
 
 #: Directories and module names holding name and identifier formatters. They
-#: render an identifier; they do not answer a capability question, so they are not
+#: format an identifier; they do not answer a capability question, so they are not
 #: a functional domain.
 NAME_OBJECT_MARKERS = (".protocols.object.", ".mixins.object_")
 
@@ -461,7 +461,7 @@ def is_capability_domain(provider: type) -> bool:
     Three shapes are not capability domains and must never appear as groups:
 
     * the base class and the exception classes -- language structure, not a domain;
-    * name and identifier formatters, wherever they sit -- they render a name, they
+    * name and identifier formatters, wherever they sit -- they format a name, they
       answer no capability question, and they are one member each;
     * a provider with no capability member at all, which never forms a group
       anyway.
@@ -583,7 +583,7 @@ def snapshot_dialect(dialect: Any, target: str) -> DialectSnapshot:
 
 
 def switch_state(component: Component) -> str:
-    """Render a switch value or its unresolved reason as a short string."""
+    """Format a switch value or its unresolved reason as a short string."""
     if component.value is None:
         reason = component.error or "no value"
         if len(reason) > 80:
@@ -708,7 +708,7 @@ def format_text(
     result_dict: Dict[str, Any],
     group_kind: str = "different",
 ) -> str:
-    """Render a text report with an optional group-level listing.
+    """Format a text report with an optional group-level listing.
 
     ``group_kind`` accepts ``different`` (member details), ``equal`` (shared
     groups with no member difference) and ``all`` (both listings plus details).
@@ -834,7 +834,7 @@ def group_support(
             "gate_open": info.gate_open if info else None,
         }
         if include_member_detail:
-            # The diagnostic view, built only when asked for: "why does this
+            # The diagnostic view, created only when asked for: "why does this
             # dialect answer that" is a question about *whose* declaration is in
             # force, and the provider is the answer. Deliberately whole -- role,
             # value, provider, signature and the unresolved reason -- so a reader
@@ -1006,7 +1006,7 @@ def format_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]
     """The group-level view as plain lines, so any front end can print it.
 
     Deliberately free of markup and of any console dependency: the backends' CLIs
-    do not share a rendering layer, and nine copies of this layout would drift.
+    do not share a formatting layer, and nine copies of this layout would drift.
     A caller with a styled console feeds these lines through it; a caller writing
     JSON ignores this function and reads ``describe_dialect`` directly.
 
@@ -1070,7 +1070,7 @@ def format_support_lines(surface: Dict[str, Any], verbose: int = 0) -> List[str]
                 # the domain that owns the question.
                 #
                 # The detail is only present when the caller asked for it, so a
-                # surface built for a summary renders without it; that keeps the
+                # surface created for a summary formats without it; that keeps the
                 # default payload small rather than paying for a diagnostic view
                 # nobody requested.
                 detail_rows = stats.get("member_detail")

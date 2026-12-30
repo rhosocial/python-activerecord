@@ -14,10 +14,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 @runtime_checkable
 class ColumnAttributeSupport(Protocol):
-    """Protocol for rendering explicitly supplied column attributes."""
+    """Protocol for formatting explicitly supplied column attributes."""
 
     def format_column_attribute(self, expr: "ColumnClause") -> "Tuple[str, tuple]":
-        """Render one selected attribute as a column-definition fragment.
+        """Format one selected attribute as a column-definition fragment.
 
         Args:
             expr: A selected (renderable) column attribute.

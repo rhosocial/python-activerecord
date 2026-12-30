@@ -344,7 +344,7 @@ class QueryStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_query_statement"
 
 
@@ -359,7 +359,7 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
     does not know -- an introspection question that aggregates every column
     of a table, for instance -- has no other representation. Each part is a
     real :class:`QueryStatement`, so the projection, the relation, the
-    predicates and the bind parameters of every arm are the renderers' to
+    predicates and the bind parameters of every arm are the formatters' to
     decide; this node carries no SQL text of its own beyond the single
     operator word the dialect maps out of ``op``.
 
@@ -380,11 +380,11 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
     of the same width. An introspector that must ask one question per column
     needs the second shape: folding three arms into two nested binary nodes
     would describe a tree nobody wrote, and would make the arms' order an
-    artefact of how the nesting happened to be built.
+    artefact of how the nesting happened to be created.
 
     Ordering and row limiting of a compound query are statement-level clauses:
     this node carries optional ``order_by`` and ``limit_offset`` fields that
-    render after the compound result, gated by the dialect's
+    format after the compound result, gated by the dialect's
     ``supports_set_operation_order_by`` / ``supports_set_operation_limit_offset``
     probes. A locking clause on an arm is governed by
     ``supports_set_operation_for_update`` and by whether the dialect can
@@ -427,9 +427,9 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
                 is accepted and parsed, so a caller reading SQL-ish text
                 ("union_all") gets the same node one writing the member does.
             parts: The query parts, in the order the operator joins them. Two
-                at least for a real compound query; one is legal and renders
-                that query alone, and an empty sequence renders nothing -- the
-                caller that has nothing to ask should not build the node.
+                at least for a real compound query; one is legal and formats
+                that query alone, and an empty sequence formats nothing -- the
+                caller that has nothing to ask should not create the node.
             order_by: Optional ORDER BY clause applied to the compound result.
             limit_offset: Optional LIMIT/OFFSET clause applied to the compound
                 result.
@@ -451,9 +451,9 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
         Args:
             strict: If True, check that every part is a query statement and
                 that the optional trailing clauses are the clause types the
-                dialect formatter expects. An introspector builds arms in a
+                dialect formatter expects. An introspector creates arms in a
                 loop, so a part that is not one is a defect worth naming
-                rather than a render that quietly spells something else.
+                rather than a format that quietly spells something else.
 
         Raises:
             TypeError: If a part is not a :class:`QueryStatement`, or a
@@ -485,7 +485,7 @@ class SetOperationStatement(ArithmeticMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_set_operation_statement"
 
 

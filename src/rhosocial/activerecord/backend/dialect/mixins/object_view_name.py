@@ -19,10 +19,10 @@ __all__ = ["ViewObjectMixin"]
 
 
 class ViewObjectMixin(NamespaceMixin):
-    """Renders a view as its name."""
+    """Formats a view as its name."""
 
     def format_view_object(self, expr: "View") -> "Tuple[str, tuple]":
-        """Render *expr* as a view name.
+        """Format *expr* as a view name.
 
         Args:
             expr: The view being named.

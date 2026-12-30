@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ...dialect import SQLDialectBase
 
 
-# The field names a type's :attr:`PARAMETERS` tuple is built from, written once
+# The field names a type's :attr:`PARAMETERS` tuple is created from, written once
 # each. Every concrete type that carries a length, a precision or a
 # signedness declares the *same* tuple for the *same* reason, and a spelling
 # that drifted between two of them would change which two declarations compare
@@ -78,8 +78,8 @@ class DataType(BaseExpression, ABC):
 
     Like every expression, a DataType carries an optional dialect
     (conventional first argument, may be deferred and set through the
-    ``dialect`` property). Rendering goes through the unified
-    ``BaseExpression.to_sql()``: each type renders via the dialect's
+    ``dialect`` property). Formatting goes through the unified
+    ``BaseExpression.to_sql()``: each type formats via the dialect's
     ``format_data_type`` formatting function.
 
     Backend-specific type configuration is carried by typed constructor
@@ -95,7 +95,7 @@ class DataType(BaseExpression, ABC):
     for the same storage, and the schema differ would then need a table of
     strings to tell them apart. So a type that has synonyms declares them as a
     constant :attr:`SPELLINGS` list and takes a ``spelling`` argument naming
-    which one to render as.
+    which one to format as.
 
     Two things follow from that division of labour:
 
@@ -103,7 +103,7 @@ class DataType(BaseExpression, ABC):
       is nothing to choose between, so a single-spelling ``SPELLINGS`` and a
       ``spelling`` parameter that can only hold one value are noise.
     * **The expression only collects the parameter.** Which spelling a backend
-      actually renders is the formatter's business — ``format_data_type_<name>``
+      actually formats is the formatter's business — ``format_data_type_<name>``
       reads ``data_type.spelling`` and either honours it or reports that this
       dialect does not support it. Keeping the vocabulary in a constant on the
       class is what lets a formatter validate against it in one line.
@@ -113,20 +113,20 @@ class DataType(BaseExpression, ABC):
     #: Empty on the abstract base and on every type with a single spelling.
     SPELLINGS: Tuple[str, ...] = ()
 
-    #: Which member of :attr:`SPELLINGS` this instance renders as, or ``None``
+    #: Which member of :attr:`SPELLINGS` this instance formats as, or ``None``
     #: on the abstract base and on types that take no ``spelling`` argument.
     #:
     #: Deliberately **not** in :attr:`PARAMETERS`.  A spelling is how this
     #: instance is written, not what it is: the same column introspects as
     #: ``character varying(30)`` whichever word created it, so counting it would
     #: make every introspected type unequal to its own declaration and the
-    #: schema differ would invent a change.  It does reach the rendered SQL,
+    #: schema differ would invent a change.  It does reach the formatted SQL,
     #: which is where the difference is real and visible.
     spelling: Optional[str] = None
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_data_type"
 
     name: Optional[str] = None
@@ -141,7 +141,7 @@ class DataType(BaseExpression, ABC):
         # concrete type without a valid `name` is undiscoverable by the
         # naming-convention dispatch (format_data_type_<name>) and cannot
         # appear in the dialect's supported-types mapping. Reject at class
-        # definition time instead of failing at render time.
+        # definition time instead of failing at format time.
         if inspect.isabstract(cls):
             return
         # Names are namespaced: core-defined types own **pure** names
@@ -209,14 +209,14 @@ class DataType(BaseExpression, ABC):
     #: ``values``, ``raw``, ``fields``, ``element_type``, ``dimensions``.
     #:
     #: What does **not** belong here is :attr:`spelling`.  A spelling is a
-    #: rendering choice, not a property of the value: ``CREATE TABLE t (a
+    #: formatting choice, not a property of the value: ``CREATE TABLE t (a
     #: VARCHAR(30))`` and a catalog that reports ``character varying(30)`` are
     #: the same column, and PostgreSQL reports the long form for every such
     #: column regardless of how it was written.  Counting the spelling would
     #: make every introspected column compare unequal to the declaration that
     #: produced it, and the schema differ would report a change that does not
     #: exist.  Two declarations that differ only in spelling are ``==``; the
-    #: difference is still visible in the rendered SQL, and ``spelling`` still
+    #: difference is still visible in the formatted SQL, and ``spelling`` still
     #: round-trips through :meth:`~...expression.bases.bases.BaseExpression.get_params`
     #: because serialization needs everything the constructor took.
     #:
@@ -234,7 +234,7 @@ class DataType(BaseExpression, ABC):
     #: schema differ reports them as such.  That makes exactly three honest
     #: answers for a formatter, and only three:
     #:
-    #:   * **honour** it — flipping the field changes the rendered SQL, because
+    #:   * **honour** it — flipping the field changes the formatted SQL, because
     #:     the field changes what the server will store;
     #:   * **refuse** it — flipping the field raises an error that names the
     #:     field and says why *this* backend cannot do it.  Use this when the
@@ -249,7 +249,7 @@ class DataType(BaseExpression, ABC):
     #: Silently dropping a declared field is the one thing that cannot be
     #: allowed: the caller gets a column that is not the one they declared, and
     #: the call reports success.  Two columns differing only in that field also
-    #: render byte-identical SQL, so nothing downstream can notice.
+    #: format byte-identical SQL, so nothing downstream can notice.
     PARAMETERS: Tuple[str, ...] = ()
 
     def identity(self) -> tuple:
@@ -294,7 +294,7 @@ class DataType(BaseExpression, ABC):
         not data, and the grammar is what keeps it a name.
 
         A node is used as it is, so a type the framework *does* model is
-        rendered by the dialect in its own spelling: ``TextType`` is ``TEXT``
+        formatted by the dialect in its own spelling: ``TextType`` is ``TEXT``
         on PostgreSQL and ``CLOB`` on Oracle.
 
         Args:

@@ -33,7 +33,7 @@ def value_sequence(dialect: "Any", values: Any) -> Union[BaseExpression, List[Ba
     A sequence of nodes is already structural: it is kept as a list so each
     member keeps its own bind/inline decision and its own artifact. A sequence
     of raw values becomes one :class:`~.core.Parameter` holding a tuple, which
-    ``format_in_predicate`` renders as ``(?, ?, ...)``. An existing expression
+    ``format_in_predicate`` formats as ``(?, ?, ...)``. An existing expression
     (a subquery, an already-wrapped collection) is returned untouched.
     """
     from ..value_types.parameter import Parameter

@@ -91,7 +91,7 @@ class SchemaMixin:
 
         Raises:
             TypeError: ``CreateSchemaStatement.schema`` is not a Schema. Another
-            object kind would have had its own name rendered as the schema's.
+            object kind would have had its own name formatted as the schema's.
             UnsupportedFeatureError: If the dialect does not support
                 CREATE SCHEMA or specific clauses.
         """
@@ -189,7 +189,7 @@ class SchemaMixin:
 
         Raises:
             TypeError: ``DropSchemaStatement.schema`` is not a Schema. Another
-            object kind would have had its own name rendered as the schema's.
+            object kind would have had its own name formatted as the schema's.
             UnsupportedFeatureError: If the dialect does not support
                 DROP SCHEMA or specific clauses.
         """

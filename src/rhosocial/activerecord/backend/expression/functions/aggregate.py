@@ -83,7 +83,7 @@ class AggregateFunction(AliasableMixin, SQLValue, ABC):
                 f"all-columns wildcard: '*' expands columns and belongs to a "
                 f"select list or RETURNING clause."
             )
-        # BaseExpression directly, not super(): these nodes render themselves and
+        # BaseExpression directly, not super(): these nodes format themselves and
         # hold no call, and an aggregate that also declares its value type --
         # ARRAY_AGG is an array, JSON_OBJECTAGG a document -- inherits the value
         # class for that type, whose __init__ is the *wrapper's* and wants a call
@@ -94,7 +94,7 @@ class AggregateFunction(AliasableMixin, SQLValue, ABC):
 
     @abstractmethod
     def format_method(self) -> str:
-        """Name of the dialect formatting method that renders this aggregate."""
+        """Name of the dialect formatting method that formats this aggregate."""
         raise NotImplementedError
 
     def filter(self, predicate: "SQLPredicate") -> "FunctionCall":
@@ -111,7 +111,7 @@ class AggregateFunction(AliasableMixin, SQLValue, ABC):
         The result is deliberately untyped: it is no longer the classed
         aggregate node, so it no longer offers that node's value surface. This
         is the same shape the typed wrappers used to forward to, so
-        ``count(x).filter(p)`` keeps producing the call that renders
+        ``count(x).filter(p)`` keeps producing the call that formats
         ``COUNT(x) FILTER (WHERE p)``.
         """
         from ..functions.function_call import FunctionCall
@@ -147,7 +147,7 @@ class CountFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_count_function"
 
 
@@ -163,7 +163,7 @@ class SumFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sum_function"
 
 
@@ -183,7 +183,7 @@ class AvgFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_avg_function"
 
 
@@ -198,7 +198,7 @@ class MinFunction(ComparisonMixin, TypeCastingMixin, AggregateFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_min_function"
 
 
@@ -207,7 +207,7 @@ class MaxFunction(ComparisonMixin, TypeCastingMixin, AggregateFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_max_function"
 
 

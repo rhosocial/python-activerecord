@@ -62,7 +62,7 @@ class FulltextIndexSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_fulltext_index_statement(self, expr: "CreateFulltextIndexStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateFulltextIndexStatement`.
+        """Format a :class:`~....expression.statements.CreateFulltextIndexStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -70,7 +70,7 @@ class FulltextIndexSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_fulltext_index_statement(self, expr: "DropFulltextIndexStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropFulltextIndexStatement`.
+        """Format a :class:`~....expression.statements.DropFulltextIndexStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -78,7 +78,7 @@ class FulltextIndexSupport(Protocol):
         ...  # pragma: no cover
 
     def format_fulltext_match(self, expr: "FulltextMatch") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.FulltextMatch`.
+        """Format a :class:`~....expression.statements.FulltextMatch`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

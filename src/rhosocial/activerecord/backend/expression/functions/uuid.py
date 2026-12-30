@@ -17,7 +17,7 @@ This module covers the first. The second belongs to the DDL layer
 
 A dialect participates by implementing :class:`UUIDSupport`. A dialect with
 no way to generate a UUID returns ``False`` from
-``supports_uuid_generation()`` and rendering then raises
+``supports_uuid_generation()`` and formatting then raises
 :class:`~...dialect.exceptions.UnsupportedFeatureError` — the caller falls
 back to generating one in Python, which is what ``UUIDMixin`` does today.
 """
@@ -37,14 +37,14 @@ class UuidConstantKind(str, Enum):
     """The two UUID constants that can be written as a literal.
 
     Nothing else is accepted, so this is the whole legal set: a typo must not
-    silently render a constant that was not asked for.
+    silently format a constant that was not asked for.
     """
 
     NIL = "nil"
     MAX = "max"
 
     #: A member *is* the word it carries: str() and f-string interpolation must
-    #: yield the value, not ``ClassName.MEMBER``, or the rendered SQL and the
+    #: yield the value, not ``ClassName.MEMBER``, or the formatted SQL and the
     #: artifact would carry the Python spelling. ``(str, Enum)`` alone does not
     #: give that -- ``Enum.__str__`` wins -- so it is stated here once.
     __str__ = str.__str__
@@ -56,7 +56,7 @@ class UUIDGenerationExpression(
     TypeCastingMixin,
     SQLValue,
 ):
-    """A fresh UUID, rendered as a native zero-argument function call.
+    """A fresh UUID, formatted as a native zero-argument function call.
 
     Example:
         >>> from rhosocial.activerecord.backend.expression import UUIDGenerationExpression
@@ -65,7 +65,7 @@ class UUIDGenerationExpression(
         ('gen_random_uuid()', ())
 
     The SQL differs per backend; the node does not. A dialect that cannot
-    generate a UUID raises :class:`UnsupportedFeatureError` at render time
+    generate a UUID raises :class:`UnsupportedFeatureError` at format time
     rather than emitting another backend's function.
     """
 
@@ -80,7 +80,7 @@ class UUIDGenerationExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_uuid_generation_expression"
 
 
@@ -94,7 +94,7 @@ class UUIDConstantExpression(
 
     Args:
         which: ``"nil"`` (all zeroes) or ``"max"`` (all ones). Nothing else
-            is accepted — a typo must not silently render a literal.
+            is accepted — a typo must not silently format a literal.
     """
 
     def __init__(
@@ -116,7 +116,7 @@ class UUIDConstantExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_uuid_constant_expression"
 
 
@@ -147,7 +147,7 @@ class UUIDCastFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_uuid_cast"
 
 

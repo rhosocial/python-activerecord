@@ -10,7 +10,7 @@ object has a name and lives in a catalogue.
 This is the class that replaces the old ``NamedRelationRef``. That one class
 was doing both jobs at once -- carrying an alias and temporal options for a
 ``FROM`` clause while also standing in for index, sequence and type names in
-DDL -- which is why an index could be built out of a "table expression".
+DDL -- which is why an index could be created out of a "table expression".
 """
 
 from typing import TYPE_CHECKING, Any, Dict, Optional
@@ -37,7 +37,7 @@ class NamedRelationRef(AliasableMixin, TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this reference."""
+        """The dialect formatting method that formats this reference."""
         return "format_named_relation"
 
     def __init__(
@@ -52,14 +52,14 @@ class NamedRelationRef(AliasableMixin, TableSource):
         """Point this reference at a relation.
 
         Args:
-            dialect: The dialect that will render this reference.
+            dialect: The dialect that will format this reference.
             relation: The relation being read. Pass the object, not a bare
                 string: a string cannot say which kind of object it names,
                 which is the ambiguity this class exists to remove.
             temporal_options: Engine-specific time-travel clauses
                 (``Snowflake``'s ``AT`` / ``BEFORE``), or ``None``.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
             partition: Explicit partition selection
                 (``FROM t PARTITION (p)``), or ``None``. Mutually exclusive
                 with ``temporal_options``: no engine spells both on one
@@ -73,8 +73,8 @@ class NamedRelationRef(AliasableMixin, TableSource):
 
         Note:
             That ``relation`` really is a relation is checked by the dialect
-            formatter that renders it, which can also say what this dialect
-            would otherwise have rendered in its place.
+            formatter that formats it, which can also say what this dialect
+            would otherwise have formatted in its place.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         if partition is not None:

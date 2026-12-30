@@ -9,7 +9,7 @@ Usage scope
 -----------
 These types are used **only** for DDL column definition expressions
 (``ColumnDefinition.data_type``).  They are **not** intended for, and
-should **not** be used in, introspection result handling, query building,
+should **not** be used in, introspection result handling, query constructing,
 or any other context.  Each database backend defines its own type subclasses
 (see backend ``impl/*/expression/types.py``) for backend-specific behaviour.
 

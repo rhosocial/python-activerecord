@@ -20,7 +20,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class RepeatMixin():
-    """Mixin rendering ``REPEAT(expr, count)`` in the common spelling."""
+    """Mixin formatting ``REPEAT(expr, count)`` in the common spelling."""
     
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
@@ -44,7 +44,7 @@ class RepeatMixin():
 
 
 class LpadMixin():
-    """Mixin rendering ``LPAD(expr, length, pad)`` in the common spelling."""
+    """Mixin formatting ``LPAD(expr, length, pad)`` in the common spelling."""
     
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
@@ -70,7 +70,7 @@ class LpadMixin():
 
 
 class RpadMixin():
-    """Mixin rendering ``RPAD(expr, length, pad)`` in the common spelling."""
+    """Mixin formatting ``RPAD(expr, length, pad)`` in the common spelling."""
     
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False

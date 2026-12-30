@@ -65,7 +65,7 @@ class CreateSchemaSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_schema_statement(self, expr: "CreateSchemaStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateSchemaStatement`.
+        """Format a :class:`~....expression.statements.CreateSchemaStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

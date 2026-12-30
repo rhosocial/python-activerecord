@@ -70,7 +70,7 @@ class CreateTypeSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_type_statement(self, expr: "CreateTypeStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTypeStatement`.
+        """Format a :class:`~....expression.statements.CreateTypeStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -78,7 +78,7 @@ class CreateTypeSupport(Protocol):
         ...  # pragma: no cover
 
     def format_type_definition(self, expr: "TypeDefinition") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.TypeDefinition`.
+        """Format a :class:`~....expression.statements.TypeDefinition`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

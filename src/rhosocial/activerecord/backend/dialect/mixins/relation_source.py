@@ -1,23 +1,23 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/relation_source.py
 """
-The ``FROM`` side of a statement: every row source a query can be built from.
+The ``FROM`` side of a statement: every row source a query can be created from.
 
 :class:`~rhosocial.activerecord.backend.expression.sources.NamedRelationRef`
 points a query at a relation and adds what the query needs and the object does
 not have: an alias, and the engine-specific time-travel clause Snowflake spells
 ``AT`` / ``BEFORE``.
 
-The name itself is not rendered here. ``ref.relation.to_sql()`` goes through the
+The name itself is not formatted here. ``ref.relation.to_sql()`` goes through the
 relation's own ``format_table_object``, so a table, a view and a materialized
 view are named by their own protocols and this method never needs to know which
 kind it got. That is the separation the old ``NamedRelationRef`` lacked: it
-rendered the name, the alias and the temporal clause from one class, which is
+formatted the name, the alias and the temporal clause from one class, which is
 why an index could be spelled with a table expression.
 
 The remaining row sources -- a derived table, a ``VALUES`` list, a table
 function, ``GRAPH_TABLE``, ``JSON_TABLE``, ``XMLTABLE`` -- have no catalogue
-identity at all, so there is nothing for a name protocol to render. Each one is
-rendered here against generic SQL, and each one first asks whether this dialect
+identity at all, so there is nothing for a name protocol to format. Each one is
+formatted here against generic SQL, and each one first asks whether this dialect
 supports it at all: a derived table is universal SQL, whereas ``VALUES`` in a
 ``FROM`` clause, a table function, and the three SQL/XML-and-projection forms
 are engine-specific and default to unsupported.
@@ -46,7 +46,7 @@ __all__ = ["RelationSourceMixin"]
 
 
 class RelationSourceMixin():
-    """Renders a ``FROM`` clause reference to any kind of row source."""
+    """Formats a ``FROM`` clause reference to any kind of row source."""
 
     __capability_gate__ = False
 
@@ -70,7 +70,7 @@ class RelationSourceMixin():
         is the measured answer: ClickHouse has a ``values`` *table function*,
         so ``SELECT * FROM VALUES(1, 2)`` is accepted there, but the SQL
         standard's spelling -- ``VALUES (1), (2)`` -- is a syntax error
-        (26.7.3), and the framework renders the standard one. A different
+        (26.7.3), and the framework formats the standard one. A different
         shape is a different capability.
         """
         return False
@@ -85,13 +85,13 @@ class RelationSourceMixin():
         return False
 
     def format_named_relation(self, expr: "NamedRelationRef") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.NamedRelationRef`.
+        """Format a :class:`~...expression.sources.NamedRelationRef`.
 
         The relation's name comes from the relation itself; the temporal clause
         and the alias are the query's, and are the dialect's to spell.
 
         Args:
-            expr: The reference being rendered.
+            expr: The reference being formatted.
 
         Returns:
             A ``(sql, params)`` tuple. ``params`` carries the temporal clause's
@@ -100,7 +100,7 @@ class RelationSourceMixin():
         Raises:
             TypeError: ``NamedRelationRef.relation`` is not a RelationObject. An
             index or a sequence cannot be read from, yet either would still have
-            rendered its own name into the FROM clause.
+            formatted its own name into the FROM clause.
         """
         if not isinstance(expr.relation, RelationObject):
             raise TypeError(
@@ -144,15 +144,15 @@ class RelationSourceMixin():
         return " AS "
 
     def append_source_alias(self, sql: str, source: "TableSource") -> str:
-        """Append *source*'s alias to already-rendered *sql*.
+        """Append *source*'s alias to already-formatted *sql*.
 
         Every row source carries an alias but none of them may decide how it is
         spelled: the separator before it and the quoting of the name are the
-        dialect's answers, so each renderer hands its finished fragment here
+        dialect's answers, so each formatter hands its finished fragment here
         rather than repeating those two decisions.
 
         Args:
-            sql: The rendered row source, without its alias.
+            sql: The formatted row source, without its alias.
             source: The source whose alias should be appended.
 
         Returns:
@@ -167,11 +167,11 @@ class RelationSourceMixin():
         )
 
     def format_source_document(self, expr: Union[BaseExpression, str]) -> Tuple[str, tuple]:
-        """Render the expr a projection row source reads.
+        """Format the expr a projection row source reads.
 
         ``JSON_TABLE`` and ``XMLTABLE`` are handed either an expression
         producing the expr or the name of a column holding it, so this
-        resolves the two forms in one place rather than in each renderer.
+        resolves the two forms in one place rather than in each formatter.
 
         Args:
             expr: A :class:`~...expression.bases.bases.BaseExpression`, or the
@@ -193,7 +193,7 @@ class RelationSourceMixin():
         )
 
     def format_derived_table(self, expr: "DerivedTableSource") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.DerivedTableSource`.
+        """Format a :class:`~...expression.sources.DerivedTableSource`.
 
         Args:
             expr: The derived table, exposing ``query`` and an optional alias.
@@ -212,9 +212,9 @@ class RelationSourceMixin():
         return self.append_source_alias(f"({query_sql})", expr), params
 
     def format_values_table(self, expr: "ValuesTableSource") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.ValuesTableSource`.
+        """Format a :class:`~...expression.sources.ValuesTableSource`.
 
-        Each cell is either an expression, which is rendered in place, or a
+        Each cell is either an expression, which is formatted in place, or a
         plain value, which becomes a bind parameter -- so a literal never binds
         itself as a parameter object.
 
@@ -255,7 +255,7 @@ class RelationSourceMixin():
         return self.append_source_alias(sql, expr), tuple(all_params)
 
     def format_table_function(self, expr: "TableFunctionSource") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.TableFunctionSource`.
+        """Format a :class:`~...expression.sources.TableFunctionSource`.
 
         Args:
             expr: The call, exposing ``function_name``, optional ``args``,
@@ -263,7 +263,7 @@ class RelationSourceMixin():
 
         Returns:
             A ``(sql, params)`` tuple carrying the arguments' parameters. The
-            function name is an identifier, so it is rendered unquoted.
+            function name is an identifier, so it is formatted unquoted.
 
         Raises:
             UnsupportedFeatureError: If this dialect cannot call a function for
@@ -283,7 +283,7 @@ class RelationSourceMixin():
         return self.append_source_alias(sql, expr), tuple(all_params)
 
     def format_graph_table(self, expr: "GraphTableSource") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.GraphTableSource`.
+        """Format a :class:`~...expression.sources.GraphTableSource`.
 
         Args:
             expr: The graph traversal, exposing ``query``, an optional
@@ -305,7 +305,7 @@ class RelationSourceMixin():
         return self.append_source_alias(f"{sql})", expr), params
 
     def format_json_table(self, expr: "JsonTableSource") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.JsonTableSource`.
+        """Format a :class:`~...expression.sources.JsonTableSource`.
 
         Args:
             expr: The projection, exposing ``expr`` (the document),
@@ -329,7 +329,7 @@ class RelationSourceMixin():
         return self.append_source_alias(sql, expr), params
 
     def join_source_columns(self, columns: List[Any], column_formatter: Any) -> Tuple[str, tuple]:
-        """Render a projection source's whole ``COLUMNS`` list.
+        """Format a projection source's whole ``COLUMNS`` list.
 
         ``JSON_TABLE`` and ``XMLTABLE`` both take a list of column projections
         and both spell their entries differently, so only the joining and the
@@ -337,7 +337,7 @@ class RelationSourceMixin():
 
         Args:
             columns: The column projections, in order.
-            column_formatter: Callable rendering one entry to a
+            column_formatter: Callable formatting one entry to a
                 ``(sql, params)`` tuple.
 
         Returns:
@@ -353,7 +353,7 @@ class RelationSourceMixin():
         return ", ".join(entries_sql), tuple(all_params)
 
     def format_json_table_column(self, expr: "JSONTableColumn") -> Tuple[str, tuple]:
-        """Render one entry of a JSON_TABLE ``COLUMNS`` list.
+        """Format one entry of a JSON_TABLE ``COLUMNS`` list.
 
         Args:
             expr: An entry exposing ``name``, ``path`` and ``data_type``.
@@ -381,10 +381,10 @@ class RelationSourceMixin():
         return sql, params
 
     def format_source_column_type(self, expr: "JSONTableColumn | XMLTableColumn") -> Tuple[str, tuple]:
-        """Render the declared result type of a projection expr.
+        """Format the declared result type of a projection expr.
 
         A expr's type is a clause of its own, so an expression type is asked
-        to render.  A plain one is a name, and a name is claimed by the
+        to format.  A plain one is a name, and a name is claimed by the
         framework's name node -- whose name the grammar validates, because a
         type position cannot take a bound parameter.
 
@@ -412,7 +412,7 @@ class RelationSourceMixin():
         return type_sql, type_params
 
     def format_xml_table(self, expr: "XmlTableSource") -> Tuple[str, tuple]:
-        """Render a :class:`~...expression.sources.XmlTableSource`.
+        """Format a :class:`~...expression.sources.XmlTableSource`.
 
         SQL/XML XMLTABLE takes the context item, any ``PASSING`` bindings, the
         row pattern, and the column list, in that order.
@@ -458,7 +458,7 @@ class RelationSourceMixin():
         return self.append_source_alias(sql, expr), tuple(all_params)
 
     def format_xml_table_column(self, expr: "XMLTableColumn") -> Tuple[str, tuple]:
-        """Render one entry of an XMLTABLE ``COLUMNS`` list.
+        """Format one entry of an XMLTABLE ``COLUMNS`` list.
 
         Args:
             expr: An entry exposing ``name`` and ``data_type``, and

@@ -97,7 +97,7 @@ class ExplainMixin:
         """Format an EXPLAIN statement.
 
         Args:
-            expr: The ExplainStatement to render, including the wrapped
+            expr: The ExplainStatement to format, including the wrapped
                 statement and optional options.
 
         Returns:

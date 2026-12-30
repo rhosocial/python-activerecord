@@ -198,7 +198,7 @@ class DatabaseMixin:
 
             Raises:
                 TypeError: ``CreateDatabaseStatement.database`` is not a Database.
-                Another object kind would have had its own name rendered as the
+                Another object kind would have had its own name formatted as the
                 database's.
                 UnsupportedFeatureError: If the dialect does not support
                     CREATE DATABASE or specific clauses.
@@ -339,7 +339,7 @@ class DatabaseMixin:
 
             Raises:
                 TypeError: ``DropDatabaseStatement.database`` is not a Database.
-                Another object kind would have had its own name rendered as the
+                Another object kind would have had its own name formatted as the
                 database's.
                 UnsupportedFeatureError: If the dialect does not support
                     DROP DATABASE or specific clauses.

@@ -5,7 +5,7 @@ Engines that expose their partitions by name (or by key) accept a clause on a
 table reference: ``SELECT ... FROM t PARTITION (p0)``,
 ``INSERT INTO t PARTITION (p0) ...``, ``DELETE FROM t PARTITION (p0) ...``.
 This node is the request; how -- and whether -- a dialect can spell it is the
-dialect's answer, checked when the node is rendered.
+dialect's answer, checked when the node is formatted.
 """
 
 from __future__ import annotations
@@ -24,16 +24,16 @@ class PartitionSelection(BaseExpression):
     Exactly one target form is given:
 
     * ``names`` -- partitions (or subpartitions) named as the engine spells
-      them, rendered as ``PARTITION (p0, p1)``;
+      them, formatted as ``PARTITION (p0, p1)``;
     * ``for_key`` -- key values meaning "the partition that would hold them",
-      rendered as ``PARTITION FOR (...)`` where a dialect has that form.
+      formatted as ``PARTITION FOR (...)`` where a dialect has that form.
 
     ``subpartition`` switches the keyword from ``PARTITION`` to
     ``SUBPARTITION``.
 
     The node guarantees the request is well formed; it does not judge whether
     the bound dialect can express it. A dialect without the form raises
-    ``UnsupportedFeatureError`` at render time rather than dropping the clause.
+    ``UnsupportedFeatureError`` at format time rather than dropping the clause.
     """
 
     __slots__ = ("names", "for_key", "subpartition")
@@ -49,7 +49,7 @@ class PartitionSelection(BaseExpression):
         """Record one selection target.
 
         Args:
-            dialect: The dialect that will render this clause.
+            dialect: The dialect that will format this clause.
             names: Partition (or subpartition) names. Mutually exclusive with
                 ``for_key``.
             for_key: Key values selecting the partition that holds them.
@@ -95,5 +95,5 @@ class PartitionSelection(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_partition_selection"

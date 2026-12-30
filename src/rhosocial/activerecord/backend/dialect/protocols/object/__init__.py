@@ -1,4 +1,4 @@
-"""Rendering of named database objects.
+"""Formatting of named database objects.
 
 A named object -- table, view, index, sequence, trigger, routine, type, domain,
 synonym -- has one job in SQL: state which object it names. These protocols cover

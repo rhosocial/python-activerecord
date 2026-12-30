@@ -3,7 +3,7 @@
 Concrete implementations of SQL predicate expressions (e.g., WHERE clause conditions).
 
 Every class is a pure tree node: it declares its dialect formatting method
-and holds construction parameters. Rendering is centralized in
+and holds construction parameters. Formatting is centralized in
 ``BaseExpression.to_sql()``.
 """
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class ComparisonOperator(str, Enum):
     """The six comparison operations, as the wire word form.
 
-    ``str`` so a member *is* the word it carries, and the character the rendered
+    ``str`` so a member *is* the word it carries, and the character the formatted
     SQL writes is a per-member property. The symbol never reaches the artifact:
     it is a spelling, and the artifact has to be byte-identical across four
     languages that do not agree on it -- ``<>`` against ``ne``, ``!=`` against
@@ -102,7 +102,7 @@ class ComparisonPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_comparison_predicate"
 
     @classmethod
@@ -114,9 +114,9 @@ class ComparisonPredicate(SQLPredicate):
         with the attribute it guards.
 
         Accepts a member, a wire word, or a SQL character, so a caller writing
-        ``a >= b`` and one writing ``a.gte(b)`` build the same node. Anything
+        ``a >= b`` and one writing ``a.gte(b)`` create the same node. Anything
         else raises rather than passing through -- an operator this node cannot
-        render would otherwise surface much later, as malformed SQL.
+        format would otherwise surface much later, as malformed SQL.
         """
         if isinstance(op, ComparisonOperator):
             return op
@@ -144,7 +144,7 @@ class LogicalPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_logical_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", op: str, *operands: "SQLPredicate"):
@@ -160,13 +160,13 @@ class LikeOperator(str, Enum):
     is what four languages agree on and what the artifact may carry; the SQL
     keyword is a spelling the dialect owns and the artifact never sees. LIKE was
     the family that still passed SQL text through the node -- which is how
-    `not_like` ended up rendered as a SQL operator -- so it was the last one
+    `not_like` ended up formatted as a SQL operator -- so it was the last one
     needing this split.
 
     ``ILIKE`` is a member even though :class:`ILikePredicate` exists, and that is
     deliberate: they are two different promises. ``ilike()`` writes the ``ILIKE``
     spelling and lets the backend accept it or refuse it -- the behaviour its
-    callers and its tests already have. ``ILikePredicate`` is built explicitly
+    callers and its tests already have. ``ILikePredicate`` is created explicitly
     and asks the dialect for a portable ``LOWER(x) LIKE LOWER(y)`` emulation.
     Routing one into the other silently rewrites SQL that callers depend on,
     so the two are kept apart.
@@ -202,7 +202,7 @@ class LikeOperator(str, Enum):
         """Accept the SQL keyword as well as the word.
 
         The enum knows both spellings -- the word it carries and the keyword the
-        dialect writes -- so it can be built from either, and the keyword is
+        dialect writes -- so it can be created from either, and the keyword is
         coerced away on the way in so it never reaches the artifact. This is the
         same acceptance :meth:`~.predicates.ComparisonPredicate.coerce_operator` gives
         its family, where a caller may write ``">="`` and still get the word
@@ -226,7 +226,7 @@ class LikePredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_like_predicate"
 
     @classmethod
@@ -242,13 +242,13 @@ class LikePredicate(SQLPredicate):
         than passing through an unknown one. This is the same contract
         :func:`~.predicates.normalize_comparison_operator` gives its family: a
         spelling may come in, it is coerced on the way in, and never reaches the
-        artifact. The word/keyword split this class was built for is about what
+        artifact. The word/keyword split this class was created for is about what
         the artifact *carries*, not about what a caller is allowed to write --
         refusing the keyword would not protect the artifact, it would only break
-        callers that spell it the way the rendered SQL reads.
+        callers that spell it the way the formatted SQL reads.
 
         The raise exists so a typo fails where it is written rather than
-        surfacing much later as an AttributeError from the renderer, which is
+        surfacing much later as an AttributeError from the formatter, which is
         what a caller passing the bare string ``"LIKE"`` used to get.
         """
         if isinstance(op, LikeOperator):
@@ -274,7 +274,7 @@ class LikePredicate(SQLPredicate):
         super().__init__(dialect)
         # Coerced here so a caller passing a word rather than a member still
         # gets one, and a caller passing a *keyword* fails at the call that
-        # wrote it instead of in the renderer.
+        # wrote it instead of in the formatter.
         self.op = self.coerce_operator(op)
         self.left = value_expression(dialect, left)
         self.pattern = value_expression(dialect, pattern)
@@ -285,7 +285,7 @@ class InPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_in_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", operand: "SQLValue", values: "BaseExpression"):
@@ -299,7 +299,7 @@ class BetweenPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_between_predicate"
 
     def __init__(
@@ -342,7 +342,7 @@ class IsNullPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_is_null_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", operand: "BaseExpression", is_not: bool = False):
@@ -354,7 +354,7 @@ class IsNullPredicate(SQLPredicate):
 class ILikePredicate(SQLPredicate):
     """Represents a dialect-dispatched ILIKE (case-insensitive LIKE) predicate.
 
-    Unlike :class:`LikePredicate` (which always renders through the generic
+    Unlike :class:`LikePredicate` (which always formats through the generic
     ``format_like_predicate``), this node delegates to the dialect's
     ``format_ilike_predicate`` hook so a dialect can emit a native ``ILIKE``
     operator or a portable ``LOWER(...) LIKE LOWER(...)`` fallback.
@@ -362,7 +362,7 @@ class ILikePredicate(SQLPredicate):
     Attributes:
         column: Column name or expression with ``to_sql()``.
         pattern: Pattern string; compared case-insensitively.
-        negate: If True, renders ``NOT LIKE`` instead of ``LIKE``.
+        negate: If True, formats ``NOT LIKE`` instead of ``LIKE``.
 
     Example:
         >>> expr = ILikePredicate(dialect, Column(dialect, "name"), "John%")
@@ -372,7 +372,7 @@ class ILikePredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_ilike_predicate"
 
     def __init__(
@@ -402,7 +402,7 @@ class DistinctFromPredicate(SQLPredicate):
     Attributes:
         left: Left operand with ``to_sql()``.
         right: Right operand with ``to_sql()``.
-        is_not: If True, renders ``IS NOT DISTINCT FROM`` instead.
+        is_not: If True, formats ``IS NOT DISTINCT FROM`` instead.
 
     Example:
         >>> expr = DistinctFromPredicate(dialect, Column(dialect, "age"), Parameter(dialect, 0))
@@ -412,7 +412,7 @@ class DistinctFromPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_distinct_from_predicate"
 
     def __init__(self, dialect: "SQLDialectBase", left: Any, right: Any, is_not: bool = False):
@@ -455,7 +455,7 @@ class IsBooleanPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_is_boolean_predicate"
 
     def __init__(

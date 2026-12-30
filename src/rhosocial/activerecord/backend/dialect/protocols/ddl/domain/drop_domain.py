@@ -57,7 +57,7 @@ class DropDomainSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_domain_statement(self, expr: "DropDomainStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropDomainStatement`.
+        """Format a :class:`~....expression.statements.DropDomainStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

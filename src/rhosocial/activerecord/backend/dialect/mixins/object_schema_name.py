@@ -3,7 +3,7 @@
 A schema is the inner namespace, so its name is where a relation's ``schema.``
 goes -- and nothing precedes it, because the catalog is the connection's
 business rather than part of the name. That falls out of the object's own slots:
-a schema carries no outer level to render, so the qualified name is the name.
+a schema carries no outer level to format, so the qualified name is the name.
 """
 
 from typing import Tuple
@@ -15,10 +15,10 @@ __all__ = ["SchemaNameMixin"]
 
 
 class SchemaNameMixin(NamespaceMixin):
-    """Renders a schema as its name."""
+    """Formats a schema as its name."""
 
     def format_schema_object(self, expr: "Schema") -> "Tuple[str, tuple]":
-        """Render *expr* as a schema name.
+        """Format *expr* as a schema name.
 
         Args:
             expr: The schema being named.

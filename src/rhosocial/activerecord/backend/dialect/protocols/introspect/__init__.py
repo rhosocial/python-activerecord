@@ -10,8 +10,8 @@ container rather than a fifth family:
 * :mod:`~.data_profile` -- what the rows in a column look like;
 * :mod:`~.ddl_extraction` -- the text that would recreate an object.
 
-Each family renders the queries that read a live engine's catalogue, which is
-the opposite direction from every other protocol here: it builds a query
+Each family formats the queries that read a live engine's catalogue, which is
+the opposite direction from every other protocol here: it creates a query
 rather than reading an expression the caller supplied. The families are split
 by the question asked -- declaration, behaviour, data, retained text -- so a
 dialect can answer one without claiming the others.

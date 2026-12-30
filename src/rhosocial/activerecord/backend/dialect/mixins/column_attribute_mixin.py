@@ -13,7 +13,7 @@ class ColumnAttributeMixin:
 
 
     def format_column_attribute(self, expr: "ColumnClause") -> "Tuple[str, tuple]":
-            """Render one expression-layer column clause as a definition fragment.
+            """Format one expression-layer column clause as a definition fragment.
 
             The subject is a :class:`BaseExpression` node: :class:`CollationClause`,
             :class:`CharacterSetClause`, :class:`IdentityClause` or
@@ -22,7 +22,7 @@ class ColumnAttributeMixin:
 
             AR-layer ``ColumnAttribute`` objects are translated by the deriver
             (``base.derivation._translated_column_attributes``) before they reach
-            ``ColumnDefinition.attributes``; render-time translation no longer
+            ``ColumnDefinition.attributes``; format-time translation no longer
             exists.
             """
             from ..exceptions import UnsupportedFeatureError
@@ -35,7 +35,7 @@ class ColumnAttributeMixin:
                 raise UnsupportedFeatureError(
                     self.name,
                     f"COLUMN CLAUSE {type(expr).__name__}",
-                    f"{self.name} cannot render this column clause; declare it "
+                    f"{self.name} cannot format this column clause; declare it "
                     f"only on backends that support it.",
                 )
             if isinstance(expr, CollationClause):

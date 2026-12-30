@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/query/dql_support.py
-"""Protocol for base DQL rendering. Pure-format family group (supports empty)."""
+"""Protocol for base DQL formatting. Pure-format family group (supports empty)."""
 
-from typing import TYPE_CHECKING, List, Tuple
+from typing import TYPE_CHECKING, Tuple
 from typing import runtime_checkable, Protocol
 
 if TYPE_CHECKING:  # pragma: no cover

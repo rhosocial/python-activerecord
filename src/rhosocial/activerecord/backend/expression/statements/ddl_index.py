@@ -21,7 +21,7 @@ class CreateIndexStatement(DDLStatement):
     with the indexes parameter.
 
     An index is a DDL position: the class declares the literals are marked inline
-    and its partial-index ``WHERE`` condition renders inline-only (no bind
+    and its partial-index ``WHERE`` condition formats inline-only (no bind
     parameters).
 
     Examples:
@@ -98,7 +98,7 @@ class CreateIndexStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_index_statement"
 
 
@@ -144,7 +144,7 @@ class DropIndexStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_index_statement"
 
 
@@ -205,7 +205,7 @@ class CreateFulltextIndexStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_fulltext_index_statement"
 
 
@@ -244,5 +244,5 @@ class DropFulltextIndexStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_fulltext_index_statement"

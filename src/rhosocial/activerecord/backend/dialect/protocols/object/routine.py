@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/routine.py
-"""Rendering a routine name -- function or procedure."""
+"""Formatting a routine name -- function or procedure."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
@@ -23,7 +23,7 @@ class RoutineObjectSupport(NamespaceSupport, Protocol):
     """
 
     def format_function_object(self, expr: "Function") -> Tuple[str, tuple]:
-        """Render *expr* as a function name.
+        """Format *expr* as a function name.
 
         This is the name the function is called by, and -- when it returns a set
         -- the name it is read as a relation under.
@@ -42,7 +42,7 @@ class RoutineObjectSupport(NamespaceSupport, Protocol):
         ...  # pragma: no cover
 
     def format_procedure_object(self, expr: "Procedure") -> Tuple[str, tuple]:
-        """Render *expr* as a procedure name.
+        """Format *expr* as a procedure name.
 
         Args:
             expr: The procedure being named.

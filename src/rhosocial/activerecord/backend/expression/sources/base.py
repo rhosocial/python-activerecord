@@ -16,7 +16,7 @@ one stay honest, and connects them by composition --
 :class:`~.relation.NamedRelationRef` holds a schema object rather than
 inheriting from one.
 
-A source is an expression: it carries a dialect and renders. That is the
+A source is an expression: it carries a dialect and formats. That is the
 difference from a schema object, which carries neither.
 """
 
@@ -28,7 +28,7 @@ __all__ = ["TableSource"]
 
 
 class TableSource(BaseExpression):
-    """Base of everything a ``FROM`` clause can be built from.
+    """Base of everything a ``FROM`` clause can be created from.
 
     A source collects parameters and nothing else. It does not know how a
     source is spelled -- not whether an alias is preceded by ``AS``, not which
@@ -46,7 +46,7 @@ class TableSource(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_table_source"
 
     def __init__(
@@ -58,9 +58,9 @@ class TableSource(BaseExpression):
         """Bind the source to a dialect and record its alias.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect)
         self.alias = alias

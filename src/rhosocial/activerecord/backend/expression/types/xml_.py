@@ -15,7 +15,7 @@ class XmlType(DataType):
 
     A *semantic* type: the value means "an XML document" on every backend that
     has one, while the storage is each backend's own choice. Backends that can
-    render it implement ``format_data_type_xml``; the rest declare a substitute
+    format it implement ``format_data_type_xml``; the rest declare a substitute
     through ``suggest_substitute_types()`` — for most of them ``TextType``, which
     is not a compromise but an accurate description of what they store.
 
@@ -45,7 +45,7 @@ class XmlType(DataType):
     PostgreSQL      ``XML`` — native; it checks input for well-formedness,
                      but it "does not validate input values against a
                      document type declaration (DTD)" and there is "no
-                     built-in support for validating against other XML schema
+                     created-in support for validating against other XML schema
                      languages such as XML Schema"
     Oracle          ``XMLType`` — an Oracle-supplied type: "you can choose to
                      store the XML data in a ``CLOB`` column, as binary XML
@@ -61,7 +61,7 @@ class XmlType(DataType):
     MariaDB         **native ``XMLTYPE``, available from 12.3** — "basic XML
                      storage capabilities only, without validation", capped at
                      4GB like ``LONGBLOB``, and "length cannot be specified".
-                     The dialect renders ``XMLTYPE`` from 12.3 (the first GA of
+                     The dialect formats ``XMLTYPE`` from 12.3 (the first GA of
                      that series was 12.3.2) and substitutes ``TEXT`` below it.
                      Note the bare word ``XML`` is not MariaDB's keyword on any
                      version
@@ -74,7 +74,7 @@ class XmlType(DataType):
                      in it
     ClickHouse      ``String`` — the manual enumerates ClickHouse's data types
                      exhaustively and XML is not among them; nothing is
-                     rendered, the declared substitute is the byte-string type
+                     formatted, the declared substitute is the byte-string type
     Firebird        ``BLOB SUB_TYPE TEXT`` — Firebird's ``TEXT`` is an alias
                      for BLOB subtype 1, "a specialized subtype used to store
                      plain text data that is too large to fit into a string

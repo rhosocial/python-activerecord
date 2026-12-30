@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/synonym.py
-"""Rendering a synonym name."""
+"""Formatting a synonym name."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
@@ -18,12 +18,12 @@ class SynonymObjectSupport(NamespaceSupport, Protocol):
     A synonym is an alternative name resolving to another object -- a table, a
     view, a sequence, a type, even another synonym. What it resolves to is a
     property of the definition rather than of the name, so only the name is
-    rendered here; the same synonym may be re-pointed without the object ceasing
+    formatted here; the same synonym may be re-pointed without the object ceasing
     to exist.
     """
 
     def format_synonym_object(self, expr: "Synonym") -> Tuple[str, tuple]:
-        """Render *expr* as a synonym name.
+        """Format *expr* as a synonym name.
 
         Args:
             expr: The synonym being named.

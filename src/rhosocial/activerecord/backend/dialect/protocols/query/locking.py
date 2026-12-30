@@ -39,7 +39,7 @@ class LockingSupport(Protocol):
         """Whether the FOR UPDATE ``OF`` clause takes the columns this API passes.
 
         A dialect whose ``OF`` names are table/alias names cannot honour a
-        column list and must answer ``False`` rather than render invalid SQL.
+        column list and must answer ``False`` rather than format invalid SQL.
         """
         ...  # pragma: no cover
 

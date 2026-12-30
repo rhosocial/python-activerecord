@@ -2,12 +2,12 @@
 """
 Reusable execution-confirmation helpers for expression packages.
 
-Rendering is not execution. A formatter can produce SQL that looks perfect and
+Formatting is not execution. A formatter can produce SQL that looks perfect and
 is still rejected by the server -- that is exactly how PostgreSQL 9 and
-ClickHouse rendered well-formed ``GENERATED ... AS IDENTITY`` clauses their
+ClickHouse formatted well-formed ``GENERATED ... AS IDENTITY`` clauses their
 servers refused. This module is the reusable counterpart to
 :mod:`roundtrip_testing`: round-trip testing asks whether an expression survives
-serialization; execution confirmation asks whether the SQL it renders is
+serialization; execution confirmation asks whether the SQL it formats is
 accepted by a live server.
 
 Backend test suites use it like this::
@@ -28,7 +28,7 @@ Backend test suites use it like this::
         teardown=[DropTableStatement(dialect, table)],
     )
     if outcome is ExecutionOutcome.NOT_RENDERED:
-        pytest.skip("dialect does not render this expression")
+        pytest.skip("dialect does not format this expression")
 
 Three outcomes are distinguished, and must never be conflated:
 
@@ -37,7 +37,7 @@ Three outcomes are distinguished, and must never be conflated:
   failure the helper exists to catch; ``confirm_expression_execution`` raises
   :class:`ExecutionConfirmationError` carrying the SQL and the server error.
 * :attr:`ExecutionOutcome.NOT_RENDERED` -- the expression itself refused to
-  render (``UnsupportedFeatureError``). That is fail-closed behaviour working
+  format (``UnsupportedFeatureError``). That is fail-closed behaviour working
   as designed, and the caller decides whether it is a skip. It is returned,
   not raised, and it is *not* the same thing as a rejection: treating both as
   a skip is how a suite goes green for the wrong reason.
@@ -60,11 +60,11 @@ class ExecutionOutcome(Enum):
 
     ACCEPTED = "accepted"
     REJECTED = "rejected"
-    NOT_RENDERED = "not-rendered"
+    NOT_RENDERED = "not-formatted"
 
 
 class ExecutionConfirmationError(AssertionError):
-    """The server rejected SQL an expression rendered.
+    """The server rejected SQL an expression formatted.
 
     An :class:`AssertionError` because that is what it is: the confirmation
     assertion failed. The original server error is attached as ``__cause__``.
@@ -111,12 +111,12 @@ def confirm_expression_execution(
     prepare: Iterable[ExecutionStep] = (),
     teardown: Iterable[ExecutionStep] = (),
 ) -> ExecutionOutcome:
-    """Render an expression, execute it against a live backend, confirm acceptance.
+    """Format an expression, execute it against a live backend, confirm acceptance.
 
-    The expression is rendered first. A refusal to render (an
+    The expression is formatted first. A refusal to format (an
     ``UnsupportedFeatureError``) returns :attr:`ExecutionOutcome.NOT_RENDERED`
     immediately, before any preparation runs. Any *other* exception from
-    rendering propagates: a defect must not hide behind the not-rendered
+    formatting propagates: a defect must not hide behind the not-formatted
     classification.
 
     Both shapes are supported:
@@ -124,7 +124,7 @@ def confirm_expression_execution(
     * **DDL** -- pass the statements that undo the creation through
       ``teardown``; they run in a ``finally`` block whether the confirmation
       succeeded or failed.
-    * **Query-shaped** -- pass the statements that build the schema the query
+    * **Query-shaped** -- pass the statements that create the schema the query
       needs through ``prepare``; they run before the expression. A failure
       there propagates as a setup failure, because it is not a verdict on the
       expression.
@@ -132,20 +132,20 @@ def confirm_expression_execution(
     Args:
         backend: A synchronous storage backend (anything exposing
             ``execute(sql, params)`` and raising on rejection).
-        expression: The expression to render and execute.
+        expression: The expression to format and execute.
         prepare: Schema preparation steps for query-shaped expressions.
         teardown: Cleanup steps for DDL expressions.
 
     Returns:
         :attr:`ExecutionOutcome.ACCEPTED` when the server accepted the SQL,
         :attr:`ExecutionOutcome.NOT_RENDERED` when the expression refused to
-        render.
+        format.
 
     Raises:
-        ExecutionConfirmationError: When the expression rendered but the
+        ExecutionConfirmationError: When the expression formatted but the
             server rejected the SQL. The message carries the expression type,
             the SQL, the parameters, and the server error.
-        Exception: Any other rendering failure, and any preparation or
+        Exception: Any other formatting failure, and any preparation or
             teardown failure, propagate unchanged.
     """
     from ...dialect.exceptions import UnsupportedFeatureError
@@ -162,7 +162,7 @@ def confirm_expression_execution(
         backend.execute(sql, params)
     except Exception as exc:
         raise ExecutionConfirmationError(
-            f"the server rejected SQL the expression rendered.\n"
+            f"the server rejected SQL the expression formatted.\n"
             f"  expression: {type(expression).__name__}\n"
             f"  sql: {sql!r}\n"
             f"  params: {params!r}\n"

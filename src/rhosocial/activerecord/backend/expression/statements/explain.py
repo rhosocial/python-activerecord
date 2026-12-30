@@ -72,7 +72,7 @@ class ExplainOptions:
 
     @classmethod
     def resolve(cls, dialect, **kwargs) -> "ExplainOptions":
-        """Build options, filling in the dialect's recommended format when none was named.
+        """Create options, filling in the dialect's recommended format when none was named.
 
         The recommendation is only consulted when the caller did not choose a
         ``format``/``format_name``; a backend whose dialect has no suggestion
@@ -80,7 +80,7 @@ class ExplainOptions:
         A refusal also keeps the bare ``EXPLAIN``: the caller may read its
         reason and alternatives, but this layer never raises on its behalf. A
         suggested format must pass the dialect's per-format switch, otherwise
-        it is ignored rather than rendered and refused later.
+        it is ignored rather than formatted and refused later.
         """
         if kwargs.get("format") is None and not kwargs.get("format_name"):
             # Imported here: the suggestion definitions reuse ExplainFormat
@@ -172,7 +172,7 @@ class ExplainStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_explain_statement"
 
     @property

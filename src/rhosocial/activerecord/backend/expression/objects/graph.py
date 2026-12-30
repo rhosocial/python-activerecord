@@ -23,5 +23,5 @@ class PropertyGraph(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this property graph."""
+        """The dialect formatting method that formats this property graph."""
         return "format_property_graph_object"

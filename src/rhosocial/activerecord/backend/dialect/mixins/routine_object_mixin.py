@@ -7,7 +7,7 @@ from ...expression.objects import Procedure
 
 class RoutineObjectMixin:
     def format_function_object(self, expr: "Function") -> "Tuple[str, tuple]":
-            """Render *expr* as a function name.
+            """Format *expr* as a function name.
 
             Args:
                 expr: The function being named.
@@ -24,7 +24,7 @@ class RoutineObjectMixin:
             return self.format_qualified_name(expr)
 
     def format_procedure_object(self, expr: "Procedure") -> "Tuple[str, tuple]":
-            """Render *expr* as a procedure name.
+            """Format *expr* as a procedure name.
 
             Args:
                 expr: The procedure being named.

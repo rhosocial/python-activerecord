@@ -9,7 +9,7 @@ spelling that matches ``CURRENT_USER``. Each therefore gets its own class so a
 backend can answer for one and not the others, and the spelling difference is
 the formatter's business rather than a second node's reason to exist.
 
-They are niladic, which is a **rendering** fact, not a structural one: the
+They are niladic, which is a **formatting** fact, not a structural one: the
 standard writes these without parentheses and MySQL's ``NOW`` needs them while
 its ``CURRENT_TIMESTAMP`` may omit them. So the class carries no arguments and
 the dialect decides the parentheses.
@@ -55,7 +55,7 @@ class CurrentUserFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_current_user_function"
 
 
@@ -77,7 +77,7 @@ class SessionUserFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_session_user_function"
 
 
@@ -104,7 +104,7 @@ class SystemUserFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_system_user_function"
 
 

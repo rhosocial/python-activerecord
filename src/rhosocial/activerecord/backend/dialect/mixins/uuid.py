@@ -5,7 +5,7 @@ Backends spell UUID generation, constants and casting differently, so this
 mixin implements the three ``format_uuid_*`` methods in terms of a
 ``UUID_FUNCTION`` table that each dialect fills in. A dialect with no native
 way to perform an operation leaves its entry out and reports the capability
-as unsupported, which turns a render into an
+as unsupported, which turns a format into an
 :class:`~...dialect.exceptions.UnsupportedFeatureError` carrying a usable
 suggestion rather than another backend's SQL.
 """
@@ -26,7 +26,7 @@ class UUIDMixin:
     """UUID value support: generation, constants and casting.
 
     A dialect opts in per operation. The default is honest absence: nothing is
-    claimed, and rendering raises with a suggestion pointing at the field
+    claimed, and formatting raises with a suggestion pointing at the field
     mixin, which generates UUIDs in Python and needs no database function.
     """
     #: No group-level master gate: each member probe answers its own question.
@@ -97,7 +97,7 @@ class UUIDMixin:
     def format_uuid_generation_expression(
         self, expr: "UUIDGenerationExpression"
     ) -> Tuple[str, Tuple]:
-        """Render a fresh-UUID expression.
+        """Format a fresh-UUID expression.
 
         Args:
             expr: The UUIDGenerationExpression node.
@@ -111,7 +111,7 @@ class UUIDMixin:
         return sql, ()
 
     def format_uuid_constant_expression(self, expr: "UUIDConstantExpression") -> Tuple[str, Tuple]:
-        """Render the nil or max UUID constant.
+        """Format the nil or max UUID constant.
 
         The constant kind is validated here, not in the constructor: an
         unknown word is a caller error (``TypeError``), while a constant the
@@ -127,8 +127,8 @@ class UUIDMixin:
         from ...expression.functions.uuid import UuidConstantKind
 
         # Caller error first: a typo is a bug in the calling code, and
-        # reporting "this dialect cannot render constants" instead would hide
-        # it behind an environment limit the caller cannot change. Rendering
+        # reporting "this dialect cannot format constants" instead would hide
+        # it behind an environment limit the caller cannot change. Formatting
         # is still the phase that judges -- the constructor collected the
         # value untouched.
         try:
@@ -153,7 +153,7 @@ class UUIDMixin:
         return sql, ()
 
     def format_uuid_cast(self, expr: "UUIDCastFunction") -> Tuple[str, Tuple]:
-        """Render a text-to-UUID conversion.
+        """Format a text-to-UUID conversion.
 
         Args:
             expr: The UUIDCastFunction node.

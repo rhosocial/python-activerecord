@@ -112,7 +112,7 @@ class CreateTriggerStatement(DDLStatement):
         super().__init__(dialect)
         # Collect only: whether a body is present at all is decided by
         # check_renderable(), so a trigger read back from an artifact always
-        # builds and an incomplete one is refused by name at render time.
+        # creates and an incomplete one is refused by name at format time.
         self.trigger = trigger
         self.table = table
         self.timing = timing
@@ -139,7 +139,7 @@ class CreateTriggerStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_trigger_statement"
 
 
@@ -170,5 +170,5 @@ class DropTriggerStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_trigger_statement"

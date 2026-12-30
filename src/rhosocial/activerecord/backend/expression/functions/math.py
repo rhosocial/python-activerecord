@@ -73,7 +73,7 @@ class _MathFunction(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression.
+        """The dialect formatting method that formats this expression.
 
         Abstract so the shared bases are not mistaken for nodes: each subclass
         names the formatter for its own kind, and a base that guessed from its
@@ -113,7 +113,7 @@ class AbsoluteFunction(_FamilyPreservingMathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_absolute_function"
 
     @classmethod
@@ -141,7 +141,7 @@ class RoundFunction(_FamilyPreservingMathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_round_function"
 
     @classmethod
@@ -165,7 +165,7 @@ class CeilFunction(_FamilyPreservingMathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_ceil_function"
 
     @classmethod
@@ -189,7 +189,7 @@ class FloorFunction(_FamilyPreservingMathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_floor_function"
 
     @classmethod
@@ -219,7 +219,7 @@ class TruncateFunction(_FamilyPreservingMathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_truncate_function"
 
     @classmethod
@@ -247,7 +247,7 @@ class SquareRootFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_square_root_function"
 
 
@@ -262,7 +262,7 @@ class PowerFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_power_function"
 
 
@@ -273,7 +273,7 @@ class ExponentialFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_exponential_function"
 
 
@@ -289,7 +289,7 @@ class LogarithmFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_logarithm_function"
 
 
@@ -300,7 +300,7 @@ class SineFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sine_function"
 
 
@@ -311,7 +311,7 @@ class CosineFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_cosine_function"
 
 
@@ -322,7 +322,7 @@ class TangentFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_tangent_function"
 
 
@@ -337,7 +337,7 @@ class ModuloFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_modulo_function"
 
 
@@ -352,7 +352,7 @@ class SignFunction(_MathFunction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sign_function"
 
 
@@ -617,7 +617,7 @@ def log(
         MySQL, MariaDB, ClickHouse, SQL Server, BigQuery, Firebird and SQLite,
         and the two-argument order is ``(base, expr)`` on PostgreSQL, MySQL,
         MariaDB, Oracle, Firebird and Snowflake while this order matches SQL
-        Server, ClickHouse and BigQuery. Backends override the rendering; the
+        Server, ClickHouse and BigQuery. Backends override the formatting; the
         meaning is fixed here so the override stays a spelling difference and
         never a semantic one.
     """
@@ -781,13 +781,13 @@ def truncate(
 
     Contract:
         Truncation toward zero, distinct from :func:`round` on a negative
-        value. The core name stays ``TRUNCATE``; the rendered name is the
+        value. The core name stays ``TRUNCATE``; the formatted name is the
         backend's (measured 2026-10-09): ``TRUNC`` on PostgreSQL, Oracle,
         Firebird, BigQuery, SQLite and ClickHouse, ``TRUNCATE`` on MySQL,
         MariaDB and Snowflake, and SQL Server has no scalar truncate at all,
         spelling it ``ROUND(x, n, 1)``. MariaDB's own ``TRUNC`` returns NULL for
         a numeric call -- present from 12.2, absent before -- so a gate there
-        has to key on the rendered name rather than the function name.
+        has to key on the formatted name rather than the function name.
     """
 
     target_expr = expr

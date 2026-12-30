@@ -33,11 +33,11 @@ SQLQueryAndParams: TypeAlias = Tuple[str, tuple]
 # so introspection tools can correctly identify the defining module.
 SQLQueryAndParams.__module__ = __name__
 
-#: The dialect a render is running under, when the caller supplied one.
+#: The dialect a format is running under, when the caller supplied one.
 #:
-#: Expressions built for a declaration carry no dialect: at that moment no
-#: backend has been opened, so nobody knows which dialect will render them.
-#: The environment fixture binds one at render time instead, and the nodes
+#: Expressions created for a declaration carry no dialect: at that moment no
+#: backend has been opened, so nobody knows which dialect will format them.
+#: The environment fixture binds one at format time instead, and the nodes
 #: below the formatted root resolve it from here. Symbolically this is the
 #: caller's argument threaded down the tree without every formatter having to
 #: pass it along.
@@ -71,14 +71,14 @@ def _camel_to_words(name: str) -> List[str]:
 
 
 def current_dialect() -> Optional[Any]:
-    """The dialect of the render in progress, or ``None``."""
+    """The dialect of the format in progress, or ``None``."""
     return _FORMAT_DIALECT.get()
 
 
 class FormatDialect:
     """Bind one dialect for every expression formatted inside the block.
 
-    The render-time counterpart of the per-node ``dialect`` binding: a tree
+    The format-time counterpart of the per-node ``dialect`` binding: a tree
     assembled without a backend (a declaration, a deserialized artifact) is
     formatted as a whole with one dialect, instead of binding every node by
     hand. ``to_sql()`` itself never takes a dialect.
@@ -167,9 +167,9 @@ class SQLLiteral(Protocol):
     construction).
 
     A **value type definer** implements this protocol so instances of the
-    type can render themselves as a complete inline SQL literal. It exists
+    type can format themselves as a complete inline SQL literal. It exists
     for user-defined and backend-specific value types that no dialect
-    build-in whitelist knows (``Point``, ``inet``, an Interval wrapper, ...):
+    create-in whitelist knows (``Point``, ``inet``, an Interval wrapper, ...):
     whoever defines the type owns its literal spelling.
 
     The contract:
@@ -183,7 +183,7 @@ class SQLLiteral(Protocol):
     - the dialect embeds the returned text as an atom, so the implementation
       must keep placeholder-looking characters inside quoted string data.
 
-    This protocol is a **rendering** duty. It is not :class:`DataType` and
+    This protocol is a **formatting** duty. It is not :class:`DataType` and
     has no relationship to DDL column-type declaration: a type may implement
     one, the other, or both, and implementing one never implies the other.
     """
@@ -217,15 +217,15 @@ class BaseExpression:
     - :attr:`dialect` property — validated binding (constructor-optional,
       late binding via the setter; **per-node only, no propagation**);
 
-    Rendering is **centralised** and **stateless**: :meth:`to_sql` is
-    implemented once, here, and is the only rendering entry point. A concrete
+    Formatting is **centralised** and **stateless**: :meth:`to_sql` is
+    implemented once, here, and is the only formatting entry point. A concrete
     expression class participates by declaring exactly one thing — its
     dialect formatting method name, through the read-only :attr:`format_method`
     property. ``to_sql()`` resolves that name on the node's own bound dialect
     (raising if unbound or if the dialect does not provide it) and hands
     **this** expression to the formatting function. The formatted tree is
     responsible for its own per-node dialect binding; no reconstruction or
-    propagation happens at render time.
+    propagation happens at format time.
     """
 
     @classmethod
@@ -262,8 +262,8 @@ class BaseExpression:
         sentence.
 
         This is an internal-consistency question, not a dialect-capability one:
-        no backend can render ``CASCADE RESTRICT``, so the answer does not
-        depend on which formatter will later render the expression. The helper
+        no backend can format ``CASCADE RESTRICT``, so the answer does not
+        depend on which formatter will later format the expression. The helper
         is phase-neutral: callers may use it at construction, or from a public
         ``validate_*()`` method that a backend formatter opts into.
 
@@ -289,15 +289,15 @@ class BaseExpression:
     - :attr:`dialect` property — validated binding (constructor-optional,
       late binding via the setter; **per-node only, no propagation**);
 
-    Rendering is **centralised** and **stateless**: :meth:`to_sql` is
-    implemented once, here, and is the only rendering entry point. A concrete
+    Formatting is **centralised** and **stateless**: :meth:`to_sql` is
+    implemented once, here, and is the only formatting entry point. A concrete
     expression class participates by declaring exactly one thing — its
     dialect formatting method name, through the read-only :attr:`format_method`
     property. ``to_sql()`` resolves that name on the node's own bound dialect
     (raising if unbound or if the dialect does not provide it) and hands
     **this** expression to the formatting function. The formatted tree is
     responsible for its own per-node dialect binding; no reconstruction or
-    propagation happens at render time.
+    propagation happens at format time.
     """
 
     def __init__(self, dialect: Optional["SQLDialectBase"] = None):
@@ -314,13 +314,13 @@ class BaseExpression:
     def dialect(self) -> "SQLDialectBase":
         """The dialect bound to this expression.
 
-        Reading it **validates** that a dialect is available: rendering requires
-        one, so access with no binding and no active render raises
+        Reading it **validates** that a dialect is available: formatting requires
+        one, so access with no binding and no active format raises
         ``ValueError``.  Three sources are honoured, most specific first:
 
         1. the dialect bound to this node (constructor or setter);
-        2. the dialect of the render in progress (:func:`current_dialect`),
-           which is how a tree built for a declaration renders without every
+        2. the dialect of the format in progress (:func:`current_dialect`),
+           which is how a tree created for a declaration formats without every
            node being bound by hand;
         3. nothing -- raise.
 
@@ -339,7 +339,7 @@ class BaseExpression:
 
     @dialect.setter
     def dialect(self, dialect: Optional["SQLDialectBase"]) -> None:
-        """Bind (or re-bind) the dialect used to render this expression.
+        """Bind (or re-bind) the dialect used to format this expression.
 
         The dialect must be a :class:`SQLDialectBase` instance (``None`` is
         allowed to defer binding).
@@ -348,7 +348,7 @@ class BaseExpression:
         child expressions. Binding is the constructor's/caller's per-node
         responsibility: pass the dialect to each node at construction time,
         or walk the tree and bind nodes individually (ActiveRecord's DDL
-        derivation does exactly that at build time). Rendering
+        derivation does exactly that at create time). Formatting
         (:meth:`to_sql`) requires the dialect of the node being formatted and
         raises ``ValueError`` if none is bound.
         """
@@ -364,11 +364,11 @@ class BaseExpression:
 
     @property
     def format_method(self) -> str:
-        """Name of the dialect formatting method that renders this expression.
+        """Name of the dialect formatting method that formats this expression.
 
         **Read-only by contract.** Each concrete expression class declares —
         exactly once, for itself — the name of the single ``format_*()``
-        method on the dialect that renders it, by overriding this getter
+        method on the dialect that formats it, by overriding this getter
         (a plain ``@property`` returning the name string; the base has no
         setter, so the declaration cannot be mutated at runtime).
 
@@ -381,38 +381,38 @@ class BaseExpression:
             f"{type(self).__name__} does not declare its dialect "
             f"formatting method name. Override the `format_method` "
             f"property to return the name of the dialect's format_*() "
-            f"method that renders it."
+            f"method that formats it."
         )
 
     def to_sql(self) -> "SQLQueryAndParams":
-        """Render this expression.
+        """Format this expression.
 
         The dialect is a property of the tree, not of the call: every node is
         bound at construction time (or through the per-node ``dialect``
         setter). There is deliberately no dialect argument here -- a tree that
-        cannot render without one is an unbound tree, and binding is the
-        builder's responsibility, not a parameter smuggled into rendering.
+        cannot format without one is an unbound tree, and binding is the
+        creator's responsibility, not a parameter smuggled into formatting.
         """
         return self._format()
 
     def check_dialect(self, dialect: "SQLDialectBase") -> None:
         """Hook: refuse a dialect this node cannot be formatted against.
 
-        Called on every render, and at construction when a dialect is
-        supplied, so a node whose correctness depends on the grammar it renders
+        Called on every format, and at construction when a dialect is
+        supplied, so a node whose correctness depends on the grammar it formats
         with states that in one place rather than at every construction site.
         """
         return None
 
     def _format(self) -> "SQLQueryAndParams":
-        """Unified rendering entry point for every expression.
+        """Unified formatting entry point for every expression.
 
         Implemented **once, here** — expression subclasses never override it.
 
-        Rendering is **stateless and allocation-free**: the tree being
+        Formatting is **stateless and allocation-free**: the tree being
         formatted is responsible for its own dialect binding (every node is
         bound at construction time, or individually re-bound by the caller /
-        ActiveRecord's DDL derivation before rendering). No reconstruction,
+        ActiveRecord's DDL derivation before formatting). No reconstruction,
         no propagation, no copies.
 
         1. Resolve this class's declared formatting method name
@@ -496,7 +496,7 @@ class BaseExpression:
         return formatted
 
     def _check_required_present(self) -> None:
-        """Refuse a render whose payload is incomplete, naming the field.
+        """Refuse a format whose payload is incomplete, naming the field.
 
         The constructor signature says which parameters are required, but a
         signature is only a *hint*: Python does not enforce annotations, and
@@ -512,12 +512,12 @@ class BaseExpression:
         made here, once, before dispatch:
 
         * a required parameter is one without a default in ``__init__``;
-          ``dialect`` is excluded because rendering binds it;
+          ``dialect`` is excluded because formatting binds it;
         * "present" means not ``None``. Falsy values (``0``, ``False``,
           ``""``) are real payloads and are not missing.
 
         A missing field is a caller/artifact defect, so the error is
-        ``TypeError``. A dialect that cannot render the feature is a different
+        ``TypeError``. A dialect that cannot format the feature is a different
         answer and must never be impersonated: that is
         :class:`UnsupportedFeatureError`, raised by the formatter.
         """
@@ -538,7 +538,7 @@ class BaseExpression:
                 missing.append(name)
         if missing:
             raise TypeError(
-                f"{type(self).__name__} cannot render: required parameter(s) "
+                f"{type(self).__name__} cannot format: required parameter(s) "
                 f"{', '.join(sorted(missing))} are None. A required parameter "
                 f"is present by construction but may be None — passed "
                 f"explicitly, or absent from the artifact's params. Supply the "
@@ -548,13 +548,13 @@ class BaseExpression:
     def check_renderable(self) -> None:
         """Hook: refuse a node whose collected payload cannot be formatted.
 
-        Called on every render, after the required-parameter check and before
+        Called on every format, after the required-parameter check and before
         the formatter is looked up. A node overrides it when a payload
         constraint cannot be expressed as "the parameter is absent": an empty
         key list, two mutually exclusive flags, a value of the wrong shape.
 
-        This is a rendering-phase check on purpose. The constructor only
-        collects (a node must always build, or no stored artifact could be
+        This is a formatting-phase check on purpose. The constructor only
+        collects (a node must always create, or no stored artifact could be
         read back), while the answer "this payload is not renderable" is a
         caller error and belongs to the moment the SQL is asked for. It raises
         :class:`TypeError`, never
@@ -621,7 +621,7 @@ class BaseExpression:
     #: "Required" answers whether the parameter must be *supplied*; it does not
     #: answer whether ``None`` is a legal value. ``Parameter(dialect, None)`` is
     #: the SQL ``NULL``, ``DEFAULT NULL`` is a real declaration, and
-    #: ``SET DEFAULT NULL`` is a real action, so a render-time existence check
+    #: ``SET DEFAULT NULL`` is a real action, so a format-time existence check
     #: that refused every ``None`` would refuse valid SQL.
     #:
     #: A class that carries such a position declares it here, by parameter name.

@@ -48,7 +48,7 @@ class SQLXMLQueryingSupport(Protocol):
 
         Public because all three querying expressions compose it: a backend
         that spells ``PASSING`` differently overrides this one formatter
-        instead of the three that render around it.
+        instead of the three that format around it.
         """
         ...  # pragma: no cover
 

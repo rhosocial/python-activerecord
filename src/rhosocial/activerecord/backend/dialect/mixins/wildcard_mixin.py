@@ -22,7 +22,7 @@ class WildcardMixin:
         reference carries one, the relation's own qualified name otherwise.
 
         Args:
-            expr: The all-columns wildcard being rendered.
+            expr: The all-columns wildcard being formatted.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is empty.
@@ -53,7 +53,7 @@ class WildcardMixin:
         no relation by contract.
 
         Args:
-            expr: The row-count wildcard being rendered.
+            expr: The row-count wildcard being formatted.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is empty.

@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/trigger.py
-"""Rendering a trigger name."""
+"""Formatting a trigger name."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
@@ -23,7 +23,7 @@ class TriggerObjectSupport(NamespaceSupport, Protocol):
     """
 
     def format_trigger_object(self, expr: "Trigger") -> Tuple[str, tuple]:
-        """Render *expr* as a trigger name.
+        """Format *expr* as a trigger name.
 
         Args:
             expr: The trigger being named.

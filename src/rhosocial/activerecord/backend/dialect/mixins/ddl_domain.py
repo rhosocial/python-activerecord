@@ -157,10 +157,10 @@ class DomainMixin:
 
         Raises:
             TypeError: ``CreateDomainStatement.domain`` is not a Domain. Another
-            object kind would have had its own name rendered as the domain's.
+            object kind would have had its own name formatted as the domain's.
             TypeError: An entry of ``CreateDomainStatement.checks`` is not a
             DomainCheckConstraint. An entry of another kind has no check clause to
-            render, so its CHECK would silently disappear.
+            format, so its CHECK would silently disappear.
         """
         if not isinstance(expr.domain, Domain):
             raise TypeError(
@@ -186,7 +186,7 @@ class DomainMixin:
         params = list(type_params)
         if expr.collation_identifier is not None:
             self.validate_create_domain_collation_supported(expr)
-            # The parts were read where the value arrived; rendering only
+            # The parts were read where the value arrived; formatting only
             # quotes what the carrier already holds.
             collation_sql, _ = expr.collation_identifier.to_sql()
             parts.append(f"COLLATE {collation_sql}")
@@ -194,7 +194,7 @@ class DomainMixin:
             self.validate_create_domain_default_supported(expr)
             default_sql, default_params = expr.default.to_sql()
             if default_params:
-                raise ValueError("DOMAIN DEFAULT must render without bind parameters")
+                raise ValueError("DOMAIN DEFAULT must format without bind parameters")
             parts.append(f"DEFAULT {default_sql}")
         checks = list(expr.checks)
         self.validate_create_domain_checks_supported(expr)
@@ -303,16 +303,16 @@ class DomainMixin:
     ) -> Tuple[str, tuple]:
         """Format a standard ALTER DOMAIN statement carrying one action.
 
-        One expression renders one statement, and that statement carries one
-        action; a caller with several changes builds one statement per action
+        One expression formats one statement, and that statement carries one
+        action; a caller with several changes creates one statement per action
         and orders them itself.
 
         Raises:
             TypeError: ``AlterDomainStatement.domain`` is not a Domain. Another
-            object kind would have had its own name rendered as the domain's.
+            object kind would have had its own name formatted as the domain's.
             TypeError: ``AlterDomainStatement.action`` is not an implementation
             of DomainAlterAction. Another kind has no action clause to dispatch
-            on, so nothing would be rendered for it.
+            on, so nothing would be formatted for it.
         """
         if not isinstance(expr.domain, Domain):
             raise TypeError(
@@ -355,7 +355,7 @@ class DomainMixin:
             self.validate_domain_set_default_supported(expr)
             value_sql, params = expr.default.to_sql()
             if params:
-                raise ValueError("ALTER DOMAIN DEFAULT must render without bind parameters")
+                raise ValueError("ALTER DOMAIN DEFAULT must format without bind parameters")
             return f"SET DEFAULT {value_sql}", ()
         if isinstance(expr, DropDomainDefaultAction):
             self.validate_domain_drop_default_supported(expr)
@@ -413,7 +413,7 @@ class DomainMixin:
 
         Raises:
             TypeError: ``DropDomainStatement.domain`` is not a Domain. Another
-            object kind would have had its own name rendered as the domain's.
+            object kind would have had its own name formatted as the domain's.
         """
         if not isinstance(expr.domain, Domain):
             raise TypeError(

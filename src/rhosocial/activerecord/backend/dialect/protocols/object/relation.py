@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/relation.py
-"""Rendering the relations a query can read from."""
+"""Formatting the relations a query can read from."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
 
@@ -26,9 +26,9 @@ class TableObjectSupport(NamespaceSupport, Protocol):
     """How a :class:`~....expression.objects.Table` is named."""
 
     def format_table_object(self, expr: "Table") -> Tuple[str, tuple]:
-        """Render *expr* as a table name.
+        """Format *expr* as a table name.
 
-        The counterpart of :attr:`Table.format_method`. It renders the name the
+        The counterpart of :attr:`Table.format_method`. It formats the name the
         object is known by, never the statement that creates or drops it, which
         is what lets a statement hold a ``Table`` as an ordinary child.
 
@@ -51,10 +51,10 @@ class ViewObjectSupport(NamespaceSupport, Protocol):
     """How a :class:`~....expression.objects.View` is named."""
 
     def format_view_object(self, expr: "View") -> Tuple[str, tuple]:
-        """Render *expr* as a view name.
+        """Format *expr* as a view name.
 
-        Distinct from ``format_create_view_statement``: that renders the
-        statement, this renders the name an existing view is known by.
+        Distinct from ``format_create_view_statement``: that formats the
+        statement, this formats the name an existing view is known by.
 
         Args:
             expr: The view being named.
@@ -74,7 +74,7 @@ class MaterializedViewObjectSupport(NamespaceSupport, Protocol):
     """How a :class:`~....expression.objects.MaterializedView` is named."""
 
     def format_materialized_view_object(self, expr: "MaterializedView") -> Tuple[str, tuple]:
-        """Render *expr* as a materialized view name.
+        """Format *expr* as a materialized view name.
 
         Separate from the view's because an engine may support materialized
         views without supporting views, or may spell the two differently.
@@ -97,10 +97,10 @@ class ForeignTableObjectSupport(NamespaceSupport, Protocol):
     """How a :class:`~....expression.objects.ForeignTable` is named."""
 
     def format_foreign_table_object(self, expr: "ForeignTable") -> Tuple[str, tuple]:
-        """Render *expr* as a foreign table name.
+        """Format *expr* as a foreign table name.
 
         The server the rows come from is named by the ``CREATE FOREIGN TABLE``
-        statement and is not part of the name, so it is not rendered here.
+        statement and is not part of the name, so it is not formatted here.
 
         Args:
             expr: The foreign table being named.

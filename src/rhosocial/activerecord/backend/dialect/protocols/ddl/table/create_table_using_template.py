@@ -40,7 +40,7 @@ class CreateTableUsingTemplateSupport(Protocol):
     def format_create_table_from_template_statement(
         self, expr: "CreateTableFromTemplateStatement"
     ) -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTableFromTemplateStatement`.
+        """Format a :class:`~....expression.statements.CreateTableFromTemplateStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

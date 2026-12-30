@@ -64,7 +64,7 @@ def _is_real_implementation(cls: type) -> bool:
     is often written as ``class XxxMixin(GenericMixin, XxxSupport)`` -- mixin plus
     the protocol it satisfies -- so the protocol is in its MRO while the class
     implements every member. Skipping it made every member of such a class read as
-    ``absent``, which is how a dialect's own data-type renderers came to look
+    ``absent``, which is how a dialect's own data-type formatters came to look
     like nothing declared them.
     """
     return not getattr(cls, "_is_protocol", False)
@@ -203,7 +203,7 @@ def _support_stats(results: Dict[str, Any]) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# report builders
+# report creators
 # ---------------------------------------------------------------------------
 def create_capability_report(
     dialect: Any,
@@ -212,7 +212,7 @@ def create_capability_report(
     all_args: Optional[Dict[str, List[str]]] = None,
     verbose: int = 0,
 ) -> Dict[str, Any]:
-    """Build the ``capabilities`` section for a dialect.
+    """Create the ``capabilities`` section for a dialect.
 
     *family_groups* maps group name -> list of protocol classes (backend data).
     Every protocol carries ``supported``/``total``/``percentage`` plus an
@@ -249,7 +249,7 @@ def create_capability_report(
 
 
 def create_suggestion_report(dialect: Any, verbose: int = 0) -> Dict[str, Any]:
-    """Build the ``suggestions`` section (isinstance over all suggest protocols)."""
+    """Create the ``suggestions`` section (isinstance over all suggest protocols)."""
     report: Dict[str, Any] = {}
     for proto in suggestion_protocols():
         supported = isinstance(dialect, proto)

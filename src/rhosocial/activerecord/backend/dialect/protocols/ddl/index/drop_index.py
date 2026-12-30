@@ -54,7 +54,7 @@ class DropIndexSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_index_statement(self, expr: "DropIndexStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropIndexStatement`.
+        """Format a :class:`~....expression.statements.DropIndexStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

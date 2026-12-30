@@ -23,7 +23,7 @@ class AutoIncrementColumnMixin:
     the marker (MySQL, MariaDB) declare ``True`` explicitly; a dialect whose
     auto-increment spelling is a different mechanism (SQLite's ``AUTOINCREMENT``
     only exists as part of an ``INTEGER PRIMARY KEY`` constraint) answers
-    ``False`` rather than render SQL its server rejects.
+    ``False`` rather than format SQL its server rejects.
     """
 
     #: The group is addressed by the probe's own name, not by the module's:

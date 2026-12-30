@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/object/type_.py
-"""Rendering a type or domain name -- the ``data_type`` position."""
+"""Formatting a type or domain name -- the ``data_type`` position."""
 
 from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING, Type
 
@@ -27,11 +27,11 @@ class TypeObjectSupport(NamespaceSupport, Protocol):
     """
 
     def format_type_object(self, expr: "Type") -> Tuple[str, tuple]:
-        """Render *expr* as a type name.
+        """Format *expr* as a type name.
 
         This is the name in a ``data_type`` position: a column declared as this
         type, a cast target. Distinct from ``format_type_definition``, which
-        renders the declaration of the type rather than a reference to it.
+        formats the declaration of the type rather than a reference to it.
 
         Args:
             expr: The type being named.
@@ -47,7 +47,7 @@ class TypeObjectSupport(NamespaceSupport, Protocol):
         ...  # pragma: no cover
 
     def format_domain_object(self, expr: "Domain") -> Tuple[str, tuple]:
-        """Render *expr* as a domain name.
+        """Format *expr* as a domain name.
 
         Args:
             expr: The domain being named.

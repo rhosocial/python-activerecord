@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/query/dml_support.py
-"""Protocol for base DML statement rendering. Pure-format family group."""
+"""Protocol for base DML statement formatting. Pure-format family group."""
 
 from typing import runtime_checkable, Protocol, Tuple, TYPE_CHECKING
 

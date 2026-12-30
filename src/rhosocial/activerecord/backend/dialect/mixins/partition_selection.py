@@ -81,7 +81,7 @@ class PartitionSelectionOptionsMixin:
 
         The core default accepts; a dialect that resolves the ``FOR`` clause
         before binding (Oracle) overrides this and raises for expressions that
-        render bind parameters.
+        format bind parameters.
         """
         return True
 
@@ -89,7 +89,7 @@ class PartitionSelectionOptionsMixin:
         """Format ``PARTITION (...)`` / ``PARTITION FOR (...)``.
 
         Args:
-            expr: The selection to render.
+            expr: The selection to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` carries the key expressions'

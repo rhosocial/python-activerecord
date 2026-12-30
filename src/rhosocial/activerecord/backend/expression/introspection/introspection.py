@@ -78,7 +78,7 @@ class DatabaseInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_database_info_query_statement"
 
 
@@ -126,7 +126,7 @@ class TableListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_list_query_statement"
 
 
@@ -136,7 +136,7 @@ class UnusedIndexesQueryStatement(IntrospectionExpression):
     No parameters beyond the schema every other catalogue question carries: an
     unused index is a fact about a whole database, not about one table, so
     narrowing it by table would be the caller's job on the way back and would
-    only invite a dialect to render a filter it cannot honour consistently.
+    only invite a dialect to format a filter it cannot honour consistently.
 
     Example:
         >>> expr = UnusedIndexesQueryStatement(dialect, schema='public')
@@ -145,7 +145,7 @@ class UnusedIndexesQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_unused_indexes_query_statement"
 
 
@@ -164,7 +164,7 @@ class TableUsageStatsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_usage_stats_query_statement"
 
 
@@ -172,7 +172,7 @@ class RuntimeMetricsQueryStatement(IntrospectionExpression):
     """Expression for the engine's live runtime measurements.
 
     No parameters beyond the schema: runtime facts describe the *server*, not
-    one object in it, so narrowing by table would invite a dialect to render a
+    one object in it, so narrowing by table would invite a dialect to format a
     filter that does not apply to what is being measured.
 
     Example:
@@ -182,7 +182,7 @@ class RuntimeMetricsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_runtime_metrics_query_statement"
 
 
@@ -201,7 +201,7 @@ class IndexUsageStatsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_usage_stats_query_statement"
 
 
@@ -239,7 +239,7 @@ class ObjectDependencyQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_object_dependency_query_statement"
 
 
@@ -286,7 +286,7 @@ class ColumnDataProfileQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_data_profile_query_statement"
 
 
@@ -330,7 +330,7 @@ class ColumnValueSampleQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_value_sample_query_statement"
 
 
@@ -382,7 +382,7 @@ class JoinCoverageQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_join_coverage_query_statement"
 
 
@@ -427,7 +427,7 @@ class DDLStatementQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_ddl_statement_query_statement"
 
 
@@ -478,7 +478,7 @@ class TableInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_info_query_statement"
 
 
@@ -520,7 +520,7 @@ class ColumnInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column_info_query_statement"
 
 
@@ -558,7 +558,7 @@ class IndexInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_info_query_statement"
 
 
@@ -596,7 +596,7 @@ class ForeignKeyQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_foreign_key_query_statement"
 
 
@@ -634,7 +634,7 @@ class ViewListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_view_list_query_statement"
 
 
@@ -677,7 +677,7 @@ class ViewInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_view_info_query_statement"
 
 
@@ -718,7 +718,7 @@ class TriggerListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_trigger_list_query_statement"
 
 
@@ -761,5 +761,5 @@ class TriggerInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_trigger_info_query_statement"

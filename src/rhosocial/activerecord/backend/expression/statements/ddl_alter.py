@@ -75,7 +75,7 @@ class AlterTableActionType(str, Enum):
     actions own their vendor words, which are carried here so the whole
     vocabulary is enumerable from one place.
 
-    Member ↔ subclass mapping (value is the word the action renders):
+    Member ↔ subclass mapping (value is the word the action formats):
 
     =============================  ===========================================  =========
     Member                         Subclass                                     Owner
@@ -109,7 +109,7 @@ class AlterTableActionType(str, Enum):
     Actions whose kind the dialect spells in the formatter -- Oracle's
     table-level clauses (``SET UNUSED``, ``MOVE``, ``SHRINK SPACE``, ...) and
     constraint-state actions, SQL Server's named default-constraint action --
-    carry no ``action_type`` word at all: one class renders several spellings
+    carry no ``action_type`` word at all: one class formats several spellings
     chosen by its own parameters, so there is no single word per class to
     enumerate. Dispatch for every action is by ``format_method``, never by
     ``action_type``.
@@ -134,7 +134,7 @@ class AlterTableActionType(str, Enum):
 
     # -- Backend-owned actions. Each member is carried by the backend action
     #    subclass named in the mapping above; the value is the word that
-    #    action renders, spelled exactly as the backend formatter writes it.
+    #    action formats, spelled exactly as the backend formatter writes it.
     #: MySQL 5.7+: ``ALTER TABLE ... RENAME INDEX old TO new``.
     RENAME_INDEX = "RENAME INDEX"
     #: MySQL: ``ALTER TABLE ... ORDER BY col [, col ...]``.
@@ -163,7 +163,7 @@ class AlterTableAction(CategoryBase, BaseExpression):
     """Abstract base class for a single action within an ALTER TABLE statement.
 
     All ALTER TABLE action subclasses inherit from BaseExpression, binding
-    a dialect at construction time and rendering through their own declared
+    a dialect at construction time and formatting through their own declared
     formatting function (each concrete action class overrides
     ``format_method`` — one action, one dialect formatting function).
     """
@@ -192,7 +192,7 @@ class AddColumnAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_add_column_action"
 
     action_type: AlterTableActionType = AlterTableActionType.ADD_COLUMN
@@ -229,7 +229,7 @@ class DropColumnAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_drop_column_action"
 
     action_type: AlterTableActionType = AlterTableActionType.DROP_COLUMN
@@ -284,7 +284,7 @@ class AlterColumnAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_alter_column_action"
 
     action_type: AlterTableActionType = AlterTableActionType.ALTER_COLUMN
@@ -318,7 +318,7 @@ class AddTableConstraintAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_add_table_constraint_action"
 
     action_type: AlterTableActionType = AlterTableActionType.ADD_TABLE_CONSTRAINT
@@ -338,21 +338,21 @@ class DropTableConstraintAction(AlterTableAction):
 
     A constraint may be addressed in one of two ways:
 
-    * by **name** -- ``constraint_name`` -- rendered as ``DROP CONSTRAINT
+    * by **name** -- ``constraint_name`` -- formatted as ``DROP CONSTRAINT
       <name>``; or
     * by its **declaration** -- ``constraint`` -- which lets a dialect that
-      spells the drop by kind render ``DROP PRIMARY KEY``, ``DROP UNIQUE
+      spells the drop by kind format ``DROP PRIMARY KEY``, ``DROP UNIQUE
       (<cols>)`` or ``DROP FOREIGN KEY (<cols>)`` instead.
 
     The action only carries the parameters.  Which spellings a dialect can
-    render is its own business: the core formatter refuses a declaration-only
+    format is its own business: the core formatter refuses a declaration-only
     action with ``UnsupportedFeatureError`` naming ``DROP CONSTRAINT by kind``
     unless the dialect advertises ``supports_drop_constraint_by_kind()``.
 
     When **both** forms are given, one rule decides the address instead of a
     preferred spelling: the declaration's name, if it has one, must equal
     ``constraint_name``.  Equal names mean the declaration merely **confirms**
-    the name, and the drop is rendered by name.  A different name, or an
+    the name, and the drop is formatted by name.  A different name, or an
     unnamed declaration, is an **ambiguous address** and is refused with
     ``UnsupportedFeatureError`` naming ``DROP CONSTRAINT address`` -- a formatter
     never silently picks one of them.
@@ -373,7 +373,7 @@ class DropTableConstraintAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_drop_table_constraint_action"
 
     action_type: AlterTableActionType = AlterTableActionType.DROP_TABLE_CONSTRAINT
@@ -430,8 +430,8 @@ class AlterConstraintAction(AlterTableAction):
         super().__init__(dialect)
         # Collect only. The grammar this action states -- exactly one enforcement
         # keyword, a named constraint, a CHECK or FOREIGN KEY -- is checked by
-        # :meth:`check_renderable` at render time, so an action read back from
-        # an artifact always builds and a caller error is reported as one.
+        # :meth:`check_renderable` at format time, so an action read back from
+        # an artifact always creates and a caller error is reported as one.
         if constraint_name is None:
             constraint_name = name
         self.constraint_name = constraint_name
@@ -440,7 +440,7 @@ class AlterConstraintAction(AlterTableAction):
         self.not_enforced = not_enforced
         #: The branch the keyword is spelled on. A spelling is resolved to its
         #: branch here -- that is normalisation, not judgement -- and anything
-        #: else is carried as given for the render-time check to refuse.
+        #: else is carried as given for the format-time check to refuse.
         self.constraint_branch = self._resolve_kind(constraint_kind)
 
     def _resolve_kind(self, constraint_kind):
@@ -528,7 +528,7 @@ class RenameTableAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_rename_table_action"
 
     action_type: AlterTableActionType = AlterTableActionType.RENAME_TABLE
@@ -551,7 +551,7 @@ class RenameColumnAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_rename_column_action"
 
     action_type: AlterTableActionType = AlterTableActionType.RENAME_COLUMN
@@ -574,7 +574,7 @@ class AddIndexAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_add_index_action"
 
     action_type: AlterTableActionType = AlterTableActionType.ADD_INDEX
@@ -594,7 +594,7 @@ class DropIndexAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_drop_index_action"
 
     action_type: AlterTableActionType = AlterTableActionType.DROP_INDEX
@@ -623,7 +623,7 @@ class ModifyColumnAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_modify_column_action"
 
     action_type: AlterTableActionType = AlterTableActionType.MODIFY_COLUMN
@@ -654,7 +654,7 @@ class ChangeColumnAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting function that renders this action."""
+        """The dialect formatting function that formats this action."""
         return "format_change_column_action"
 
     action_type: AlterTableActionType = AlterTableActionType.CHANGE_COLUMN
@@ -686,7 +686,7 @@ class AlterTableStatement(DDLStatement):
     An expression describes one SQL statement (``format : E -> 𝕊``), and that
     statement carries one action: the action is the unit a caller plans,
     authorizes and reports, so folding several into one statement would hide
-    every action but the first. A caller with several changes builds one
+    every action but the first. A caller with several changes creates one
     ``AlterTableStatement`` per action and orders them; the migration spec's
     ``μ.up`` is exactly that sequence.
 
@@ -758,7 +758,7 @@ class AlterTableStatement(DDLStatement):
         Note:
             The kind of ``table`` and of ``action`` is checked by the dialect
             formatter that consumes them, not here, so that the dialect that
-            would render the wrong thing gets to say so.
+            would format the wrong thing gets to say so.
         """
         super().__init__(dialect)
         self.table: "Table" = table
@@ -766,6 +766,6 @@ class AlterTableStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_alter_table_statement"
 

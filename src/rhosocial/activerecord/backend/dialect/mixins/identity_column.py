@@ -255,7 +255,7 @@ class IdentityColumnMixin:
     def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, Tuple]:
         """Format the SQL-standard identity clause.
 
-        Renders `` GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY`` with optional
+        Formats `` GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY`` with optional
         ``(START WITH ... INCREMENT BY ... MINVALUE ... MAXVALUE ... CYCLE ... CACHE ... ORDER ...)``.
         Dialects with a different spelling (SQL Server / Snowflake
         ``IDENTITY(seed, inc)``) override this method; their override carries

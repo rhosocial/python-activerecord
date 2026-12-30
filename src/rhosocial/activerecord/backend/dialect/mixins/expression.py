@@ -1,5 +1,5 @@
 # .../mixins/expression.py
-"""Base expression rendering mixin. Sub-features live in their own mixins."""
+"""Base expression formatting mixin. Sub-features live in their own mixins."""
 
 from typing import Any, List, Optional, Tuple
 from ...expression import bases
@@ -118,15 +118,15 @@ class ExpressionMixin(
                 parameters.
 
             ``CAST(expr AS type)`` is a unary tree node; the wrapped expression
-            renders through its own ``to_sql()`` and the target through
+            formats through its own ``to_sql()`` and the target through
             its own ``to_sql()``. The type position is a grammar production and
-            cannot be bound, so it is validated before either child renders: a
+            cannot be bound, so it is validated before either child formats: a
             node that merely collected a raw string is refused here rather than
             having that string spelled into the statement.
             """
             expr.validate_target_type()
             expr_sql, params = expr.expression.to_sql()
-            # The target is an expression, so it renders itself and this
+            # The target is an expression, so it formats itself and this
             # concatenates. Interpolating it would have produced
             # `col::IntegerType()` instead of `col::INTEGER`.
             type_sql, _ = expr.target_type.to_sql()
@@ -175,7 +175,7 @@ class ExpressionMixin(
     def format_concatenation_operation(
             self, expr: "ConcatenationOperation"
         ) -> Tuple[str, tuple]:
-            """Render a :class:`~...expression.operators.operators.ConcatenationOperation`.
+            """Format a :class:`~...expression.operators.operators.ConcatenationOperation`.
 
             The node states the *intent* — its kind is ``concatenation_operation``
             and it carries no operator parameter; this formatter states the
@@ -267,7 +267,7 @@ class ExpressionMixin(
                 A ``(sql, params)`` tuple of the raw SQL text and its parameters.
 
             The raw SQL text is embedded verbatim together with its parameters —
-            it bypasses the building mechanism by design and is the caller's
+            it bypasses the constructing mechanism by design and is the caller's
             responsibility to keep safe.
 
             ``params`` holds :class:`~...expression.value_types.parameter.Parameter` nodes rather than
@@ -289,7 +289,7 @@ class ExpressionMixin(
             A predicate and a value are two nodes with two formatters, even though
             both embed their text verbatim: the binding is one node to one
             formatter, and a shared name would mean an override of one changed the
-            rendering of the other. The rendering itself is the same, so this
+            formatting of the other. The formatting itself is the same, so this
             delegates rather than repeating it.
             """
             return self.format_raw_sql(expr)

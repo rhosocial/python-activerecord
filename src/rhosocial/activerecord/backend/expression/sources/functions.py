@@ -5,7 +5,7 @@ Table sources produced by a call.
 A function that returns a set can be read from. That does not make it a
 table: it is still a routine in the catalogue, and whether it is *usable here*
 is a property of its return type rather than of its identity. The check
-belongs where the query is built, not on the object.
+belongs where the query is created, not on the object.
 """
 
 from typing import Any, Optional
@@ -22,7 +22,7 @@ class TableFunctionSource(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_table_function"
 
     def __init__(
@@ -37,13 +37,13 @@ class TableFunctionSource(TableSource):
         """Invoke *function_name* as a row source.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             function_name: Name of the function to invoke.
             args: Arguments, as expressions or literals.
             with_ordinality: Whether to append an ordinality column
                 (PostgreSQL; rejected elsewhere).
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         self.function_name = function_name

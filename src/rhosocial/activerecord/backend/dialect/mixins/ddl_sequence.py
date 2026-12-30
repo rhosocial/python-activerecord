@@ -23,7 +23,7 @@ class SequenceMixin:
     ``ddl_sequence`` while the capability it owns is simply ``sequence``. The
     gate is :meth:`validate_create_sequence_supported`, which reads
     :meth:`supports_sequence`, and each formatter in the group calls it before
-    rendering.
+    formatting.
     """
 
     __capability_group__ = "sequence"
@@ -125,7 +125,7 @@ class SequenceMixin:
         """One check: the dialect has a sequence object. Returns True or raises.
 
         This is the group's master gate: CREATE, ALTER and DROP all call it
-        before rendering, because a dialect without a sequence object cannot
+        before formatting, because a dialect without a sequence object cannot
         express any of the three. The wording stays statement-neutral so the
         refusal reads correctly whichever formatter raised it.
         """
@@ -262,7 +262,7 @@ class SequenceMixin:
         ``NO CYCLE`` is the SQL default, but it is not implicit here: the
         expression carries one parameter per spelling (``cycle`` /
         ``no_cycle``, ``cache`` / ``no_cache``, ``order`` / ``no_order``), and
-        an unset pair renders nothing. The parameter selects the spelling; the
+        an unset pair formats nothing. The parameter selects the spelling; the
         probe answers whether the dialect can express the option at all. An
         explicit spelling whose probe is False raises.
 
@@ -282,7 +282,7 @@ class SequenceMixin:
             ValueError: The expression carries a mutually exclusive pair or a
                 non-positive CACHE count (reported by ``expr.validate()``).
             TypeError: ``CreateSequenceStatement.sequence`` is not a Sequence. A
-            table would render as a well-formed CREATE SEQUENCE over that table's
+            table would format as a well-formed CREATE SEQUENCE over that table's
             name.
             UnsupportedFeatureError: If the dialect has no sequence object, or
                 does not support an option the expression asked for.
@@ -480,7 +480,7 @@ class SequenceMixin:
         Each two-spelling option carries one parameter per spelling: ``cycle``
         / ``no_cycle``, ``cache`` / ``no_cache``, ``order`` / ``no_order``.
         The parameter selects the spelling; the probe gates whether the
-        dialect can express the option at all. An unset pair renders nothing,
+        dialect can express the option at all. An unset pair formats nothing,
         and an explicit spelling whose probe is False raises.
 
         Args:
@@ -499,7 +499,7 @@ class SequenceMixin:
             ValueError: The expression carries a mutually exclusive pair or a
                 non-positive CACHE count (reported by ``expr.validate()``).
             TypeError: ``AlterSequenceStatement.sequence`` is not a Sequence. A
-            table would render as a well-formed ALTER SEQUENCE over that table's
+            table would format as a well-formed ALTER SEQUENCE over that table's
             name.
             UnsupportedFeatureError: If the dialect has no sequence object, or
                 does not support an option the expression asked for.
@@ -602,7 +602,7 @@ class SequenceMixin:
 
         Raises:
             TypeError: ``DropSequenceStatement.sequence`` is not a Sequence. A
-            table would render as a well-formed DROP SEQUENCE over that table's
+            table would format as a well-formed DROP SEQUENCE over that table's
             name.
             UnsupportedFeatureError: If the dialect has no sequence object, or
                 does not support DROP SEQUENCE IF EXISTS.

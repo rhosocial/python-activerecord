@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/xml.py
 """SQL/XML expression formatting for the dialect layer.
 
-Provides capability probes and SQL rendering for the SQL/XML standard,
+Provides capability probes and SQL formatting for the SQL/XML standard,
 covering parsing, serialization, construction, aggregation, and querying.
 """
 from typing import Tuple, TYPE_CHECKING

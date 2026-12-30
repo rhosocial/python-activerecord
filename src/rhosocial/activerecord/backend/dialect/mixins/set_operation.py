@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/set_operation.py
 """Set operation (UNION/INTERSECT/EXCEPT) formatting for the dialect layer.
 
-Provides the capability probes and SQL rendering for compound queries that
+Provides the capability probes and SQL formatting for compound queries that
 combine two query sides. The node carries the operation as a **word form**
 (``union`` / ``union_all`` / ``intersect`` / ``except``); this formatter maps
 the word back to the SQL spelling and gates it behind the per-operation
@@ -17,7 +17,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 #: Compound-SELECT word form -> the SQL keyword this dialect spells it with.
 #: Keyed by the enum, so a word that is not one of the four cannot reach here
-#: and a fifth operation cannot be added without saying what it renders as.
+#: and a fifth operation cannot be added without saying what it formats as.
 SET_OPERATION_KEYWORD = {
     SetOperationKind.UNION: "UNION",
     SetOperationKind.UNION_ALL: "UNION ALL",
@@ -93,7 +93,7 @@ class SetOperationMixin:
         Defaults to False. A dialect that can write ``(SELECT ...) UNION
         (SELECT ...)`` returns True and may carry per-arm ORDER BY/LIMIT/
         locking clauses; a dialect whose compound grammar has no parenthesised
-        arms refuses those clauses instead of rendering invalid SQL.
+        arms refuses those clauses instead of formatting invalid SQL.
         """
         return False
 
@@ -181,7 +181,7 @@ class SetOperationMixin:
         from the node's word form through :meth:`set_operation_keyword`, so
         one spelling of ``UNION ALL`` exists in the tree and one in the
         dialect. Everything else is already formatted: each part is a real
-        query statement and renders through its own ``format_query_statement``,
+        query statement and formats through its own ``format_query_statement``,
         keeping the projection, the identifiers and the bind parameters of
         every arm on the side that owns them.
 

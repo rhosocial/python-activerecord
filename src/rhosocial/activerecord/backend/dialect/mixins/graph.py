@@ -109,7 +109,7 @@ class GraphMixin:
 
         Raises:
             TypeError: ``GraphVertex.table`` is not a NodeTable. Another object kind
-            would have had its own name rendered as the expr's table, and the
+            would have had its own name formatted as the expr's table, and the
             MATCH pattern would read the wrong relation.
             UnsupportedFeatureError: If the dialect does not support MATCH.
             ValueError: If the expr variable name contains invalid
@@ -174,7 +174,7 @@ class GraphMixin:
 
         Raises:
             TypeError: ``GraphEdge.table`` is not an EdgeTableObject. Another object
-            kind would have had its own name rendered as the expr's.
+            kind would have had its own name formatted as the expr's.
             UnsupportedFeatureError: If the dialect does not support MATCH.
             ValueError: If the expr variable name contains invalid characters.
         """
@@ -269,10 +269,10 @@ class GraphMixin:
         return True
 
     def validate_quantified_edge_no_params(self, expr: "QuantifiedPath") -> bool:
-        """One check: a quantified edge renders without parameters. Returns True or raises."""
+        """One check: a quantified edge formats without parameters. Returns True or raises."""
         _edge_sql, edge_params = expr.edge.to_sql()
         if edge_params:
-            raise ValueError("QuantifiedPath edges must render without parameters")
+            raise ValueError("QuantifiedPath edges must format without parameters")
         return True
 
     def format_quantified_path(self, expr: "QuantifiedPath") -> Tuple[str, tuple]:
@@ -371,7 +371,7 @@ class GraphMixin:
         """Format a MATCH expr with one or more patterns.
 
         When multiple :class:`PathPattern` instances are present they are
-        rendered as comma-separated patterns. If the dialect does not support
+        formatted as comma-separated patterns. If the dialect does not support
         comma-separated patterns and multiple patterns are given, an
         :class:`UnsupportedFeatureError` is raised.
 
@@ -471,7 +471,7 @@ class GraphTableMixin:
 
         Raises:
             TypeError: ``GraphTableExpression.graph`` is not a PropertyGraph.
-            Another object kind would have had its own name rendered as the graph's.
+            Another object kind would have had its own name formatted as the graph's.
             UnsupportedFeatureError: If the dialect does not support
                 GRAPH_TABLE.
         """
@@ -575,7 +575,7 @@ class GraphTableMixin:
 
         Raises:
             TypeError: ``VertexTable.table`` is not a NodeTable. Another object kind
-            would have had its own name rendered as the vertex table's.
+            would have had its own name formatted as the vertex table's.
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
@@ -629,7 +629,7 @@ class GraphTableMixin:
 
         Raises:
             TypeError: ``EdgeTableDefinition.table`` is not an EdgeTableObject. Another object
-            kind would have had its own name rendered as the edge table's.
+            kind would have had its own name formatted as the edge table's.
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
@@ -701,7 +701,7 @@ class GraphTableMixin:
 
         Raises:
             TypeError: ``CreatePropertyGraphStatement.graph`` is not a
-            PropertyGraph. Another object kind would have had its own name rendered
+            PropertyGraph. Another object kind would have had its own name formatted
             as the graph's.
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
@@ -754,7 +754,7 @@ class GraphTableMixin:
 
         Raises:
             TypeError: ``DropPropertyGraphStatement.graph`` is not a PropertyGraph.
-            Another object kind would have had its own name rendered as the graph's.
+            Another object kind would have had its own name formatted as the graph's.
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.
         """
@@ -813,7 +813,7 @@ class GraphTableMixin:
 
         Raises:
             TypeError: ``AlterPropertyGraphStatement.graph`` is not a
-            PropertyGraph. Another object kind would have had its own name rendered
+            PropertyGraph. Another object kind would have had its own name formatted
             as the graph's.
             UnsupportedFeatureError: If the dialect does not support property
                 graph tables.

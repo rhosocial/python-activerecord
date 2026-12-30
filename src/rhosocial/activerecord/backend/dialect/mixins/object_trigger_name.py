@@ -19,10 +19,10 @@ __all__ = ["TriggerObjectMixin"]
 
 
 class TriggerObjectMixin(NamespaceMixin):
-    """Renders a trigger as its name."""
+    """Formats a trigger as its name."""
 
     def format_trigger_object(self, expr: "Trigger") -> "Tuple[str, tuple]":
-        """Render *expr* as a trigger name.
+        """Format *expr* as a trigger name.
 
         Args:
             expr: The trigger being named.

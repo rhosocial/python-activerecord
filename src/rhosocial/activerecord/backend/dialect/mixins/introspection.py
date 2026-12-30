@@ -72,7 +72,7 @@ class StructureIntrospectionMixin:
     The group is ``structure`` and its master gate is
     :meth:`validate_structure_gate`, which reads
     :meth:`supports_structure`. Every structure formatter calls that gate
-    before rendering.
+    before formatting.
     """
 
     __capability_group__ = "structure"
@@ -420,7 +420,7 @@ class OperationalStatsIntrospectionMixin:
         """Whether unused indexes detection is supported. Defaults to False.
 
         Answering ``True`` obliges ``format_unused_indexes_query_statement``
-        to render. What "unused" means is the backend's to state: counters
+        to format. What "unused" means is the backend's to state: counters
         reset, views cover only the statistics they can see, and an index
         missing from the answer is absence of evidence, never proof of use.
         """
@@ -496,7 +496,7 @@ class DataProfileIntrospectionMixin:
         """Whether a column's *data* can be profiled. Defaults to False.
 
         Answering ``True`` obliges
-        ``format_column_data_profile_query_statement`` to render, and the
+        ``format_column_data_profile_query_statement`` to format, and the
         answer to carry provenance: an estimate from a statistics catalogue and
         an exact count are different facts wearing the same slot name.
         """

@@ -125,7 +125,7 @@ class CreateTableSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTableStatement`.
+        """Format a :class:`~....expression.statements.CreateTableStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -133,7 +133,7 @@ class CreateTableSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_table_options(self, expr: "CreateTableOptions") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTableOptions`.
+        """Format a :class:`~....expression.statements.CreateTableOptions`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

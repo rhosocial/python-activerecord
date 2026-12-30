@@ -21,7 +21,7 @@ class DataTypeMixin:
     """Mixin providing naming-convention ``format_data_type`` dispatch.
 
     A ``DataType`` declares its concept in a class attribute ``name``; the
-    dialect renders it with ``format_data_type_<name>``. The correspondence
+    dialect formats it with ``format_data_type_<name>``. The correspondence
     is by naming convention, not by inheritance: the dialect does not know
     in advance which types exist, and a backend that introduces one needs
     no change here.
@@ -31,10 +31,10 @@ class DataTypeMixin:
     Every concept the framework models must be **declared** by every dialect,
     in one of two ways:
 
-    * rendered — ``format_data_type_<name>`` exists, which is the support
+    * formatted — ``format_data_type_<name>`` exists, which is the support
       declaration itself. A dialect that owns a ``supports_data_type_<name>``
-      probe may answer ``False`` there to opt a rendered name out (a
-      version-gated feature); without such a probe, rendering *is* support.
+      probe may answer ``False`` there to opt a formatted name out (a
+      version-gated feature); without such a probe, formatting *is* support.
 
     * substituted — ``suggest_substitute_types().mapping[name]`` names what this backend
       stores instead, for concepts it genuinely cannot spell (XML on SQLite,
@@ -47,7 +47,7 @@ class DataTypeMixin:
     faking a type it does not have, and the error text in
     :meth:`_suggested_type_advice` puts the answer in front of the caller.
 
-    The two are disjoint by contract: a type the dialect renders needs no
+    The two are disjoint by contract: a type the dialect formats needs no
     substitute. Both properties — completeness over core types, and the
     renderability of every suggested substitute — are enforced by
     ``tests/.../dummy/capability/test_type_protocol_contracts.py`` rather than by a
@@ -76,15 +76,15 @@ class DataTypeMixin:
 
 
     def format_data_type(self, expr: DataType) -> Tuple[str, tuple]:
-        """Render a :class:`DataType` through the dialect's type family.
+        """Format a :class:`DataType` through the dialect's type family.
 
         The **total dispatcher**: routes by ``expr.name`` to the
         ``format_data_type_<name>`` member.  When no member exists the
         raise appends :meth:`suggest_substitute_types`'s text, so a concept this
-        dialect does not render still comes back as a ``TypeError`` that
+        dialect does not format still comes back as a ``TypeError`` that
         tells the caller what to declare instead — provided the dialect
         listed the concept in :meth:`suggest_substitute_types`.  A concept
-        that is neither rendered nor suggested raises with **no substitute**:
+        that is neither formatted nor suggested raises with **no substitute**:
         that silent hole is exactly what the concept-coverage rule (D9,
         see the protocol) forbids, which is why the suggested map is a
         contract rather than politeness.
@@ -112,7 +112,7 @@ class DataTypeMixin:
         return cast(SQLQueryAndParams, formatter(expr))
 
     def _check_spelling(self, data_type, accepted) -> None:
-        """Raise unless *data_type* carries a spelling this dialect renders.
+        """Raise unless *data_type* carries a spelling this dialect formats.
 
         A ``DataType`` with several spellings (one class, several ways to write
         it — ``INTEGER``/``INT``, ``DECIMAL``/``NUMERIC``/``DEC``) carries the
@@ -141,14 +141,14 @@ class DataTypeMixin:
         if spelling not in spellings:
             raise TypeError(
                 f"{type(self).__name__} does not spell this type "
-                f"{spelling!r}; it renders "
+                f"{spelling!r}; it formats "
                 f"{', '.join(repr(s) for s in spellings)}."
             )
 
     def _suggested_type_advice(self, name: str) -> str:
         """Name this dialect's substitute for *name*, if it declares one.
 
-        A backend that cannot render a generic type says what to use instead
+        A backend that cannot format a generic type says what to use instead
         through ``suggest_substitute_types()``, and that is where the answer is
         written down. Without it in the message the caller is told the type is
         unsupported and nothing else, which is the same as not knowing.
@@ -166,7 +166,7 @@ class DataTypeMixin:
             answer = self.suggest_substitute_types()
         except AttributeError:
             # The capability mixin carries no suggestion members; a dialect
-            # that renders types without a suggestion mixin has nothing to
+            # that formats types without a suggestion mixin has nothing to
             # name here. Direct attribute access keeps this free of
             # getattr/hasattr, which the layering rules forbid.
             return " Use a type this backend supports."

@@ -33,7 +33,7 @@ class FilterClauseMixin:
             expr: "FilterClause" containing the condition.
 
         Returns:
-            Tuple of (SQL string, parameters tuple) for the rendered clause.
+            Tuple of (SQL string, parameters tuple) for the formatted clause.
 
         Raises:
             UnsupportedFeatureError: If FILTER clauses are unsupported.

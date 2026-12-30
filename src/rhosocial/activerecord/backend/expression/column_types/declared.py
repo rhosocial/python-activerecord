@@ -13,7 +13,7 @@ For those, the caller states it, and this is where that statement lives:
 
 **These are annotations, not wrappers.** The node underneath is left exactly as
 it was -- the statement was already correct, and what was missing was the
-knowledge of what it yields -- so rendering delegates to it and the SQL does not
+knowledge of what it yields -- so formatting delegates to it and the SQL does not
 change. The difference from the general value classes this replaces is that each
 of these carries **one** surface and does none of the forwarding they did: there
 is no second hierarchy to walk and no MRO intersection to compute, because
@@ -53,7 +53,7 @@ class _Annotation(SQLValue, CategoryBase):
     every type at once. One surface per class removes the need for any of it.
 
     ``BaseExpression`` is a base, not merely called from ``__init__``. These
-    were duck-typed nodes: they rendered, and nothing else. So ``kind()`` was
+    were duck-typed nodes: they formatted, and nothing else. So ``kind()`` was
     absent -- and an annotation produced by ``as_text()`` could not be
     serialized at all, because a node with no kind has no name an artifact can
     carry. Inheriting is what makes them nodes rather than things that happen
@@ -66,7 +66,7 @@ class _Annotation(SQLValue, CategoryBase):
 
         Read off the bases rather than declared beside them: the value type
         *is* the third base, and a field repeating it is a second place to be
-        wrong. CASE and CAST need the name to build their combined classes,
+        wrong. CASE and CAST need the name to create their combined classes,
         which is why the question is asked of the class rather than of an
         instance.
         """
@@ -87,7 +87,7 @@ class _Annotation(SQLValue, CategoryBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_declared_result"
 
 

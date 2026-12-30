@@ -19,7 +19,7 @@ class JSONBuildObjectFunction(
     DeclaredValueType,
     JSONValue,
 ):
-    """``JSON_BUILD_OBJECT(key, value, ...)`` -- a document built from pairs.
+    """``JSON_BUILD_OBJECT(key, value, ...)`` -- a document created from pairs.
 
     :attr:`pairs` is a flat list of alternating key and value, which is the
     order the function reads them in, so it is stored flat rather than zipped:
@@ -31,13 +31,13 @@ class JSONBuildObjectFunction(
 
         # BaseExpression directly, not super(): the value class is a *wrapper*
         # whose __init__ takes the call it delegates to, and this node has no
-        # call -- it renders itself. DeclaredValueType keeps that from mattering.
+        # call -- it formats itself. DeclaredValueType keeps that from mattering.
         BaseExpression.__init__(self, dialect)
         self.pairs = [p if isinstance(p, BaseExpression) else Parameter(dialect, p) for p in pairs]
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_json_build_object_function"
 
 
@@ -57,7 +57,7 @@ class JSONArrayElementsFunction(
 
         # BaseExpression directly, not super(): the value class is a *wrapper*
         # whose __init__ takes the call it delegates to, and this node has no
-        # call -- it renders itself. DeclaredValueType keeps that from mattering.
+        # call -- it formats itself. DeclaredValueType keeps that from mattering.
         BaseExpression.__init__(self, dialect)
         # A JSON document is not text and not a number, so a bare host value
         # becomes the untyped literal until the JSON value type lands.
@@ -65,7 +65,7 @@ class JSONArrayElementsFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_json_array_elements_function"
 
 
@@ -102,7 +102,7 @@ class JSONObjectAggregateFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_json_objectagg_function"
 
 
@@ -120,7 +120,7 @@ class JSONArrayAggregateFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_json_arrayagg_function"
 
 
@@ -177,7 +177,7 @@ def json_extract_text(
     """
     target_column = column if isinstance(column, BaseExpression) else Column(dialect, column)
     # `->>` yields text, so it arrives as JSONTextValue and carries the
-    # string operations. It used to be built as a JSONDocumentValue and described
+    # string operations. It used to be created as a JSONDocumentValue and described
     # as a string by a tag, which meant the JSON accessors it was meant to end
     # the chain with stayed reachable -- the node class served both arrow
     # directions and could not drop them per instance.

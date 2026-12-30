@@ -150,7 +150,7 @@ class _TemporalValue(
 
     No ``StringPatternPredicateMixin``: a date, a time, a timestamp and a span
     are not text, so ``like`` is not an operation any of them offers. The same
-    goes for arithmetic here — these nodes render, they do not compose — so the
+    goes for arithmetic here — these nodes format, they do not compose — so the
     surface is what every value can do and nothing more.
 
     Each node below also names the value type it *produces*, by inheriting that
@@ -165,10 +165,10 @@ class _TemporalValue(
       a timestamp is a timestamp.
 
     Being a value class is not the same as being a *wrapper* of one. The value
-    classes hold a node and delegate rendering to it; these nodes are the nodes,
+    classes hold a node and delegate formatting to it; these nodes are the nodes,
     with their own formatters and their own fields, so each carries
     :class:`~...expression.functions.advanced_functions.DeclaredValueType` to keep the base
-    rendering and each binds its dialect through
+    formatting and each binds its dialect through
     :meth:`BaseExpression.__init__` rather than through ``super()``.
     """
 
@@ -177,7 +177,7 @@ class _TemporalValue(
         """The fractional-seconds scale as a node, or ``None`` when absent.
 
         A bare ``int`` is what a caller writes, and it is not what the formatter
-        can render -- the precision is a parameter of the function, so it goes
+        can format -- the precision is a parameter of the function, so it goes
         into the parameter sequence like any other. Normalising here rather than
         in each factory means constructing the node directly is safe too.
         """
@@ -231,7 +231,7 @@ class _ExtractBase(_TemporalValue, CategoryBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_extract_expression"
 
 
@@ -286,9 +286,9 @@ class DatePartExpression(
     """``DATE_PART('field', source)`` -- the standard's spelling, and a number.
 
     Separate from :class:`ExtractExpression` because a caller writing standard
-    SQL should say so, and a backend may render it differently.
+    SQL should say so, and a backend may format it differently.
 
-    Its :attr:`spelling` is ``EXTRACT``, because that is how it renders: the
+    Its :attr:`spelling` is ``EXTRACT``, because that is how it formats: the
     base dialect formats ``DATE_PART`` as ``EXTRACT`` (they are the same answer),
     and a backend that has a native ``DATE_PART`` overrides the formatter. The
     field and the spelling are therefore both present, and agreeing -- the same
@@ -306,7 +306,7 @@ class DatePartExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_date_part_expression"
 
 
@@ -336,7 +336,7 @@ class DateTruncExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_date_trunc_expression"
 
 
@@ -368,7 +368,7 @@ ow() + INTERVAL '1 day'`` is a
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_interval_expression"
 
 
@@ -399,7 +399,7 @@ ow().date_add(1, "day").date_trunc("day")`` chain.
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_datetime_add_expression"
 
 
@@ -428,7 +428,7 @@ class DatetimeSubtractExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_datetime_subtract_expression"
 
 
@@ -463,7 +463,7 @@ ow() -
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_datetime_diff_expression"
 
 
@@ -508,7 +508,7 @@ class SecondsBetweenExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_seconds_between_expression"
 
 
@@ -538,7 +538,7 @@ class NowFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_now_function"
 
 
@@ -551,7 +551,7 @@ class CurrentDateFunction(
 
     A date rather than a timestamp, so ``CURRENT_TIMESTAMP()::date`` and
     ``CURRENT_DATE`` are distinguishable at the type level even where a backend
-    would render them alike.
+    would format them alike.
 
     The standard writes this with no arguments, so :attr:`precision` is
     normally ``None``; it is carried because a backend that spells the scale
@@ -571,7 +571,7 @@ class CurrentDateFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_current_date_function"
 
 
@@ -593,7 +593,7 @@ class CurrentTimeFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_current_time_function"
 
 
@@ -622,7 +622,7 @@ class CurrentTimestampFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_current_timestamp_function"
 
 
@@ -649,7 +649,7 @@ class LocalTimestampFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_localtimestamp_function"
 
 

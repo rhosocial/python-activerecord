@@ -67,11 +67,11 @@ class BeginTransactionStatement(TransactionStatement):
         self.mode: Optional[TransactionMode] = mode
         # PostgreSQL-specific: deferrable mode for SERIALIZABLE transactions.
         # [NOT] DEFERRABLE is an independent transaction mode in the grammar;
-        # it is rendered whenever requested, not only alongside SERIALIZABLE.
+        # it is formatted whenever requested, not only alongside SERIALIZABLE.
         self.deferrable: bool = deferrable
         self.not_deferrable: bool = not_deferrable
         # Firebird-specific: the lock-wait clause. WAIT and NO WAIT are two
-        # spellings with one parameter each; neither set renders nothing.
+        # spellings with one parameter each; neither set formats nothing.
         self.wait: bool = wait
         self.no_wait: bool = no_wait
         # SQLite-specific: BEGIN transaction type (DEFERRED|IMMEDIATE|EXCLUSIVE)
@@ -118,7 +118,7 @@ class BeginTransactionStatement(TransactionStatement):
 
         Deferrable mode is only *effective* for SERIALIZABLE transactions, but
         ``[NOT] DEFERRABLE`` is an independent transaction mode in the grammar:
-        the clause is rendered whenever it is requested.
+        the clause is formatted whenever it is requested.
 
         Returns:
             Self for method chaining.
@@ -176,7 +176,7 @@ class BeginTransactionStatement(TransactionStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_begin_transaction_statement"
 
 
@@ -192,7 +192,7 @@ class CommitStatement(TransactionStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_commit_statement"
 
 
@@ -231,7 +231,7 @@ class RollbackStatement(TransactionStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_rollback_statement"
 
 
@@ -257,7 +257,7 @@ class SavepointStatement(TransactionStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_savepoint_statement"
 
 
@@ -283,7 +283,7 @@ class ReleaseSavepointStatement(TransactionStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_release_savepoint_statement"
 
 
@@ -411,5 +411,5 @@ class SetTransactionStatement(TransactionStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_set_transaction_statement"

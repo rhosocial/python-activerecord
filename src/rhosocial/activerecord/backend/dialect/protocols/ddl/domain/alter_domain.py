@@ -76,7 +76,7 @@ class AlterDomainSupport(Protocol):
         ...  # pragma: no cover
 
     def format_alter_domain_statement(self, expr: "AlterDomainStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.AlterDomainStatement`.
+        """Format a :class:`~....expression.statements.AlterDomainStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.
@@ -84,7 +84,7 @@ class AlterDomainSupport(Protocol):
         ...  # pragma: no cover
 
     def format_domain_alter_action(self, expr: "DomainAlterAction") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DomainAlterAction`.
+        """Format a :class:`~....expression.statements.DomainAlterAction`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

@@ -105,7 +105,7 @@ class LockingMixin:
                 if of_parts:
                     sql_parts.append(f"OF {', '.join(of_parts)}")
 
-            # Both wait modifiers are gated. Rendering either one for a dialect that
+            # Both wait modifiers are gated. Formatting either one for a dialect that
             # does not have it produces a statement the database rejects at
             # execution time, which is a worse answer than refusing here: the
             # failure arrives with the caller's data already in flight (§6).

@@ -94,7 +94,7 @@ INTERVAL_FIELDS = ("YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND")
 #: The thirteen qualifiers SQL:2016 defines: one field, or one field spanning to
 #: a later one.  ``YEAR TO DAY`` is deliberately absent — the combinations are
 #: contiguous ranges, not arbitrary pairs, and enumerating them is what makes an
-#: impossible qualifier an error rather than a silently-rendered type.
+#: impossible qualifier an error rather than a silently-formatted type.
 INTERVAL_QUALIFIERS = frozenset({
     "YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND",
     "YEAR TO MONTH",
@@ -205,7 +205,7 @@ class InvalidIntervalQualifierError(ValueError):
 
 
 def is_valid_interval_qualifier(value: object) -> bool:
-    """Whether *value* is an interval qualifier this package will render."""
+    """Whether *value* is an interval qualifier this package will format."""
     try:
         validate_interval_qualifier(value)
     except InvalidIntervalQualifierError:
@@ -235,7 +235,7 @@ def validate_interval_qualifier(value: object) -> str:
 class IntervalQualifier(str):
     """A validated SQL interval qualifier.
 
-    A ``str`` subclass, deliberately, and the reason is rendering. Three
+    A ``str`` subclass, deliberately, and the reason is formatting. Three
     dialects interpolate ``fields`` straight into ``INTERVAL <fields>`` —
     Oracle (which also upper-cases it), PostgreSQL and the dummy dialect — so
     changing the *value type* from ``str`` to an ``enum.Enum`` would rewrite
@@ -262,21 +262,21 @@ class IntervalType(DataType):
     ``INTERVAL`` on its own is a span with no stated resolution; the qualifier
     is what says which fields it counts. It is a real part of the type rather
     than a decoration, because Oracle writes it: an unqualified ``IntervalType``
-    renders ``INTERVAL DAY(2) TO SECOND(6)``, the qualifier Oracle means by a
+    formats ``INTERVAL DAY(2) TO SECOND(6)``, the qualifier Oracle means by a
     bare ``INTERVAL``, so that what is written is what the catalog reports back.
 
     The qualifier is drawn from :data:`INTERVAL_QUALIFIERS` — the thirteen SQL
     standard qualifiers — and validated by :class:`IntervalQualifier`, so an
     unknown qualifier raises :class:`InvalidIntervalQualifierError` naming it
     rather than becoming a string interpolated into DDL. Which qualifiers a
-    backend *renders* is the backend's business; that the set is closed is
+    backend *formats* is the backend's business; that the set is closed is
     core's.
 
-    Renderers and ignorers, as of this change: Oracle, PostgreSQL and the dummy
-    dialect interpolate ``fields``; SQLite renders interval as ``NUMERIC``
+    Formatters and ignorers, as of this change: Oracle, PostgreSQL and the dummy
+    dialect interpolate ``fields``; SQLite formats interval as ``NUMERIC``
     because SQLite has no interval type at all and stores the value as a
     number, so its qualifier has nowhere to live; the remaining backends do not
-    render interval at all and name a substitute through
+    format interval at all and name a substitute through
     ``suggest_substitute_types()``.
     """
 
@@ -287,7 +287,7 @@ class IntervalType(DataType):
     def __init__(self, dialect=None, fields: Optional[str] = None,
                  ):
         super().__init__(dialect)
-        # Validated here rather than in each rendering dialect: three formatters
+        # Validated here rather than in each formatting dialect: three formatters
         # interpolated this unchecked, and a per-formatter check is a
         # per-formatter bug waiting to happen.
         self.fields = None if fields is None else IntervalQualifier(fields)

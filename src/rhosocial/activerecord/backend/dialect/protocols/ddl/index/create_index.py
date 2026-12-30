@@ -116,7 +116,7 @@ class CreateIndexSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateIndexStatement`.
+        """Format a :class:`~....expression.statements.CreateIndexStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

@@ -69,12 +69,12 @@ class DDLColumnMixin:
         return True
 
     def format_column_comment_clause(self, expr: "ColumnCommentClause") -> "Tuple[str, tuple]":
-        """Render the inline ``COMMENT '<text>'`` column expr.
+        """Format the inline ``COMMENT '<text>'`` column expr.
 
         Generic reusable implementation: ``COMMENT '<escaped>'`` with a
         leading space, so it composes directly after the column definition
         fragment.  Dialects that advertise :meth:`supports_column_comment`
-        inherit this rendering as-is; dialects with a different grammar
+        inherit this formatting as-is; dialects with a different grammar
         (BigQuery's ``OPTIONS(description='<text>')``) override the method.
 
         Args:
@@ -94,13 +94,13 @@ class DDLColumnMixin:
     def format_column(self, expr: "Column") -> "Tuple[str, tuple]":
         """Format a :class:`~...expression.column_types.column.Column`.
 
-        Renders an optional ``schema.table.column`` qualifier chain followed
+        Formats an optional ``schema.table.column`` qualifier chain followed
         by an optional alias. Each component is quoted independently according
         to the expression's ``schema_need_quote``, ``table_need_quote``,
         ``name_need_quote``, and ``alias_need_quote`` fields.
 
         Args:
-            expr: The column reference to render.
+            expr: The column reference to format.
 
         Returns:
             A ``(sql, params)`` tuple. Column references never carry bind
@@ -125,14 +125,14 @@ class DDLColumnMixin:
         return col_sql, ()
 
     def format_column_attributes(self, expr: "ColumnDefinition") -> "Tuple[str, tuple]":
-        """Render all of a column's clauses as one definition fragment.
+        """Format all of a column's clauses as one definition fragment.
 
         Shared by the generic formatter and by backend ``format_column_definition``
-        overrides (which otherwise would not render the ``attributes`` channel).
+        overrides (which otherwise would not format the ``attributes`` channel).
         Returns the concatenated fragments with a leading space each, and the
         accumulated parameters.
 
-        Order is the order the clauses were built in; this method does not sort.
+        Order is the order the clauses were created in; this method does not sort.
         """
         sql = ""
         params: List[Any] = []
@@ -143,7 +143,7 @@ class DDLColumnMixin:
         return sql, tuple(params)
 
     def format_collation_clause(self, expr: "CollationClause") -> "Tuple[str, tuple]":
-        """Render a column's ``COLLATE <name>`` expr.
+        """Format a column's ``COLLATE <name>`` expr.
 
         Generic reusable implementation: ``COLLATE <name>`` with the name
         spelled bare, which is what every backend emitted before the expr
@@ -161,7 +161,7 @@ class DDLColumnMixin:
         return f" COLLATE {expr.name}", ()
 
     def format_character_set_clause(self, expr: "CharacterSetClause") -> "Tuple[str, tuple]":
-        """Render a column's ``CHARACTER SET <name>`` expr.
+        """Format a column's ``CHARACTER SET <name>`` expr.
 
         Generic reusable implementation: ``CHARACTER SET <name>`` with the name
         spelled bare, for the same reason as :meth:`format_collation_clause`.
@@ -178,7 +178,7 @@ class DDLColumnMixin:
         """Format a column definition clause (name, type, constraints, comment).
 
         Args:
-            expr: The column definition expression to render.
+            expr: The column definition expression to format.
 
         Returns:
             A ``(sql, params)`` tuple. DDL accepts no bind parameters, so
@@ -248,7 +248,7 @@ class DDLColumnMixin:
     ) -> "Tuple[str, tuple]":
         """Format a column-level ``GENERATED ALWAYS AS`` branch.
 
-        Renders ``GENERATED ALWAYS AS (<expr>) STORED|VIRTUAL`` and delegates
+        Formats ``GENERATED ALWAYS AS (<expr>) STORED|VIRTUAL`` and delegates
         to :meth:`supports_generated_columns` /
         :meth:`supports_stored_generated_columns` /
         :meth:`supports_virtual_generated_columns` for capability gating.
@@ -291,7 +291,7 @@ class DDLColumnMixin:
         return True
 
     def format_constraint_enforcement(self, expr: "ColumnConstraint") -> str:
-        """Render the ``[NOT] ENFORCED`` trait a expr asked for.
+        """Format the ``[NOT] ENFORCED`` trait a expr asked for.
 
         The kinds that may carry the trait come from the standard-derived
         whitelist (SQL:2016 fixes them to PRIMARY KEY, UNIQUE, FOREIGN KEY,
@@ -333,7 +333,7 @@ class DDLColumnMixin:
         return True
 
     def format_constraint_validation(self, expr: "TableConstraint") -> str:
-        """Render the ``NOT VALID`` trait a table expr asked for.
+        """Format the ``NOT VALID`` trait a table expr asked for.
 
         Serves ``ALTER TABLE ADD CONSTRAINT``; PostgreSQL accepts the trait on
         CHECK and FOREIGN KEY only, and that restriction lives here -- asked of
@@ -380,7 +380,7 @@ class DDLColumnMixin:
     def format_column_constraint(self, expr: "ColumnConstraint") -> "Tuple[str, tuple]":
         """Format one column-level expr clause.
 
-        Renders what the grammar hangs on the **production** -- the
+        Formats what the grammar hangs on the **production** -- the
         ``CONSTRAINT <name>`` prefix, then the branch's own body, then the
         trailing traits -- and dispatches to the branch's formatter for the
         body. Which kind this is, is the branch's business, not this
@@ -389,7 +389,7 @@ class DDLColumnMixin:
         kind cannot carry (the clause refuses it at construction).
 
         Args:
-            expr: The column expr clause to render.
+            expr: The column expr clause to format.
 
         Returns:
             A ``(sql, params)`` tuple. The ``sql`` value is prefixed with a
@@ -408,14 +408,14 @@ class DDLColumnMixin:
         return f"{prefix}{branch_sql}{self.format_constraint_traits(expr)}", tuple(branch_params)
 
     def format_constraint_branch(self, expr: "BaseExpression") -> "Tuple[str, tuple]":
-        """Render a constraint expr through its own formatter.
+        """Format a constraint expr through its own formatter.
 
         The expr declares which formatter spells it (``format_method``),
         so a dialect that spells one kind differently overrides that one
         formatter and nothing else.
 
         Args:
-            expr: The expr node to render.
+            expr: The expr node to format.
 
         Returns:
             A ``(sql, params)`` tuple, with a leading space for the
@@ -445,17 +445,17 @@ class DDLColumnMixin:
         return True
 
     def format_constraint_traits(self, expr: "ColumnConstraint") -> Tuple[str, str]:
-        """Render the production-level traits of a column expr.
+        """Format the production-level traits of a column expr.
 
         Both halves of one trait: the deferral half (``DEFERRABLE`` /
         ``NOT DEFERRABLE``), which PostgreSQL's grammar puts on PRIMARY KEY,
         UNIQUE and FOREIGN KEY, and the enforcement half (``ENFORCED`` /
         ``NOT ENFORCED``). Only the foreign-key branch used to read them, so
-        a request on a PRIMARY KEY was dropped without a word; rendering them
+        a request on a PRIMARY KEY was dropped without a word; formatting them
         here is what the production level is for.
 
         Args:
-            expr: The clause whose traits are rendered.
+            expr: The clause whose traits are formatted.
 
         Returns:
             The fragment to append, including its leading space, or ``""``.
@@ -501,7 +501,7 @@ class DDLColumnMixin:
         spells ``AUTOINCREMENT`` as part of this grammar and nowhere else.
 
         Args:
-            expr: The branch to render.
+            expr: The branch to format.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
@@ -510,9 +510,9 @@ class DDLColumnMixin:
             UnsupportedFeatureError: The dialect has no primary keys.
         """
         self.validate_column_primary_key_constraint(expr)
-        # The flag is not rendered here: AUTOINCREMENT is part of SQLite's
+        # The flag is not formatted here: AUTOINCREMENT is part of SQLite's
         # grammar, so the dialect that spells it says so in an override of
-        # this formatter. Core renders the expr the standard defines.
+        # this formatter. Core formats the expr the standard defines.
         return " PRIMARY KEY", ()
 
     def validate_column_unique_constraint(self, expr: "ColumnUniqueConstraint") -> bool:
@@ -567,7 +567,7 @@ class DDLColumnMixin:
         """Format a column-level ``CHECK`` branch.
 
         Args:
-            expr: The branch whose ``condition`` is rendered.
+            expr: The branch whose ``condition`` is formatted.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
@@ -580,10 +580,10 @@ class DDLColumnMixin:
         return f" CHECK ({check_sql})", tuple(check_params)
 
     def validate_default_has_no_bind_params(self, expr: "DefaultValueClause") -> bool:
-        """One check: the DEFAULT value renders without bind parameters. Returns True or raises."""
+        """One check: the DEFAULT value formats without bind parameters. Returns True or raises."""
         _, value_params = expr.value.to_sql()
         if value_params:
-            raise ValueError("DEFAULT value must render without bind parameters")
+            raise ValueError("DEFAULT value must format without bind parameters")
         return True
 
     def format_default_value_clause(self, expr: "DefaultValueClause") -> "Tuple[str, tuple]":
@@ -591,7 +591,7 @@ class DDLColumnMixin:
 
         The clause normalised its value at construction: a ``DEFAULT`` position
         carries no bind parameters, so whatever arrives is a ``Parameter`` with
-        ``inline`` set. Rendering it is therefore the literal's own rendering,
+        ``inline`` set. Formatting it is therefore the literal's own formatting,
         and anything that still produces a bind value is a value the caller
         marked as binding in a position that cannot bind -- a refusal, not a
         fallback.
@@ -616,12 +616,12 @@ class DDLColumnMixin:
     ) -> "Tuple[str, tuple]":
         """Format a column-level ``DEFAULT`` branch.
 
-        The value is always rendered inline (DDL carries no bind parameters;
+        The value is always formatted inline (DDL carries no bind parameters;
         ``ColumnDefaultConstraint`` declares ``inline_binding = True``);
-        value rendering is delegated to :meth:`format_default_value_clause`.
+        value formatting is delegated to :meth:`format_default_value_clause`.
 
         Args:
-            expr: The branch whose ``value`` is rendered.
+            expr: The branch whose ``value`` is formatted.
 
         Returns:
             A ``(sql, params)`` tuple with a leading space.
@@ -668,7 +668,7 @@ class DDLColumnMixin:
         """Format the body of a ``PRIMARY KEY`` table expr.
 
         Args:
-            t_const: The expr whose ``columns`` are rendered.
+            t_const: The expr whose ``columns`` are formatted.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
@@ -690,7 +690,7 @@ class DDLColumnMixin:
         """Format the body of a ``UNIQUE`` table expr.
 
         Args:
-            t_const: The expr whose ``columns`` are rendered.
+            t_const: The expr whose ``columns`` are formatted.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
@@ -712,7 +712,7 @@ class DDLColumnMixin:
         """Format a table-level ``CHECK`` expr body.
 
         Args:
-            t_const: The expr whose ``check_condition`` is rendered.
+            t_const: The expr whose ``check_condition`` is formatted.
 
         Returns:
             A ``(sql, params)`` tuple.
@@ -795,7 +795,7 @@ class DDLColumnMixin:
         """Format a table-level ``EXCLUDE`` branch.
 
         Core has no EXCLUDE grammar to fall back on, so the default refuses
-        by name rather than rendering SQL a server would reject. The branch
+        by name rather than formatting SQL a server would reject. The branch
         exists because the expr is enumerable (规范 4.9's table
         expr kinds), and a dialect whose server can spell it overrides
         this formatter.
@@ -844,10 +844,10 @@ class DDLColumnMixin:
         ``CONSTRAINT <name>`` prefix, then the branch's body, then the
         enforcement trait. The branch says which kind this is, so this method
         no longer switches on a tag -- and ``EXCLUDE`` is a branch like the
-        rest rather than an enum member nothing could render.
+        rest rather than an enum member nothing could format.
 
         Args:
-            expr: The table constraint clause to render.
+            expr: The table constraint clause to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``sql`` is empty when no clause parts
@@ -888,7 +888,7 @@ class DDLColumnMixin:
     ) -> "Tuple[str, tuple]":
         """Format a ``WITH (...)`` storage-options clause.
 
-        Each option value is rendered as an inline SQL literal via
+        Each option value is formatted as an inline SQL literal via
         ``inline_sql_literal``.
 
         Args:
@@ -1023,7 +1023,7 @@ class DDLColumnMixin:
         return True
 
     def validate_alter_column_value_has_no_bind_params(self, expr: "AlterColumnAction") -> bool:
-        """One check: an expression ALTER COLUMN value renders without bind params.
+        """One check: an expression ALTER COLUMN value formats without bind params.
 
         Returns True or raises. A ``Parameter`` already carries the inline
         decision, so only a plain ``ToSQLProtocol`` value can leak a bind.
@@ -1035,14 +1035,14 @@ class DDLColumnMixin:
         if isinstance(new_value, ToSQLProtocol) and not isinstance(new_value, Parameter):
             _, value_params = new_value.to_sql()
             if value_params:
-                raise ValueError("ALTER COLUMN value must render without bind parameters")
+                raise ValueError("ALTER COLUMN value must format without bind parameters")
         return True
 
     def format_alter_column_action(self, expr: "AlterColumnAction") -> "Tuple[str, tuple]":
         """Format an ``ALTER COLUMN`` ALTER TABLE expr.
 
-        Handles ``SET DATA TYPE`` (a type, rendered through the dialect),
-        string values (escaped and inlined), expression values rendered
+        Handles ``SET DATA TYPE`` (a type, formatted through the dialect),
+        string values (escaped and inlined), expression values formatted
         through ``to_sql``, and plain values inlined via
         ``inline_sql_literal``.
 
@@ -1186,7 +1186,7 @@ class DDLColumnMixin:
             raise NotImplementedError(
                 f"{self.name} advertises supports_drop_constraint_by_kind() but "
                 f"does not override format_drop_table_constraint_action; a "
-                f"declaration-only drop has no name to render."
+                f"declaration-only drop has no name to format."
             )
         constraint_name = cast(str, expr.constraint_name)
         self.validate_drop_constraint(expr)
@@ -1295,7 +1295,7 @@ class DDLColumnMixin:
 
         Raises:
             TypeError: ``DropIndexAction.index`` is not an Index. Another object kind
-            would have had its own name rendered as the index's.
+            would have had its own name formatted as the index's.
             UnsupportedFeatureError: If the dialect does not support
                 ``ALTER TABLE DROP INDEX``.
         """

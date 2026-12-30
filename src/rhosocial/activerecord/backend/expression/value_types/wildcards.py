@@ -18,7 +18,7 @@ class AllColumnsWildcard(SQLValue):
     in RETURNING. The clause's formatter injects that scope; this node does
     not know where it sits and must not probe.
 
-    A ``relation`` present renders the qualified ``rel.*`` -- the reference
+    A ``relation`` present formats the qualified ``rel.*`` -- the reference
     spelling the query itself uses (the alias when aliased, the qualified
     name otherwise). Row counting is a different contract: the asterisk in
     ``COUNT(*)`` counts rows rather than expanding columns, and belongs to
@@ -46,7 +46,7 @@ class RowCountWildcard(SQLValue):
     the bare asterisk, and the qualified ``COUNT(t.*)`` is a different
     (non-NULL row count) that supporting backends define as their own derived
     node. The only aggregate whose contract admits this node is ``COUNT``;
-    ``SUM``/``AVG``/``MAX``/``MIN`` refuse it where they are built.
+    ``SUM``/``AVG``/``MAX``/``MIN`` refuse it where they are created.
     """
 
     @property

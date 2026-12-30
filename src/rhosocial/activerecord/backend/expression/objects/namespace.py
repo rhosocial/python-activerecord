@@ -1,10 +1,10 @@
 """Namespaces -- schemas and the databases that hold them.
 
 A schema and a database are catalogue entries like any other, but they sit
-*above* the relations the object model was built around: a schema has no inner
+*above* the relations the object model was created around: a schema has no inner
 namespace, because it is the inner namespace; a database has no namespace at all,
 because it is the thing namespaces live in. So neither carries a ``schema_name``,
-and the renderer for each is a dialect's own -- a qualified relation and a
+and the formatter for each is a dialect's own -- a qualified relation and a
 qualified schema are spelled differently even on the same engine.
 """
 
@@ -23,7 +23,7 @@ class Schema(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this schema."""
+        """The dialect formatting method that formats this schema."""
         return "format_schema_object"
 
 
@@ -37,5 +37,5 @@ class Database(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this database."""
+        """The dialect formatting method that formats this database."""
         return "format_database_object"

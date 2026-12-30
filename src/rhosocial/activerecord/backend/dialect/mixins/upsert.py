@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/upsert.py
-"""UPSERT (ON CONFLICT / ON DUPLICATE KEY) capability probes and rendering.
+"""UPSERT (ON CONFLICT / ON DUPLICATE KEY) capability probes and formatting.
 
 Each switch answers one fact about the clause form, and each has a matching
 one-check validator. The validators run before any spelling is produced, so a
@@ -33,7 +33,7 @@ class UpsertMixin:
         """Whether some upsert mechanism exists in this dialect.
 
         Defaults to False; dialects that support it override this. A True answer
-        does not mean the dialect can render an INSERT conflict clause: Oracle
+        does not mean the dialect can format an INSERT conflict clause: Oracle
         and SQL Server answer True because they have MERGE, while
         ``supports_on_conflict_clause()`` stays False for them.
         """
@@ -49,7 +49,7 @@ class UpsertMixin:
         """Whether INSERT can carry a conflict clause form.
 
         Defaults to False: a mixin cannot announce that an unknown dialect has
-        the clause form, and must not ship a renderer that would spell
+        the clause form, and must not ship a formatter that would spell
         ``ON CONFLICT`` where the engine has no such grammar. Dialects that do
         have it (PostgreSQL, SQLite, MySQL, MariaDB) declare True themselves.
         """

@@ -1,5 +1,5 @@
 # .../mixins/dql.py
-"""Base DQL rendering mixin. Sub-features live in their own mixins."""
+"""Base DQL formatting mixin. Sub-features live in their own mixins."""
 
 from typing import TYPE_CHECKING, Any, List, Tuple
 from ...expression.bases.bases import ToSQLProtocol
@@ -208,7 +208,7 @@ class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClause
             """Format a complete SELECT query.
 
             Args:
-                expr: The QueryStatement to render.
+                expr: The QueryStatement to format.
 
             Returns:
                 A ``(sql, params)`` tuple of the statement text and its bind

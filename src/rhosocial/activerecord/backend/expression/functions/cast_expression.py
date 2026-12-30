@@ -37,21 +37,21 @@ class CastExpression(
     child is the wrapped expression and ``target_type`` is a construction
     parameter. The constructor only collects that parameter; the type-position
     check lives in the public :meth:`validate_target_type`, which a formatter
-    may call before rendering. Rendering is delegated to the dialect's
+    may call before formatting. Formatting is delegated to the dialect's
     ``format_cast_expression``.
 
     Chained ``cast()`` calls therefore nest like any other expression —
-    ``expr.cast(A).cast(B)`` renders ``CAST(CAST(expr AS A) AS B)``.
+    ``expr.cast(A).cast(B)`` formats ``CAST(CAST(expr AS A) AS B)``.
     When the wrapped expression carries an alias, ``cast()`` hoists the
-    alias onto the new node (the alias decorates the outermost rendered
+    alias onto the new node (the alias decorates the outermost formatted
     form), so ``col.cast(IntegerType(dialect)).as_("v")`` and
-    ``col.as_("v").cast(IntegerType(dialect))`` both render
+    ``col.as_("v").cast(IntegerType(dialect))`` both format
     ``CAST(col AS INTEGER) AS v``.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_cast_expression"
 
     def __init__(
@@ -72,7 +72,7 @@ class CastExpression(
 
         The type position of ``CAST(expr AS type)`` is a grammar production,
         not an expression, so no bound parameter can be used there and a
-        free-form string would be rendered straight into the statement.
+        free-form string would be formatted straight into the statement.
         Requiring a ``DataType`` makes that impossible by validation rather
         than by accepting a string that someone else could widen later.
 
@@ -88,8 +88,8 @@ class CastExpression(
                 f"cast() takes a DataType instance, not "
                 f"{type(self.target_type).__name__}. Use IntegerType(dialect) rather "
                 f"than a string: the type position cannot be bound, so a string "
-                f"is rendered into the SQL. A user-defined type is a DataType "
-                f"subclass, registered so dialects can render it."
+                f"is formatted into the SQL. A user-defined type is a DataType "
+                f"subclass, registered so dialects can format it."
             )
 
     def __repr__(self) -> str:

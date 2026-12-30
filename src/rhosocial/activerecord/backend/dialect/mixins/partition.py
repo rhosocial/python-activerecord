@@ -90,7 +90,7 @@ class PartitionMixin:
     def format_partition_clause(self, expr: "PartitionClause") -> Tuple[str, tuple]:
         """Format the generic ``PARTITION BY <method> (<keys>)`` clause.
 
-        This default renders only the clause shape shared by RANGE/LIST/HASH
+        This default formats only the clause shape shared by RANGE/LIST/HASH
         partitioning; concrete partition definitions are backend-specific and
         are never produced here. Dialects without declarative partitioning
         (``supports_partitioned_table_creation()`` returning False) raise
@@ -150,11 +150,11 @@ class PartitionMixin:
 
         There is no portable generic syntax for a partition boundary
         (``VALUES LESS THAN`` / ``VALUES IN`` / ``FOR VALUES`` all differ),
-        so the generic mixin does not render definitions. Backends that declare
+        so the generic mixin does not format definitions. Backends that declare
         partitions inline must override this method.
 
         Args:
-            expr: PartitionDefinitionExpression to render.
+            expr: PartitionDefinitionExpression to format.
 
         Returns:
             Tuple of (SQL string, parameters tuple).
@@ -167,7 +167,7 @@ class PartitionMixin:
             self.name,
             "partition definition",
             "partition definitions require a dialect implementing inline "
-            "partition rendering; use a concrete backend such as MySQL or Oracle.",
+            "partition formatting; use a concrete backend such as MySQL or Oracle.",
         )
 
     def format_subpartition_definition_expression(
@@ -177,7 +177,7 @@ class PartitionMixin:
         raise UnsupportedFeatureError(
             self.name,
             "subpartition definition",
-            "subpartition definitions require a dialect implementing inline partition rendering.",
+            "subpartition definitions require a dialect implementing inline partition formatting.",
         )
 
     def format_partition_options_expression(
@@ -187,5 +187,5 @@ class PartitionMixin:
         raise UnsupportedFeatureError(
             self.name,
             "partition options",
-            "partition options require a dialect implementing inline partition rendering.",
+            "partition options require a dialect implementing inline partition formatting.",
         )

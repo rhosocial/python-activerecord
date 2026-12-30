@@ -73,7 +73,7 @@ _JOIN_PHRASE_TO_TYPE = {phrase: member for member, phrase in _JOIN_PHRASES.items
 #: The join type used when the caller names none.
 #:
 #: ``JOIN`` is the plain inner join SQL spells without a qualifier. The join
-#: clause owns the question -- it is the node the dialect renders -- and the
+#: clause owns the question -- it is the node the dialect formats -- and the
 #: query layer's ``natural_join`` and the clause's own ``join()`` both forward
 #: their callers' choices to it. The value is read off :data:`_JOIN_PHRASES`
 #: rather than written a second time, so the spelling of every phrase stays in
@@ -89,8 +89,8 @@ def normalize_join_type(join_type: Any) -> JoinType:
     """Resolve *join_type* to a :class:`JoinType`.
 
     Accepts a member, a wire word, or the SQL phrase, so ``"LEFT JOIN"`` and
-    ``JoinType.LEFT`` build the same node. Anything else raises rather than
-    passing through -- a join this node cannot render would otherwise surface
+    ``JoinType.LEFT`` create the same node. Anything else raises rather than
+    passing through -- a join this node cannot format would otherwise surface
     much later, as malformed SQL.
     """
     if isinstance(join_type, JoinType):
@@ -154,7 +154,7 @@ def normalize_lock_strength(strength: Any) -> LockStrength:
     """Resolve *strength* to a :class:`LockStrength`.
 
     Accepts a member, a wire word, or the SQL clause, so ``"FOR UPDATE"`` and
-    ``LockStrength.UPDATE`` build the same node. Anything else raises rather
+    ``LockStrength.UPDATE`` create the same node. Anything else raises rather
     than passing through.
     """
     if isinstance(strength, LockStrength):
@@ -219,7 +219,7 @@ class WhereClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_where_clause"
 
 
@@ -273,7 +273,7 @@ class GroupByHavingClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_group_by_having_clause"
 
 
@@ -325,7 +325,7 @@ class OrderByClause(BaseExpression):
         # the parameter's declared type already says what it is -- wide in,
         # normalised out.
         #
-        # The direction is normalised here too, not at render time, so what
+        # The direction is normalised here too, not at format time, so what
         # this node holds is already the wire word. Leaving it raw meant a
         # caller who wrote "DESC" shipped "DESC" on the wire while one who wrote
         # "desc" shipped "desc" — the same comparison two spellings for one
@@ -341,7 +341,7 @@ class OrderByClause(BaseExpression):
         express, a ``NULLS FIRST`` / ``NULLS LAST`` request. Writing back
         whichever the caller happened to pass would put two spellings for one
         thing on the wire -- and an artifact has to be byte-identical across
-        four languages, which it cannot be when it depends on how it was built.
+        four languages, which it cannot be when it depends on how it was created.
         """
         if not isinstance(item, BaseExpression):
             return (item[0], SortDirection.parse(item[1]))
@@ -353,7 +353,7 @@ class OrderByClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_order_by_clause"
 
 
@@ -418,7 +418,7 @@ class NullsOrder(str, Enum):
     LAST = "last"
 
     #: A member *is* the word it carries: str() and f-string interpolation must
-    #: yield the value, not ``ClassName.MEMBER``, or the rendered SQL and the
+    #: yield the value, not ``ClassName.MEMBER``, or the formatted SQL and the
     #: artifact would carry the Python spelling. ``(str, Enum)`` alone does not
     #: give that -- ``Enum.__str__`` wins -- so it is stated here once.
     __str__ = str.__str__
@@ -442,7 +442,7 @@ class OrderByItem(BaseExpression):
     the ``ORDER BY`` clause holding a list of them is :class:`OrderByClause`
     -- a different node with a different formatter. The two are not
     interchangeable: only this one carries the direction and null-order
-    triple, and the clause is what a statement renders.
+    triple, and the clause is what a statement formats.
 
     Per the spec's naming table (§4.9) an ordering entry is the "expression"
     category -- it independently holds something, is not part of a statement
@@ -485,7 +485,7 @@ class OrderByItem(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_order_by_item"
 
 
@@ -520,8 +520,8 @@ class LimitOffsetClause(BaseExpression):
         self.offset = offset  # Number of rows to skip (optional, requires LIMIT in most dialects)
         self.with_ties = with_ties  # FETCH FIRST ... WITH TIES (requires FETCH syntax)
 
-        # A node built before any backend exists has no dialect to ask, so the
-        # answer is deferred to the render (``check_dialect``); supplying one
+        # A node created before any backend exists has no dialect to ask, so the
+        # answer is deferred to the format (``check_dialect``); supplying one
         # here keeps the early refusal for callers that already have it.
         if dialect is not None:
             self.check_dialect(self.dialect)
@@ -538,7 +538,7 @@ class LimitOffsetClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_limit_offset_clause"
 
 
@@ -570,7 +570,7 @@ class QualifyClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_qualify_clause"
 
 
@@ -616,7 +616,7 @@ class ForUpdateClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_for_update_clause"
 
 
@@ -632,7 +632,7 @@ class GroupingClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_grouping_clause"
 
 
@@ -714,7 +714,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
         # a row source. A bare name becomes a source over a plain table object;
         # every other value must already be a row source -- an unknown object is
         # refused here rather than stringified into a relation name. Subquery
-        # and QueryStatement are the two legacy row expressions that render
+        # and QueryStatement are the two legacy row expressions that format
         # parenthesised on their own.
         normalized = {}
         for side, value in (("left_table", left_table), ("right_table", right_table)):
@@ -753,7 +753,7 @@ class JoinClause(AliasableMixin, TableSource, BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_join_clause"
 
     def join(

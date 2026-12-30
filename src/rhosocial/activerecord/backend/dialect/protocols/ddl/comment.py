@@ -20,7 +20,7 @@ class CommentSupport(Protocol):
     distinct from the inline CREATE TABLE comment *clauses* (the inline
     *table*-comment clause is declared by :class:`CreateTableSupport`, the inline
     *column*-comment clause by ``DDLColumnMixin``). A dialect advertises this
-    protocol when it renders the standalone statement
+    protocol when it formats the standalone statement
     (PostgreSQL/Oracle/Firebird/Snowflake); dialects whose only comment
     mechanism is the inline clause do not.
     """
@@ -40,7 +40,7 @@ class CommentSupport(Protocol):
         ...  # pragma: no cover
 
     def format_comment_on_statement(self, expr: "CommentOnStatement") -> Tuple[str, tuple]:
-        """Render a standalone ``COMMENT ON <object> IS '<text>'`` statement."""
+        """Format a standalone ``COMMENT ON <object> IS '<text>'`` statement."""
         ...  # pragma: no cover
 
 

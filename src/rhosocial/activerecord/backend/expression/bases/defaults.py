@@ -4,7 +4,7 @@
 A default is a fact of the question the parameter's name asks, and the
 signature that offers it is where that fact is written. When several
 signatures ask one question -- a node and the factory that wraps it, a node
-and the mixin method that builds one on a value -- each of them writing the
+and the mixin method that creates one on a value -- each of them writing the
 value down is a second place that has to stay in step with the first, and
 nothing keeps it in step. So a value several of them answer lives here, once,
 and they reference the name.
@@ -18,7 +18,7 @@ reach it, and the whole exercise would have failed on an ``ImportError`` at
 import time.
 
 Which signature is the *definition* is decided by ownership rather than by
-convenience. ``TrimExpression`` is the node the dialect renders, so it owns
+convenience. ``TrimExpression`` is the node the dialect formats, so it owns
 the trim direction; the ``trim()`` factory and ``StringValueMixin.trim()``
 forward the caller's choice to it, and a caller that never named one gets the
 direction the node would have applied anyway.
@@ -42,7 +42,7 @@ What this module deliberately does not hold:
 #: The trim direction applied when the caller names none.
 #:
 #: ``BOTH`` is what SQL itself defaults to: ``TRIM(x)`` strips both ends.
-#: ``TrimExpression`` owns the question -- it is the node the dialect renders,
+#: ``TrimExpression`` owns the question -- it is the node the dialect formats,
 #: and the factory and the mixin method forward their callers' choices to it
 #: -- so the value is defined once and all three signatures read it.
 TRIM_DEFAULT_DIRECTION: str = "BOTH"

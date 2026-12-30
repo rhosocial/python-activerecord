@@ -34,7 +34,7 @@ class PartitionClause(BaseExpression):
     The expression collects the minimal stable partition clause shape:
     ``PARTITION BY <method> (<keys>)``. It deliberately carries **only the
     clause**: concrete named partitions and their ``VALUES`` boundaries are
-    described by :class:`PartitionDefinitionExpression` and rendered by backend
+    described by :class:`PartitionDefinitionExpression` and formatted by backend
     formatters. Backend-specific partition clauses (for example MySQL's
     ``RANGE COLUMNS`` or Oracle's interval/reference partitioning) subclass
     this expression and add structured fields instead of placing core
@@ -52,9 +52,9 @@ class PartitionClause(BaseExpression):
         super().__init__(dialect)
         # The strategy is a plain word carried by the node (a non-empty string).
         # Dedicated clause subclasses (PartitionByRangeClause etc.) fix it via
-        # their WORD; a word is what renders and what travels in an artifact.
+        # their WORD; a word is what formats and what travels in an artifact.
         # Nothing is judged here: the constructor collects, and whether the
-        # word and the key list can be rendered is answered by
+        # word and the key list can be formatted is answered by
         # :meth:`check_renderable` when SQL is asked for.
         self.method = method
         self.keys = list(keys)
@@ -79,7 +79,7 @@ class PartitionClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_partition_clause"
 
 
@@ -121,7 +121,7 @@ class PartitionDefinitionExpression(BaseExpression):
 
     Holds the partition name,
     boundary expressions, optional storage options and subpartition expressions.
-    Rendering is delegated to the dialect's ``format_partition_definition``
+    Formatting is delegated to the dialect's ``format_partition_definition``
     formatter, which the inline-declaration backends already implement.
     """
 
@@ -178,7 +178,7 @@ class PartitionOptionsExpression(BaseExpression):
     """Storage options for a partition definition, as a renderable expression.
 
     Holds backend-specific option expressions; the owning dialect formatter
-    renders them via ``format_partition_definition_options``.
+    formats them via ``format_partition_definition_options``.
     """
 
     def __init__(self, dialect: "SQLDialectBase", options: Optional[dict] = None):

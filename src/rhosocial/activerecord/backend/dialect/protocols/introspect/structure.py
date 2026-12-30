@@ -7,7 +7,7 @@ the other question; :mod:`...operational_stats` asks how the objects have
 behaved; :mod:`...ddl_extraction` asks for the text that would recreate one.
 
 The ``format_*`` methods are synchronous even beside an async manager, because
-they build a query string without database I/O; there is no async twin of this
+they create a query string without database I/O; there is no async twin of this
 protocol, and none is needed.
 """
 

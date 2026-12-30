@@ -63,9 +63,9 @@ class UnsupportedFeatureError(Exception):
 
 
 class UnsupportedDataTypeError(TypeError):
-    """Raised when a dialect declares no rendering for a type concept.
+    """Raised when a dialect declares no formatting for a type concept.
 
-    The dispatcher refuses a concept the dialect neither renders nor
+    The dispatcher refuses a concept the dialect neither formats nor
     substitutes; that refusal is an *answer* about the concept, not a bug in
     a caller's arguments, and the two must stay distinguishable: a caller that
     holds several candidate declarations tries the next one on this answer, but

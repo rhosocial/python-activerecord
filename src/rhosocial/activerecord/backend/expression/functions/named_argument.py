@@ -7,7 +7,7 @@ position -- PostgreSQL calls it *named notation*
 Oracle's PL/SQL spells the same idea ``name => value``, while MySQL's
 ``CALL``-style procedures use ``name := value``. The name is therefore a
 *parameter identifier*, not SQL text, and the value is an expression, not a
-rendered fragment: this node holds both and lets the dialect write the
+formatted fragment: this node holds both and lets the dialect write the
 separator and the identifier quoting.
 
 Two rules follow from that and are enforced here rather than in a formatter:
@@ -18,7 +18,7 @@ Two rules follow from that and are enforced here rather than in a formatter:
 * the value must be a typed expression. A bare Python value is not turned into
   a bind parameter here -- the caller says what it meant with
   :class:`~...expression.value_types.parameter.Parameter` or with a typed
-  node, and the wrong choice is a construction error instead of a render that
+  node, and the wrong choice is a construction error instead of a format that
   silently guesses.
 
 Whether the dialect has named arguments at all, and which separator it writes,
@@ -45,7 +45,7 @@ class NamedArgument(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_named_argument"
 
     def __init__(

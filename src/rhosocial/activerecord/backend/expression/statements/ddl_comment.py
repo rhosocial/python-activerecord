@@ -59,13 +59,13 @@ class CommentOnStatement(DDLStatement):
     only comment mechanism on backends without inline comment grammar.
 
     A column is named by ``column`` beside the object it belongs to, since a
-    column's identity is scoped to its table rather than to the catalogue.  ``comment=None`` renders the
+    column's identity is scoped to its table rather than to the catalogue.  ``comment=None`` formats the
     clear-comment form (``IS NULL``).
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_comment_on_statement"
 
     def __init__(

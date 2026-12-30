@@ -1,5 +1,5 @@
 # .../protocols/query/expression_support.py
-"""Protocol for base expression rendering. Pure-format family group."""
+"""Protocol for base expression formatting. Pure-format family group."""
 
 from typing import Optional, Tuple
 from rhosocial.activerecord.backend.expression import bases

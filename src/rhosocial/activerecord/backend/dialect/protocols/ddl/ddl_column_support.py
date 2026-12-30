@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/dialect/protocols/ddl/ddl_column_support.py
-"""Protocol for base DDL column/action rendering. Pure-format family group."""
+"""Protocol for base DDL column/action formatting. Pure-format family group."""
 
 from typing import runtime_checkable, Protocol, Tuple, TYPE_CHECKING
 
@@ -160,7 +160,7 @@ class DDLColumnSupport(Protocol):
         ...  # pragma: no cover
 
     def validate_default_has_no_bind_params(self, expr: "DefaultValueClause") -> bool:
-        """One check: the DEFAULT value renders without bind parameters."""
+        """One check: the DEFAULT value formats without bind parameters."""
         ...  # pragma: no cover
 
     def format_default_value_clause(self, expr: "DefaultValueClause") -> "Tuple[str, tuple]":
@@ -271,7 +271,7 @@ class DDLColumnSupport(Protocol):
     def validate_alter_column_value_has_no_bind_params(
         self, expr: "AlterColumnAction"
     ) -> bool:
-        """One check: an expression ALTER COLUMN value renders without bind params."""
+        """One check: an expression ALTER COLUMN value formats without bind params."""
         ...  # pragma: no cover
 
     def format_alter_column_action(self, expr: "AlterColumnAction") -> "Tuple[str, tuple]":

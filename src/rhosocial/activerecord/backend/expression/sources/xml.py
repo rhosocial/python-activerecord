@@ -22,7 +22,7 @@ class XmlTableSource(TableSource):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this source."""
+        """The dialect formatting method that formats this source."""
         return "format_xml_table"
 
     def __init__(
@@ -38,14 +38,14 @@ class XmlTableSource(TableSource):
         """Project XML into rows.
 
         Args:
-            dialect: The dialect that will render this source.
+            dialect: The dialect that will format this source.
             source: Expression producing the XML document, or ``None`` when
                 the document arrives via ``passing``.
             row_path: XPath selecting the rows.
             columns: Column projections.
             passing: Bindings made available to the XPath expression.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
         """
         super().__init__(dialect, alias=alias, alias_need_quote=alias_need_quote)
         self.source = source

@@ -10,7 +10,7 @@ class UUIDType(DataType):
     """UUID — universally unique identifier (RFC 9562, ISO/IEC 9834-8).
 
     A *semantic* type: the value means "a UUID" on every backend, while the
-    storage is each backend's own choice. Backends that can render this type
+    storage is each backend's own choice. Backends that can format this type
     directly implement ``format_data_type_uuid``; the rest declare a
     substitute through ``suggest_substitute_types()``.
 
@@ -41,7 +41,7 @@ class UUIDType(DataType):
                      ``VARBINARY(16)`` value"
     MariaDB         native ``UUID``: "``UUID`` is available from MariaDB
                      10.7", for "the storage of 128-bit UUID data". The
-                     dialect renders ``UUID`` and version-gates it;
+                     dialect formats ``UUID`` and version-gates it;
                      ``BINARY(16)`` is only the pre-10.7 emulation
     SQLite          no native type — five storage classes, five affinities,
                      no UUID among them; a UUID gets TEXT affinity
@@ -49,7 +49,7 @@ class UUIDType(DataType):
                      (Jan 26-30, 2026) — "stores universally unique identifiers
                      (UUIDs)", and "a UUID is a 128-bit binary value". Syntax is
                      ``<column_name> UUID`` with no parameters. Our dialect
-                     renders ``UUID`` (via ``SnowflakeUuidType``) and
+                     formats ``UUID`` (via ``SnowflakeUuidType``) and
                      version-gates it at 10.2; below that it still substitutes
                      ``VARCHAR``. Reading is the same either way — "Snowflake
                      drivers treat UUID values as text strings", in the 36-char

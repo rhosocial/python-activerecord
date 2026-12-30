@@ -69,7 +69,7 @@ class DropRoutineSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_function_statement(self, expr: "DropFunctionStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropFunctionStatement`.
+        """Format a :class:`~....expression.statements.DropFunctionStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

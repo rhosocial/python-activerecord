@@ -34,7 +34,7 @@ class AlterDatabaseSupport(Protocol):
         ...  # pragma: no cover
 
     def format_alter_database_statement(self, expr: "AlterDatabaseStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.AlterDatabaseStatement`.
+        """Format a :class:`~....expression.statements.AlterDatabaseStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

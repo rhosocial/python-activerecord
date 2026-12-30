@@ -19,5 +19,5 @@ class Sequence(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this sequence."""
+        """The dialect formatting method that formats this sequence."""
         return "format_sequence_object"

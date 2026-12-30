@@ -36,7 +36,7 @@ class CreateTableCloneSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_table_clone_statement(self, expr: "CreateTableCloneStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.CreateTableCloneStatement`.
+        """Format a :class:`~....expression.statements.CreateTableCloneStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

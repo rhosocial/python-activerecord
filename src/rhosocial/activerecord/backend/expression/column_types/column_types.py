@@ -83,11 +83,11 @@ class ColumnBase(
     :class:`ComparisonMixin` for itself, and the XML family names
     :class:`NotComparableMixin` instead.
 
-    The rendering method is **abstract here**. A column class exists to say
-    what it holds, and the spelling it renders as is part of that statement,
+    The formatting method is **abstract here**. A column class exists to say
+    what it holds, and the spelling it formats as is part of that statement,
     so each concrete class answers :attr:`format_method` with its one line —
     a subclass that forgets is a construction-time error rather than a column
-    that silently renders as nothing.
+    that silently formats as nothing.
 
     A column's value type is the class itself. There is no tag, no label and
     no per-instance override: ``StringColumn`` holds text, ``IntegerColumn``
@@ -122,7 +122,7 @@ class ColumnBase(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression.
+        """The dialect formatting method that formats this expression.
 
         Abstract on the base: each concrete column class answers the
         spelling for itself, next to the family it names.
@@ -144,7 +144,7 @@ class StringColumn(TextValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -164,7 +164,7 @@ class NumericColumn(NumericValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -188,7 +188,7 @@ class IntegerColumn(NumericColumn):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -217,7 +217,7 @@ class TimestampColumn(TemporalValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -248,7 +248,7 @@ class BooleanColumn(BooleanValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -258,7 +258,7 @@ class BinaryColumn(OpaqueValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -275,7 +275,7 @@ class UUIDColumn(OpaqueValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -292,7 +292,7 @@ class JSONColumn(JSONValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -303,7 +303,7 @@ class ArrayColumn(ArrayValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -345,7 +345,7 @@ class XMLColumn(XMLValue, ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -362,7 +362,7 @@ class GeometryColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -376,7 +376,7 @@ class VectorColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -391,7 +391,7 @@ class BitStringColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -406,7 +406,7 @@ class RangeColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -419,7 +419,7 @@ class MultirangeColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -433,7 +433,7 @@ class MacAddressColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -447,7 +447,7 @@ class IPAddressColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -462,7 +462,7 @@ class IntervalColumn(ColumnBase):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_column"
 
 
@@ -487,8 +487,8 @@ def annotation_for(expr: object):
     operation over them stays untyped instead of guessing: the caller who needs a
     specific type says so with ``cast()`` or by annotating the call.
 
-    The table is built on first use and kept. This module is imported by
-    :mod:`..core`, so building it at import time would need the annotations from
+    The table is created on first use and kept. This module is imported by
+    :mod:`..core`, so constructing it at import time would need the annotations from
     the module that imports this one.
     """
     for klass in type(expr).__mro__:

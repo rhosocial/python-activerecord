@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/dialect/mixins/temporal.py
 """Temporal table formatting for the dialect layer.
 
-Provides capability probes and SQL rendering for system-versioned temporal
+Provides capability probes and SQL formatting for system-versioned temporal
 tables. The QUALIFY clause support has been merged into DQLMixin.
 """
 from typing import Tuple, TYPE_CHECKING

@@ -69,7 +69,7 @@ class DropViewSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_view_statement(self, expr: "DropViewStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropViewStatement`.
+        """Format a :class:`~....expression.statements.DropViewStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

@@ -19,10 +19,10 @@ __all__ = ["TableObjectMixin"]
 
 
 class TableObjectMixin(NamespaceMixin):
-    """Renders a table as its name."""
+    """Formats a table as its name."""
 
     def format_table_object(self, expr: "Table") -> "Tuple[str, tuple]":
-        """Render *expr* as a table name.
+        """Format *expr* as a table name.
 
         Args:
             expr: The table being named.

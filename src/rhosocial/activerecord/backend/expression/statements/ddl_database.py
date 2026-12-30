@@ -39,7 +39,7 @@ class CreateDatabaseStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_database_statement"
 
     def __init__(
@@ -79,7 +79,7 @@ class DropDatabaseStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_database_statement"
 
     def __init__(
@@ -103,7 +103,7 @@ class AlterDatabaseStatement(DDLStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_alter_database_statement"
 
     def __init__(

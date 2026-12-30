@@ -14,7 +14,7 @@ form its server does not accept, so the feature is never assumed.
 
 The group is gated: one switch answers for the whole feature and every
 formatter in the group goes through the gate validator, which is why the switch
-and the formatter live together rather than beside the ``NAME(args)`` renderer.
+and the formatter live together rather than beside the ``NAME(args)`` formatter.
 """
 
 from typing import TYPE_CHECKING, Optional, Tuple
@@ -62,7 +62,7 @@ class NamedArgumentMixin:
 
         The name is a parameter name the server declares, so it is written as
         the identifier it is (never quoted into another spelling); the value is
-        already a typed expression, so it renders through its own formatter and
+        already a typed expression, so it formats through its own formatter and
         keeps its own bind parameters.
 
         Args:

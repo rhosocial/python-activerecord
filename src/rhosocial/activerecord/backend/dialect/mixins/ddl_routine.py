@@ -71,14 +71,14 @@ class FunctionMixin:
         """Format a CREATE FUNCTION statement per SQL/PSM.
 
         Args:
-            expr: The CreateFunctionStatement to render.
+            expr: The CreateFunctionStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
 
         Raises:
             TypeError: ``CreateFunctionStatement.function`` is not a Function.
-            Another object kind would have had its own name rendered as the
+            Another object kind would have had its own name formatted as the
             function's.
             UnsupportedFeatureError: If the dialect does not support functions.
             ValueError: If a parameter or return type contains invalid
@@ -188,14 +188,14 @@ class FunctionMixin:
         """Format a DROP FUNCTION statement per SQL/PSM.
 
         Args:
-            expr: The DropFunctionStatement to render.
+            expr: The DropFunctionStatement to format.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is always empty.
 
         Raises:
             TypeError: ``DropFunctionStatement.function`` is not a Function.
-            Another object kind would have had its own name rendered as the
+            Another object kind would have had its own name formatted as the
             function's.
             UnsupportedFeatureError: If the dialect does not support functions.
         """

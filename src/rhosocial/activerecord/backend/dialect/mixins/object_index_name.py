@@ -19,10 +19,10 @@ __all__ = ["IndexObjectMixin"]
 
 
 class IndexObjectMixin(NamespaceMixin):
-    """Renders a index as its name."""
+    """Formats a index as its name."""
 
     def format_index_object(self, expr: "Index") -> "Tuple[str, tuple]":
-        """Render *expr* as an index name.
+        """Format *expr* as an index name.
 
         Args:
             expr: The index being named.

@@ -18,7 +18,7 @@ class PartitionCapability(str, Enum):
     #: ``PartitionCapability.NATIVE`` instead. Stated once here.
     __str__ = str.__str__
 
-    #: The dialect renders partition DDL that the caller can address by name or
+    #: The dialect formats partition DDL that the caller can address by name or
     #: id: the caller chooses the strategy and the boundaries, and can name or
     #: target the resulting partitions afterwards.
     NATIVE = "native"

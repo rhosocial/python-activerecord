@@ -63,7 +63,7 @@ class DropDatabaseSupport(Protocol):
         ...  # pragma: no cover
 
     def format_drop_database_statement(self, expr: "DropDatabaseStatement") -> Tuple[str, tuple]:
-        """Render a :class:`~....expression.statements.DropDatabaseStatement`.
+        """Format a :class:`~....expression.statements.DropDatabaseStatement`.
 
         Raises rather than emitting an unsupported form: a statement the
         engine cannot parse is not a statement worth producing.

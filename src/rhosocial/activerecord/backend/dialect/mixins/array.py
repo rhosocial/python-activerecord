@@ -42,7 +42,7 @@ class ArrayMixin:
     def format_array_expression(self, expr: "ArrayValue") -> Tuple[str, Tuple]:
         """Format an array expression.
 
-        Renders either the ``ARRAY[...]`` constructor or a subscript access
+        Formats either the ``ARRAY[...]`` constructor or a subscript access
         ``(base[index])`` form depending on ``expr.operation``.
 
         Args:

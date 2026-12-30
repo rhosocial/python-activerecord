@@ -44,8 +44,8 @@ class _WindowRank(
     DeclaredValueType,
     NumericValue,
 ):
-    # DeclaredValueType first: it is what keeps this node's own rendering ahead
-    # of NumericValue's declaration that a surface cannot render.
+    # DeclaredValueType first: it is what keeps this node's own formatting ahead
+    # of NumericValue's declaration that a surface cannot format.
     """Shared base for the ranking window functions.
 
     None of them takes an operand: the rank is over the window the node is placed
@@ -54,7 +54,7 @@ class _WindowRank(
     list usually gets a name.
     """
 
-    #: The function name. Overridden per subclass; the base does not render.
+    #: The function name. Overridden per subclass; the base does not format.
     function_name: str = ""
 
     def __init__(self, dialect: "SQLDialectBase", alias: Optional[str] = None):
@@ -64,7 +64,7 @@ class _WindowRank(
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression.
+        """The dialect formatting method that formats this expression.
 
         Abstract, so this base is not mistaken for a node: it declares no
         function name of its own, and a subclass that did not supply one would
@@ -80,7 +80,7 @@ class RowNumberFunction(_WindowRank):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_row_number_function"
 
 
@@ -96,7 +96,7 @@ class RankFunction(_WindowRank):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_rank_function"
 
 
@@ -107,7 +107,7 @@ class DenseRankFunction(_WindowRank):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_dense_rank_function"
 
 

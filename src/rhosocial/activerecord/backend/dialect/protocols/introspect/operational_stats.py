@@ -47,7 +47,7 @@ class OperationalStatsIntrospectionSupport(Protocol):
         """Whether the engine's live runtime measurements are answerable.
 
         Answering ``True`` obliges
-        :meth:`format_runtime_metrics_query_statement` to render. What the
+        :meth:`format_runtime_metrics_query_statement` to format. What the
         numbers cover is the backend's to state: every one of them is *since
         something* -- a statistics reset, a server start, a DMV flush -- and
         the window is where the meaning lives. See
@@ -71,8 +71,8 @@ class OperationalStatsIntrospectionSupport(Protocol):
         """Whether per-table usage counters are answerable.
 
         Answering ``True`` obliges
-        :meth:`format_table_usage_stats_query_statement` to render, and the
-        rendered query to return at least the address columns plus the
+        :meth:`format_table_usage_stats_query_statement` to format, and the
+        formatted query to return at least the address columns plus the
         read/write counter set that has a name in
         ``TableUsageStats``. Every counter is *since the statistics were last
         reset*, on whatever schedule the engine resets them -- that part is
@@ -84,7 +84,7 @@ class OperationalStatsIntrospectionSupport(Protocol):
         """Whether unused indexes detection is supported.
 
         Answering ``True`` means :meth:`format_unused_indexes_query_statement`
-        renders for this dialect. What "unused" *means* is the backend's to
+        formats for this dialect. What "unused" *means* is the backend's to
         state -- counters reset, views cover only the statistics they can see,
         and an index missing from the answer is absence of evidence, never
         proof of use. The common minimum returned is an address; the engine's
@@ -115,7 +115,7 @@ class OperationalStatsIntrospectionSupport(Protocol):
         """Format an unused-indexes listing.
 
         The one place the family's meaning is fixed: whatever an engine
-        counts, the rendered query must return at least the three address
+        counts, the formatted query must return at least the three address
         columns -- schema, table, index -- because the caller receives
         ``UnusedIndexInfo`` and nothing downstream can rebuild an address out
         of a statistic. What the numbers *mean* is the backend's to state.
@@ -133,10 +133,10 @@ class OperationalStatsIntrospectionSupport(Protocol):
     ) -> Tuple[str, tuple]:
         """Format a per-table usage-counter listing.
 
-        The contract the family fixes: the rendered query returns at least
+        The contract the family fixes: the formatted query returns at least
         the address columns plus whatever subset of the common counters the
         engine tracks -- a counter the engine does not keep is left out of
-        the projection rather than rendered as a zero it never measured.
+        the projection rather than formatted as a zero it never measured.
 
         Args:
             expr: Table usage stats expression with parameters.
@@ -171,7 +171,7 @@ class OperationalStatsIntrospectionSupport(Protocol):
 
         The contract: the address columns plus the counters the engine keeps.
         A counter the engine does not keep is left out of the projection
-        rather than rendered as a zero it never measured.
+        rather than formatted as a zero it never measured.
 
         Args:
             expr: Index usage stats expression with parameters.
