@@ -9,7 +9,7 @@ from rhosocial.activerecord.backend.output import JsonOutputProvider, CsvOutputP
 
 @runtime_checkable
 class ModelDump(Protocol):
-    """An object that renders itself as a plain mapping.
+    """An object that formats itself as a plain mapping.
 
     The serializer accepts any such object -- a pydantic model today, a
     hand-written value class in a caller -- so the contract is the method, not
@@ -36,7 +36,7 @@ except ImportError:
 #: list once, beside the factory that has to be able to produce every member,
 #: is what keeps "offered" and "producible" from drifting apart -- a subcommand
 #: that added a spelling of its own would be advertising an output the factory
-#: cannot build.
+#: cannot create.
 #:
 #: The same name carries the same list in the other nine repositories'
 #: SQLite-facing CLIs, and the cross-repository clause of

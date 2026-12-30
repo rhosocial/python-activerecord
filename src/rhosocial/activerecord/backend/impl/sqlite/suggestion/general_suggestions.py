@@ -25,7 +25,7 @@ class SQLiteCreateTableLayoutSuggestionMixin:
     def suggest_create_table_layout(
         self, request: CreateTableLayoutRequest = _DEFAULT_CREATE_TABLE_LAYOUT_REQUEST
     ) -> CreateTableLayoutSuggestion:
-        # SQLite renders neither inline indexes nor inline comments in CREATE TABLE.
+        # SQLite formats neither inline indexes nor inline comments in CREATE TABLE.
         return CreateTableLayoutSuggestion(
             status=SuggestionAnswerStatus.SATISFIED,
             state=SuggestionValueState.VALUED,

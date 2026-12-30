@@ -36,7 +36,7 @@ dialect = backend.dialect
 
 
 def _column(name: str, type_name: str):
-    """Build a ColumnDefinition from a compact 'name TYPE [PRIMARY KEY]' spec."""
+    """Create a ColumnDefinition from a compact 'name TYPE [PRIMARY KEY]' spec."""
     data_type = IntegerType() if type_name == "INTEGER" else TextType()
     constraints = []
     if "PRIMARY KEY" in type_name:

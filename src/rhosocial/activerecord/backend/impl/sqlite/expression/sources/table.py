@@ -17,7 +17,7 @@ So the distinction is by node identity rather than by a capability flag:
 
 * a **core** ``Table`` with ``schema_name`` is refused, because SQLite has no
   schema of that kind;
-* a **SQLiteTable** with ``schema_name`` renders, because it stands for an
+* a **SQLiteTable** with ``schema_name`` formats, because it stands for an
   attached-database name, which SQLite does have.
 
 Conflating them would lose the fact rather than record it. A single

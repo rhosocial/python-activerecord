@@ -6,11 +6,11 @@ SQLite caps the number of bound variables in one statement. The default was
 compile-time setting, so the version threshold is the only static fact
 available. A ``SELECT`` result-width limit is unrelated to this.
 
-The rendered length is ``SQLITE_MAX_LENGTH``'s documented default of one
+The formatted length is ``SQLITE_MAX_LENGTH``'s documented default of one
 billion characters -- a compile-time ceiling like the variable one, so equally
 static. It bounds a literal IN list, which binds no parameter and therefore
 answers to neither of the count dimensions; measured locally on 3.50.4, a
-literal list of 60000 renders and runs while the 32767th *bound* variable is
+literal list of 60000 formats and runs while the 32767th *bound* variable is
 already refused.
 """
 

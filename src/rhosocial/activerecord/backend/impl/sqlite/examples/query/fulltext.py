@@ -48,7 +48,7 @@ boolean_pred = SQLiteMatchPredicate(dialect, table="docs", query="Python NOT Dja
 
 
 def execute_match_query(pred: SQLiteMatchPredicate) -> list:
-    """Build and execute a FTS5 MATCH query using QueryStatement."""
+    """Create and execute a FTS5 MATCH query using QueryStatement."""
     query = QueryStatement(
         dialect=dialect,
         select=[AllColumnsWildcard(dialect)],

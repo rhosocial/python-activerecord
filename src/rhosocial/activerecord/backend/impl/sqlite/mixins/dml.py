@@ -22,8 +22,8 @@ class SQLiteDMLMixin:
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
         """Format INSERT statement with SQLite-specific OR REPLACE / OR IGNORE support.
 
-        The mutual-exclusion rules are enforced when the node is built, so the
-        render path only spells what the node was given.
+        The mutual-exclusion rules are enforced when the node is created, so the
+        format path only spells what the node was given.
         """
         if self.strict_validation:
             expr.validate(strict=True)
@@ -57,7 +57,7 @@ class SQLiteDMLMixin:
             all_params.extend(s_params)
         else:
             # ``InsertDataSource`` is a closed set of the three shapes above.
-            # Anything else would render as an INSERT with no source at all,
+            # Anything else would format as an INSERT with no source at all,
             # which parses as a statement that does nothing -- so refuse it
             # instead of emitting it.
             raise TypeError(

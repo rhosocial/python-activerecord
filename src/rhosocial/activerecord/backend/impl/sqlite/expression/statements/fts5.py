@@ -39,7 +39,7 @@ class SQLiteFTS5MatchPredicate(SQLPredicate):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_fts5_match_expression"
     """SQLite FTS5 MATCH predicate expression.
 
@@ -69,7 +69,7 @@ class SQLiteFTS5CreateVirtualTable(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_fts5_create_virtual_table"
     """FTS5 CREATE VIRTUAL TABLE statement expression."""
 
@@ -103,7 +103,7 @@ class SQLiteFTS5RankExpression(SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_fts5_rank_expression"
     """FTS5 BM25 ranking expression for relevance scoring in ORDER BY clauses."""
 
@@ -127,7 +127,7 @@ class SQLiteFTS5HighlightExpression(SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_fts5_highlight_expression"
     """FTS5 highlight() function expression for marking matched terms."""
 
@@ -153,7 +153,7 @@ class SQLiteFTS5SnippetExpression(SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_fts5_snippet_expression"
     """FTS5 snippet() function expression for showing context around matched terms."""
 

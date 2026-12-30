@@ -19,7 +19,7 @@ class SQLiteRTreeCreateVirtualTable(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_rtree_create_virtual_table"
     """R-Tree CREATE VIRTUAL TABLE statement expression."""
 
@@ -50,7 +50,7 @@ class SQLiteRTreeRangeQuery(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_rtree_range_query"
     """R-Tree range query expression for spatial filtering in WHERE clauses."""
 

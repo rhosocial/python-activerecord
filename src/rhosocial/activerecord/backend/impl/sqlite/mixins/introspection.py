@@ -58,14 +58,14 @@ def _is_pragma_value_token(value: str) -> bool:
 
 @lru_cache(maxsize=1)
 def _dbstat_compiled_in() -> bool:
-    """Whether the linked SQLite library was built with the ``dbstat`` table.
+    """Whether the linked SQLite library was created with the ``dbstat`` table.
 
     ``PRAGMA compile_options`` names ``ENABLE_DBSTAT_VTAB`` when it was, and
     the library is the same one every connection in this process opens -- so a
     throwaway in-memory connection answers for all of them. The answer is
     cached because a compile-time fact does not change under a running
-    process, and answering it raises no exception outward: a build that cannot
-    answer is a build without the table, which is what ``False`` says.
+    process, and answering it raises no exception outward: a create that cannot
+    answer is a create without the table, which is what ``False`` says.
     """
     try:
         connection = sqlite3.connect(":memory:")
@@ -214,7 +214,7 @@ class SQLiteIntrospectionCapabilityMixin(
         """Whether per-table storage metrics introspection is supported.
 
         The answer is the ``dbstat`` virtual table, which is a compile-time
-        option (``SQLITE_ENABLE_DBSTAT_VTAB``) rather than a version: a build
+        option (``SQLITE_ENABLE_DBSTAT_VTAB``) rather than a version: a create
         without it has no page-level facts to report, and the honest answer
         is False rather than a storage list of zeroes.
         """
@@ -317,7 +317,7 @@ class SQLiteIntrospectionCapabilityMixin(
         conditions: "list",
         order_by: "Optional[list]" = None,
     ) -> Tuple[str, tuple]:
-        """Build a SELECT over ``sqlite_master`` as an expression tree.
+        """Create a SELECT over ``sqlite_master`` as an expression tree.
 
         Every introspection query that reads ``sqlite_master`` is this shape --
         a projection, a conjunction of conditions, and an optional ordering --
@@ -542,7 +542,7 @@ class SQLiteIntrospectionCapabilityMixin(
         meaning is decided in Python.
 
         Raises:
-            UnsupportedFeatureError: If this SQLite build has no ``dbstat``.
+            UnsupportedFeatureError: If this SQLite create has no ``dbstat``.
         """
         if not self.supports_table_storage_introspection():
             raise UnsupportedFeatureError(self.name, "table storage introspection")
@@ -936,7 +936,7 @@ class SQLiteIntrospectionCapabilityMixin(
         The opposite of :meth:`sqlite_master_query`'s catalogue relation: a
         user table is whatever its owner declared -- mixed case, a space, a
         reserved word -- so its name and its database are left to the
-        dialect's identifier renderer. The database is the attached name
+        dialect's identifier formatter. The database is the attached name
         SQLite calls a schema, which is why it rides on
         :class:`~...expression.table.SQLiteTable` rather than being spelled
         here. The alias is optional, and is what tells the two sides of a
@@ -1047,7 +1047,7 @@ class SQLiteIntrospectionCapabilityMixin(
 
         An empty column list answers with no rows. That case cannot arise from
         a real table -- SQLite requires at least one column -- but the branch
-        has to render, so it is a statement that selects no rows rather than a
+        has to format, so it is a statement that selects no rows rather than a
         special-case string.
         """
         params = expr.get_params()
@@ -1080,9 +1080,9 @@ class SQLiteIntrospectionCapabilityMixin(
             ).to_sql()
 
         # Every arm is a real QueryStatement, so the compound question is one
-        # node rather than a join of rendered text: the operator word is the
+        # node rather than a join of formatted text: the operator word is the
         # dialect's, and the projection, identifiers and parameters of each
-        # arm stay with the renderer that owns them.
+        # arm stay with the formatter that owns them.
         from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
@@ -1250,7 +1250,7 @@ class SQLiteIntrospectionCapabilityMixin(
         fractions are only meaningful together.
 
         The aliases ``l`` and ``r`` are what keep the two columns apart in the
-        rendered statement, and they are quoted like every other identifier.
+        formatted statement, and they are quoted like every other identifier.
         """
         from rhosocial.activerecord.backend.expression import Column, QueryStatement
 

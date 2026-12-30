@@ -18,7 +18,7 @@ COMPILE_TIME_PRAGMAS: Dict[str, PragmaInfo] = {
     "compile_options": PragmaInfo(
         name="compile_options",
         category=PragmaCategory.COMPILE_TIME,
-        description="Return the compile-time options used to build SQLite",
+        description="Return the compile-time options used to create SQLite",
         read_only=True,
         min_version=(3, 6, 23),
         value_type=list,

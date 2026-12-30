@@ -16,17 +16,17 @@ SQLite has no ``VARCHAR(n)`` that behaves differently from ``TEXT``, no
 suggestions are the affinities SQLite really stores, not a pretence of the
 SQL-standard family:
 
-* text and everything the adapters render as text (``UUID``, geometry,
+* text and everything the adapters format as text (``UUID``, geometry,
   bit strings, ranges, MAC addresses) -> ``TEXT``;
 * documents and containers (``dict``/``list``/``tuple``/``set``/``frozenset``,
   and ``Vector``, whose adapter writes JSON) -> ``JSON``, which SQLite stores
   as ``TEXT`` with JSON1 operations;
 * binary -> ``BLOB``;
 * numbers, booleans, temporal values -> ``INTEGER``/``REAL``/``NUMERIC``, as
-  the formatters render them.
+  the formatters format them.
 
 Every call returns a **fresh dict** whose values are this module's read-only
-templates. A ``DataType``'s dialect is a mutable rendering attribute, so a
+templates. A ``DataType``'s dialect is a mutable formatting attribute, so a
 caller binds the dialect on a **copy of the one entry it uses** -- the table
 itself is never rebound. Copying the whole table per call was measured at
 ~100 us (``copy.copy`` costs more than constructing a fresh instance), and the

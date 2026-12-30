@@ -67,7 +67,7 @@ def fresh_backend(path: str = ":memory:") -> SQLiteBackend:
     backend = SQLiteBackend(database=path)
     backend.connect()
     create_schema(backend)
-    # Adapt the dialect before asking it anything: the introspector builds
+    # Adapt the dialect before asking it anything: the introspector creates
     # SQL through the dialect, and an unadapted dialect has no version to
     # gate its statements on.
     backend.introspect_and_adapt()

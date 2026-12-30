@@ -3,7 +3,7 @@
 SQLite PRAGMA sub-introspectors.
 
 Provides direct access to SQLite's PRAGMA interface. These classes do not
-inherit from AbstractIntrospector — they are purpose-built "sub-introspectors"
+inherit from AbstractIntrospector — they are purpose-created "sub-introspectors"
 exposed as the `.pragma` property on SQLiteIntrospector and
 AsyncSQLiteIntrospector.
 

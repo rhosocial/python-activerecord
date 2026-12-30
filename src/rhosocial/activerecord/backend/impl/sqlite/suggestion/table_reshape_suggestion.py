@@ -3,7 +3,7 @@
 
 SQLite has no native structural rewrite and no partitions.  A reshape therefore
 creates a staging table from the caller's full CREATE TABLE declaration, copies
-the rows in ``INSERT ... SELECT`` batches the ActiveRecord layer builds, and
+the rows in ``INSERT ... SELECT`` batches the ActiveRecord layer creates, and
 renames the tables inside one transaction.  The rename chain is a sequence of
 ``ALTER TABLE ... RENAME TO`` statements, atomic because SQLite's DDL is
 transactional.  Online copy is refused rather than advertised: there is no
@@ -58,7 +58,7 @@ class SQLiteTableReshapeSuggestionMixin:
                 status=SuggestionAnswerStatus.REFUSED,
                 state=SuggestionValueState.ABSENT,
                 strategy=SwapStrategy.UNSUPPORTED,
-                reason="this SQLite build cannot rename a table",
+                reason="this SQLite create cannot rename a table",
                 alternatives=(ChangePointFallback.MIGRATION,),
             )
         final_name = request.resolved_final_name

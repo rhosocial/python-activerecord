@@ -258,7 +258,7 @@ class SQLiteDialect(
     # ILIKEMixin needs no override: SQLite has no native ILIKE operator and the
     # generic default of False says exactly that -- but the mixin is not
     # fail-closed, it is a portable fallback, so False selects the LOWER()-based
-    # rendering rather than refusing. Composing it therefore makes ILIKE work on
+    # formatting rather than refusing. Composing it therefore makes ILIKE work on
     # SQLite instead of leaving the statement unrenderable.
     ILIKEMixin,
     # SQLite's two True answers live in their own domain modules, ahead of the
@@ -275,7 +275,7 @@ class SQLiteDialect(
     IndexMixin,
     # No SequenceMixin here, and its absence is deliberate and separately
     # tested: SQLite has no sequence object, and the mixin's three formatters
-    # would be reachable through the dispatch and render CREATE/DROP/ALTER
+    # would be reachable through the dispatch and format CREATE/DROP/ALTER
     # SEQUENCE that the server rejects. The master switch is declared below so
     # a caller gating on it is told no rather than left without an answer.
     # test_sequence_capability_conformance pins exactly this pairing.
@@ -345,7 +345,7 @@ class SQLiteDialect(
     # DataType Support Protocol
     # Column Class Support Protocol
     # DDL statement protocols follow the DDL mixins: a protocol's empty
-    # body would otherwise win over the mixin that actually renders.
+    # body would otherwise win over the mixin that actually formats.
 ):
     """
     SQLite dialect implementation that adapts to the SQLite version.
@@ -462,7 +462,7 @@ class SQLiteDialect(
         return self.version_at_least((3, 38, 0))
 
     def format_json_function_expression(self, expr: "JSONDocumentValue") -> "Tuple[str, tuple]":
-        """Render a JSON path access with SQLite's own JSON1 functions.
+        """Format a JSON path access with SQLite's own JSON1 functions.
 
         Without this, ``JSONPathMode.FUNCTION`` fell through to the core
         default, which emits MySQL's ``JSON_UNQUOTE(JSON_EXTRACT(...))``.
@@ -608,7 +608,7 @@ class SQLiteDialect(
         return self.version_at_least((3, 35, 0))
 
     # Probed once per process and shared across instances: the result depends only on the
-    # linked SQLite library build, which is fixed for the lifetime of the process.
+    # linked SQLite library version, which is fixed for the lifetime of the process.
     _lateral_support: Optional[bool] = None
 
     def supports_lateral_join(self) -> bool:
@@ -616,7 +616,7 @@ class SQLiteDialect(
 
         No released SQLite version implements the ``LATERAL`` keyword (the
         grammar does not even reserve it), so this returns False on every
-        known build.  We nevertheless probe the linked library once and cache
+        known variants.  We nevertheless probe the linked library once and cache
         the result, so support is detected automatically if a future version
         introduces it.
         """
@@ -670,11 +670,11 @@ class SQLiteDialect(
         ), left_params + right_params
 
     def format_trim_expression(self, expr: "TrimExpression") -> "Tuple[str, tuple]":
-        """Render TRIM as SQLite's function form.
+        """Format TRIM as SQLite's function form.
 
         SQLite parses no ``trim(<chars> from <string>)`` syntax at all -- the
         standard spelling is a syntax error there, measured 2026-10-09 -- so the
-        node is rendered as the function form instead: ``TRIM(x[, chars])`` for
+        node is formatted as the function form instead: ``TRIM(x[, chars])`` for
         BOTH, ``LTRIM`` for LEADING and ``RTRIM`` for TRAILING. A one-character
         set, which is all the core contract allows, means the same thing in both
         spellings, so this is a spelling difference and never a semantic one.

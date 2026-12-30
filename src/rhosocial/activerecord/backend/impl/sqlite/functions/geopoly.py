@@ -247,7 +247,7 @@ def geopoly_debug(
     dialect: "SQLiteDialect",
     polygon: "bases.BaseExpression",
 ) -> "FunctionCall":
-    """Return text rendering of a polygon for debugging.
+    """Return text formatting of a polygon for debugging.
 
     Returns a text description of the polygon for debugging.
 

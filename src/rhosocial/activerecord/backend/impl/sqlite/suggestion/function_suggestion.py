@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/sqlite/suggestion/function_suggestion.py
 """SQLite's function-catalogue answer.
 
-The catalogue this dialect renders is a *suggestion* -- which spellings exist
+The catalogue this dialect formats is a *suggestion* -- which spellings exist
 here -- so it belongs in the fixed suggestion namespace. The version table
 itself is data that also feeds the version gate, and stays with the function
 mixin that declares it; the gate helper reads it lazily so this module never
@@ -31,12 +31,12 @@ __all__ = ["SQLiteFunctionSuggestionMixin"]
 _DEFAULT_FUNCTION_REQUEST = FunctionRequest()
 
 class SQLiteFunctionSuggestionMixin:
-    """SQLite's answer to "which function names does this dialect render"."""
+    """SQLite's answer to "which function names does this dialect format"."""
 
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the SQL function catalogue this dialect renders."""
+        """Return the SQL function catalogue this dialect formats."""
         from rhosocial.activerecord.backend.expression.functions import (
             __all__ as core_functions,
         )

@@ -46,7 +46,7 @@ from ..expression.types.types import (
 class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     """SQLite DataType formatting and parsing.
 
-    Implements ``DataTypeSupport`` so the dialect can render ``DataType``
+    Implements ``DataTypeSupport`` so the dialect can format ``DataType``
     expressions to SQL strings and parse raw SQL type strings back into
     ``DataType`` instances.
 
@@ -81,7 +81,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         it, which is what this replaces.
 
         Note the affinity collapse these formatters already perform -- every
-        integer width renders as ``INTEGER`` -- is a different decision and
+        integer width formats as ``INTEGER`` -- is a different decision and
         stays: it is SQLite's documented storage model, and it says nothing
         about range. Signedness is not a width, so it cannot collapse that way.
         """
@@ -89,7 +89,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
             raise TypeError(
                 f"unsigned must be a bool, got "
                 f"{type(data_type.unsigned).__name__}; it "
-                f"becomes a type modifier in the rendered DDL."
+                f"becomes a type modifier in the formatted DDL."
             )
         if not data_type.unsigned:
             return
@@ -136,13 +136,13 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
           admits.  https://sqlite.org/lang_createtable.html
 
         The affinity collapse these formatters already perform -- ``FLOAT`` and
-        ``DOUBLE PRECISION`` both render as ``REAL``, and ``DECIMAL`` as
+        ``DOUBLE PRECISION`` both format as ``REAL``, and ``DECIMAL`` as
         ``NUMERIC`` -- is a *different* decision and stays: it is SQLite's
         documented storage model.  Signedness is not a width, so it cannot
         collapse that way, and collapsing it would hand the caller a column that
         stores the negatives they declared it would not.
 
-        ``word`` is the word SQLite renders, not the concept the caller named,
+        ``word`` is the word SQLite formats, not the concept the caller named,
         so the message says what this backend would have written instead.
 
         ``UnsupportedFeatureError``, not ``ValueError``: this is a declaration
@@ -153,7 +153,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
             raise TypeError(
                 f"unsigned must be a bool, got "
                 f"{type(data_type.unsigned).__name__}; it "
-                f"becomes a type modifier in the rendered DDL."
+                f"becomes a type modifier in the formatted DDL."
             )
         if not data_type.unsigned:
             return
@@ -195,14 +195,14 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     def format_data_type_sqlite_blob(self, expr: SQLiteBlobType) -> Tuple[str, tuple]:
         return "BLOB", ()
 
-    # --- Core types (pure names) rendered per SQLite affinity ---
+    # --- Core types (pure names) formatted per SQLite affinity ---
 
     def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """SQLite accepts both spellings of this one type (its affinity regex
         matches ``INT`` and ``INTEGER`` alike), so the spelling is honoured."""
         if expr.spelling not in IntegerType.SPELLINGS:
             raise TypeError(
-                f"{type(self).__name__} cannot render "
+                f"{type(self).__name__} cannot format "
                 f"{expr.spelling!r}; it accepts "
                 f"{', '.join(IntegerType.SPELLINGS)}."
             )
@@ -217,7 +217,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         :meth:`_refuse_unsigned_numeric`.
 
         ``REAL`` is one of the two words SQLite's five storage classes use, and
-        the one this dialect already renders for ``FLOAT`` and ``DOUBLE
+        the one this dialect already formats for ``FLOAT`` and ``DOUBLE
         PRECISION`` as well -- so unlike the integer widths there is nothing to
         collapse here and the signedness is the only thing to answer for.  SQLite
         documents ``REAL`` as "floating point numbers, using an 8-byte IEEE 754
@@ -253,7 +253,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     def format_data_type_varchar(self, expr: VarCharType) -> Tuple[str, tuple]:
         if expr.spelling not in VarCharType.SPELLINGS:
             raise TypeError(
-                f"{type(self).__name__} cannot render {expr.spelling!r}; "
+                f"{type(self).__name__} cannot format {expr.spelling!r}; "
                 f"it accepts {', '.join(VarCharType.SPELLINGS)}."
             )
         return "TEXT", ()
@@ -274,7 +274,7 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         :meth:`_refuse_unsigned_numeric`."""
         if expr.spelling not in DecimalType.SPELLINGS:
             raise TypeError(
-                f"{type(self).__name__} cannot render {expr.spelling!r}; "
+                f"{type(self).__name__} cannot format {expr.spelling!r}; "
                 f"it accepts {', '.join(DecimalType.SPELLINGS)}."
             )
         self._refuse_unsigned_numeric(expr, "NUMERIC")
@@ -330,9 +330,9 @@ class SQLiteTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     # ------------------------------------------------------------------
     #
     # SQLite stores everything through type affinity: any type this mixin
-    # renders is genuinely storable, so the ``format_data_type_*`` family
+    # formats is genuinely storable, so the ``format_data_type_*`` family
     # above is the whole support declaration — the formatter *is* the
-    # "supported" answer. Anything this mixin does not render (e.g. enum,
+    # "supported" answer. Anything this mixin does not format (e.g. enum,
     # uuid, binary) is honestly absent, and covered by
     # ``suggest_substitute_types()`` instead.
     # ------------------------------------------------------------------

@@ -4,7 +4,7 @@
 Kept separate from the core ``AutoIncrementClause`` so that node stays
 fail-closed on dialects (SQLite included) whose ``supports_auto_increment_column()``
 answers False. Only the backend's integer-key suggestion produces this node,
-and only SQLite's dialect renders it.
+and only SQLite's dialect formats it.
 """
 from typing import TYPE_CHECKING
 

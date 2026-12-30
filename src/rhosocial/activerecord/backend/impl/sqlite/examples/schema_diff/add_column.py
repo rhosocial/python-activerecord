@@ -50,14 +50,14 @@ backend.execute(sql, params)
 # ============================================================
 
 creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-snapshot_before = creator.build(schema="main")
+snapshot_before = creator.create(schema="main")
 
 # Add a new column
 expr = AlterTableStatement(dialect, "users", AddColumnAction(dialect, ColumnDefinition(dialect, "email", TextType())))
 sql, params = expr.to_sql()
 backend.execute(sql, params)
 
-snapshot_after = creator.build(schema="main")
+snapshot_after = creator.create(schema="main")
 
 differ = SQLiteSchemaDiffer()
 diff = differ.compare(snapshot_before, snapshot_after)

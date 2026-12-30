@@ -51,7 +51,7 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-procedure \
     --describe
 ```
 
-### 3. Dry-run: render each step's SQL without executing
+### 3. Dry-run: format each step's SQL without executing
 
 ```bash
 python -m rhosocial.activerecord.backend.impl.sqlite named-procedure \
@@ -112,7 +112,7 @@ def create_demo_db() -> str:
 
     The named procedure references tables created by the
     order_expressions example module. Those tables only exist in the
-    module's own in-memory backend at import time, so this helper builds
+    module's own in-memory backend at import time, so this helper creates
     them in a file db the procedure CLI can actually connect to.
 
     Returns:
@@ -171,7 +171,7 @@ def main():
     )
 
     # 3. Dry-run
-    print("\n【3】Dry-run: render each step's SQL, don't execute")
+    print("\n【3】Dry-run: format each step's SQL, don't execute")
     run_cli_command(
         [
             "named-procedure",

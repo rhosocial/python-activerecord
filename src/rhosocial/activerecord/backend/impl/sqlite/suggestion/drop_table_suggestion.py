@@ -30,7 +30,7 @@ __all__ = ["SQLiteDropTableSuggestionMixin"]
 
 
 class SQLiteDropTableSuggestionMixin:
-    """Render the supplied table reference as one inline DROP TABLE statement."""
+    """Format the supplied table reference as one inline DROP TABLE statement."""
 
     def suggest_drop_table(
         self, request: Union[DropTableRequest, PartitionTableDropRequest]

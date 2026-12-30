@@ -289,7 +289,7 @@ class SQLiteExplainQueryPlanRow(BaseModel):
     """One row from ``EXPLAIN QUERY PLAN <stmt>``.
 
     Attributes:
-        id:      Row identifier (used to build the tree structure).
+        id:      Row identifier (used to create the tree structure).
         parent:  ``id`` of the parent row (0 means top-level).
         notused: Reserved / unused field (always 0 in current SQLite).
         detail:  Human-readable description of the query step.
@@ -439,7 +439,7 @@ class SQLiteExplainQueryPlanResult(BaseExplainResult):
           a lookup.
         * ``USING AUTOMATIC COVERING INDEX`` / ``USING AUTOMATIC INDEX`` --
           the planner's transient index, classified by its covering
-          capability: it really does satisfy the access from an index built
+          capability: it really does satisfy the access from an index created
           for this execution. It is **not** a persistent index and says
           nothing about the schema, so no verdict here means "an index exists
           that could be reused".

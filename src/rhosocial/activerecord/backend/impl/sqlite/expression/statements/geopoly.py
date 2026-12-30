@@ -19,7 +19,7 @@ class SQLiteGeopolyCreateVirtualTable(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_geopoly_create_virtual_table"
     """Geopoly CREATE VIRTUAL TABLE statement expression.
 
@@ -46,7 +46,7 @@ class SQLiteGeopolyContainsExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_geopoly_contains_expression"
     """Geopoly point-in-polygon query expression."""
 
@@ -70,7 +70,7 @@ class SQLiteGeopolyAreaExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_geopoly_area_expression"
     """Geopoly area calculation expression."""
 

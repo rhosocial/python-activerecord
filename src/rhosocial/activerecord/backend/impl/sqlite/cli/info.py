@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/sqlite/cli/info.py
 """SQLite's adapter for the shared backend ``info`` command.
 
-The vocabulary, section selection, rendering and exit codes live in
+The vocabulary, section selection, formatting and exit codes live in
 :mod:`rhosocial.activerecord.backend.cli.info`; this module supplies SQLite's
 answers: connection flags from :mod:`.connection`, a ``SQLiteBackend`` factory
 (defaulting to an in-memory database), the capability protocol families this

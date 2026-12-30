@@ -59,7 +59,7 @@ class SQLiteIndexSuggestionMixin:
                     [],
                     {
                         "types": f"SQLite has no {preferred} index type",
-                        "using_clause": "no USING clause can be rendered without a type",
+                        "using_clause": "no USING clause can be formatted without a type",
                     },
                 ),
             )
@@ -73,7 +73,7 @@ class SQLiteIndexSuggestionMixin:
                 [],
                 {
                     "types": f"SQLite has no {preferred} index type",
-                    "using_clause": "no USING clause is rendered for the default",
+                    "using_clause": "no USING clause is formatted for the default",
                 },
             ),
         )

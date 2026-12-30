@@ -5,7 +5,7 @@ Clause named expression examples — WHERE / JOIN / GROUP BY / ORDER BY / LIMIT.
 Each function takes 'dialect' as first parameter and returns
 a BaseExpression that demonstrates a specific SQL clause.
 
-These are building-block examples that show how individual clauses
+These are constructing-block examples that show how individual clauses
 compose into complete queries.
 """
 
@@ -30,7 +30,7 @@ from ..defaults import DEFAULT_ORDER_STATUS
 def where_example(dialect, status: str = "active"):
     """SELECT with WHERE filter.
 
-    Demonstrates the WhereClause building block.
+    Demonstrates the WhereClause constructing block.
 
     Args:
         dialect: SQL dialect instance.
@@ -53,7 +53,7 @@ def where_example(dialect, status: str = "active"):
 def join_example(dialect, user_id: int = 1):
     """SELECT with JOIN.
 
-    Demonstrates JoinClause and JoinType building blocks.
+    Demonstrates JoinClause and JoinType constructing blocks.
 
     Args:
         dialect: SQL dialect instance.
@@ -86,7 +86,7 @@ def join_example(dialect, user_id: int = 1):
 def group_by_example(dialect, min_total: float = 100.0):
     """SELECT with GROUP BY and HAVING.
 
-    Demonstrates GroupByHavingClause building block.
+    Demonstrates GroupByHavingClause constructing block.
 
     Args:
         dialect: SQL dialect instance.
@@ -139,7 +139,7 @@ def order_by_example(dialect, limit: int = 10):
 def distinct_example(dialect):
     """SELECT DISTINCT.
 
-    Demonstrates the SelectModifier building block.
+    Demonstrates the SelectModifier constructing block.
 
     Args:
         dialect: SQL dialect instance.

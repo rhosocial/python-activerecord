@@ -29,7 +29,7 @@ class SQLiteJsonExtractFunction(
     spelling.
 
     It exists because ``json_extract`` is a real function with its own
-    rendering, and building it through :class:`FunctionCall` would leave the
+    formatting, and constructing it through :class:`FunctionCall` would leave the
     function's identity inside a name string. The path is an expression
     (usually a string literal), so it binds like any other operand and never
     reaches the SQL as hand-concatenated text.
@@ -47,5 +47,5 @@ class SQLiteJsonExtractFunction(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sqlite_json_extract_function"

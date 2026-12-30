@@ -4,7 +4,7 @@
 SQLite's only database-generated integer key is the rowid alias spelled
 ``INTEGER PRIMARY KEY AUTOINCREMENT``. It is not the bare ``AUTO_INCREMENT``
 marker (``supports_auto_increment_column()`` is deliberately False), so this
-answer builds the dialect's own clause rather than consulting that probe.
+answer creates the dialect's own clause rather than consulting that probe.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (

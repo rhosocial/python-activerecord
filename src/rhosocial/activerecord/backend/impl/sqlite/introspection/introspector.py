@@ -363,7 +363,7 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
         ``PRAGMA table_info`` says a column is unique no more than it says a
         table has a foreign key. Reporting ``False`` for a column the engine
         has a unique index on is the wrong answer, not a conservative one --
-        a caller building a model from it would drop a constraint that exists.
+        a caller constructing a model from it would drop a constraint that exists.
         """
         columns = []
         has_auto_increment = ddl is not None and "AUTOINCREMENT" in ddl.upper()
@@ -410,7 +410,7 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
                     # PRAGMA table_info says a column is unique no more than it
                     # says a table has a foreign key. Reporting False for a
                     # column the engine has a unique index on is the wrong
-                    # answer rather than a conservative one -- a caller building
+                    # answer rather than a conservative one -- a caller constructing
                     # a model from it would drop a constraint that exists.
                     is_unique=(
                         is_pk
@@ -601,7 +601,7 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
         schema: str,
         filter_condition: Optional[str] = None,
     ) -> IndexInfo:
-        """Build one ``IndexInfo`` from ``index_list`` and ``index_xinfo``.
+        """Create one ``IndexInfo`` from ``index_list`` and ``index_xinfo``.
 
         ``PRAGMA index_list`` answers the index's own facts: whether it is
         unique (its ``unique`` column), what created it (``origin``: ``c`` for
@@ -731,9 +731,9 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
     # ------------------------------------------------------------------ #
 
     def _use_table_list(self) -> bool:
-        """Whether ``PRAGMA table_list`` can answer this build.
+        """Whether ``PRAGMA table_list`` can answer this create.
 
-        It carries ``wr`` and ``strict`` directly, so a build that has it need
+        It carries ``wr`` and ``strict`` directly, so a create that has it need
         not parse the table DDL for those traits. The probe is the dialect's
         because the version belongs to the connected server, not to the
         ``sqlite3`` module the process happens to import.
@@ -802,7 +802,7 @@ class SQLiteIntrospectorMixin(IntrospectorMixin):
         """The table's storage traits, read from flags or from its DDL.
 
         ``PRAGMA table_list`` reports ``wr`` and ``strict`` as flags; a
-        build without that pragma has only the statement text, where they
+        create without that pragma has only the statement text, where they
         follow the closing parenthesis. Reading the tail rather than the
         whole statement keeps a column named ``strict`` from being mistaken
         for the table option.
@@ -1380,7 +1380,7 @@ class SQLiteIntrospector(SQLiteIntrospectorMixin, AbstractIntrospector):
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """The two row sets the storage reducer needs, or two empty ones.
 
-        Empty rather than an error when the build has no ``dbstat``: the
+        Empty rather than an error when the create has no ``dbstat``: the
         family is not answerable here, and the reducer keeps every slot
         ``None`` -- the same answer a caller sees for an unsupported family
         on any other backend, arrived at without raising.
@@ -1400,11 +1400,11 @@ class SQLiteIntrospector(SQLiteIntrospectorMixin, AbstractIntrospector):
         include_system: bool = False,
         table_type: Optional[str] = None,
     ) -> List[IntrospectionTableInfo]:
-        """List tables, with the storage slots filled where this build can.
+        """List tables, with the storage slots filled where this create can.
 
         The base flow asks one question and parses its rows; this override
         adds the two storage questions beside it, gated by the dialect's
-        ``supports_table_storage_introspection``. A build without ``dbstat``
+        ``supports_table_storage_introspection``. A create without ``dbstat``
         answers the same list with the slots left ``None`` -- one code path,
         one cache key, no second shape.
         """
@@ -1876,7 +1876,7 @@ class AsyncSQLiteIntrospector(SQLiteIntrospectorMixin, AsyncAbstractIntrospector
         """The async twin of :meth:`SQLiteIntrospector.collect_table_storage`.
 
         Same two statements, awaited; the same empty-pair answer when the
-        build has no ``dbstat``, so the async and sync reductions see the
+        create has no ``dbstat``, so the async and sync reductions see the
         same inputs and cannot disagree.
         """
         if not self.dialect.supports_table_storage_introspection():
@@ -2045,7 +2045,7 @@ class AsyncSQLiteIntrospector(SQLiteIntrospectorMixin, AsyncAbstractIntrospector
 
         The sync helper reads ``self.list_schemas()`` directly; here that
         method is a coroutine, so the names are awaited before the order is
-        built rather than passed as an unrun coroutine.
+        created rather than passed as an unrun coroutine.
         """
         return self.ordered_schema_names(await self.list_schemas(), schema)
 

@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/sqlite/adapters/network.py
 """MAC-address and IP-address adapters for SQLite (canonical TEXT).
 
-Standard SQLite builds have no MAC or IP address type. A TEXT column carrying
+Standard SQLite variants have no MAC or IP address type. A TEXT column carrying
 the canonical form is portable, human-readable, and directly comparable, so
 that is the storage shape these adapters use.
 """

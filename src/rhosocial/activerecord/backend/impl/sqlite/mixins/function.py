@@ -31,8 +31,8 @@ class SQLiteFunctionMixin(SQLiteFunctionSuggestionMixin):
         # compile-time option, and only became core in 3.38.0 -- so a hard
         # version floor cannot express their availability: CI runs a 3.35.0
         # server where json_extract executes fine, which is how the wrong
-        # 3.38.0 floor recorded here was disproved once the render-time gate
-        # started enforcing it. Availability on an old build depends on how
+        # 3.38.0 floor recorded here was disproved once the format-time gate
+        # started enforcing it. Availability on an old create depends on how
         # SQLite was compiled, not on the version number, so these carry no
         # floor and the query surface answers "no constraint recorded".
         "json_extract": (None, None),
@@ -451,7 +451,7 @@ class SQLiteFunctionMixin(SQLiteFunctionSuggestionMixin):
 
 
     def format_sqlite_json_extract_function(self, expr: "SQLiteJsonExtractFunction") -> Tuple[str, tuple]:
-        """Render ``json_extract(expression, path)``.
+        """Format ``json_extract(expression, path)``.
 
         SQLite specific: the same concept is ``->`` / ``->>`` on PostgreSQL and
         ``JSON_EXTRACT`` with its own path grammar on MySQL, which is why this

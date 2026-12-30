@@ -27,7 +27,7 @@ serve and import nothing from it.
 
 These are facts of the *fixtures the examples run against*, not facts of the
 library: ``"pending"`` is the status the demo ``orders`` table is seeded with,
-and ``"custom_table"`` is the one table the custom-table migration builds and
+and ``"custom_table"`` is the one table the custom-table migration creates and
 drops. No library module reads either of them, and putting them in the
 library would give the library a demo default with no reader -- a capital
 name nothing earns.
@@ -51,7 +51,7 @@ DEFAULT_ORDER_STATUS: str = "pending"
 #: The table the custom-table migration creates when the caller names none.
 #:
 #: ``create_custom_table`` and ``drop_custom_table`` are the two halves of one
-#: migration: the second has to drop the table the first built. Writing the
+#: migration: the second has to drop the table the first created. Writing the
 #: name down twice would be two places that have to stay in step with nothing
 #: keeping them in step, and a migration that created a table its ``down()``
 #: could not drop is a silent failure rather than an error.

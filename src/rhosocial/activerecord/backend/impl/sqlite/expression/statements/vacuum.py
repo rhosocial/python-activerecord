@@ -19,7 +19,7 @@ class SQLiteVacuumStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression.
+        """The dialect method that formats this expression.
 
         Declared rather than reached through a ``to_sql`` override: the node
         names its formatter and the dialect supplies it. A node that calls the
@@ -74,7 +74,7 @@ class SQLiteAnalyzeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect method that renders this expression.
+        """The dialect method that formats this expression.
 
         Declared rather than reached through a ``to_sql`` override: the node
         names its formatter and the dialect supplies it. A node that calls the

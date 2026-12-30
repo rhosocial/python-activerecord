@@ -49,7 +49,7 @@ python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
     --describe
 ```
 
-### 3. Dry-run: render SQL without executing
+### 3. Dry-run: format SQL without executing
 
 ```bash
 python -m rhosocial.activerecord.backend.impl.sqlite named-expression \
@@ -122,8 +122,8 @@ def main():
         ]
     )
 
-    # 3. Dry-run: render SQL only
-    print("\n【3】Dry-run: render SQL, don't execute")
+    # 3. Dry-run: format SQL only
+    print("\n【3】Dry-run: format SQL, don't execute")
     run_cli_command(
         [
             "named-expression",
@@ -137,7 +137,7 @@ def main():
     )
 
     # 4. Execute named query
-    # The named expression only builds SQL; the tables must exist in the
+    # The named expression only creates SQL; the tables must exist in the
     # target database. Pre-populate a temp file db via the query subcommand.
     print("\n【4】Execute named query")
     import tempfile

@@ -153,7 +153,7 @@ class SQLiteStatusIntrospectorMixin:
         databases: List[DatabaseBriefInfo],
         version: str,
     ) -> ServerOverview:
-        """Build ServerOverview from collected data.
+        """Create ServerOverview from collected data.
 
         Args:
             configuration: Configuration parameters

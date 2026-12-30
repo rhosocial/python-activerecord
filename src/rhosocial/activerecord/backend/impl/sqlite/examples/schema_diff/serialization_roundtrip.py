@@ -53,7 +53,7 @@ backend.execute(sql, params)
 # ============================================================
 
 creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-snapshot_before = creator.build(schema="main")
+snapshot_before = creator.create(schema="main")
 
 # Serialize, then deserialize the snapshot
 snapshot_json = json.dumps(snapshot_before.to_dict(), default=str)
@@ -64,7 +64,7 @@ expr = DropNamedRelationRef(dialect, Table(dialect, "books"))
 sql, params = expr.to_sql()
 backend.execute(sql, params)
 
-snapshot_after = creator.build(schema="main")
+snapshot_after = creator.create(schema="main")
 
 # Compare loaded (before) vs current (after)
 differ = SQLiteSchemaDiffer()

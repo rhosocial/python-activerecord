@@ -27,7 +27,7 @@ class SQLiteSubstituteTypeSuggestionMixin:
         Values are the suggested replacement DataType **classes**. Suggestions
         reflect SQLite's real storage model: ``uuid`` / ``enum`` / ``xml`` /
         ``array`` are stored as text, ``binary`` / ``varbinary`` as a blob.
-        Types the type mixin does render are deliberately absent: suggested
+        Types the type mixin does format are deliberately absent: suggested
         keys and supported keys are disjoint by contract.
         """
         from ..expression.types.types import SQLiteBlobType, SQLiteTextType

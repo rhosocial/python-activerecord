@@ -16,7 +16,7 @@ class SQLiteInsertStatement(InsertStatement):
 
     SQLite supports the ``INSERT OR REPLACE`` / ``INSERT OR IGNORE`` conflict
     resolution forms, which have no direct generic equivalent. These are carried
-    as typed flags here and rendered by ``SQLiteDMLMixin.format_insert_statement``.
+    as typed flags here and formatted by ``SQLiteDMLMixin.format_insert_statement``.
     """
 
     def __init__(

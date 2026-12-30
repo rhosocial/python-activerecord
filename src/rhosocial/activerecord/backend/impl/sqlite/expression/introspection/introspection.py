@@ -84,7 +84,7 @@ class SQLitePragmaQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_pragma_query_statement"
 
 
@@ -123,7 +123,7 @@ class SQLitePragmaSetStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_pragma_set_statement"
 
 
@@ -147,7 +147,7 @@ class SQLiteTableCountStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_count_statement"
 
 
@@ -182,7 +182,7 @@ class SQLiteTableDdlStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_ddl_statement"
 
 
@@ -216,7 +216,7 @@ class SQLiteIndexDdlStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_ddl_statement"
 
 
@@ -251,7 +251,7 @@ class SQLiteTableStorageStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_storage_statement"
 
 
@@ -283,5 +283,5 @@ class SQLiteIndexOwnerStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_index_owner_statement"

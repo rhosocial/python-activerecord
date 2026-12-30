@@ -13,7 +13,7 @@ touching the probes, and the difference is read off the node's identity:
 
 * a core object carrying ``schema_name`` is refused, unchanged, because SQLite
   has no schema of that kind;
-* a :class:`~...expression.table.SQLiteTable` carrying ``schema_name`` renders,
+* a :class:`~...expression.table.SQLiteTable` carrying ``schema_name`` formats,
   because it stands for an attached database, which SQLite does have;
 * ``catalog_name`` stays refused either way -- SQLite has no level above the
   attached-database name.
@@ -36,10 +36,10 @@ __all__ = ["SQLiteObjectNameMixin"]
 
 
 class SQLiteObjectNameMixin(NamespaceMixin):
-    """Renders a table name, accepting SQLite's own schema level."""
+    """Formats a table name, accepting SQLite's own schema level."""
 
     def format_table_object(self, expr: "RelationObject") -> Tuple[str, tuple]:
-        """Render *expr* as a table name.
+        """Format *expr* as a table name.
 
         Args:
             expr: The table being named.

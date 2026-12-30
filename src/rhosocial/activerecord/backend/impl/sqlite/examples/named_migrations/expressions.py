@@ -18,7 +18,7 @@ from ..defaults import DEFAULT_CUSTOM_TABLE_NAME
 DDL named expression functions for migration examples.
 
 Each function receives a *dialect* and returns a DDL expression object.
-These are the building blocks used by NamedMigration up()/down() methods.
+These are the constructing blocks used by NamedMigration up()/down() methods.
 """
 
 

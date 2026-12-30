@@ -78,7 +78,7 @@ class SQLiteDateTimeMixin:
         raise UnsupportedFeatureError(
             self.name,
             "standalone INTERVAL literal",
-            "Use date_add/date_sub so SQLite can render the interval as a datetime modifier.",
+            "Use date_add/date_sub so SQLite can format the interval as a datetime modifier.",
         )
 
     @staticmethod
@@ -127,7 +127,7 @@ class SQLiteDateTimeMixin:
         the julianday origin too, so the negative direction needs no special
         case: ``end`` before ``start`` simply subtracts to a negative number.
 
-        The rendering writes ``end`` first, so its parameters are collected
+        The formatting writes ``end`` first, so its parameters are collected
         first as well -- bind order follows the SQL, not the constructor's
         argument order.
         """

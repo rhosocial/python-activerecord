@@ -29,7 +29,7 @@ class SQLiteDDLColumnMixin:
     What is left here is what SQLite genuinely spells differently: the
     ``AUTOINCREMENT`` tail on its primary-key grammar, booleans inlined as
     ``1``/``0``, and the placement rules only the column definition can
-    check. Everything else the core already renders — its IF [NOT] EXISTS
+    check. Everything else the core already formats — its IF [NOT] EXISTS
     probes default to the answers SQLite gives, so the shared formatters
     refuse those qualifiers without a per-dialect copy.
     """
@@ -58,7 +58,7 @@ class SQLiteDDLColumnMixin:
         """Format the value clause of a DEFAULT constraint (SQLite).
 
         SQLite does not support parameterized DEFAULT in CREATE TABLE, so
-        values are inlined directly. Booleans render as ``1``/``0`` (SQLite
+        values are inlined directly. Booleans format as ``1``/``0`` (SQLite
         has no native boolean literal); everything else delegates to the
         generic implementation.
 
@@ -82,7 +82,7 @@ class SQLiteDDLColumnMixin:
         is decided before delegating: an inline comment is refused (SQLite has
         no column-comment mechanism at all), and ``AUTOINCREMENT`` is refused
         anywhere but on an ``INTEGER`` primary key. Both are checked here rather
-        than in the renderer because both are facts about the column, and this
+        than in the formatter because both are facts about the column, and this
         override is the only place that sees the column type.
         """
         if expr.comment:

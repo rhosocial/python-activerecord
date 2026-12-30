@@ -22,7 +22,7 @@ conflation the DataType/Column separation forbids.
 The evidence, per entry group (all measured on SQLite 3.50.4)
 -------------------------------------------------------------
 * **bool** -> :class:`~...column_types.BooleanColumn`. Stored INTEGER 0/1; the
-  boolean battery passes in full except for rendering-discipline items
+  boolean battery passes in full except for formatting-discipline items
   (``= 1`` / ``= 0`` literals, which the framework forbids anyway).
 * **int / float / decimal.Decimal** -> :class:`~...column_types.IntegerColumn`
   / :class:`~...column_types.NumericColumn` / ``NumericColumn``. SQLite has
@@ -69,13 +69,13 @@ The evidence, per entry group (all measured on SQLite 3.50.4)
   JSON. The family operations belong to a backend that has them, and such a
   backend declares its own class deriving from the core one.
 
-The JSON1 build assumption
+The JSON1 create assumption
 --------------------------
 Every JSON entry rests on the **JSON1** functions. Since 3.38.0 they are part
-of the SQLite build proper; below that they were a compile-time extension, and
+of the SQLite create proper; below that they were a compile-time extension, and
 the detection already lives on the dialect
 (:meth:`~rhosocial.activerecord.backend.impl.sqlite.dialect.SQLiteDialect.supports_json_type`).
-This table claims the pairing; the build is the dialect's fact to report when
+This table claims the pairing; the create is the dialect's fact to report when
 the JSON operations are consulted.
 """
 

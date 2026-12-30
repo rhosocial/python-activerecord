@@ -7,7 +7,7 @@ types a backend spells for itself, and the literal-construction protocol. This
 module is SQLite's second tier. SQLite has two such types and no more:
 
 * ``bytes`` becomes a blob literal, ``X'0102FF'`` with uppercase hex. It is
-  rendered from the bytes rather than from the base64 spelling an artifact
+  formatted from the bytes rather than from the base64 spelling an artifact
   carries, which is why a node holds ``bytes`` in the first place.
 * ``UUID`` becomes quoted text, because all SQLite has is a ``TEXT`` column.
 
@@ -28,7 +28,7 @@ class LiteralValueMixin:
 
 
     def format_literal(self, expr: Any) -> str:
-        """Render *expr* as inline SQL text, SQLite's spelling where it has one.
+        """Format *expr* as inline SQL text, SQLite's spelling where it has one.
 
         Args:
             expr: The host expr to write into the statement.

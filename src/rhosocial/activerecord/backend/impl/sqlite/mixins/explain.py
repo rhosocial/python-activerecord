@@ -62,7 +62,7 @@ class SQLiteExplainMixin:
         return False
 
     def supports_explain_format_text(self) -> bool:
-        """SQLite renders the default text form."""
+        """SQLite formats the default text form."""
         return True
 
     def supports_explain_format_json(self) -> bool:
@@ -95,7 +95,7 @@ class SQLiteExplainMixin:
         ExplainType.QUERY_PLAN maps to the second form; all other types
         (and the default None) use the first form.  An ANALYZE request is
         refused rather than dropped: SQLite has no statement that executes
-        and measures the plan, so silently rendering a plain plan would answer
+        and measures the plan, so silently formatting a plain plan would answer
         a different question than the caller asked.
         """
         from rhosocial.activerecord.backend.expression.statements import ExplainType

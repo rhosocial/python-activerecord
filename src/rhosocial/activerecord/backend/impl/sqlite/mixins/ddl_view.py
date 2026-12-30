@@ -105,7 +105,7 @@ class SQLiteViewMixin:
         """Format CREATE VIEW statement for SQLite.
 
         SQLite's grammar has no ``OR REPLACE`` alternative, so a replace
-        request is refused before any SQL exists. Rendering it as
+        request is refused before any SQL exists. Formatting it as
         ``IF NOT EXISTS`` -- which SQLite's grammar does have -- would leave
         the old view's definition in place and report success, which is not
         what the caller asked for.
