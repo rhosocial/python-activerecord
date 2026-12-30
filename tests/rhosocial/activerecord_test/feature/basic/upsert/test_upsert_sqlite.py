@@ -122,12 +122,14 @@ def test_do_nothing_leaves_the_existing_row_and_the_proposal(upsert_tables):
     assert first.save() == 1
 
     second = UpsertItem(owner="o", item_key="k", expires_at=20, note="second")
-    outcome = second.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
+    affected = second.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
 
+    assert affected == 0
+    outcome = second.upsert_outcome
+    assert outcome is not None
     assert outcome.status is UpsertStatus.IGNORED
     assert outcome.affected_rows == 0
     assert outcome.record_is_new is True
-    assert outcome == 0
     assert second.is_new_record is True
     assert second.id is None
     stored = _stored()
@@ -139,10 +141,13 @@ def test_do_nothing_leaves_the_existing_row_and_the_proposal(upsert_tables):
 
 def test_do_nothing_on_a_new_row_reports_inserted(upsert_tables):
     record = UpsertItem(owner="o", item_key="k", expires_at=10)
-    outcome = record.save(
+    affected = record.save(
         on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key"))
     )
 
+    assert affected >= 1
+    outcome = record.upsert_outcome
+    assert outcome is not None
     assert outcome.status is UpsertStatus.INSERTED
     assert outcome.affected_rows >= 1
     assert outcome.record_is_new is False
@@ -154,12 +159,15 @@ def test_do_update_writes_only_the_named_columns(upsert_tables):
     first.save()
 
     second = UpsertItem(owner="o", item_key="k", expires_at=20, note="second")
-    outcome = second.save(
+    affected = second.save(
         on_conflict=ConflictPolicy.do_update(
             target=("owner", "item_key"), update_columns=("expires_at",)
         )
     )
 
+    assert affected >= 1
+    outcome = second.upsert_outcome
+    assert outcome is not None
     assert outcome.status is UpsertStatus.WRITTEN
     assert outcome.affected_rows >= 1
     assert outcome.record_is_new is False
@@ -184,15 +192,19 @@ def test_a_guard_decides_whether_the_overwrite_happens(upsert_tables):
     )
 
     stale = UpsertItem(owner="o", item_key="k", expires_at=20)
-    stale_outcome = stale.save(
-        on_conflict=ConflictPolicy.do_update(
-            target=("owner", "item_key"),
-            update_columns=("expires_at",),
-            update_where=guard,
+    assert (
+        stale.save(
+            on_conflict=ConflictPolicy.do_update(
+                target=("owner", "item_key"),
+                update_columns=("expires_at",),
+                update_where=guard,
+            )
         )
+        == 0
     )
+    stale_outcome = stale.upsert_outcome
+    assert stale_outcome is not None
     assert stale_outcome.status is UpsertStatus.UNCHANGED
-    assert stale_outcome == 0
     assert _stored().expires_at == 30
 
     fresher = UpsertItem(owner="o", item_key="k", expires_at=40)
@@ -203,8 +215,10 @@ def test_a_guard_decides_whether_the_overwrite_happens(upsert_tables):
             update_where=guard,
         )
     )
-    assert affected.status is UpsertStatus.WRITTEN
-    assert affected.affected_rows >= 1
+    assert affected >= 1
+    fresher_outcome = fresher.upsert_outcome
+    assert fresher_outcome is not None
+    assert fresher_outcome.status is UpsertStatus.WRITTEN
     assert _stored().expires_at == 40
 
 

@@ -61,20 +61,26 @@ async def test_async_do_nothing_and_do_update_match_the_sync_track(async_upsert_
         assert await first.save() == 1
 
         duplicate = model(owner="o", item_key="k", expires_at=20, note="second")
-        ignored = await duplicate.save(
+        ignored_rows = await duplicate.save(
             on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key"))
         )
+        assert ignored_rows == 0
+        ignored = duplicate.upsert_outcome
+        assert ignored is not None
         assert ignored.status is UpsertStatus.IGNORED
         assert ignored.affected_rows == 0
         assert ignored.record_is_new is True
         assert duplicate.is_new_record is True
 
         overwrite = model(owner="o", item_key="k", expires_at=20, note="second")
-        written = await overwrite.save(
+        written_rows = await overwrite.save(
             on_conflict=ConflictPolicy.do_update(
                 target=("owner", "item_key"), update_columns=("expires_at",)
             )
         )
+        assert written_rows >= 1
+        written = overwrite.upsert_outcome
+        assert written is not None
         assert written.status is UpsertStatus.WRITTEN
         assert written.affected_rows >= 1
         assert written.record_is_new is False

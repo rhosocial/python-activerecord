@@ -1037,12 +1037,10 @@ class BaseActiveRecord(
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
-            UpsertOutcome: When ``on_conflict`` is given, the return value is an
-                 ``int`` subclass carrying ``status`` (``INSERTED`` / ``IGNORED``
-                 / ``WRITTEN`` / ``UNCHANGED``), ``affected_rows`` and
-                 ``record_is_new`` (the instance state after the write). The
-                 number is still the affected row count, so ``== 0`` keeps
-                 working.
+            When ``on_conflict`` is given, ``record.upsert_outcome`` is set to an
+            ``UpsertOutcome`` describing the same write (``status`` /
+            ``affected_rows`` / ``record_is_new``); the return value stays the
+            affected row count.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
@@ -1065,6 +1063,7 @@ class BaseActiveRecord(
             # Validate at the entry so a mistaken field fails as ValueError here,
             # not wrapped into a DatabaseError by the write path below.
             self.__class__._check_conflict_policy(on_conflict, self.backend())
+        self._upsert_outcome = None
         try:
             self.validate_fields()
         except Exception as e:
@@ -1076,7 +1075,7 @@ class BaseActiveRecord(
             result = self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
             if on_conflict is not None:
-                return UpsertOutcome.for_policy(
+                self._upsert_outcome = UpsertOutcome.for_policy(
                     on_conflict.action,
                     result,
                     record_is_new=self.is_new_record,
@@ -2290,12 +2289,10 @@ class AsyncBaseActiveRecord(
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
-            UpsertOutcome: When ``on_conflict`` is given, the return value is an
-                 ``int`` subclass carrying ``status`` (``INSERTED`` / ``IGNORED``
-                 / ``WRITTEN`` / ``UNCHANGED``), ``affected_rows`` and
-                 ``record_is_new`` (the instance state after the write). The
-                 number is still the affected row count, so ``== 0`` keeps
-                 working.
+            When ``on_conflict`` is given, ``record.upsert_outcome`` is set to an
+            ``UpsertOutcome`` describing the same write (``status`` /
+            ``affected_rows`` / ``record_is_new``); the return value stays the
+            affected row count.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
@@ -2318,6 +2315,7 @@ class AsyncBaseActiveRecord(
             # Validate at the entry so a mistaken field fails as ValueError here,
             # not wrapped into a DatabaseError by the write path below.
             self.__class__._check_conflict_policy(on_conflict, self.backend())
+        self._upsert_outcome = None
         try:
             await self.validate_fields()
         except Exception as e:
@@ -2329,7 +2327,7 @@ class AsyncBaseActiveRecord(
             result = await self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
             if on_conflict is not None:
-                return UpsertOutcome.for_policy(
+                self._upsert_outcome = UpsertOutcome.for_policy(
                     on_conflict.action,
                     result,
                     record_is_new=self.is_new_record,
