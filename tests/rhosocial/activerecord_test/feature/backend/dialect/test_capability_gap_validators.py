@@ -36,21 +36,17 @@ class NoDropViewDialect(DummyDialect):
         return False
 
 
-def _merge_statement(dialect):
-    target = Table(dialect, "products")
-    source = ValuesExpression(dialect, [(1,)], "src", ["id"])
-    on = ComparisonPredicate(
-        dialect, "=", Column(dialect, "id", "p"), Column(dialect, "id", "src")
-    )
-    action = MergeAction(dialect, action_type=MergeActionType.DELETE)
-    return MergeStatement(
-        dialect, target_table=target, source=source, on_condition=on, when_matched=[action]
-    )
-
-
 def test_merge_statement_probe_gates_the_formatter():
     dialect = NoMergeDialect()
-    expr = _merge_statement(dialect)
+    expr = MergeStatement(
+        dialect,
+        target_table=Table(dialect, "products"),
+        source=ValuesExpression(dialect, [(1,)], "src", ["id"]),
+        on_condition=ComparisonPredicate(
+            dialect, "=", Column(dialect, "id", "p"), Column(dialect, "id", "src")
+        ),
+        when_matched=[MergeAction(dialect, action_type=MergeActionType.DELETE)],
+    )
 
     with pytest.raises(UnsupportedFeatureError):
         dialect.validate_merge_statement_gate(expr)
@@ -89,7 +85,15 @@ def test_drop_view_probe_gates_the_formatter():
 
 def test_new_validators_pass_on_the_supporting_dialect():
     dialect = DummyDialect()
-    merge = _merge_statement(dialect)
+    merge = MergeStatement(
+        dialect,
+        target_table=Table(dialect, "products"),
+        source=ValuesExpression(dialect, [(1,)], "src", ["id"]),
+        on_condition=ComparisonPredicate(
+            dialect, "=", Column(dialect, "id", "p"), Column(dialect, "id", "src")
+        ),
+        when_matched=[MergeAction(dialect, action_type=MergeActionType.DELETE)],
+    )
     index = CreateIndexStatement(
         dialect, index=Index(dialect, "idx_unique"), table=Table(dialect, "users"),
         columns=["email"], unique=True,

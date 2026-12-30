@@ -7,6 +7,7 @@ from rhosocial.activerecord.backend.dialect.mixins import ConstraintMixin
 from rhosocial.activerecord.backend.dialect.protocols import ConstraintSupport
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
+    DropTableConstraintAction,
     ColumnCheckConstraint,
     TableCheckConstraint,
     TableConstraint,
@@ -400,28 +401,17 @@ class TestDropConstraintAddressResolution:
     def dialect(self):
         return DummyDialect()
 
-    def _action(self, dialect, **kwargs):
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
-            DropTableConstraintAction,
-        )
-
-        return DropTableConstraintAction(dialect, **kwargs)
-
-    def _declaration(self, dialect, name=None):
-        return TableConstraint(
-            dialect,
-            branch=TableUniqueConstraint(dialect, ["email"]),
-            name=name,
-        )
-
     def test_name_only_resolves_to_name(self, dialect):
-        action = self._action(dialect, constraint_name="uk_email")
+        action = DropTableConstraintAction(dialect, constraint_name="uk_email")
         assert dialect._resolve_drop_constraint_address(action) == "name"
 
     def test_kind_only_on_a_name_only_dialect_is_refused(self, dialect):
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        action = self._action(dialect, constraint=self._declaration(dialect, "uk_email"))
+        declaration = TableConstraint(
+            dialect, branch=TableUniqueConstraint(dialect, ["email"]), name="uk_email"
+        )
+        action = DropTableConstraintAction(dialect, constraint=declaration)
         with pytest.raises(UnsupportedFeatureError) as excinfo:
             dialect._resolve_drop_constraint_address(action)
         assert excinfo.value.feature_name == "DROP CONSTRAINT by kind"
@@ -441,9 +431,12 @@ class TestDropConstraintAddressResolution:
             DropTableConstraintAction,
         )
 
-        action = DropTableConstraintAction(
-            kind_dialect, constraint=self._declaration(kind_dialect, "uk_email")
+        declaration = TableConstraint(
+            kind_dialect,
+            branch=TableUniqueConstraint(kind_dialect, ["email"]),
+            name="uk_email",
         )
+        action = DropTableConstraintAction(kind_dialect, constraint=declaration)
         assert kind_dialect._resolve_drop_constraint_address(action) == "kind"
         with pytest.raises(
             NotImplementedError, match="override format_drop_table_constraint_action"
@@ -451,20 +444,20 @@ class TestDropConstraintAddressResolution:
             kind_dialect.format_drop_table_constraint_action(action)
 
     def test_equal_names_resolve_to_name(self, dialect):
-        action = self._action(
+        action = DropTableConstraintAction(
             dialect,
             constraint_name="uk_email",
-            constraint=self._declaration(dialect, "uk_email"),
+            constraint=TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["email"]), name="uk_email"),
         )
         assert dialect._resolve_drop_constraint_address(action) == "name"
 
     def test_different_names_are_an_ambiguous_address(self, dialect):
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        action = self._action(
+        action = DropTableConstraintAction(
             dialect,
             constraint_name="uk_email",
-            constraint=self._declaration(dialect, "uk_mail"),
+            constraint=TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["email"]), name="uk_mail"),
         )
         with pytest.raises(UnsupportedFeatureError) as excinfo:
             dialect._resolve_drop_constraint_address(action)
@@ -477,10 +470,10 @@ class TestDropConstraintAddressResolution:
     def test_unnamed_declaration_is_an_ambiguous_address(self, dialect):
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        action = self._action(
+        action = DropTableConstraintAction(
             dialect,
             constraint_name="uk_email",
-            constraint=self._declaration(dialect),
+            constraint=TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["email"])),
         )
         with pytest.raises(UnsupportedFeatureError) as excinfo:
             dialect._resolve_drop_constraint_address(action)
@@ -488,12 +481,12 @@ class TestDropConstraintAddressResolution:
         assert "ambiguous address is refused" in str(excinfo.value)
 
     def test_no_address_is_value_error(self, dialect):
-        action = self._action(dialect)
+        action = DropTableConstraintAction(dialect)
         with pytest.raises(ValueError, match="requires constraint_name or constraint"):
             dialect._resolve_drop_constraint_address(action)
 
     def test_non_table_constraint_is_type_error(self, dialect):
-        action = self._action(dialect, constraint_name="uk_email", constraint="uk_email")
+        action = DropTableConstraintAction(dialect, constraint_name="uk_email", constraint="uk_email")
         with pytest.raises(TypeError, match="must be a TableConstraint"):
             dialect._resolve_drop_constraint_address(action)
 

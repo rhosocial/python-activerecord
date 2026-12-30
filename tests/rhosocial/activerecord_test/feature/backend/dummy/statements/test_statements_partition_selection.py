@@ -204,20 +204,14 @@ class TestPartitionSelectionRefusal:
 class TestMergePartitionSelection:
     """MERGE has its own domain gate, like every other statement."""
 
-    @staticmethod
-    def _merge(dialect: DummyDialect, selection: PartitionSelection) -> MergeStatement:
-        return MergeStatement(
+    def test_merge_renders_partition_after_target(self):
+        dialect = _MergePartitionDialect()
+        sql, params = MergeStatement(
             dialect,
             target_table=Table(dialect, "orders"),
             source=NamedRelationRef(dialect, Table(dialect, "staging")),
             on_condition=NumericColumn(dialect, "id") == Parameter(dialect, 1),
-            partition=selection,
-        )
-
-    def test_merge_renders_partition_after_target(self):
-        dialect = _MergePartitionDialect()
-        sql, params = self._merge(
-            dialect, PartitionSelection(dialect, names=("p0",))
+            partition=PartitionSelection(dialect, names=("p0",)),
         ).to_sql()
         assert sql == 'MERGE INTO "orders" PARTITION ("p0") USING "staging" ON "id" = ?'
         assert params == (1,)
@@ -225,4 +219,10 @@ class TestMergePartitionSelection:
     def test_merge_without_switch_refuses(self):
         dialect = _MergeDialect()
         with pytest.raises(UnsupportedFeatureError, match="PARTITION selection in MERGE"):
-            self._merge(dialect, PartitionSelection(dialect, names=("p0",))).to_sql()
+            MergeStatement(
+            dialect,
+            target_table=Table(dialect, "orders"),
+            source=NamedRelationRef(dialect, Table(dialect, "staging")),
+            on_condition=NumericColumn(dialect, "id") == Parameter(dialect, 1),
+            partition=PartitionSelection(dialect, names=("p0",)),
+        ).to_sql()

@@ -24,7 +24,6 @@ from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
 )
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
-    SQLiteIntegerType,
     SQLiteTextType,
 )
 
@@ -42,18 +41,6 @@ class TestSQLiteTwoActionAlterStatement:
     @pytest.fixture
     def dialect(self):
         return SQLiteDialect(version=(3, 53, 0))
-
-    @staticmethod
-    def _action_list_statement(dialect):
-        email = AddColumnAction(
-            dialect,
-            column=ColumnDefinition(dialect, "email", SQLiteTextType(dialect=dialect)),
-        )
-        age = AddColumnAction(
-            dialect,
-            column=ColumnDefinition(dialect, "age", SQLiteIntegerType(dialect=dialect)),
-        )
-        return AlterTableStatement(dialect, table=Table(dialect, "users"), action=[email, age])
 
     def test_single_action_still_renders(self, dialect):
         """A one-action statement is unaffected — it is still one SQL statement."""
