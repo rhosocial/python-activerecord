@@ -43,7 +43,7 @@ from .dml_follow_up import (
     DMLFollowUpMixin,
     follow_up_isolation_level,
 )
-from .conflict import ConflictPolicy, ConflictPolicyMixin, UpsertOutcome
+from .conflict import ConflictPolicy, ConflictPolicyMixin
 from .dml_returning import DMLReturningMixin
 from ..backend.expression import (
     Column,
@@ -1037,10 +1037,12 @@ class BaseActiveRecord(
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
-            When ``on_conflict`` is given, ``record.upsert_outcome`` is set to an
-            ``UpsertOutcome`` describing the same write (``status`` /
-            ``affected_rows`` / ``record_is_new``); the return value stays the
-            affected row count.
+            When ``on_conflict`` is given, the count is the engine's and its
+            meaning is engine-specific: PostgreSQL/SQLite report 0 for an
+            ignored ``DO NOTHING`` and a positive count for an inserted row;
+            MySQL reports 1 / 2 / 0 for insert / update / unchanged
+            ``DO UPDATE`` (``CLIENT_FOUND_ROWS`` can make "unchanged" report 1).
+            Do not read it as a portable "inserted vs updated" signal.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
@@ -1063,7 +1065,6 @@ class BaseActiveRecord(
             # Validate at the entry so a mistaken field fails as ValueError here,
             # not wrapped into a DatabaseError by the write path below.
             self.__class__._check_conflict_policy(on_conflict, self.backend())
-        self._upsert_outcome = None
         try:
             self.validate_fields()
         except Exception as e:
@@ -1074,12 +1075,6 @@ class BaseActiveRecord(
         try:
             result = self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
-            if on_conflict is not None:
-                self._upsert_outcome = UpsertOutcome.for_policy(
-                    on_conflict.action,
-                    result,
-                    record_is_new=self.is_new_record,
-                )
             return result
         except (DatabaseError, UnsupportedFeatureError):
             raise
@@ -2289,10 +2284,12 @@ class AsyncBaseActiveRecord(
                  - For INSERT operations: typically returns 1 if successful
                  - For UPDATE operations: returns the actual number of updated rows
                    (could be 0 if no fields were changed)
-            When ``on_conflict`` is given, ``record.upsert_outcome`` is set to an
-            ``UpsertOutcome`` describing the same write (``status`` /
-            ``affected_rows`` / ``record_is_new``); the return value stays the
-            affected row count.
+            When ``on_conflict`` is given, the count is the engine's and its
+            meaning is engine-specific: PostgreSQL/SQLite report 0 for an
+            ignored ``DO NOTHING`` and a positive count for an inserted row;
+            MySQL reports 1 / 2 / 0 for insert / update / unchanged
+            ``DO UPDATE`` (``CLIENT_FOUND_ROWS`` can make "unchanged" report 1).
+            Do not read it as a portable "inserted vs updated" signal.
 
         Raises:
             DatabaseError: If there are issues connecting to or executing against
@@ -2315,7 +2312,6 @@ class AsyncBaseActiveRecord(
             # Validate at the entry so a mistaken field fails as ValueError here,
             # not wrapped into a DatabaseError by the write path below.
             self.__class__._check_conflict_policy(on_conflict, self.backend())
-        self._upsert_outcome = None
         try:
             await self.validate_fields()
         except Exception as e:
@@ -2326,12 +2322,6 @@ class AsyncBaseActiveRecord(
         try:
             result = await self._save_internal(on_conflict=on_conflict)
             self._clear_deleted_snapshot()
-            if on_conflict is not None:
-                self._upsert_outcome = UpsertOutcome.for_policy(
-                    on_conflict.action,
-                    result,
-                    record_is_new=self.is_new_record,
-                )
             return result
         except (DatabaseError, UnsupportedFeatureError):
             raise

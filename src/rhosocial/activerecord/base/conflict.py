@@ -13,7 +13,6 @@ the call site instead of executing a different statement.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import TYPE_CHECKING, Optional, Sequence, Tuple
 
 from ..backend.expression import SQLPredicate
@@ -138,100 +137,9 @@ class ConflictPolicy:
         )
 
 
-class UpsertStatus(str, Enum):
-    """What the conflict policy actually did, as far as the engine can tell.
-
-    ``INSERTED`` and ``IGNORED`` are decided for ``DO NOTHING`` from the
-    affected count: a conflict that did nothing reports 0, an inserted row
-    reports a positive count. ``WRITTEN`` means ``DO UPDATE`` executed and a
-    row exists, but the engine does not say whether that row was created or
-    updated (PostgreSQL returns the row either way); ``UNCHANGED`` is the
-    engine reporting zero affected rows for an update that changed nothing.
-    """
-
-    __str__ = str.__str__
-
-    INSERTED = "inserted"
-    IGNORED = "ignored"
-    WRITTEN = "written"
-    UNCHANGED = "unchanged"
-
-
-@dataclass(frozen=True)
-class UpsertOutcome:
-    """What a conflict policy did, beside the affected row count.
-
-    ``save(on_conflict=...)`` still returns the affected row count as an
-    ``int``; this value is published as ``record.upsert_outcome`` for the caller
-    that needs the semantics. ``record_is_new`` is the instance state after the
-    write: ``False`` means the instance now stands for a row (its key was
-    reported or supplied); ``True`` means it is still a proposal (ignored, or
-    written without a key).
-    """
-
-    status: UpsertStatus
-    affected_rows: int
-    action: ConflictAction
-    record_is_new: bool
-
-    def __post_init__(self) -> None:
-        """Reject a value whose parts do not agree."""
-        if not isinstance(self.status, UpsertStatus):
-            raise TypeError(f"status must be an UpsertStatus, got {type(self.status).__name__}")
-        if not isinstance(self.action, ConflictAction):
-            raise TypeError(f"action must be a ConflictAction, got {type(self.action).__name__}")
-        if self.affected_rows < 0:
-            raise ValueError("affected_rows cannot be negative")
-        expected = (
-            (UpsertStatus.IGNORED, UpsertStatus.INSERTED)
-            if self.action is ConflictAction.DO_NOTHING
-            else (UpsertStatus.UNCHANGED, UpsertStatus.WRITTEN)
-        )
-        if self.affected_rows == 0 and self.status is not expected[0]:
-            raise ValueError(
-                f"{self.action.value} with 0 affected rows must report {expected[0].value}"
-            )
-        if self.affected_rows > 0 and self.status is not expected[1]:
-            raise ValueError(
-                f"{self.action.value} with affected rows must report {expected[1].value}"
-            )
-
-    @classmethod
-    def for_policy(
-        cls,
-        action: ConflictAction,
-        affected_rows: int,
-        *,
-        record_is_new: bool,
-    ) -> "UpsertOutcome":
-        """Build the outcome a policy's action and its row count imply."""
-        if not isinstance(action, ConflictAction):
-            raise TypeError(f"action must be a ConflictAction, got {type(action).__name__}")
-        if affected_rows < 0:
-            raise ValueError("affected_rows cannot be negative")
-        if action is ConflictAction.DO_NOTHING:
-            status = UpsertStatus.IGNORED if affected_rows == 0 else UpsertStatus.INSERTED
-        else:
-            status = UpsertStatus.UNCHANGED if affected_rows == 0 else UpsertStatus.WRITTEN
-        return cls(
-            status=status,
-            affected_rows=int(affected_rows),
-            action=action,
-            record_is_new=record_is_new,
-        )
-
-
 class ConflictPolicyMixin:
     """Request construction and clause building shared by sync and async models."""
 
-    @property
-    def upsert_outcome(self) -> Optional[UpsertOutcome]:
-        """What the last policy-driven save did, or ``None``.
-
-        ``save(on_conflict=...)`` returns the affected row count; this property
-        publishes the typed interpretation of that count beside it.
-        """
-        return getattr(self, "_upsert_outcome", None)
     @classmethod
     def _check_conflict_policy(cls, policy: ConflictPolicy, backend) -> None:
         """Check the policy against the model and the bound dialect.
@@ -345,4 +253,4 @@ class ConflictPolicyMixin:
         )
 
 
-__all__ = ["ConflictPolicy", "ConflictPolicyMixin", "UpsertOutcome", "UpsertStatus"]
+__all__ = ["ConflictPolicy", "ConflictPolicyMixin"]

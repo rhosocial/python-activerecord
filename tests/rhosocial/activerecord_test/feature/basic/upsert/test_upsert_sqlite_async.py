@@ -5,7 +5,7 @@ from typing import ClassVar, Optional
 
 import pytest
 
-from rhosocial.activerecord.base import ConflictPolicy, UpsertStatus
+from rhosocial.activerecord.base import ConflictPolicy
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.backend.impl.sqlite.backend import AsyncSQLiteBackend
 from rhosocial.activerecord.model import AsyncActiveRecord
@@ -65,11 +65,6 @@ async def test_async_do_nothing_and_do_update_match_the_sync_track(async_upsert_
             on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key"))
         )
         assert ignored_rows == 0
-        ignored = duplicate.upsert_outcome
-        assert ignored is not None
-        assert ignored.status is UpsertStatus.IGNORED
-        assert ignored.affected_rows == 0
-        assert ignored.record_is_new is True
         assert duplicate.is_new_record is True
 
         overwrite = model(owner="o", item_key="k", expires_at=20, note="second")
@@ -79,11 +74,7 @@ async def test_async_do_nothing_and_do_update_match_the_sync_track(async_upsert_
             )
         )
         assert written_rows >= 1
-        written = overwrite.upsert_outcome
-        assert written is not None
-        assert written.status is UpsertStatus.WRITTEN
-        assert written.affected_rows >= 1
-        assert written.record_is_new is False
+        assert overwrite.is_new_record is False
 
         stored = await model.query().where(model.c.owner == "o").one()
         assert stored is not None

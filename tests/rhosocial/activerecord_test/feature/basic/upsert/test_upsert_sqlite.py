@@ -22,7 +22,7 @@ except ImportError:  # Python 3.8, where Annotated is still in typing_extensions
 
 import pytest
 
-from rhosocial.activerecord.base import ConflictPolicy, UpsertStatus, UseColumn
+from rhosocial.activerecord.base import ConflictPolicy, UseColumn
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
@@ -125,11 +125,6 @@ def test_do_nothing_leaves_the_existing_row_and_the_proposal(upsert_tables):
     affected = second.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
 
     assert affected == 0
-    outcome = second.upsert_outcome
-    assert outcome is not None
-    assert outcome.status is UpsertStatus.IGNORED
-    assert outcome.affected_rows == 0
-    assert outcome.record_is_new is True
     assert second.is_new_record is True
     assert second.id is None
     stored = _stored()
@@ -146,11 +141,6 @@ def test_do_nothing_on_a_new_row_reports_inserted(upsert_tables):
     )
 
     assert affected >= 1
-    outcome = record.upsert_outcome
-    assert outcome is not None
-    assert outcome.status is UpsertStatus.INSERTED
-    assert outcome.affected_rows >= 1
-    assert outcome.record_is_new is False
     assert record.is_new_record is False
 
 
@@ -166,11 +156,6 @@ def test_do_update_writes_only_the_named_columns(upsert_tables):
     )
 
     assert affected >= 1
-    outcome = second.upsert_outcome
-    assert outcome is not None
-    assert outcome.status is UpsertStatus.WRITTEN
-    assert outcome.affected_rows >= 1
-    assert outcome.record_is_new is False
     stored = _stored()
     assert stored is not None
     assert stored.expires_at == 20
@@ -202,9 +187,6 @@ def test_a_guard_decides_whether_the_overwrite_happens(upsert_tables):
         )
         == 0
     )
-    stale_outcome = stale.upsert_outcome
-    assert stale_outcome is not None
-    assert stale_outcome.status is UpsertStatus.UNCHANGED
     assert _stored().expires_at == 30
 
     fresher = UpsertItem(owner="o", item_key="k", expires_at=40)
@@ -216,9 +198,6 @@ def test_a_guard_decides_whether_the_overwrite_happens(upsert_tables):
         )
     )
     assert affected >= 1
-    fresher_outcome = fresher.upsert_outcome
-    assert fresher_outcome is not None
-    assert fresher_outcome.status is UpsertStatus.WRITTEN
     assert _stored().expires_at == 40
 
 
@@ -290,15 +269,6 @@ def test_a_named_constraint_is_refused_on_sqlite(upsert_tables):
         UpsertItem(owner="o", item_key="k").save(
             on_conflict=ConflictPolicy.do_nothing(constraint="ux_upsert_items_owner_key")
         )
-
-
-def test_the_outcome_property_is_read_only(upsert_tables):
-    record = UpsertItem(owner="o", item_key="k", expires_at=10)
-    record.save(on_conflict=ConflictPolicy.do_nothing(target=("owner", "item_key")))
-
-    with pytest.raises(AttributeError):
-        record.upsert_outcome = None
-    assert record.upsert_outcome is not None
 
 
 class _DialectWithoutSuggestion:
