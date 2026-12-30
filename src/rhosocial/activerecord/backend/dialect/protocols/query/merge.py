@@ -17,7 +17,7 @@ class MergeSupport(Protocol):
     """Protocol for MERGE statement support."""
 
     __capability_group__ = "merge_statement"
-    __capability_gate__ = "validate_merge_statement_supported"
+    __capability_gate__ = "validate_merge_statement_gate"
 
     def supports_merge_statement(self) -> bool:
         """Whether MERGE statement is supported."""
@@ -31,7 +31,7 @@ class MergeSupport(Protocol):
         """Whether the statement has a WHEN NOT MATCHED BY SOURCE branch."""
         ...  # pragma: no cover
 
-    def validate_merge_statement_supported(self, expr: "MergeStatement") -> bool:
+    def validate_merge_statement_gate(self, expr: "MergeStatement") -> bool:
         """One check: MERGE is supported. Returns True or raises."""
         ...  # pragma: no cover
 
