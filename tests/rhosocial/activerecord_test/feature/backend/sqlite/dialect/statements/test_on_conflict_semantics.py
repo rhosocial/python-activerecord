@@ -15,11 +15,15 @@ from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
     InsertStatement,
+    MergeAction,
+    MergeActionType,
+    MergeStatement,
     OnConflictClause,
     Parameter,
     ValuesSource,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
 
 
@@ -122,3 +126,32 @@ def test_a_named_constraint_is_refused():
     )
     with pytest.raises(UnsupportedFeatureError, match="cannot name a constraint"):
         _insert(dialect, clause, columns=("name",)).to_sql()
+
+
+def test_sqlite_has_no_merge_statement():
+    dialect = SQLiteDialect(version=(3, 53, 0))
+    assert dialect.supports_merge_statement() is False
+
+
+def test_a_merge_statement_is_refused():
+    dialect = SQLiteDialect(version=(3, 53, 0))
+    statement = MergeStatement(
+        dialect,
+        target_table=Table(dialect, "counters"),
+        source=NamedRelationRef(dialect, Table(dialect, "staging")),
+        on_condition=ComparisonPredicate(
+            dialect,
+            "=",
+            Column(dialect, "name", "counters"),
+            Column(dialect, "name", "staging"),
+        ),
+        when_matched=[
+            MergeAction(
+                dialect,
+                MergeActionType.UPDATE,
+                assignments={"hits": Column(dialect, "hits", "staging")},
+            )
+        ],
+    )
+    with pytest.raises(UnsupportedFeatureError, match="does not support MERGE"):
+        statement.to_sql()
