@@ -1168,18 +1168,11 @@ def _constraint_shapes(source: ModelDDLDeclaration) -> Tuple[Any, ...]:
         )
         if kind is None:
             continue
-        references = None
-        if kind is ConstraintKind.FOREIGN_KEY:
-            target, target_columns = branch.references
-            references = getattr(target, "name", str(target))
-            if target_columns:
-                references = f"{references}({', '.join(target_columns)})"
         shapes.append(
             ConstraintShape(
                 kind=kind,
                 name=constraint.name,
                 columns=tuple(branch.columns or ()),
-                references=references,
                 declaration=constraint,
             )
         )

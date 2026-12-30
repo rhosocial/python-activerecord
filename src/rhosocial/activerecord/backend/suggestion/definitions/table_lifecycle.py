@@ -149,17 +149,18 @@ class IndexShape:
 class ConstraintShape:
     """One table constraint as a fact.
 
-    ``references`` names the foreign key's target (``table.column``); it is
-    empty for every other kind.  ``name`` is ``None`` for an unnamed
-    constraint, which some dialects cannot drop by declaration.
-    ``declaration`` carries the full constraint expression when the caller
-    has one, so a plan can materialise it without re-deriving it.
+    ``declaration`` carries the full constraint expression -- including a
+    foreign key's target relation as a ``Table`` object -- so a plan materialises
+    it without re-deriving it.  There is deliberately no flattened
+    ``references`` string: a second, string-shaped copy of the same fact is how
+    the schema qualification of a foreign key target gets lost.  ``name`` is
+    ``None`` for an unnamed constraint, which some dialects cannot drop by
+    declaration.
     """
 
     kind: ConstraintKind
     name: Optional[str] = None
     columns: Tuple[str, ...] = ()
-    references: Optional[str] = None
     declaration: Optional[Any] = None
 
 

@@ -175,7 +175,6 @@ class TestCreatePlan:
                         kind=ConstraintKind.FOREIGN_KEY,
                         name="fk_orders_user",
                         columns=("user_id",),
-                        references="users(id)",
                     ),
                 ),
             )
