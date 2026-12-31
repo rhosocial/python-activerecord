@@ -7,6 +7,7 @@ plus a base adapter that backend adapters derive from. It depends only on the
 standard library; no array or database driver type is involved.
 """
 
+import json
 import math
 from abc import abstractmethod
 from dataclasses import dataclass, field
@@ -97,8 +98,13 @@ class Vector:
 
         Accepts a list/tuple of numbers or non-finite names. A vector that
         contains a non-finite component is rebuilt with
-        ``allow_non_finite=True`` so the round-trip succeeds.
+        ``allow_non_finite=True`` so the round-trip succeeds. A driver that
+        hands back the encoded JSON text (BigQuery does) is decoded here.
         """
+        if isinstance(value, (bytes, bytearray)):
+            value = value.decode("utf-8")
+        if isinstance(value, str):
+            value = json.loads(value)
         if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, (list, tuple)):
             raise TypeError(
                 "vector JSON value must be a list of numbers, " f"got {type(value).__name__}"
