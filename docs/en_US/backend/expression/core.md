@@ -62,7 +62,7 @@ class BaseExpression:
     def __init__(self, dialect: Optional["SQLDialectBase"] = None):
         # The dialect is the conventional first argument but optional —
         # binding may be deferred (e.g. model declaration time has no
-        # dialect; ActiveRecord's DDL derivation binds one per node).
+        # dialect; the caller binds one when it composes a statement).
         self.dialect = dialect
 
     @property

@@ -55,7 +55,7 @@ Python field declaration
     ↓
 Core DataType (e.g., IntegerType)
     ↓
-DDL derivation copies the instance and binds the dialect node-by-node
+The consumer copies the instance and binds its dialect node-by-node
     ↓
 Backend DataType (e.g., MySQLIntType)
     ↓

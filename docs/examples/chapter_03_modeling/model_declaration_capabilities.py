@@ -3,8 +3,8 @@
 Executable companion to docs/en_US/modeling/definition.md (Sections 1 and 2.1).
 
 Demonstrated:
-1. UseSqlType takes multiple ordered DataType candidates (first renderable wins
-   *later*, during derivation); UseColumnType takes exactly one column class.
+1. UseSqlType takes multiple ordered DataType candidates (the caller picks the
+   first one its dialect can render); UseColumnType takes exactly one column class.
 2. column_data_type() and column_type() are dialect-free declaration accessors.
    The framework never reconciles them against each other.
 3. A derived field is excluded from ddl_field_names().
@@ -114,7 +114,8 @@ def main():
         show(f"column_type({field!r})", operations)
     print("  'both' stores TEXT yet offers IntegerColumn operations: no cross-check.")
     print("  Neither accessor binds a dialect or picks a winner -- that happens")
-    print("  later, in base/derivation.py (storage) and FieldProxy (operations).")
+    print("  later: the caller binds the storage candidate it will render, and")
+    print("  FieldProxy selects the column class for Model.c.<field>.")
 
     rule("4. Derived field is excluded from DDL")
     show("'total' in model_fields", "total" in DeclarationDemo.model_fields)

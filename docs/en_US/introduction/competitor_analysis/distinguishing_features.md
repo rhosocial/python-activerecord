@@ -64,7 +64,7 @@ Three properties follow directly from this design:
    per-dialect via `get_parameter_placeholder()`), and values are carried in
    the separate tuple. Inline rendering is an explicit, opt-in,
    security-relevant choice reserved for fully developer-declared content
-   (e.g. derived DDL).
+   (e.g. DDL literals such as defaults and `CHECK` bounds).
 2. **No blind spots.** A dialect is either able to render an expression (it
    provides the required `format_*` method) or it is not — the failure is
    immediate (`AttributeError` / `UnsupportedFeatureError`), never a
@@ -301,21 +301,25 @@ A shared `output` abstraction renders results uniformly as
 
 ---
 
-## 6. Derived DDL, DDL Locking, and Version Diffing (roadmap)
+## 6. DDL Locking and Version Diffing (roadmap)
 
-Under active development, this set of capabilities aims to give
-rhosocial-activerecord a fourth migration paradigm, distinct from the three
-the industry currently offers. Its building blocks already exist in the
-backend (`schema/`, `expression/statements/ddl_*.py`, and the `ddl_*`
-dialect mixins).
+Two halves of this group already ship: DDL is authored as typed expression
+instances (`expression/statements/ddl_*.py` with the `ddl_*` dialect mixins), and
+`schema/` holds the versioned artifact to compare. The roadmap item is the
+lock-and-diff pair built on top of them, which is what would give
+rhosocial-activerecord a fourth migration paradigm, distinct from the three the
+industry currently offers.
 
-### The vision
+### The approach
 
-1. **Derive DDL from ActiveRecord classes** — the model is the source of
-   truth; DDL is a *derived artifact*, rendered per-backend.
-2. **Cross-backend yet honest** — derivation targets several backends at
-   once, but respects each backend's real feature surface through the
-   capability declaration system (§2); where a difference cannot be
+1. **DDL authored as typed expressions** — `CREATE TABLE`, `ALTER TABLE`, index
+   and constraint statements are composed from backend expressions for the
+   backend that will run them, never from string templates. Model declarations
+   state the same facts dialect-free, so a migration and a schema check can read
+   one source.
+2. **Cross-backend yet honest** — the same intent is expressed for several
+   backends at once, but each backend's real feature surface is respected through
+   the capability declaration system (§2); where a difference cannot be
    expressed losslessly, it fails fast rather than emulating.
 3. **DDL locking per release** — lock each version's DDL before release,
    treating DDL as a versioned artifact like code.
@@ -325,12 +329,12 @@ dialect mixins).
 
 ### Why it is a fourth paradigm
 
-| Approach | Representative | DDL derivation | Lockable snapshot | Diff output |
-|----------|----------------|----------------|-------------------|-------------|
+| Approach | Representative | DDL authoring | Lockable snapshot | Diff output |
+|----------|----------------|---------------|-------------------|-------------|
 | Auto-detection | Django ORM | Strong, DB-comparison driven | No (linear history) | Human-readable |
 | Hand-written scripts | Alembic (SQLAlchemy) | Weak (autogenerate is auxiliary) | No | N/A |
 | Schema-first DSL | Prisma | From DSL | Migration history | Text diff (`migrate diff`) |
-| **Derive + lock + diff** | **rhosocial-activerecord (planned)** | **Strong (Python types)** | **Yes (versioned DDL)** | **Executable expressions** |
+| **Compose + lock + diff** | **rhosocial-activerecord (planned)** | **Strong (Python types)** | **Yes (versioned DDL)** | **Executable expressions** |
 
 ### Why no competitor has this
 
@@ -370,4 +374,4 @@ already unique to rhosocial-activerecord:
 | Named Resource Family (connections / expressions / migrations) | ❌ None — no equivalent naming + DAG orchestration + CLI |
 | Resident Worker Pool + Pluggable Scheduling | ❌ None — no ORM ships a process pool as a first-class feature |
 | Built-in Backend CLI Tooling | ❌ None — no ORM ships a unified operational CLI |
-| Derived DDL + DDL Locking + Version Diffing | ❌ None (roadmap) — a fourth migration paradigm |
+| Typed-expression DDL + DDL Locking + Version Diffing | ❌ None (roadmap) — a fourth migration paradigm |

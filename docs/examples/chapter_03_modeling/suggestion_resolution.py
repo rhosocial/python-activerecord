@@ -19,18 +19,30 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, ClassVar
 
-from rhosocial.activerecord.backend.expression import Column, StringColumn, concat_op
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+    StringColumn,
+    concat_op,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
+from rhosocial.activerecord.backend.suggestion import column_parts
 from rhosocial.activerecord.backend.suggestion.definitions import (
     GeneratedKeyPreference,
     GeneratedKeyRequest,
 )
 from rhosocial.activerecord.base import FieldProxy, UseColumnType, UseSqlType
-from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.field import IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
 
@@ -70,11 +82,73 @@ def rule(title: str) -> None:
     print("-" * len(title))
 
 
-def render_type(dialect, data_type) -> str:
-    """Bind the dialect on a copy of the suggested type, then render it."""
+def bind(dialect, data_type):
+    """Bind the dialect on a copy of the suggested type."""
     bound = copy(data_type)
     bound.dialect = dialect
-    return bound.to_sql()[0]
+    return bound
+
+
+def render_type(dialect, data_type) -> str:
+    """Bind the dialect on a copy of the suggested type, then render it."""
+    return bind(dialect, data_type).to_sql()[0]
+
+
+def widget_table(dialect) -> CreateTableStatement:
+    """The CREATE TABLE a migration composes for SuggestionWidget.
+
+    The key comes from the dialect's generated-key suggestion (`column_parts`
+    returns the storage type and the attributes a column definition accepts);
+    the other column comes from the type suggestion, bound to this dialect.
+    """
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+    name_type = bind(dialect, dialect.suggest_data_types().table[str].value)
+    return CreateTableStatement(
+        dialect,
+        Table(dialect, SuggestionWidget.table_name()),
+        columns=[
+            ColumnDefinition(
+                dialect,
+                "id",
+                id_type,
+                constraints=[
+                    ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+                ],
+                attributes=id_attributes,
+            ),
+            ColumnDefinition(
+                dialect,
+                "name",
+                name_type,
+                constraints=[
+                    ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                ],
+            ),
+        ],
+    )
+
+
+def override_table(dialect) -> CreateTableStatement:
+    """The CREATE TABLE a migration composes for SuggestionOverride."""
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+    declared = SuggestionOverride.column_data_type("value")
+    value_type = bind(dialect, declared.data_types[0])
+    return CreateTableStatement(
+        dialect,
+        Table(dialect, SuggestionOverride.table_name()),
+        columns=[
+            ColumnDefinition(
+                dialect,
+                "id",
+                id_type,
+                constraints=[
+                    ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+                ],
+                attributes=id_attributes,
+            ),
+            ColumnDefinition(dialect, "value", value_type),
+        ],
+    )
 
 
 def show_type_triad(backend) -> None:
@@ -87,9 +161,15 @@ def show_type_triad(backend) -> None:
     print(f"  {'Python type':<14} {'column class':<16} {'DDL declaration':<16} adapter")
     print(f"  {'-' * 14} {'-' * 16} {'-' * 16} {'-' * 16}")
     for python_type in (str, int, float, Decimal, bool, bytes, date, datetime):
-        column_class = column_types.get(python_type)
+        column_entry = column_types.get(python_type)
+        column_class = column_entry.value if column_entry is not None else None
         column_name = column_class.__name__ if column_class is not None else "none"
-        declaration = render_type(dialect, data_types[python_type])
+        declaration_entry = data_types.get(python_type)
+        declaration = (
+            render_type(dialect, declaration_entry.value)
+            if declaration_entry is not None and declaration_entry.value is not None
+            else "absent"
+        )
         adapter = "yes" if python_type in adapters else "no (native)"
         print(f"  {python_type.__name__:<14} {column_name:<16} {declaration:<16} {adapter}")
     print()
@@ -123,7 +203,7 @@ def show_generated_key(backend) -> None:
     alternatives = [mechanism.value for mechanism in explicit.alternatives]
     print(f"  explicit SEQUENCE : {explicit.action.value}, alternatives={alternatives}")
 
-    ddl = TableDeriver(SuggestionWidget, dialect).create_statement()
+    ddl = widget_table(dialect)
     sql, params = ddl.to_sql()
     print()
     print(f"  CREATE TABLE      : {sql}")
@@ -168,8 +248,8 @@ def show_override(backend) -> None:
     dialect = backend.dialect
 
     rule("4. An explicit declaration wins over the suggestion")
-    suggested_type = dialect.suggest_data_types().table[int]
-    suggested_column = dialect.suggest_column_types().table[int]
+    suggested_type = dialect.suggest_data_types().table[int].value
+    suggested_column = dialect.suggest_column_types().table[int].value
     declared_type = SuggestionOverride.column_data_type("value")
     declared_column = SuggestionOverride.column_type("value")
 
@@ -178,7 +258,7 @@ def show_override(backend) -> None:
     print(f"  field 'value' declared storage : {type(declared_type.data_type).__name__}")
     print(f"  field 'value' declared columns : {declared_column.column_classes[0].__name__}")
 
-    sql, _ = TableDeriver(SuggestionOverride, dialect).create_statement().to_sql()
+    sql, _ = override_table(dialect).to_sql()
     print(f"  CREATE TABLE                   : {sql}")
     print("  The user's TEXT declaration is rendered; the suggestion is only a default.")
 

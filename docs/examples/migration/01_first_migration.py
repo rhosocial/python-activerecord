@@ -4,45 +4,103 @@
 Runs entirely against a temporary SQLite database (no server needed).
 Demonstrates the function-style migration API:
   - a module-level @migration function using ctx.apply(...)
+  - a table composed with backend expressions: CreateTableStatement / ColumnDefinition
+  - the integer key supplied by the dialect's generated-key suggestion (column_parts)
   - run_migration_group with dry_run=True (renders SQL, writes nothing)
   - a real UP with a JSONFileMigrationRecordStore
   - a DOWN that rolls back and clears the applied version
+
+The model is the declaration surface: it states the fields and their storage
+types. The migration owns the statements -- the model never renders SQL.
 """
 
 import os
 import tempfile
 from typing import Annotated, Optional
 
-from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.base import UseSqlType
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+    DropTableStatement,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
+from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
+from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
 from rhosocial.activerecord.backend.migration import (
     migration,
     MigrationDirection,
     run_migration_group,
 )
 from rhosocial.activerecord.backend.migration.record import JSONFileMigrationRecordStore
-from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
-from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
-from rhosocial.activerecord.base.derivation import TableDeriver
+from rhosocial.activerecord.backend.suggestion import column_parts
+from rhosocial.activerecord.base import (
+    IdentityAttribute,
+    UseColumnAttributes,
+    UseSqlType,
+)
+from rhosocial.activerecord.model import ActiveRecord
 
 
-# The model declares its facts; TableDeriver builds the statements.
 class User(ActiveRecord):
+    """The declaration surface: an explicit identity key and one name column."""
+
     @classmethod
     def table_name(cls) -> str:
         return "users"
 
-    id: Annotated[Optional[int], UseSqlType(IntegerType())] = None
+    id: Annotated[
+        Optional[int],
+        UseSqlType(IntegerType()),
+        UseColumnAttributes(IdentityAttribute()),
+    ] = None
     name: Annotated[str, UseSqlType(VarCharType(length=64))]
 
 
 @migration("v001_create_users", description="create the initial users table")
 def create_users(ctx):
+    dialect = ctx.backend.dialect
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(TableDeriver(User, ctx.backend.dialect).create_statement())
+        # The dialect answers the key question; the column definition carries the answer.
+        id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, User.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(
+                        dialect,
+                        "name",
+                        VarCharType(dialect, 64),
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnNotNullConstraint(dialect)
+                            )
+                        ],
+                    ),
+                ],
+            )
+        )
     else:
-        ctx.apply(TableDeriver(User, ctx.backend.dialect).drop_statement(if_exists=True))
+        ctx.apply(
+            DropTableStatement(dialect, Table(dialect, User.table_name()), if_exists=True)
+        )
 
 
 def main():
@@ -58,7 +116,7 @@ def main():
         preview = run_migration_group(backend, [fqn], dry_run=True)
         print("== dry run ==")
         print("  statements:", preview.dry_run_total)
-        for label, sql, params in preview.dry_run_sql:
+        for label, sql, _params in preview.dry_run_sql:
             print(f"  [{label}] {sql}")
         print("  records written:", preview.records_written)
 

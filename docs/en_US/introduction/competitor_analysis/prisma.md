@@ -97,14 +97,14 @@ User.configure(config, SQLiteBackend)
 
 **rhosocial-activerecord**:
 
-- Models are the single source of truth, driven by Python class definitions
-- No synchronization between multiple artifacts
+- Model declarations describe the schema dialect-free, driven by Python class definitions
+- No generated artifact to keep in sync; the migration that applies a change spells out its statements
 - Queries built from type-safe `FieldProxy` expressions at runtime
-- Adding a field is a one-line Python edit
+- Adding a field is a one-line Python edit; the migration that adds the column writes the column out
 
 **Advantage Analysis**:
 
-- **Single Artifact**: Model class is both the schema and the query API
+- **Single Declaration**: Model class declares the schema facts and is the query API
 - **Runtime Flexibility**: Dynamic queries are first-class, not limited by generated code
 - **Faster Feedback**: No regeneration loop when the data model evolves
 

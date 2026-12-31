@@ -8,25 +8,30 @@
 
 ## 0. 概览
 
-模型分四层定义。每层各司其职，层与层之间从不交叉：
+模型分四步定义。前两步属于模型，后两步属于需要 DDL 的消费方。每步各司其职，步骤之间从不交叉：
 
 ```text
 1. Annotations (Annotated[T, ...])   — 声明模型「声明了什么」
         ↓
-2. ModelDDLDeclaration                          — 读取「声明了什么」（24 个方法，与方言无关）
+2. ModelDDLDeclaration               — 读取「声明了什么」（24 个方法，与方言无关）
         ↓
-3. derivation (build_*_statement)     — 把声明转换为通用语句表达式
+3. DDL 语句                          — 消费方用后端表达式把表写出来
+                                       （CreateTableStatement / ColumnDefinition / IndexDefinition …）
         ↓
-4. execution (TableDDLExecutor / @migration / Runner)  — 执行或预览这些语句
+4. 执行                              — 执行或预览这些语句
+                                       （@migration + ctx.apply，或 backend.execute）
 ```
 
-**核心准则：** 声明只回答*「模型声明了什么？」*。它从不构建 SQL、从不绑定方言、从不执行任何操作。方言绑定与能力门控属于第 3、4 层的消费者。
+**核心准则：** 声明只回答*「模型声明了什么？」*。它从不构建 SQL、从不绑定方言、从不执行任何操作。读取声明并拼装语句是消费方（迁移、测试 fixture 或运维脚本）的工作，方言掌握在消费方手里。
 
-行为 mixin（时间戳、软删除、乐观锁……）与这条流水线并列：它们改变模型的*行为*，并以 `Default*` 形式注入流水线所看到的列。
+行为 mixin（时间戳、软删除、乐观锁……）与声明面并列：它们改变模型的*行为*，并以 `Default*` 形式注入声明面所报告的列。
 
-> **后端集成边界**：这条四层流水线也是 ActiveRecord 把声明交给后端的位置。方言绑定与能力门控正是在该交接处、于第 3、4 层发生。本文档所有示例均使用内置的 SQLite 后端；其他后端以各自文档为准。
+> **后端集成边界**：这也是 ActiveRecord 停下脚步的位置。方言绑定与能力门控发生在消费方拼装语句的第 3、4 步。本文档所有示例均使用内置的 SQLite 后端；其他后端以各自文档为准。
 >
-> 💡 **AI 提示词**："使用内置的 SQLite 后端，解释在这条四层流水线中 ActiveRecord 在何处把模型声明交给后端，以及在交接之前每一层各自负责什么。"
+> 可运行配套示例：[`docs/examples/chapter_03_modeling/ddl_declaration_to_execution.py`](../../examples/chapter_03_modeling/ddl_declaration_to_execution.py)
+> —— 读取声明、拼装语句、先预览再在 SQLite 上执行。
+>
+> 💡 **AI 提示词**："使用内置的 SQLite 后端，说明这四个步骤中哪些属于模型、哪些属于迁移，以及方言在 SQL 执行之前是在何处绑定的。"
 
 ---
 
@@ -34,16 +39,16 @@
 
 ### 1.1 字段注解
 
-声明写在 `typing.Annotated[T, ...]` 中。「是否进入 DDL？」表示该声明会影响生成的 DDL（列名、类型、约束、索引、注释）。标记为**否**的注解只影响运行时行为或查询表达式。
+声明写在 `typing.Annotated[T, ...]` 中。「是否进入 DDL？」表示该声明贡献一项 DDL 事实——列名、存储类型、约束、索引或注释——供消费方在拼装语句时使用。标记为**否**的注解只影响运行时行为或查询表达式。
 
-> **后端集成边界**：`UseSqlType`、`UseConstraint`、`UseColumnAttributes` 这类标记是后端接入声明面的位置——例如 SQLite 会把它们渲染成自己的 SQL 类型、约束与属性。本文所有示例均使用 SQLite；其他后端以各自文档为准。
+> **后端集成边界**：`UseSqlType`、`UseConstraint`、`UseColumnAttributes` 这类标记是后端接入声明面的位置——声明陈述事实，消费方把它变成该后端的 SQL 类型、约束与属性。本文所有示例均使用 SQLite；其他后端以各自文档为准。
 >
 > 💡 **AI 提示词**："在 `Annotated` 字段上使用 `UseSqlType` 时，请结合内置的 SQLite 后端解释『第一个可渲染者胜出』是如何工作的。给出若干个有序的 `DataType` 候选，并说明 SQLite 如何判定它可以把哪一个渲染为列类型。"
 
 | 注解 | 声明内容 | 是否进入 DDL？ | 消费者 |
 |---|---|---|---|
 | `DDLAnnotation` | DDL 标记的共同基类；后端自有标记必须继承它并注册处理器 | 仅基类 | `DDLFieldMetadata` |
-| `UseSqlType` | 用于**存储**的有序 SQL `DataType` 候选（第一个可渲染者胜出） | 是 | 存储类型推导 |
+| `UseSqlType` | 用于**存储**的有序 SQL `DataType` 候选（第一个可渲染者胜出） | 是 | `column_data_type()`；消费方挑选其方言可渲染的第一个候选 |
 | `UseConstraint` | 一个列约束分支，或在给出 `columns=` 时的表级 UNIQUE/FOREIGN KEY | 是 | `column_constraints()` / `table_constraints()` |
 | `UseIndex` | 锚定在字段上的索引（单个，或通过 `columns=` 组成的复合索引） | 是 | `column_indexes()` / `table_indexes()` |
 | `UseColumnAttributes` | 与方言无关的 `IdentityAttribute` / `CollationAttribute` / `CharacterSetAttribute` | 是 | `column_attributes()` |
@@ -113,15 +118,51 @@
 
 `TimestampMixin`、`OptimisticLockMixin`、`SoftDeleteMixin`、`ReadOnlyMixin` 和 `CompositePKMixin` 不声明任何 Pydantic 字段。只有 `Default*` 变体以及 `UUIDMixin` / `IntegerPKMixin` 会向 DDL 注入列。通过 `UseColumn` 声明的自定义列名会被自动采纳。
 
-### 2.3 声明、推导、执行三者分离
+### 2.3 声明、语句拼装、执行三者分离
 
-- `ModelDDLDeclaration` **读取**声明并呈现它们（与方言无关）。
-- `base/derivation.py` 中的 `build_*` 函数**推导**通用语句表达式；推导器从不导入后端，也从不决定策略（例如内联索引与独立索引由显式的 `include_indexes` 参数决定，列顺序由调用方掌握并完全指定）。
-- `TableDDLExecutor` 通过后端**执行**推导出的语句计划；函数式迁移（`@migration` + `MigrationContext.apply`）负责**编排**它们，处理依赖/版本/记录，并提供 `--dry-run` 预览。
+- `ModelDDLDeclaration` **读取**声明并呈现它们（与方言无关）：`DataType` 候选、`ColumnConstraint`、`IndexDefinition`、`TableConstraint` 与属性，既不绑定方言，也不是 SQL。
+- 消费方用后端表达式 API **拼装**语句：它挑出自己方言能渲染的第一个类型候选，在副本上绑定该方言，并自行决定策略——内联索引还是独立索引、列顺序，以及哪些声明被采纳。
+- 执行要么是 `@migration` 函数里的 `ctx.apply(...)`（带依赖/版本/记录处理与 `--dry-run` 预览），要么在迁移之外走 `backend.execute(*statement.to_sql(),
+  options=ExecutionOptions(stmt_type=StatementType.DDL))`。
 
-> **后端集成边界**：这里推导出的通用语句是与方言无关的，但当后端在第 3、4 层消费它们时，方言绑定与能力门控就会生效。本文档示例使用内置的 SQLite 后端；其他后端以各自文档为准。
+```python
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+from rhosocial.activerecord.backend.suggestion import column_parts
+
+# 声明陈述事实；消费方拼装语句。
+id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+create = CreateTableStatement(
+    dialect,
+    Table(dialect, "notes"),
+    [
+        ColumnDefinition(
+            dialect, "id", id_type,
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+            ],
+            attributes=id_attributes,
+        ),
+        ColumnDefinition(
+            dialect, "body", TextType(dialect),
+            constraints=[ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))],
+        ),
+    ],
+)
+```
+
+> **后端集成边界**：声明与方言无关，但方言绑定与能力门控在消费方拼装语句时立即生效。本文档示例使用内置的 SQLite 后端；其他后端以各自文档为准。
 >
-> 💡 **AI 提示词**："使用内置的 SQLite 后端，追踪一个声明如何从 `ModelDDLDeclaration` 经过推导流向迁移，并指出方言在何处绑定，以及 SQLite 在何处对某项能力进行门控。"
+> 💡 **AI 提示词**："使用内置的 SQLite 后端，追踪一个已声明的字段如何在迁移里成为一个 `ColumnDefinition`，并指出方言在何处绑定，以及 SQLite 在何处对某项能力进行门控。"
 
 ---
 
@@ -130,7 +171,7 @@
 1. **类创建** —— Pydantic 收集 `model_fields`，然后元类运行特性处理器：校验 DDL 注解（`UseIndex` 锚点、`UseConstraint` 分支、`UsePartitionKey` 冲突），检查 mixin 字段配置，检查同步/异步关系描述符。
 2. **实例化** —— Pydantic 校验类型；运行值生成器；`UUIDMixin` / `CompositePKMixin` 执行各自的检查。
 3. **查询** —— 字段代理解析列类；派生字段被注入 `SELECT`；软删除谓词过滤结果。
-4. **持久化** —— `save()` 先拒绝只读模型，然后调用 `validate_fields()`；DDL 由 `build_*_statement()` 根据声明生成，并由迁移机制执行或预览。
+4. **持久化** —— `save()` 先拒绝只读模型，然后调用 `validate_fields()`；它只写行。这条路径不产出任何模式：表之所以存在，是因为迁移拼装并执行了它的语句，而不是因为某个模型被保存。
 
 ---
 
@@ -140,10 +181,10 @@
 
 - **不存在赋值时校验。** 模型没有启用 `validate_assignment`；对 `instance.status = "x"` 的赋值不会经过 Pydantic 校验。校验发生在构造时，以及 `save()` 中通过 `validate_fields()` / `validate_record()` 进行。
 - **字段枚举范围（`UseEnumRange`）尚未实现。** 它已调研并列入计划；当前对取值集合的强制仅限于 Pydantic 对 `Enum` 注解字段的原生构造时检查，以及可选的 DDL `CHECK` 约束。
-- **`object_type()` 在核心库中没有消费者。** 协议、mixin 和再导出都存在，但推导器只构建表语句，从不对 `VIEW` / `MATERIALIZED_VIEW` 做分支处理。
-  应将其视为 SQLite 的限制，而非 ActiveRecord 声明入口的缺失：本文示例所使用的 SQLite 后端不会通过这条路径渲染此类语句，而其他后端提供了这类能力——其他后端以各自文档为准。
-- **`schema_name()` 不是由 `ModelDDLDeclarationMixin` 提供的**（它来自模型接口）。推导器会解析有效 schema（模型声明优先，其次是所配置后端的默认 schema）并用于限定所构建的对象；两者都没有时，对象引用不带 schema 限定。
-- **`table_partition()` 与 `partition_key_columns()` 是两条独立的通道**；通用推导器从不会根据分区键合成 `PartitionClause`，并且一致性也未受检查。
+- **`object_type()` 在核心库中没有消费者。** 协议、mixin 和再导出都存在，但核心库在拼装语句时从不对 `VIEW` / `MATERIALIZED_VIEW` 做分支处理。
+  应将其视为 SQLite 的限制，而非 ActiveRecord 声明入口的缺失：本文示例所使用的 SQLite 后端不渲染此类语句，而其他后端提供了这类能力——其他后端以各自文档为准。
+- **`schema_name()` 不是由 `ModelDDLDeclarationMixin` 提供的**（它来自模型接口）。需要限定对象的消费方要自己解析有效 schema（模型声明优先，其次是所配置后端的默认 schema）；两者都没有时，对象引用不带 schema 限定。
+- **`table_partition()` 与 `partition_key_columns()` 是两条独立的通道**；没有任何东西会依据分区键合成 `PartitionClause`，并且一致性也未受检查。
 
 ---
 

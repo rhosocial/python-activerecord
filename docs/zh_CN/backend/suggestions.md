@@ -59,8 +59,10 @@
 ### 2. 生成键：建议 → 建表 → 读回计划
 
 `suggest_generated_key` 给出机制、要渲染的子句或存储类型，以及每个请求选项是否被接受。
-推导层把该机制写进 `CREATE TABLE`；DML 建议再为同一个键选择读回路线。`actionable=True`
-但读回计划是 `NONE` 的答案，是一个被明确报告的分裂，而不是“值一定能返回”的承诺。
+列定义承载该机制：`column_parts(dialect, IntegerType(dialect))` 返回存储类型以及
+`ColumnDefinition` 可接受的属性，于是迁移拼出的 `CREATE TABLE` 就是后端回答的那张表。
+DML 建议再为同一个键选择读回路线。`actionable=True` 但读回计划是 `NONE` 的答案，是一个
+被明确报告的分裂，而不是“值一定能返回”的承诺。
 
 ### 3. 函数与拼接 → 带类型列 → 执行
 
@@ -72,7 +74,61 @@
 
 `suggest_generated_key(request)` 是 DDL 层唯一的生成键答案。旧的一参数
 `suggest_generated_value(default_type)` 已退役，不再有回退路径：方言要么实现该协议，
-要么显式声明的 identity 在推导时报错。
+要么由 `column_parts` 保留调用方给的普通存储类型、不追加任何属性。回答为 `UNSUPPORTED`，
+或回答为 `SEQUENCE`（列定义无法创建 sequence 对象）时，`column_parts` 抛出
+`UnsupportedFeatureError`，而不是加上引擎没有的子句。
+
+下面是一个整数主键的完整路径，从建议到迁移实际执行的那条语句（`dialect` 为实现该协议的
+任意方言）：
+
+```python
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+from rhosocial.activerecord.backend.suggestion import column_parts
+
+# 方言回答“这个引擎如何声明并提供主键？”。
+id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+
+create_users = CreateTableStatement(
+    dialect,
+    Table(dialect, "users"),
+    [
+        ColumnDefinition(
+            dialect,
+            "id",
+            id_type,
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+            ],
+            attributes=id_attributes,
+        ),
+        ColumnDefinition(
+            dialect,
+            "name",
+            TextType(dialect),
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+            ],
+        ),
+    ],
+)
+
+sql, params = create_users.to_sql()   # 预览 / 试运行
+```
+
+提交语句本身，而不是字符串：在 `@migration` 函数里 `ctx.apply(create_users)` 会为
+`--dry-run` 渲染它、为真实执行运行它；迁移之外的执行走
+`backend.execute(*create_users.to_sql(), options=ExecutionOptions(stmt_type=StatementType.DDL))`
+—— 详见[迁移](../migration/README.md)。
 
 ### 请求字段
 
@@ -157,9 +213,10 @@
 `no_cycle=True`，因为 identity 语法里 cycle 控制有两种拼写；被拒绝的选项会被丢弃，
 而不是改写成别的含义。
 
-当模型显式声明了 `IdentityAttribute`，方言拒绝的选项会让推导抛出 `ValueError` 并点名该
-选项。由 `Optional[int]` 推断出来的键则会退化成普通列，这样同一份共享 fixture 也能在
-没有 identity 机制的后端上使用。
+当模型显式声明了 `IdentityAttribute`，方言拒绝的选项会逐项记录在答案的 `options` 中，
+并带上该方言给出的 `reason`。`accepted_option_values` 负责把存活的选项转成子句关键字
+参数；被拒绝的选项会被丢弃，而不是改写成别的含义。由 `Optional[int]` 推断出来的键则会
+退化成普通列，这样同一份共享 fixture 也能在没有 identity 机制的后端上使用。
 
 ### Sequence 答案
 
@@ -320,12 +377,10 @@ answer = dialect.suggest_partition_build(request)
 依然成立。分区*方案变更*点属于本家族（其 `alternatives` 为
 `ChangePointFallback`）；上节的分区*生命周期*操作仍用 `PartitionOperation`。
 
-消费侧入口是 `TableDeriver`：它把一个模型声明绑定到回答它的方言，
-`create_plan` / `drop_plan` 询问后端的建议并返回有序的 `TableDDLPlan`，
-其 `statements` 是物化后的可执行链，`reason`、`alternatives` 与
-`property_reports` 承载后端的回答而不是将其丢弃。
-`TableDDLExecutor.execute(plan, ...)` 按计划的 `failure_policy` 只执行该链；
-`dry_run=True` 只渲染、不触碰数据库。
+这些答案的消费方是拥有语句的迁移：它向后端提问（`suggest_create_table`、
+`suggest_alter_<operation>`、上面的变更点），拿到可以应用的表达式实例，或拿到一份带
+`reason` 与 `alternatives` 的拒绝；随后把前者拼进真正执行的语句。拒绝是调用方要报告的
+结果，绝不是被静默跳过的表，也不是被改写的请求。
 
 ## 效率建议
 
@@ -352,9 +407,10 @@ answer = dialect.suggest_partition_build(request)
 被捕获——它不绑定任何参数，计数维度看不见它，而其渲染文本巨大。
 
 表级选项补全全景：`suggest_create_table_layout`（单条 `CREATE TABLE` 内联还是拆成
-多条语句）由 DDL 推导层消费——`state` 为 `"absent"` 且带 alternatives 与 reason 是一次被报告的拒绝，
-而不是被静默跳过的表；`suggest_storage_engine` 与 `suggest_text_encoding` 报告本
-方言推荐的引擎，同样带 `reason` 字段承载人读措辞。
+多条语句）是调用方在拼装语句时采用的一种策略——`state` 为 `"absent"` 且带
+`alternatives` 与 `reason` 是一次被报告的拒绝，而不是被静默跳过的表；
+`suggest_storage_engine` 与 `suggest_text_encoding` 报告本方言推荐的引擎，同样带
+`reason` 字段承载人读措辞。
 
 ## 覆盖建议
 

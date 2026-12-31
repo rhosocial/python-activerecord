@@ -62,7 +62,7 @@ class BaseExpression:
     def __init__(self, dialect: Optional["SQLDialectBase"] = None):
         # 方言是约定俗成的第一个参数，但可选——
         # 允许推迟绑定（例如模型声明期没有方言；
-        # ActiveRecord 的 DDL 推导会逐节点绑定）。
+        # 调用方在拼装语句时才绑定）。
         self.dialect = dialect
 
     @property

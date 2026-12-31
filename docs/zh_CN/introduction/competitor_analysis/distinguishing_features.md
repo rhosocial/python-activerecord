@@ -245,16 +245,19 @@ pool.stop()  # 优雅停机：DRAINING → STOPPING → KILLING → STOPPED
 
 ---
 
-## 6. 推导 DDL、DDL 锁定与版本对比（roadmap）
+## 6. DDL 锁定与版本对比（roadmap）
 
-这组能力正在开发中，目标是让 rhosocial-activerecord 拥有业界目前三种范式之外的
-**第四种迁移范式**。其构件已存在于后端（`schema/`、`expression/statements/ddl_*.py`
-以及 `ddl_*` 方言 mixin）。
+这组能力已有两半落地：DDL 以类型化表达式实例编写（`expression/statements/ddl_*.py` 与
+`ddl_*` 方言 mixin），`schema/` 则保存可对比的版本化产物。roadmap 项是建立在其上的
+锁定与对比配对——正是它会让 rhosocial-activerecord 拥有业界目前三种范式之外的
+**第四种迁移范式**。
 
-### 愿景
+### 思路
 
-1. **从 ActiveRecord 类推导 DDL** —— 模型即真相来源，DDL 是按后端渲染的*派生产物*。
-2. **跨后端且诚实** —— 推导同时面向多个后端，但通过能力声明体系（§2）尊重各后端的真实
+1. **DDL 以类型化表达式编写** —— `CREATE TABLE`、`ALTER TABLE`、索引与约束语句都针对
+   真正要运行它的后端、由后端表达式拼装，而不是字符串模板。模型声明以与方言无关的方式
+   陈述同样的字段事实，因此迁移与模式检查可以读同一份来源。
+2. **跨后端且诚实** —— 同一种意图同时面向多个后端表达，但通过能力声明体系（§2）尊重各后端的真实
    特性面；当差异无法无损表达时，快速失败而非模拟。
 3. **发版前锁定每个版本的 DDL** —— 把 DDL 当作像代码一样的版本化产物来管理。
 4. **版本间对比** —— 对比已锁定的 DDL 版本，产出**可执行的表达式实例**（例如
@@ -262,12 +265,12 @@ pool.stop()  # 优雅停机：DRAINING → STOPPING → KILLING → STOPPED
 
 ### 为什么这是第四种范式
 
-| 方式 | 代表 | DDL 推导 | 可锁定快照 | diff 产物 |
+| 方式 | 代表 | DDL 编写方式 | 可锁定快照 | diff 产物 |
 |------|------|----------|------------|-----------|
 | 自动检测 | Django ORM | 强，基于数据库比对 | 无（线性历史） | 可读文本 |
 | 手写脚本 | Alembic（SQLAlchemy） | 弱（autogenerate 仅辅助） | 无 | 无 |
 | Schema-first DSL | Prisma | 来自 DSL | migration 历史 | 文本 diff（`migrate diff`） |
-| **推导 + 锁定 + diff** | **rhosocial-activerecord（规划中）** | **强（Python 类型）** | **是（版本化 DDL）** | **可执行表达式** |
+| **拼装 + 锁定 + diff** | **rhosocial-activerecord（规划中）** | **强（Python 类型）** | **是（版本化 DDL）** | **可执行表达式** |
 
 ### 为什么竞争对手都没有
 
@@ -299,4 +302,4 @@ pool.stop()  # 优雅停机：DRAINING → STOPPING → KILLING → STOPPED
 | 命名资源家族（连接 / 表达式 / 迁移） | ❌ 无——没有对等的命名 + DAG 编排 + CLI |
 | 常驻 Worker 池 + 可插拔调度 | ❌ 无——没有 ORM 内置进程池作为一等特性 |
 | 内置后端命令行工具 | ❌ 无——没有 ORM 提供统一运维 CLI |
-| 推导 DDL + DDL 锁定 + 版本对比 | ❌ 无（roadmap）——第四种迁移范式 |
+| 类型化表达式 DDL + DDL 锁定 + 版本对比 | ❌ 无（roadmap）——第四种迁移范式 |

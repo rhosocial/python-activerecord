@@ -1,10 +1,11 @@
 # Migrations — The Backend Runtime System
 
 > This chapter documents ActiveRecord's **native migration system** — the backend/runtime layer that
-> orders, executes, records, and rolls back schema changes over time. It is distinct from the
-> model-level DDL derivation described in [DDL](../modeling/ddl.md): that layer turns a model's current
-> declaration into a statement; this layer manages a *sequence* of such statements as versioned,
-> reversible migrations.
+> orders, executes, records, and rolls back schema changes over time. A migration owns its DDL: each
+> statement is composed as a backend expression (see [DDL](../modeling/ddl.md)) and handed to
+> `MigrationContext.apply`. The model's declarations ([ModelDDLDeclaration](../modeling/ddl_source.md))
+> state the same facts dialect-free — column types, constraints, indexes — and never render SQL
+> themselves, so a migration spells out what it creates rather than expecting the model to.
 >
 > Scope note: all examples use the built-in SQLite backend. Other backends are documented in their
 > own repositories.
@@ -197,8 +198,9 @@ migration emits statements, and both are captured:
 1. **`ctx.apply(...)`** — statements are recorded by the context with a label
    `"<version> <ExpressionClass>"`, landing in `ctx.dry_run_sql`.
 2. **Direct backend writes**, e.g.
-   `TableDDLExecutor(ctx.backend).execute(TableDeriver(User, ctx.backend.dialect).create_plan())`
-   — these call the backend directly. The group wraps the backend in a `DryRunBackend` and temporarily repoints each owner
+   `backend.execute(*CreateTableStatement(...).to_sql())` — a statement composed with backend
+   expressions and sent straight to the backend (the same shape as §3.1). The group wraps the
+   backend in a `DryRunBackend` and temporarily repoints each owner
    model's `__backend__` to that proxy, so even direct writes are recorded (as `backend.execute`) and
    no real SQL runs. All state is restored in a `finally` block.
 

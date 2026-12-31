@@ -1,6 +1,6 @@
 # 迁移 —— 后端运行时系统
 
-> 本章介绍 ActiveRecord 的**原生迁移系统** —— 即负责随时间推移对模式变更进行排序、执行、记录与回滚的后端/运行时层。它不同于 [DDL](../modeling/ddl.md) 中描述的模型级 DDL 推导：那一层将模型当前的声明转换为语句；而这一层则将此类语句的*序列*作为带版本、可逆的迁移来管理。
+> 本章介绍 ActiveRecord 的**原生迁移系统** —— 即负责随时间推移对模式变更进行排序、执行、记录与回滚的后端/运行时层。迁移拥有自己的 DDL：每条语句都以后端表达式拼装（见 [DDL](../modeling/ddl.md)），再交给 `MigrationContext.apply`。模型的声明（[ModelDDLDeclaration](../modeling/ddl_source.md)）以与方言无关的方式描述同样的字段事实——列类型、约束、索引——它们本身从不渲染 SQL，因此迁移要自己把要建的东西写清楚，而不是指望模型替它渲染。
 >
 > 范围说明：所有示例均使用内置的 SQLite 后端。其他后端在其各自的仓库中单独说明。
 
@@ -149,8 +149,10 @@ run_migration_group(backend, ["app.migrations:create_users"],
 
 1. **`ctx.apply(...)`** —— 语句由上下文记录，并带有标签 `"<version> <ExpressionClass>"`，最终进入 `ctx.dry_run_sql`。
 2. **直接写入后端**，例如
-   `TableDDLExecutor(ctx.backend).execute(TableDeriver(User, ctx.backend.dialect).create_plan())`
-   —— 这些调用会直接访问后端。迁移组会将后端包装在一个 `DryRunBackend` 中，并临时把每个所有者模型的 `__backend__` 指向该代理，因此即使是直接写入也会被记录（记为 `backend.execute`），且不会执行任何真实 SQL。所有状态都会在 `finally` 块中恢复。
+   `backend.execute(*CreateTableStatement(...).to_sql())` —— 一条用后端表达式拼装的语句
+   直接发给后端（形状与 §3.1 相同）。迁移组会将后端包装在一个 `DryRunBackend` 中，并临时
+   把每个所有者模型的 `__backend__` 指向该代理，因此即使是直接写入也会被记录（记为
+   `backend.execute`），且不会执行任何真实 SQL。所有状态都会在 `finally` 块中恢复。
 
 CLI 将试运行显示上限设为 100 条语句（`--dry-run` 会打印渲染后的 SQL，并附上 "N statement(s) rendered; no changes written" 的汇总信息）。
 

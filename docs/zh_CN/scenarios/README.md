@@ -4,7 +4,7 @@
 
 ## 目录
 
-*   **[FastAPI 集成](fastapi.md)**: 异步、连接池隔离、推导 DDL、日志与 Prometheus 指标。
+*   **[FastAPI 集成](fastapi.md)**: 异步、连接池隔离、迁移 DDL、日志与 Prometheus 指标。
 *   **[GraphQL 集成](graphql.md)**: 解决 N+1 问题，构建高效 API。
 
 ## 示例代码

@@ -11,33 +11,39 @@
 
 ## 0. At a glance
 
-A model is defined in four layers. Each layer has one job, and the layers never cross:
+A model is defined in four steps. The first two belong to the model; the last two belong to the
+consumer that needs DDL. Each step has one job, and the steps never cross:
 
 ```text
 1. Annotations (Annotated[T, ...])   — say WHAT the model declares
         ↓
-2. ModelDDLDeclaration                          — reads WHAT was declared (24 methods, dialect-free)
+2. ModelDDLDeclaration               — reads WHAT was declared (24 methods, dialect-free)
         ↓
-3. derivation (build_*_statement)     — turns declarations into generic statement expressions
+3. DDL statements                    — the consumer spells the table out with backend expressions
+                                       (CreateTableStatement / ColumnDefinition / IndexDefinition …)
         ↓
-4. execution (TableDDLExecutor / @migration / Runner)  — executes or previews those statements
+4. execution                         — executes or previews those statements
+                                       (@migration + ctx.apply, or backend.execute)
 ```
 
 **The governing rule:** a declaration answers only *"what does the model declare?"* It never builds
-SQL, never binds a dialect, never executes anything. Dialect binding and capability gating belong
-to the consumers in layers 3 and 4.
+SQL, never binds a dialect, never executes anything. Reading the declaration and composing
+statements is the consumer's work — a migration, a test fixture, or an operator script — and the
+consumer is what holds the dialect.
 
-Behavior mixins (timestamps, soft delete, optimistic locking, …) sit alongside this pipeline: they
-change model *behavior* and, in their `Default*` forms, inject the columns the pipeline sees.
+Behavior mixins (timestamps, soft delete, optimistic locking, …) sit alongside the declaration
+surface: they change model *behavior* and, in their `Default*` forms, inject the columns the
+declaration surface reports.
 
-> **Backend integration boundary**: This four-layer pipeline is also where ActiveRecord hands
-> declarations off to a backend. Dialect binding and capability gating happen at that handoff, in
-> layers 3 and 4. All examples in this document use the built-in SQLite backend; other backends
-> are documented separately.
+> **Backend integration boundary**: this is also where ActiveRecord stops. Dialect binding and
+> capability gating happen in the consumer, when it composes statements in steps 3 and 4. All
+> examples in this document use the built-in SQLite backend; other backends are documented separately.
 >
-> 💡 **AI Prompt**: "Using the built-in SQLite backend, explain where ActiveRecord hands model
-> declarations off to the backend in this four-layer pipeline, and what each layer is responsible
-> for before that handoff."
+> Runnable companion: [`docs/examples/chapter_03_modeling/ddl_declaration_to_execution.py`](../../examples/chapter_03_modeling/ddl_declaration_to_execution.py)
+> — reads the declarations, composes the statements, previews them, then executes them on SQLite.
+>
+> 💡 **AI Prompt**: "Using the built-in SQLite backend, explain which of these four steps belong to
+> the model and which belong to the migration, and where the dialect is bound before SQL runs."
 
 ---
 
@@ -45,14 +51,14 @@ change model *behavior* and, in their `Default*` forms, inject the columns the p
 
 ### 1.1 Field annotations
 
-Declared inside `typing.Annotated[T, ...]`. "In DDL?" means the declaration influences generated
-DDL (column names, types, constraints, indexes, comments). Markers with **No** affect runtime
-behavior or query expressions only.
+Declared inside `typing.Annotated[T, ...]`. "In DDL?" means the declaration contributes a DDL fact —
+a column name, storage type, constraint, index or comment — that a consumer uses when it composes
+statements. Markers with **No** affect runtime behavior or query expressions only.
 
 > **Backend integration boundary**: Markers such as `UseSqlType`, `UseConstraint`, and
-> `UseColumnAttributes` are the points where a backend plugs into the declaration surface — for
-> example, SQLite renders them into its own SQL types, constraints, and attributes. All examples
-> here use SQLite; other backends are documented separately.
+> `UseColumnAttributes` are the points where a backend plugs into the declaration surface — the
+> declaration states the fact, and a consumer turns it into that backend's SQL type, constraint and
+> attribute. All examples here use SQLite; other backends are documented separately.
 >
 > 💡 **AI Prompt**: "With `UseSqlType` on an `Annotated` field, explain how 'first renderable wins'
 > works with the built-in SQLite backend. Show several ordered `DataType` candidates and how
@@ -61,7 +67,7 @@ behavior or query expressions only.
 | Annotation | Declares | In DDL? | Consumed by |
 |---|---|---|---|
 | `DDLAnnotation` | Common base for DDL markers; backend-owned markers must subclass it and register a handler | base only | `DDLFieldMetadata` |
-| `UseSqlType` | Ordered SQL `DataType` candidates for **storage** (first renderable wins) | Yes | storage-type derivation |
+| `UseSqlType` | Ordered SQL `DataType` candidates for **storage** (first renderable wins) | Yes | `column_data_type()`; the consumer picks the first candidate its dialect renders |
 | `UseConstraint` | A column constraint branch, or a table-level UNIQUE/FOREIGN KEY when `columns=` is given | Yes | `column_constraints()` / `table_constraints()` |
 | `UseIndex` | An index anchored on the field (single or composite via `columns=`) | Yes | `column_indexes()` / `table_indexes()` |
 | `UseColumnAttributes` | Dialect-free `IdentityAttribute` / `CollationAttribute` / `CharacterSetAttribute` | Yes | `column_attributes()` |
@@ -146,24 +152,60 @@ These are the most frequently misunderstood aspects of the current definition.
 declare zero Pydantic fields. Only the `Default*` variants and `UUIDMixin` / `IntegerPKMixin`
 inject columns into DDL. A custom column name declared via `UseColumn` is honored automatically.
 
-### 2.3 Declaration, derivation, execution are separate
+### 2.3 Declaration, statement construction, execution are separate
 
-- `ModelDDLDeclaration` **reads** declarations and presents them (dialect-free).
-- `base/derivation.py` `build_*` functions **derive** generic statement expressions; the deriver
-  never imports a backend and never decides policy (e.g. inline vs standalone indexes is an
-  explicit `include_indexes` argument, and column order is owned and fully specified by the caller).
-- `TableDDLExecutor` **executes** derived statement plans via a backend; function-style migrations
-  (`@migration` + `MigrationContext.apply`) **orchestrate** them, with dependency/version/record
-  handling and `--dry-run` preview.
+- `ModelDDLDeclaration` **reads** declarations and presents them (dialect-free): `DataType`
+  candidates, `ColumnConstraint`, `IndexDefinition`, `TableConstraint` and attributes, none of them
+  bound to a dialect and none of them SQL.
+- The consumer **composes** the statements with the backend expression API. It picks the first
+  declared type candidate its dialect can render, binds that dialect on a copy, and owns policy —
+  inline versus standalone indexes, column order, and which declarations it honours at all.
+- Execution is `ctx.apply(...)` inside a `@migration` function (with dependency/version/record
+  handling and `--dry-run` preview), or `backend.execute(*statement.to_sql(),
+  options=ExecutionOptions(stmt_type=StatementType.DDL))` outside one.
 
-> **Backend integration boundary**: The generic statements derived here are dialect-free, but
-> dialect binding and capability gating take effect when a backend consumes them in layers 3 and 4.
-> The examples in this document use the built-in SQLite backend; other backends are documented
-> separately.
+```python
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+from rhosocial.activerecord.backend.suggestion import column_parts
+
+# The declarations state the facts; the consumer composes the statement.
+id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+create = CreateTableStatement(
+    dialect,
+    Table(dialect, "notes"),
+    [
+        ColumnDefinition(
+            dialect, "id", id_type,
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+            ],
+            attributes=id_attributes,
+        ),
+        ColumnDefinition(
+            dialect, "body", TextType(dialect),
+            constraints=[ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))],
+        ),
+    ],
+)
+```
+
+> **Backend integration boundary**: the declarations are dialect-free, but dialect binding and
+> capability gating take effect as soon as the consumer composes a statement. The examples in this
+> document use the built-in SQLite backend; other backends are documented separately.
 >
-> 💡 **AI Prompt**: "Using the built-in SQLite backend, trace how a declaration flows from
-> `ModelDDLDeclaration` through derivation to migration, and identify exactly where the dialect is bound and
-> where SQLite gates a capability."
+> 💡 **AI Prompt**: "Using the built-in SQLite backend, trace how a declared field becomes a
+> `ColumnDefinition` inside a migration, and identify where the dialect is bound and where SQLite
+> gates a capability."
 
 ---
 
@@ -176,9 +218,9 @@ inject columns into DDL. A custom column name declared via `UseColumn` is honore
    perform their checks.
 3. **Query** — field proxies resolve column classes; derived fields are injected into `SELECT`;
    soft-delete predicates filter results.
-4. **Persistence** — `save()` refuses read-only models then calls `validate_fields()`; DDL is
-   produced by `build_*_statement()` from the declarations, and executed or previewed by the
-   migration mechanism.
+4. **Persistence** — `save()` refuses read-only models then calls `validate_fields()`; it writes
+   rows only. No schema comes out of this path: a table exists because a migration composed and
+   applied its statements, not because a model was saved.
 
 ---
 
@@ -192,17 +234,17 @@ This section is intentionally explicit — it records what the current definitio
 - **Field enumeration range (`UseEnumRange`) is not implemented.** It is researched and planned;
   today's value-set enforcement is limited to Pydantic's native construction-time checks for
   `Enum`-annotated fields and optional DDL `CHECK` constraints.
-- **`object_type()` has no consumer in core.** The protocol, mixin, and re-export exist, but the
-  deriver builds table statements only and never branches on `VIEW` / `MATERIALIZED_VIEW`.
+- **`object_type()` has no consumer in core.** The protocol, mixin, and re-export exist, but core
+  never branches on `VIEW` / `MATERIALIZED_VIEW` when a statement is composed.
   Treat this as a SQLite limitation rather than a missing ActiveRecord declaration entry point:
-  the SQLite backend used in these examples does not render such statements through this path,
-  while other backends provide them — other backends are documented separately.
-- **`schema_name()` is not supplied by `ModelDDLDeclarationMixin`** (it comes from the model interface).
-  The deriver resolves the effective schema (the model declaration first, then the configured
-  backend's default schema) and qualifies the objects it builds with it; when neither is present,
+  the SQLite backend used in these examples does not render such statements, while other backends
+  provide them — other backends are documented separately.
+- **`schema_name()` is not supplied by `ModelDDLDeclarationMixin`** (it comes from the model
+  interface). A consumer that qualifies its objects resolves the effective schema itself (the
+  model declaration first, then the configured backend's default schema); when neither is present,
   object references stay unqualified.
-- **`table_partition()` and `partition_key_columns()` are two independent channels**; the generic
-  deriver never synthesizes a `PartitionClause` from the partition key, and consistency is unchecked.
+- **`table_partition()` and `partition_key_columns()` are two independent channels**; nothing
+  synthesizes a `PartitionClause` from the partition key, and consistency is unchecked.
 
 ---
 

@@ -13,7 +13,7 @@ python docs/examples/migration/03_cli_migrate.py
 
 | Script | Demonstrates |
 |---|---|
-| `01_first_migration.py` | `@migration` classmethod + `ctx.apply()`; dry run → UP → DOWN with a `JSONFileMigrationRecordStore` |
+| `01_first_migration.py` | `@migration` function + `ctx.apply()`; dry run → UP → DOWN with a `JSONFileMigrationRecordStore` |
 | `02_dependency_chain.py` | caller-defined order (no auto-sort), dependency validation, duplicate-version errors |
 | `03_cli_migrate.py` | the `migrate` CLI: `--list`, `--plan`, `--dry-run`, real UP, `--direction down -o json` |
 | `migration_models.py` | importable model + migration function used by `03_cli_migrate.py` (the CLI resolves them by FQN) |

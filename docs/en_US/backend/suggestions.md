@@ -69,11 +69,13 @@ the server actually stored.
 ### 2. Generated key: suggestion →CREATE TABLE →read-back plan
 
 `suggest_generated_key` names the mechanism, the rendered clause or storage type,
-and whether the requested options survive. The derivation layer puts that
-mechanism into `CREATE TABLE`; the DML suggestion then chooses a read-back
-route for the same key. An answer that is `actionable` but whose read-back
-plan is `NONE` is a deliberate, reported split —not a promise that the value
-can be returned.
+and whether the requested options survive. A column carries that mechanism:
+`column_parts(dialect, IntegerType(dialect))` returns the storage type together
+with the attributes a `ColumnDefinition` accepts, so the `CREATE TABLE` a
+migration composes is the table the backend answered for. The DML suggestion then
+chooses a read-back route for the same key. An answer that is `actionable` but
+whose read-back plan is `NONE` is a deliberate, reported split —not a promise that
+the value can be returned.
 
 ### 3. Function and concatenation →typed columns →execution
 
@@ -87,8 +89,64 @@ adapter table.
 
 `suggest_generated_key(request)` is the only generated-key answer at the DDL
 layer. The older one-argument `suggest_generated_value(default_type)` is retired
-and has no fallback: a dialect either implements this protocol, or an explicitly
-declared identity fails during derivation.
+and has no fallback: a dialect either implements this protocol, or `column_parts`
+keeps the caller's plain storage type and adds no attribute. An `UNSUPPORTED`
+answer — and a `SEQUENCE` answer, which a column definition cannot create — makes
+`column_parts` raise `UnsupportedFeatureError` instead of adding a clause the
+engine does not have.
+
+Here is the whole path for an integer key, from the suggestion to the statement
+a migration applies (`dialect` is any dialect that implements the protocol):
+
+```python
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType, TextType
+from rhosocial.activerecord.backend.suggestion import column_parts
+
+# The dialect answers "how does this engine declare and supply a key?".
+id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+
+create_users = CreateTableStatement(
+    dialect,
+    Table(dialect, "users"),
+    [
+        ColumnDefinition(
+            dialect,
+            "id",
+            id_type,
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+            ],
+            attributes=id_attributes,
+        ),
+        ColumnDefinition(
+            dialect,
+            "name",
+            TextType(dialect),
+            constraints=[
+                ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+            ],
+        ),
+    ],
+)
+
+sql, params = create_users.to_sql()   # preview / dry run
+```
+
+Commit the statement, not the string: `ctx.apply(create_users)` in a
+`@migration` function renders it for `--dry-run` and executes it for real, and
+execution outside a migration goes through
+`backend.execute(*create_users.to_sql(), options=ExecutionOptions(stmt_type=StatementType.DDL))`
+— see [Migrations](../migration/README.md).
 
 ### Request fields
 
@@ -184,10 +242,12 @@ keyword arguments. `cycle=False` becomes `no_cycle=True`, because the identity
 grammar has two spellings for cycle control; a refused option is dropped rather
 than rewritten.
 
-When the model declared `IdentityAttribute` explicitly, an option the dialect
-refuses makes derivation raise a `ValueError` naming the option. A key inferred
-from `Optional[int]` degrades to a plain column instead, so shared fixtures can
-use the same model on backends without an identity mechanism.
+When the model declared `IdentityAttribute` explicitly, each requested option the
+dialect refuses is recorded in the answer's `options`, with the dialect's reason.
+`accepted_option_values` turns the survivors into clause keyword arguments; a
+refused option is dropped rather than rewritten. A key inferred from `Optional[int]`
+degrades to a plain column instead, so shared fixtures can use the same model on
+backends without an identity mechanism.
 
 ### Sequence answers
 
@@ -416,14 +476,12 @@ partition *scheme change* point belongs to this family (its `alternatives` is
 `ChangePointFallback`); the partition *lifecycle* operations stay on
 `PartitionOperation`, one section above.
 
-The user-facing entry point is `TableDeriver`, which binds one model
-declaration to the dialect that answers it: `create_plan` / `drop_plan` ask the
-backend for its suggestions and return the ordered `TableDDLPlan`, whose `statements`
-are the materialised executable chain and whose `reason`, `alternatives` and
-`property_reports` carry the backend's answer instead of dropping it.
-`TableDDLExecutor.execute(plan, ...)` applies exactly that chain under the
-plan's `failure_policy`; `dry_run=True` renders it without touching the
-database.
+The consumer of these answers is the migration that owns the statements: it asks
+the backend (`suggest_create_table`, `suggest_alter_<operation>`, the change
+points above), receives either the expression instances it may apply or a
+reported refusal carrying `reason` and `alternatives`, and composes them into the
+statement that runs. A refusal is a result the caller reports, never a silently
+skipped table or a rewritten request.
 
 ## Efficiency advice
 
@@ -457,15 +515,11 @@ That is what catches the literal IN list, which binds no parameter and so is
 invisible to the count dimensions while its rendered text is enormous.
 
 The table-level options complete the picture: `suggest_create_table_layout`
-(one inlined `CREATE TABLE` versus separate statements) is consumed by the DDL
-derivation layer: a `state` of `"absent"` with alternatives and a
-reason is a reported refusal, not a silently skipped table, while
-`suggest_storage_engine` and `suggest_text_encoding` report the
-engine this dialect recommends, with the same `reason` field for the
-human wording.
-silently skipped table —while `suggest_storage_engine` and
-`suggest_text_encoding` report the engine this dialect recommends, with the
-same `reason` field for the human wording.
+(one inlined `CREATE TABLE` versus separate statements) is a policy the caller
+applies when it composes the statements; a `state` of `"absent"` with
+alternatives and a `reason` is a reported refusal, not a silently skipped table.
+`suggest_storage_engine` and `suggest_text_encoding` report the engine this
+dialect recommends, with the same `reason` field for the human wording.
 
 ## Overriding a suggestion
 
