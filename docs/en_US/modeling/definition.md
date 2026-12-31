@@ -250,12 +250,8 @@ This section is intentionally explicit — it records what the current definitio
 
 ## 5. Verification status
 
-- The shared contract suite `feature/ddl/core` covers most `ModelDDLDeclaration` methods, but as of this
-  writing it has **zero bridges in all 11 repositories** — the contract has never run in a backend
-  CI pipeline. The core repository has its own inline `feature/basic/ddl` tests covering part of it.
-- Two protocol methods are **not mentioned by the shared contract**: `partition_key_columns()` and
-  `object_type()`. They are, however, covered by the core repository's own inline tests
-  (`test_ddl_partition_key.py` and readonly/view tests respectively).
+- The shared contract suite for table DDL (`feature/ddl`) was removed together with the decision to express table DDL with backend expressions; `ModelDDLDeclaration` coverage now lives in the core repository's own inline `feature/basic/ddl` tests (`test_ddl_declaration_interfaces.py`, `test_ddl_composite_annotations.py`, ...).
+- `partition_key_columns()` and `object_type()` are covered by the core repository's own inline tests (`test_ddl_partition_key.py` and the readonly/view tests respectively).
 
 ---
 
