@@ -10,6 +10,7 @@ standard library; no array or database driver type is involved.
 import math
 from abc import abstractmethod
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any, ClassVar, Dict, List, Optional, Sequence, Tuple, Type
 
 from ..errors import TypeConversionError
@@ -113,15 +114,18 @@ class Vector:
                     )
                 numbers.append(_NON_FINITE_VALUES[item])
                 allow_non_finite = True
-            elif isinstance(item, bool) or not isinstance(item, (int, float)):
+            elif isinstance(item, bool) or not isinstance(item, (int, float, Decimal)):
                 raise TypeError(
                     f"values[{index}] must be int, float, or a non-finite name, "
                     f"got {type(item).__name__}"
                 )
             else:
-                if isinstance(item, float) and not math.isfinite(item):
+                # Some drivers decode JSON numbers as ``Decimal`` (Oracle does);
+                # the canonical component is still a float.
+                number = float(item) if isinstance(item, Decimal) else item
+                if isinstance(number, float) and not math.isfinite(number):
                     allow_non_finite = True
-                numbers.append(item)
+                numbers.append(number)
         return cls(tuple(numbers), allow_non_finite=allow_non_finite)
 
 
