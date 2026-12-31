@@ -402,8 +402,7 @@ class ColumnDefinition(BaseExpression):
         self.comment = comment
         self.generated_expression = generated_expression
         # Expression-layer column clauses, in the order they should be spelled.
-        # AR-layer attributes are translated by the deriver
-        # (``base.derivation._translated_column_attributes``) before arriving here.
+        # AR-layer attributes are translated before arriving here.
         self.attributes = list(attributes or [])
 
 
@@ -523,7 +522,7 @@ class ColumnPrimaryKeyConstraint(ColumnConstraintBranch):
 
     Auto-increment is not a flag on this constraint. It is a backend column
     suggestion: the dialect supplies a type and/or an attribute clause, which
-    derivation places on the column definition independently of this key.
+    the caller places on the column definition independently of this key.
     """
 
     def __init__(self, dialect: "SQLDialectBase"):

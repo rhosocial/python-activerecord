@@ -474,6 +474,42 @@ def accepted_option_values(
     return values
 
 
+def column_parts(dialect: Any, data_type: "DataType") -> Tuple[Any, list]:
+    """The storage type and auto-increment attributes a bare int field needs.
+
+    A column definition can only carry a clause; it cannot create the sequence
+    object some dialects answer with, so that case is refused rather than
+    silently dropping the key. A dialect without the protocol keeps the
+    caller's type and adds no attribute.
+    """
+    from ...dialect.exceptions import UnsupportedFeatureError
+    from ..protocols import GeneratedKeySuggestionSupport
+
+    if not isinstance(dialect, GeneratedKeySuggestionSupport):
+        return data_type, []
+    answer = dialect.suggest_generated_key(GeneratedKeyRequest(default_type=data_type))
+    if answer.action is GeneratedKeyAction.UNSUPPORTED:
+        raise UnsupportedFeatureError(
+            dialect.name,
+            "generated key column",
+            answer.reason
+            or "the dialect reports no generated-key mechanism for this column",
+        )
+    if answer.sequence is not None:
+        raise UnsupportedFeatureError(
+            dialect.name,
+            "generated key column",
+            "the only available mechanism is a SEQUENCE object, which a "
+            "column definition cannot create; create the sequence and wire "
+            "its next value into the column default, or use a version with "
+            "an inline generated-key clause",
+        )
+    if answer.actionable:
+        attributes = [answer.clause] if answer.clause is not None else []
+        return answer.storage_type or data_type, attributes
+    return data_type, []
+
+
 __all__ = [
     "GeneratedKeyAction",
     "GeneratedKeyGeneration",
@@ -489,5 +525,6 @@ __all__ = [
     "GeneratedKeySuggestion",
     "GeneratedMechanism",
     "accepted_option_values",
+    "column_parts",
     "option_reports",
 ]

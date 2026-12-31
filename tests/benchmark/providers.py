@@ -15,12 +15,29 @@ from typing import ClassVar, Optional
 
 from pydantic import EmailStr, Field
 
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnNotNullConstraint,
+    ColumnPrimaryKeyConstraint,
+)
+from rhosocial.activerecord.backend.expression.types import (
+    BooleanType,
+    FloatType,
+    IntegerType,
+    TextType,
+    TimestampType,
+)
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
+from rhosocial.activerecord.backend.suggestion import column_parts
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.field import DefaultTimestampMixin, IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord, AsyncActiveRecord
-from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.testsuite.benchmark.crud.fixtures.data import (
     make_user_payloads,
     payload_count_for_size,
@@ -41,8 +58,8 @@ from support.sqlite import SCENARIOS, scenario
 
 # --------------------------------------------------------------------------- #
 # Minimal benchmark-only models.  Each run uses a fresh dataset, so these are
-# declared locally instead of reusing feature fixtures.  DDL is derived from
-# the model via its table-lifecycle mixin (no hand-built SQL).
+# declared locally instead of reusing feature fixtures.  The bench table is
+# created from a backend-owned CreateTableStatement built inline below.
 # --------------------------------------------------------------------------- #
 class _BenchUserBase:
     @classmethod
@@ -98,9 +115,81 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         BenchUser.configure(cfg, sc.backend_class)
         backend = BenchUser.backend()
-        backend.execute(
-            *TableDeriver(BenchUser, backend.dialect).create_statement().to_sql(), options=DDL
+        dialect = backend.dialect
+        id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+        statement = CreateTableStatement(
+            dialect,
+            Table(dialect, BenchUser.table_name()),
+            [
+                ColumnDefinition(
+                    dialect,
+                    "id",
+                    id_type,
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+                    ],
+                    attributes=id_attributes,
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "username",
+                    TextType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "email",
+                    TextType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "age",
+                    IntegerType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "balance",
+                    FloatType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(dialect, "notes", TextType(dialect)),
+                ColumnDefinition(
+                    dialect,
+                    "is_active",
+                    BooleanType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "created_at",
+                    TimestampType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "updated_at",
+                    TimestampType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+            ],
         )
+        backend.execute(*statement.to_sql(), options=DDL)
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = []
@@ -127,9 +216,81 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         await AsyncBenchUser.configure(cfg, sc.async_backend_class)
         backend = AsyncBenchUser.backend()
-        await backend.execute(
-            *TableDeriver(AsyncBenchUser, backend.dialect).create_statement().to_sql(), options=DDL
+        dialect = backend.dialect
+        id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
+        statement = CreateTableStatement(
+            dialect,
+            Table(dialect, AsyncBenchUser.table_name()),
+            [
+                ColumnDefinition(
+                    dialect,
+                    "id",
+                    id_type,
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))
+                    ],
+                    attributes=id_attributes,
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "username",
+                    TextType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "email",
+                    TextType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "age",
+                    IntegerType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "balance",
+                    FloatType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(dialect, "notes", TextType(dialect)),
+                ColumnDefinition(
+                    dialect,
+                    "is_active",
+                    BooleanType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "created_at",
+                    TimestampType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+                ColumnDefinition(
+                    dialect,
+                    "updated_at",
+                    TimestampType(dialect),
+                    constraints=[
+                        ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect))
+                    ],
+                ),
+            ],
         )
+        await backend.execute(*statement.to_sql(), options=DDL)
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = await _seed_async(AsyncBenchUser, payloads)
@@ -229,7 +390,7 @@ class MixinBenchmarkImpl(CrudBenchmarkImpl):
         )
 
 
-# DDL options used by the derived statements.
+# DDL options used by the inline statements.
 DDL = ExecutionOptions(stmt_type=StatementType.DDL)
 
 

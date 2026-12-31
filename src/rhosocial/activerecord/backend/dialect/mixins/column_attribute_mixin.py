@@ -21,7 +21,7 @@ class ColumnAttributeMixin:
             ``format_method``, so this method only has to dispatch.
 
             AR-layer ``ColumnAttribute`` objects are translated by the deriver
-            (``base.derivation._translated_column_attributes``) before they reach
+            before they reach
             ``ColumnDefinition.attributes``; format-time translation no longer
             exists.
             """

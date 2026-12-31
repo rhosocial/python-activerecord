@@ -10,6 +10,16 @@ except ImportError:  # pragma: no cover - only on 3.8
 
 import pytest
 
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+    DropTableStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnPrimaryKeyConstraint,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.backend.async_backend import (
@@ -30,13 +40,12 @@ from rhosocial.activerecord.backend.migration import (
 )
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
+from rhosocial.activerecord.backend.suggestion import column_parts
 from rhosocial.activerecord.base import (
     IdentityAttribute,
     UseColumnAttributes,
     UseSqlType,
 )
-from rhosocial.activerecord.base.ddl_execution import TableDDLExecutor
-from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -102,29 +111,100 @@ class GroupPair(ActiveRecord):
 
 @migration("g001_create_users")
 def create_users(ctx):
+    dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(TableDeriver(GroupUser, ctx.backend.dialect).create_statement())
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, GroupUser.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "name", VarCharType(dialect, 64)),
+                ],
+            )
+        )
     else:
-        ctx.apply(TableDeriver(GroupUser, ctx.backend.dialect).drop_statement(if_exists=True))
+        ctx.apply(
+            DropTableStatement(
+                dialect, Table(dialect, GroupUser.table_name()), if_exists=True
+            )
+        )
 
 
 @migration("g002_create_posts", dependencies=("g001_create_users",))
 def create_posts(ctx):
+    dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(TableDeriver(GroupPost, ctx.backend.dialect).create_statement())
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, GroupPost.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "title", VarCharType(dialect, 64)),
+                ],
+            )
+        )
     else:
-        ctx.apply(TableDeriver(GroupPost, ctx.backend.dialect).drop_statement(if_exists=True))
+        ctx.apply(
+            DropTableStatement(
+                dialect, Table(dialect, GroupPost.table_name()), if_exists=True
+            )
+        )
 
 
 @migration("g003_direct_write")
 def direct_write(ctx):
+    dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
-        TableDDLExecutor(ctx.backend).execute(
-            TableDeriver(GroupDirect, ctx.backend.dialect).create_plan()
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, GroupDirect.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "name", VarCharType(dialect, 64)),
+                ],
+            )
         )
     else:
-        TableDDLExecutor(ctx.backend).execute(
-            TableDeriver(GroupDirect, ctx.backend.dialect).drop_plan(if_exists=True)
+        ctx.apply(
+            DropTableStatement(
+                dialect, Table(dialect, GroupDirect.table_name()), if_exists=True
+            )
         )
 
 
@@ -143,18 +223,68 @@ PAIR_VERSION = "g006_pair"
 
 @migration(PAIR_VERSION, async_variant=f"{__name__}:async_create_pair")
 def create_pair(ctx):
+    dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(TableDeriver(GroupPair, ctx.backend.dialect).create_statement())
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, GroupPair.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "name", VarCharType(dialect, 64)),
+                ],
+            )
+        )
     else:
-        ctx.apply(TableDeriver(GroupPair, ctx.backend.dialect).drop_statement(if_exists=True))
+        ctx.apply(
+            DropTableStatement(
+                dialect, Table(dialect, GroupPair.table_name()), if_exists=True
+            )
+        )
 
 
 @migration(PAIR_VERSION)
 async def async_create_pair(ctx):
+    dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
-        await ctx.apply(TableDeriver(GroupPair, ctx.backend.dialect).create_statement())
+        await ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, GroupPair.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "name", VarCharType(dialect, 64)),
+                ],
+            )
+        )
     else:
-        await ctx.apply(TableDeriver(GroupPair, ctx.backend.dialect).drop_statement(if_exists=True))
+        await ctx.apply(
+            DropTableStatement(
+                dialect, Table(dialect, GroupPair.table_name()), if_exists=True
+            )
+        )
 
 
 def _backend(path=":memory:"):
@@ -248,7 +378,7 @@ def test_group_rejects_a_version_owned_by_another_fqn(tmp_path):
         backend.disconnect()
 
 
-def test_dry_run_blocks_direct_mixin_writes():
+def test_dry_run_reports_direct_write_without_creating():
     backend = _backend()
     try:
         result = run_migration_group(backend, [direct_write], dry_run=True)

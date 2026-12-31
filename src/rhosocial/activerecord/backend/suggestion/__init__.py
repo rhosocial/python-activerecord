@@ -33,7 +33,10 @@ from .explain_format_resolution import resolve_explain_format_suggestion  # noqa
 from .upsert_resolution import resolve_upsert, UpsertResolution  # noqa: F401
 from .generated_key_resolution import resolve_generated_key_suggestion  # noqa: F401
 from .index_type_resolution import resolve_index_types  # noqa: F401
-from .partition_resolution import resolve_partition_suggestion  # noqa: F401
+from .partition_resolution import (  # noqa: F401
+    partition_suggestion_operations,
+    resolve_partition_suggestion,
+)
 from .table_lifecycle_resolution import (  # noqa: F401
     resolve_alter_suggestion,
     resolve_table_suggestion,

@@ -6,7 +6,7 @@ AR-layer ``ColumnAttribute`` into ``ColumnDefinition.attributes``, which put a
 reverse dependency in the dialect: the formatter's subject was not an
 expression. These tests pin the new shape (an expression node is the subject)
 and the capability gates. AR-layer attributes are translated by the deriver
-(``base.derivation``) before they reach ``ColumnDefinition.attributes``.
+before they reach ``ColumnDefinition.attributes``.
 """
 import pytest
 from rhosocial.activerecord.backend.expression.statements import (

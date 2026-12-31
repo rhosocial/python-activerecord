@@ -46,7 +46,7 @@ from rhosocial.activerecord.backend.impl.sqlite.expression.types.types import (
 )
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
-from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 
 @pytest.fixture
@@ -61,11 +61,11 @@ def sqlite_backend():
         ColumnDefinition(
             dialect,
             name="id",
-            data_type=TableDeriver.integer_auto_increment_parts(
+            data_type=column_parts(
                 dialect, SQLiteIntegerType(dialect)
             )[0],
             constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],
-            attributes=TableDeriver.integer_auto_increment_parts(
+            attributes=column_parts(
                 dialect, SQLiteIntegerType(dialect)
             )[1],
         ),
@@ -103,11 +103,11 @@ def sqlite_backend():
         ColumnDefinition(
             dialect,
             name="id",
-            data_type=TableDeriver.integer_auto_increment_parts(
+            data_type=column_parts(
                 dialect, SQLiteIntegerType(dialect)
             )[0],
             constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],
-            attributes=TableDeriver.integer_auto_increment_parts(
+            attributes=column_parts(
                 dialect, SQLiteIntegerType(dialect)
             )[1],
         ),

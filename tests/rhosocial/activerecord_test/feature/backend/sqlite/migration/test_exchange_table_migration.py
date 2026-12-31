@@ -10,9 +10,16 @@ except ImportError:  # pragma: no cover - only on 3.8
 
 import pytest
 
+from rhosocial.activerecord.backend.expression import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CreateTableStatement,
+    DropTableStatement,
+)
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTableStatement,
+    ColumnPrimaryKeyConstraint,
     RenameTableAction,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
@@ -24,12 +31,12 @@ from rhosocial.activerecord.backend.migration import (
     migration,
     run_migration_group,
 )
+from rhosocial.activerecord.backend.suggestion import column_parts
 from rhosocial.activerecord.base import (
     IdentityAttribute,
     UseColumnAttributes,
     UseSqlType,
 )
-from rhosocial.activerecord.base.derivation import TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 
@@ -66,10 +73,35 @@ class ExchangeNext(ActiveRecord):
 
 @migration("x001_create_exchange_probe")
 def create_exchange_probe(ctx):
+    dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
-        ctx.apply(TableDeriver(ExchangeLegacy, ctx.backend.dialect).create_statement())
+        ctx.apply(
+            CreateTableStatement(
+                dialect,
+                Table(dialect, ExchangeLegacy.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "legacy_value", VarCharType(dialect, 64)),
+                ],
+            )
+        )
     else:
-        ctx.apply(TableDeriver(ExchangeLegacy, ctx.backend.dialect).drop_statement(if_exists=True))
+        ctx.apply(
+            DropTableStatement(
+                dialect, Table(dialect, ExchangeLegacy.table_name()), if_exists=True
+            )
+        )
 
 
 @migration(
@@ -79,9 +111,28 @@ def create_exchange_probe(ctx):
 def swap_exchange_probe(ctx):
     """Build the successor, swap names, then retire the old table."""
     dialect = ctx.backend.dialect
+    id_type, id_attributes = column_parts(dialect, IntegerType(dialect))
     if ctx.direction == MigrationDirection.UP:
         ctx.apply(
-            TableDeriver(ExchangeNext, dialect).create_statement(),
+            CreateTableStatement(
+                dialect,
+                Table(dialect, ExchangeNext.table_name()),
+                [
+                    ColumnDefinition(
+                        dialect,
+                        "id",
+                        id_type,
+                        constraints=[
+                            ColumnConstraint(
+                                dialect, branch=ColumnPrimaryKeyConstraint(dialect)
+                            )
+                        ],
+                        attributes=id_attributes,
+                    ),
+                    ColumnDefinition(dialect, "value", VarCharType(dialect, 64)),
+                    ColumnDefinition(dialect, "note", VarCharType(dialect, 128)),
+                ],
+            ),
             AlterTableStatement(
                 dialect,
                 Table(dialect, "exchange_probe"),
@@ -105,7 +156,9 @@ def swap_exchange_probe(ctx):
                 Table(dialect, "exchange_probe_old"),
                 RenameTableAction(dialect, "exchange_probe_old", "exchange_probe"),
             ),
-            TableDeriver(ExchangeNext, ctx.backend.dialect).drop_statement(if_exists=True),
+            DropTableStatement(
+                dialect, Table(dialect, ExchangeNext.table_name()), if_exists=True
+            ),
         )
 
 

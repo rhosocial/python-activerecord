@@ -205,7 +205,7 @@ class UseFieldGenerator(DDLAnnotation):
     This is an ActiveRecord-side generator: it runs in Python before the write
     and is distinct from a database-generated key. Declaring it on a primary
     key therefore cancels the ``Optional[int]`` -> database-identity inference
-    (see ``base.derivation._has_value_generation_annotation``).
+    (see the field declaration).
 
     ``on_all`` is a convenience that supplies a generator for every operation
     that was not explicitly given. Durations conflict with field constraints

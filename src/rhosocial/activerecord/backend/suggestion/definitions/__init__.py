@@ -118,6 +118,7 @@ from .generated_key import (
     GeneratedKeySuggestion,
     GeneratedMechanism,
     accepted_option_values,
+    column_parts,
     option_reports,
 )
 from .dml_returning import (
@@ -443,6 +444,7 @@ __all__ = [
     "GeneratedMechanism",
     "option_reports",
     "accepted_option_values",
+    "column_parts",
     "DMLReturningRequest",
     "DMLReturningSuggestion",
     "DMLOperation",

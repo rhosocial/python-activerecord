@@ -12,7 +12,7 @@ so callers can use a single import::
 
 The diff data classes here are dialect-neutral payloads and the differ compares
 introspection snapshots. Reading *model declarations* is an ActiveRecord-layer
-concern (``rhosocial.activerecord.base.ddl`` / ``base.derivation``) — backend
+concern (``rhosocial.activerecord.base.ddl``) — backend
 stays ignorant of AR (layer-separation.md A1/A2).
 """
 

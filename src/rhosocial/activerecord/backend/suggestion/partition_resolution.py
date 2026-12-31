@@ -13,7 +13,7 @@ decision point does not exist for this backend.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .definitions import (
     PartitionAddRequest,
@@ -267,4 +267,20 @@ def resolve_partition_suggestion(dialect: Any, request: Any) -> PartitionSuggest
     return PartitionSuggestionResolution(implemented=True, answer=answer)
 
 
-__all__ = ["resolve_partition_suggestion"]
+def partition_suggestion_operations(dialect: Any, request: Any) -> Optional[List[Any]]:
+    """The ordered expression chain a backend suggests for a partition request.
+
+    Returns ``None`` when the dialect has no matching suggestion protocol, or
+    when the answer is not actionable (absorbed, no action, refused). For
+    callers that must tell those apart, use
+    :func:`resolve_partition_suggestion` instead.
+    """
+    resolution = resolve_partition_suggestion(dialect, request)
+    if not resolution.implemented or resolution.answer is None:
+        return None
+    if not resolution.answer.is_actionable:
+        return None
+    return list(resolution.answer.operations)
+
+
+__all__ = ["resolve_partition_suggestion", "partition_suggestion_operations"]
