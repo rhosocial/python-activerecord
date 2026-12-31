@@ -189,7 +189,6 @@ def test_json_round_trip_of_non_finite_values():
         (["nan"], ValueError),
         ([1, True], TypeError),
         ([1, None], TypeError),
-        ("[1, 2]", TypeError),
         (b"\x01\x02", TypeError),
         (None, TypeError),
         ({"values": [1]}, TypeError),
@@ -198,6 +197,12 @@ def test_json_round_trip_of_non_finite_values():
 def test_from_json_value_rejects_invalid_payloads(payload, exc_type):
     with pytest.raises(exc_type):
         Vector.from_json_value(payload)
+
+
+def test_from_json_value_accepts_encoded_json_text():
+    """A driver that hands back the encoded text is decoded here."""
+    for text in ("[1, 2]", b"[1, 2]"):
+        assert Vector.from_json_value(text) == Vector((1, 2))
 
 
 def test_adapter_uses_neutral_type_and_base_class():

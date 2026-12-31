@@ -102,9 +102,15 @@ class Vector:
         hands back the encoded JSON text (BigQuery does) is decoded here.
         """
         if isinstance(value, (bytes, bytearray)):
-            value = value.decode("utf-8")
+            try:
+                value = value.decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise TypeError(f"vector JSON text is not valid UTF-8: {error}") from error
         if isinstance(value, str):
-            value = json.loads(value)
+            try:
+                value = json.loads(value)
+            except ValueError as error:
+                raise TypeError(f"vector JSON text is not valid JSON: {error}") from error
         if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, (list, tuple)):
             raise TypeError(
                 "vector JSON value must be a list of numbers, " f"got {type(value).__name__}"
