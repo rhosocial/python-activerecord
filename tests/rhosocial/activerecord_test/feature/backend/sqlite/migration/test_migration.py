@@ -1223,6 +1223,27 @@ class TestBatchMigrationRunner:
         finally:
             unregister_temp_module("batch_discover.migrations")
 
+    def test_a_base_class_the_module_exports_is_not_a_migration(self):
+        """A re-exported base declares no version; it is not a migration."""
+        from rhosocial.activerecord.backend.migration.batch_runner import BatchMigrationRunner
+
+        BaseSchemaMigration = type("BaseSchemaMigration", (NamedMigration,), {
+            "version": "",
+            "dependencies": [],
+        })
+        register_temp_module("batch_base.migrations", dict(
+            BaseSchemaMigration=BaseSchemaMigration,
+            V001CreateUsers=type("V001CreateUsers", (BaseSchemaMigration,), {
+                "version": "v001",
+                "dependencies": [],
+            }),
+        ))
+        try:
+            runner = BatchMigrationRunner("batch_base.migrations")
+            assert [d["version"] for d in runner.discovered] == ["v001"]
+        finally:
+            unregister_temp_module("batch_base.migrations")
+
     def test_topological_order(self):
         from rhosocial.activerecord.backend.migration.batch_runner import BatchMigrationRunner
 

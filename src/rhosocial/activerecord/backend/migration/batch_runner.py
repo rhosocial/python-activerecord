@@ -45,6 +45,12 @@ class BatchMigrationRunner:
                 and obj is not NamedMigration
             ):
                 version = getattr(obj, "version", "")
+                if not version:
+                    # A base class re-exported by the module (the shape a
+                    # migration family inherits from) declares no version and
+                    # is not a migration. Recording it would add an empty
+                    # version the runner can never match to a real one.
+                    continue
                 dependencies = getattr(obj, "dependencies", [])
                 fqn = f"{self._module_name}.{name}"
                 self._migrations.append((version, fqn, list(dependencies)))
