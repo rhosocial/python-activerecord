@@ -525,6 +525,39 @@ class OrderByItem(BaseExpression):
         return "format_order_by_item"
 
 
+class IndexColumn(BaseExpression):
+    """A column item in a CREATE INDEX column list.
+
+    Carries optional direction and null ordering. Explicit NULL ordering is
+    gated by the same native dialect capability (no emulation).
+    """
+
+    def __init__(
+        self,
+        dialect: "SQLDialectBase",
+        operand: "BaseExpression",
+        direction: Optional[SortDirection] = None,
+        nulls: Optional[NullsOrder] = None,
+    ):
+        super().__init__(dialect)
+        if direction is not None:
+            direction = (
+                SortDirection(direction)
+                if isinstance(direction, SortDirection)
+                else SortDirection.parse(direction)
+            )
+        if nulls is not None:
+            nulls = NullsOrder(nulls) if isinstance(nulls, NullsOrder) else NullsOrder.parse(nulls)
+        self.operand = operand
+        self.direction = direction
+        self.nulls = nulls
+
+    @property
+    def format_method(self) -> str:
+        """Reuse ORDER BY item formatting (same direction/nulls shape)."""
+        return "format_order_by_item"
+
+
 class LimitOffsetClause(BaseExpression):
     """
     Represents LIMIT and/or OFFSET clauses in a SQL query.
