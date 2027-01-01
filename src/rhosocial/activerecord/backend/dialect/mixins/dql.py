@@ -12,6 +12,7 @@ from .qualify_clause_mixin import QualifyClauseMixin
 if TYPE_CHECKING:  # pragma: no cover
     from ...expression.query_parts.query_parts import (
         GroupByHavingClause,
+        IndexColumn,
         LimitOffsetClause,
         OrderByClause,
         OrderByItem,
@@ -166,6 +167,28 @@ class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClause
             if expr.direction is not None:
                 # The node carries the word; the keyword is written here, so the
                 # artifact stays language-neutral.
+                parts.append(expr.direction.keyword)
+            if expr.nulls is not None:
+                if not self.supports_nulls_first_last():
+                    raise UnsupportedFeatureError(
+                        self.name,
+                        "NULLS FIRST/LAST in ORDER BY",
+                        "This dialect does not support explicit NULLS FIRST/LAST "
+                        "ordering in an ORDER BY clause.",
+                    )
+                parts.append(expr.nulls.keyword)
+            return " ".join(parts), tuple(expr_params)
+
+    def format_index_column(self, expr: "IndexColumn") -> Tuple[str, tuple]:
+            """Format a single index column item (operand + optional direction/nulls).
+
+            Uses the same native NULLS ordering gate as ORDER BY (no emulation).
+            """
+            from ..exceptions import UnsupportedFeatureError
+
+            operand_sql, expr_params = expr.operand.to_sql()
+            parts = [operand_sql]
+            if expr.direction is not None:
                 parts.append(expr.direction.keyword)
             if expr.nulls is not None:
                 if not self.supports_nulls_first_last():

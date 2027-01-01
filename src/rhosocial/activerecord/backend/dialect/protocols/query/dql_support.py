@@ -7,6 +7,7 @@ from typing import runtime_checkable, Protocol
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.query_parts.query_parts import (
         GroupByHavingClause,
+        IndexColumn,
         LimitOffsetClause,
         OrderByClause,
         OrderByItem,
@@ -31,6 +32,9 @@ class DQLSupport(Protocol):
         ...  # pragma: no cover
 
     def format_order_by_item(self, expr: "OrderByItem") -> Tuple[str, tuple]:
+        ...  # pragma: no cover
+
+    def format_index_column(self, expr: "IndexColumn") -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
     def format_group_by_having_clause(self, expr: "GroupByHavingClause") -> Tuple[str, tuple]:
