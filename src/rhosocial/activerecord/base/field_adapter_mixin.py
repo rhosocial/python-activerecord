@@ -200,17 +200,25 @@ class FieldAdapterMixin:
 
     @classmethod
     def _declares_json_sql_type(cls, field_name: str) -> bool:
-        """Whether the field's ``UseSqlType`` names a JSON-family type."""
+        """Whether the field's ``UseSqlType`` selects a JSON document type.
+
+        A JSON-family candidate means the field can be stored as a JSON
+        document; a list/dict Python value should then use the JSON adapter,
+        not an array adapter. When an ``ArrayType`` is also declared the field
+        is array-shaped (JSON may appear only as a portable fallback candidate),
+        so the JSON adapter must not override the array adapter choice.
+        """
         metadata_by_field = getattr(cls, "__table_ddl_fields__", None) or {}
         metadata = metadata_by_field.get(field_name)
         use_sql_type = getattr(metadata, "use_sql_type", None)
         if use_sql_type is None:
             return False
-        from ..backend.expression.types import JsonBType, JsonType
+        from ..backend.expression.types import ArrayType, JsonBType, JsonType
 
-        return any(
-            isinstance(data_type, (JsonType, JsonBType)) for data_type in use_sql_type.data_types
-        )
+        data_types = use_sql_type.data_types
+        has_json = any(isinstance(data_type, (JsonType, JsonBType)) for data_type in data_types)
+        has_array = any(isinstance(data_type, ArrayType) for data_type in data_types)
+        return has_json and not has_array
 
     @classmethod
     def _field_python_type(cls, field_name: str) -> Optional[Any]:

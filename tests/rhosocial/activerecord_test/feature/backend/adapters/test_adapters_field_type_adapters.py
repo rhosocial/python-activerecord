@@ -10,7 +10,7 @@ from typing_extensions import Annotated
 
 from rhosocial.activerecord.base.fields import UseAdapter, UseSqlType
 from rhosocial.activerecord.backend.adapters.geometry import Geometry
-from rhosocial.activerecord.backend.expression.types import JsonBType, JsonType, TextType
+from rhosocial.activerecord.backend.expression.types import ArrayType, JsonBType, JsonType, TextType, VarCharType
 from rhosocial.activerecord.backend.impl.dummy.backend import DummyBackend
 from rhosocial.activerecord.backend.impl.sqlite.adapters import SQLiteGeometryAdapter, SQLiteJSONAdapter
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
@@ -218,3 +218,32 @@ def test_explicit_adapter_declaration_wins_over_json_sql_type():
 
     assert isinstance(adapter, UpperAdapter)
     assert target is int
+
+
+class ArrayWithJsonFallbackModel(ActiveRecord):
+    @classmethod
+    def table_name(cls) -> str:
+        return "array_with_json_fallback_models"
+
+    id: Optional[int] = None
+    tags: Annotated[
+        List[str],
+        UseSqlType(ArrayType(element_type=VarCharType(length=32)), JsonType()),
+    ] = []
+
+
+def test_array_type_with_json_fallback_keeps_array_adapter():
+    """JSON fallback in a DDL candidate list must not force the JSON adapter.
+
+    The field is array-shaped (ArrayType is declared); JsonType is a portable
+    fallback candidate for DDL, not a request to store the value as a JSON
+    document.
+    """
+    ArrayWithJsonFallbackModel.configure(
+        SQLiteConnectionConfig(database=":memory:"), ArrayOrJsonBackend
+    )
+
+    adapter, target = ArrayWithJsonFallbackModel.get_field_type_adapters()["tags"]
+
+    assert isinstance(adapter, ArrayAdapter)
+    assert target is list
