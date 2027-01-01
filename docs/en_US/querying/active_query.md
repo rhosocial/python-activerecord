@@ -92,6 +92,19 @@ User.query().order_by(User.c.role, (User.c.age, "DESC"))
 
 * **Notes**:
 * **Sort Direction**: The sort direction string must be either `"ASC"` (ascending) or `"DESC"` (descending). If omitted, defaults to ascending. **Other string values are not supported** and will be passed directly to the database, potentially causing errors.
+* **Index columns**: index column direction/NULL ordering is not yet a dedicated typed index-column API; use dialect-specific index DDL when you need it.
+* **NULL ordering (native only, no emulation)**: Pass an `OrderByItem` or a 3-tuple `(expr, direction, nulls)` where `nulls` is `"first"`/`"last"` (or `NullsOrder`). The dialect reports native support via `supports_nulls_first_last()` and its default via `default_nulls_order(direction)`. If the dialect has no native `NULLS FIRST/LAST` syntax, the request raises `UnsupportedFeatureError` — the framework never emulates with `CASE WHEN ... IS NULL` or similar rewrites. `NULLS FIRST/LAST` is supported natively by PostgreSQL, Oracle, Snowflake, Firebird, ClickHouse, and SQLite >= 3.30.0; MySQL/MariaDB/SQL Server/BigQuery have no native syntax.
+
+```python
+from rhosocial.activerecord.backend.expression.query_parts import NullsOrder
+
+# explicit null placement (only when the dialect supports it natively)
+User.query().order_by((User.c.last_login, "DESC", NullsOrder.LAST))
+
+# or with an OrderByItem
+from rhosocial.activerecord.backend.expression import OrderByItem
+User.query().order_by(OrderByItem(User.backend().dialect, User.c.last_login, "DESC", "last"))
+```
 
 ### `limit(limit, offset=None)` / `offset(offset)`
 

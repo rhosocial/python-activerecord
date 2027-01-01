@@ -1,6 +1,11 @@
 # .../mixins/dql_order_mixin.py
 """Per-feature mixin for DqlOrderSupport. Members/order/signature mirror the protocol."""
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...expression.query_parts.query_parts import NullsOrder, SortDirection
+
 
 class DqlOrderMixin:
     __capability_gate__ = False
@@ -13,7 +18,7 @@ class DqlOrderMixin:
             """
             return False
 
-    def default_nulls_order(self, direction):
+    def default_nulls_order(self, direction: "SortDirection") -> "NullsOrder":
             """The engine's default NULL placement for *direction*.
 
             Default assumes NULL is the smallest value (ASC -> FIRST,
