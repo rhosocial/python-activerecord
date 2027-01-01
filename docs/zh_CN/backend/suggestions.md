@@ -427,6 +427,12 @@ answer = dialect.suggest_partition_build(request)
 另一种类型的操作，框架不会替它们对齐。方言无法满足的显式 identity 会报错，而不是静默
 退化。
 
+`UseSqlType` 声明 JSON 系类型（`JsonType`、`JsonBType`，或二者在后端的子类）时，它比 DDL
+多管一层：带这类声明的 `list` / `dict` 字段选择后端的 JSON 数据适配器，而不是按 Python 注解
+选出的适配器。这正是 JSON 列能存 Python 列表的原因——后端为 `list` 注解建议的数组适配器一旦
+接手，写进 JSON 列的就会是数组字面量。其余 `UseSqlType` 声明不影响值转换，显式 `UseAdapter`
+仍然优先于两者。
+
 ```python
 from typing import Annotated, Optional
 from rhosocial.activerecord.base import (

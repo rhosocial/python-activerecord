@@ -8,13 +8,20 @@ from uuid import UUID
 
 from typing_extensions import Annotated
 
-from rhosocial.activerecord.base.fields import UseAdapter
+from rhosocial.activerecord.base.fields import UseAdapter, UseSqlType
 from rhosocial.activerecord.backend.adapters.geometry import Geometry
+from rhosocial.activerecord.backend.expression.types import JsonBType, JsonType, TextType
 from rhosocial.activerecord.backend.impl.dummy.backend import DummyBackend
 from rhosocial.activerecord.backend.impl.sqlite.adapters import SQLiteGeometryAdapter, SQLiteJSONAdapter
 from rhosocial.activerecord.backend.impl.sqlite.backend import SQLiteBackend
 from rhosocial.activerecord.backend.impl.sqlite.config import SQLiteConnectionConfig
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    DataAdapterEntry,
+    DataAdapterRequest,
+    data_adapter_answer,
+)
 from rhosocial.activerecord.backend.type_adapter import (
+    ArrayAdapter,
     BaseSQLTypeAdapter,
     DateTimeAdapter,
     DecimalAdapter,
@@ -141,3 +148,73 @@ def test_sqlite_backend_overrides_core_defaults():
     assert adapters["raw"] is None
     # The neutral families SQLite carries as TEXT are selected by default.
     assert isinstance(adapters["shape"][0], SQLiteGeometryAdapter)
+
+
+class ArrayOrJsonBackend(DummyBackend):
+    """A backend that routes ``list`` to an array adapter and ``dict`` to JSON."""
+
+    def suggest_data_adapters(self, request=None):
+        return data_adapter_answer(
+            {
+                list: DataAdapterEntry.valued(ArrayAdapter(), list),
+                dict: DataAdapterEntry.valued(JSONAdapter(), str),
+            },
+            request or DataAdapterRequest(),
+        )
+
+
+class JsonDeclaredModel(ActiveRecord):
+    """``list`` fields whose JSON-family ``UseSqlType`` must select JSON."""
+
+    @classmethod
+    def table_name(cls) -> str:
+        return "json_declared_models"
+
+    id: Optional[int] = None
+    plain_tags: List[str]
+    text_declared_tags: Annotated[List[str], UseSqlType(TextType())]
+    json_tags: Annotated[List[str], UseSqlType(JsonType())]
+    jsonb_objects: Annotated[List[dict], UseSqlType(JsonBType())]
+    optional_jsonb_objects: Annotated[Optional[List[dict]], UseSqlType(JsonBType())] = None
+
+
+def test_json_sql_type_selects_json_adapter_for_list_fields():
+    JsonDeclaredModel.configure(
+        SQLiteConnectionConfig(database=":memory:"), ArrayOrJsonBackend
+    )
+
+    adapters = JsonDeclaredModel.get_field_type_adapters()
+
+    # No JSON declaration: the backend's list suggestion wins (the array adapter).
+    assert isinstance(adapters["plain_tags"][0], ArrayAdapter)
+    assert adapters["plain_tags"][1] is list
+    # A non-JSON UseSqlType does not take part in adapter selection either.
+    assert isinstance(adapters["text_declared_tags"][0], ArrayAdapter)
+    # JsonType / JsonBType declarations route list fields to the JSON adapter.
+    for field_name in ("json_tags", "jsonb_objects", "optional_jsonb_objects"):
+        assert isinstance(adapters[field_name][0], JSONAdapter), field_name
+        assert adapters[field_name][1] is str
+
+
+class JsonSqlTypeWithExplicitAdapterModel(ActiveRecord):
+    @classmethod
+    def table_name(cls) -> str:
+        return "json_sql_type_explicit_adapter_models"
+
+    id: Optional[int] = None
+    payloads: Annotated[
+        List[str],
+        UseSqlType(JsonType()),
+        UseAdapter(UpperAdapter(), int),
+    ] = []
+
+
+def test_explicit_adapter_declaration_wins_over_json_sql_type():
+    JsonSqlTypeWithExplicitAdapterModel.configure(
+        SQLiteConnectionConfig(database=":memory:"), ArrayOrJsonBackend
+    )
+
+    adapter, target = JsonSqlTypeWithExplicitAdapterModel.get_field_type_adapters()["payloads"]
+
+    assert isinstance(adapter, UpperAdapter)
+    assert target is int

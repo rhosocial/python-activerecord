@@ -107,6 +107,8 @@ identifier: Annotated[str, UseSqlType(TextType(), VarCharType(length=64))]
 > 💡 **AI Prompt**: "How does ActiveRecord plug in a backend to render a `UseSqlType` declaration with several candidates, and why does SQLite pick the first renderable one while the source keeps them all?"
 
 > **Relationship with `UseColumn`**: `UseColumn` controls the **column name** (Python attribute ↔ database column); `UseSqlType` controls the **column type** (SQL data type). They do not conflict and can be used together.
+
+> **JSON columns holding a list**: a JSON-family declaration (`JsonType` / `JsonBType`, or a backend subclass of either) also takes part in adapter selection, not only in DDL. A `list` or `dict` field carrying one selects the backend's JSON adapter, so the value is written as a JSON document rather than as the array the backend's `list` suggestion would produce. Other `UseSqlType` declarations do not affect value conversion.
 >
 > For the full data-type system (lifecycle, value-object semantics, generic/backend-specific cooperation), see [Data Types](../backend/expression/types.md).
 

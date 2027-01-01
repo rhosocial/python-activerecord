@@ -142,6 +142,13 @@ class UseSqlType(DDLAnnotation):
     ``PostgresUUIDType``. Declaration order expresses backend priority without
     coupling the declaration layer to any particular dialect.
 
+    The declaration serves the DDL, choosing the SQL type the column is
+    created with. A JSON-family declaration (``JsonType`` / ``JsonBType`` or a
+    backend subclass) additionally takes part in adapter selection: a ``list``
+    or ``dict`` field carrying one selects the backend's JSON adapter rather
+    than the adapter suggested for the Python annotation alone. Every other
+    SQL type declaration does not affect runtime value conversion.
+
     Examples::
 
         # Generic — portable across backends
@@ -273,8 +280,10 @@ class UseColumnType:
     the column-side twin of :class:`UseSqlType`, and the two are **strictly
     independent**:
 
-    * ``UseSqlType`` serves the DDL only -- which ``DataType`` the column is
-      constructed with -- and takes no part in CRUD or expression formatting;
+    * ``UseSqlType`` serves the DDL -- which ``DataType`` the column is
+      constructed with -- and takes no part in expression formatting. A
+      JSON-family declaration additionally influences field adapter selection
+      for ``list``/``dict`` fields (see ``FieldAdapterMixin``);
     * ``UseColumnType`` serves the column operations only -- what
       ``Model.c.<field>`` can do -- and never influences DDL.
 

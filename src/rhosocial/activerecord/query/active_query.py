@@ -398,7 +398,8 @@ class ActiveQuery(
         Execute a bulk UPDATE on all records matching the current query conditions.
 
         This is a SQL-level operation that does NOT load model instances,
-        trigger events, or execute validation.
+        trigger events, or execute validation. Field values still pass through
+        the model's field type adapters, exactly as on the ``save()`` path.
 
         Args:
             values: Dictionary mapping field names (or Column proxies) to new values.
@@ -418,15 +419,18 @@ class ActiveQuery(
 
         backend = self.backend()
 
-        data = {}
+        field_data = {}
         for key, value in values.items():
             if isinstance(key, ColumnBase):
-                col_name = key.name
+                field_name = self.model_class._get_field_name(key.name)
             elif isinstance(key, str):
-                col_name = self.model_class.get_column_name(key)
+                field_name = self.model_class._get_field_name(self.model_class.get_column_name(key))
             else:
-                col_name = str(key)
-            data[col_name] = value
+                field_name = self.model_class._get_field_name(str(key))
+            field_data[field_name] = value
+
+        adapted = self.model_class._adapt_fields_for_write(field_data)
+        data = self.model_class._map_fields_to_columns(adapted)
 
         if not self.where_clause:
             raise ValueError("update_all requires a WHERE clause. Use .where() to specify conditions.")
@@ -779,7 +783,8 @@ class AsyncActiveQuery(
         Execute a bulk UPDATE asynchronously on all records matching the current query conditions.
 
         This is a SQL-level operation that does NOT load model instances,
-        trigger events, or execute validation.
+        trigger events, or execute validation. Field values still pass through
+        the model's field type adapters, exactly as on the ``save()`` path.
 
         Args:
             values: Dictionary mapping field names (or Column proxies) to new values.
@@ -796,15 +801,18 @@ class AsyncActiveQuery(
 
         backend = self.backend()
 
-        data = {}
+        field_data = {}
         for key, value in values.items():
             if isinstance(key, ColumnBase):
-                col_name = key.name
+                field_name = self.model_class._get_field_name(key.name)
             elif isinstance(key, str):
-                col_name = self.model_class.get_column_name(key)
+                field_name = self.model_class._get_field_name(self.model_class.get_column_name(key))
             else:
-                col_name = str(key)
-            data[col_name] = value
+                field_name = self.model_class._get_field_name(str(key))
+            field_data[field_name] = value
+
+        adapted = self.model_class._adapt_fields_for_write(field_data)
+        data = self.model_class._map_fields_to_columns(adapted)
 
         if not self.where_clause:
             raise ValueError("update_all requires a WHERE clause. Use .where() to specify conditions.")

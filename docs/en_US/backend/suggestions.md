@@ -537,6 +537,16 @@ are deliberately independent: a field may store one type and offer the
 operations of another, and the framework does not reconcile them. An explicit
 identity that the dialect cannot honour is an error, not a silent fallback.
 
+`UseSqlType` reaches a little further than the DDL when it names a JSON-family
+type (`JsonType`, `JsonBType`, or a backend subclass of either): a `list` or
+`dict` field carrying such a declaration selects the backend's JSON data
+adapter instead of the adapter suggested for the Python annotation alone. That
+is what lets a JSON column hold a Python list -- the array adapter a backend
+suggests for a `list` annotation would otherwise receive the value and store an
+array literal where a JSON document belongs. Every other `UseSqlType`
+declaration leaves value conversion untouched, and an explicit `UseAdapter`
+still wins over both.
+
 ```python
 from typing import Annotated, Optional
 from rhosocial.activerecord.base import (

@@ -108,6 +108,8 @@ identifier: Annotated[str, UseSqlType(TextType(), VarCharType(length=64))]
 
 > **与 `UseColumn` 的关系**：`UseColumn` 控制**列名**（Python 属性名 ↔ 数据库列名），`UseSqlType` 控制**列类型**（SQL 数据类型），两者互不冲突，可同时使用。
 >
+> **JSON 列存列表**：JSON 系声明（`JsonType` / `JsonBType`，或二者在后端的子类）除了决定 DDL，还参与适配器选择。带这类声明的 `list` / `dict` 字段选择后端的 JSON 适配器，值因此写成 JSON 文档，而不是后端为 `list` 注解建议的数组。其余 `UseSqlType` 声明不影响值转换。
+>
 > 数据类型体系的完整说明（生命周期、值对象语义、通用/后端特定配合）见[数据类型](../backend/expression/types.md)。
 
 ## FieldProxy: 类型安全的查询

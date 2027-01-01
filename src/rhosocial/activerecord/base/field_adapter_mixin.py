@@ -145,9 +145,15 @@ class FieldAdapterMixin:
            when none of the declared adapters is in the inventory (custom
            adapters are not registered by the backend), the first declaration
            is used as-is;
-        2. otherwise the backend's default suggestions for the field's Python
+        2. otherwise, when the field declares a JSON-family `UseSqlType`
+           (``JsonType`` / ``JsonBType`` or a backend subclass) and its Python
+           type is a ``list`` or ``dict``, the backend's JSON adapter -- the
+           suggestion for ``dict``. The ``UseSqlType`` declaration therefore
+           takes part in adapter selection, not only in DDL: a ``list`` field
+           declared as JSON must not be routed to an array adapter;
+        3. otherwise the backend's default suggestions for the field's Python
            type (the core table completed by the backend);
-        3. otherwise ``None``, meaning the value is passed through untouched.
+        4. otherwise ``None``, meaning the value is passed through untouched.
 
         The returned target type is the *driver* type declared by
         ``UseAdapter`` (or by the backend's suggestion table). On the read path
@@ -182,8 +188,29 @@ class FieldAdapterMixin:
                 continue
 
             lookup_type = unwrap_optional_type(field_info.annotation)
-            adapters_by_field[field_name] = cls._lookup_default_adapter(suggestions, lookup_type)
+            selected = None
+            if cls._declares_json_sql_type(field_name):
+                container = get_origin(lookup_type) or lookup_type
+                if container in (list, dict):
+                    selected = cls._lookup_default_adapter(suggestions, dict)
+            if selected is None:
+                selected = cls._lookup_default_adapter(suggestions, lookup_type)
+            adapters_by_field[field_name] = selected
         return adapters_by_field
+
+    @classmethod
+    def _declares_json_sql_type(cls, field_name: str) -> bool:
+        """Whether the field's ``UseSqlType`` names a JSON-family type."""
+        metadata_by_field = getattr(cls, "__table_ddl_fields__", None) or {}
+        metadata = metadata_by_field.get(field_name)
+        use_sql_type = getattr(metadata, "use_sql_type", None)
+        if use_sql_type is None:
+            return False
+        from ..backend.expression.types import JsonBType, JsonType
+
+        return any(
+            isinstance(data_type, (JsonType, JsonBType)) for data_type in use_sql_type.data_types
+        )
 
     @classmethod
     def _field_python_type(cls, field_name: str) -> Optional[Any]:
