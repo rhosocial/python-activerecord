@@ -308,7 +308,9 @@ class TestQueryStatements:
 
     # --- QueryStatement validation tests ---
     def test_query_expression_having_without_group_by_raises_error(self, dummy_dialect: DummyDialect):
-        """Tests that QueryStatement with GroupByHavingClause raises ValueError when HAVING is used without GROUP BY."""  # noqa: E501
+        """HAVING without GROUP BY is refused when the dialect does not support it."""
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
         having_condition = ComparisonPredicate(
             dummy_dialect,
             ">",
@@ -316,12 +318,12 @@ class TestQueryStatements:
             Parameter(dummy_dialect, 5),
         )
 
-        # The validation should happen in the GroupByHavingClause constructor itself, not in QueryStatement
-        with pytest.raises(ValueError, match="HAVING clause requires GROUP BY clause"):
+        # The validation happens in the GroupByHavingClause constructor.
+        with pytest.raises(UnsupportedFeatureError, match="HAVING without GROUP BY"):
             GroupByHavingClause(
                 dummy_dialect,
-                group_by=None,  # No group_by specified
-                having=having_condition,  # HAVING without GROUP BY should raise error
+                group_by=None,
+                having=having_condition,
             )
 
     def test_query_expression_offset_without_limit_with_support(self, dummy_dialect: DummyDialect, monkeypatch):

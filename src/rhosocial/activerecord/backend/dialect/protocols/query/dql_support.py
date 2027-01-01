@@ -36,5 +36,14 @@ class DQLSupport(Protocol):
     def format_group_by_having_clause(self, expr: "GroupByHavingClause") -> Tuple[str, tuple]:
         ...  # pragma: no cover
 
+    def supports_having_without_group_by(self) -> bool:
+        """Whether a HAVING clause is allowed without a GROUP BY clause.
+
+        SQL engines differ here: some treat the whole result as one implicit
+        group, some require GROUP BY, and some gate the form behind a
+        version or setting. The dialect answers for the engine it targets.
+        """
+        ...  # pragma: no cover
+
     def format_query_statement(self, expr: "QueryStatement") -> Tuple[str, tuple]:
         ...  # pragma: no cover

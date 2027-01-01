@@ -87,6 +87,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     TriggerMixin,
     SetOperationMixin,
 )
+from .mixins.dql import SQLiteDQLMixin
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
@@ -303,6 +304,7 @@ class SQLiteDialect(
     RepeatMixin,
     RpadMixin,
     ExpressionMixin,
+    SQLiteDQLMixin,
     DQLMixin,
     # SQLite-specific mixins (BEFORE generic mixins they override)
     SQLiteTransactionMixin,

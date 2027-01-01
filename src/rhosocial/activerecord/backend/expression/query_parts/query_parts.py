@@ -227,9 +227,12 @@ class GroupByHavingClause(BaseExpression):
     """
     Represents combined GROUP BY and HAVING clauses in a SQL query.
 
-    This unified class handles both grouping specifications and group filtering,
-    enforcing the dependency that HAVING requires GROUP BY. It centralizes
-    validation and SQL generation for these related clauses.
+    This unified class handles both grouping specifications and group filtering.
+    HAVING without GROUP BY is valid SQL on some engines (the whole result is
+    treated as one implicit group) and rejected or setting-gated on others, so
+    the constructor consults the dialect's
+    ``supports_having_without_group_by()`` capability before accepting that
+    shape.
 
     Examples:
         # Basic GROUP BY only
@@ -243,6 +246,13 @@ class GroupByHavingClause(BaseExpression):
             dialect,
             group_by=[Column(dialect, "category")],
             having=FunctionCall(dialect, "COUNT", Column(dialect, "id")) > Parameter(dialect, 5)
+        )
+
+        # HAVING without GROUP BY (only when the dialect supports it)
+        whole_result = GroupByHavingClause(
+            dialect,
+            group_by=[],
+            having=FunctionCall(dialect, "COUNT", Column(dialect, "id")) > Parameter(dialect, 0)
         )
 
         # Complex grouping with multiple expressions and filtering
@@ -261,15 +271,26 @@ class GroupByHavingClause(BaseExpression):
         dialect: "SQLDialectBase",
         group_by: Optional[List["BaseExpression"]] = None,  # List of grouping expressions
         having: Optional["SQLPredicate"] = None,
-    ):  # HAVING condition (requires GROUP BY)
+    ):  # HAVING condition (may require GROUP BY, depending on the dialect)
         super().__init__(dialect)
 
         self.group_by = group_by or []
         self.having = having
 
-        # Validate that HAVING requires GROUP BY
+        # HAVING without GROUP BY is valid SQL on some engines and rejected by
+        # others (or gated by version/setting). The dialect answers; the
+        # default is to refuse rather than emit SQL the server rejects.
         if having is not None and not self.group_by:
-            raise ValueError("HAVING clause requires GROUP BY clause")
+            probe = getattr(dialect, "supports_having_without_group_by", None)
+            if not callable(probe) or not probe():
+                from ...dialect.exceptions import UnsupportedFeatureError
+
+                raise UnsupportedFeatureError(
+                    dialect.name,
+                    "HAVING without GROUP BY",
+                    "group the rows explicitly, or use a dialect whose engine "
+                    "accepts HAVING over the whole result as one implicit group",
+                )
 
     @property
     def format_method(self) -> str:

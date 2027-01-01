@@ -188,12 +188,40 @@ class TestQueryParts:
         assert "COUNT" in sql
         assert params == (5,)
 
-    def test_group_by_having_clause_validation(self, dummy_dialect: DummyDialect):
-        """Test that GROUP BY/HAVING clause validates HAVING requires GROUP BY."""
-        having_condition = FunctionCall(dummy_dialect, "COUNT", Column(dummy_dialect, "id")) > Parameter(dummy_dialect, 0)
+    def test_group_by_having_clause_rejects_having_without_group_by_when_unsupported(
+        self, dummy_dialect: DummyDialect
+    ):
+        """A dialect that does not allow HAVING without GROUP BY refuses the shape."""
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        with pytest.raises(ValueError, match="HAVING clause requires GROUP BY clause"):
+        having_condition = FunctionCall(dummy_dialect, "COUNT", Column(dummy_dialect, "id")) > Parameter(
+            dummy_dialect, 0
+        )
+
+        with pytest.raises(UnsupportedFeatureError, match="HAVING without GROUP BY"):
             GroupByHavingClause(dummy_dialect, group_by=None, having=having_condition)
+
+    def test_group_by_having_clause_allows_having_without_group_by_when_supported(
+        self, dummy_dialect: DummyDialect, monkeypatch
+    ):
+        """A dialect that allows HAVING without GROUP BY formats it as a single group."""
+        monkeypatch.setattr(
+            type(dummy_dialect),
+            "supports_having_without_group_by",
+            lambda self: True,
+            raising=False,
+        )
+        having_condition = FunctionCall(dummy_dialect, "COUNT", Column(dummy_dialect, "id")) > Parameter(
+            dummy_dialect, 0
+        )
+
+        group_by_having = GroupByHavingClause(dummy_dialect, group_by=[], having=having_condition)
+        sql, params = group_by_having.to_sql()
+
+        assert "GROUP BY" not in sql
+        assert "HAVING" in sql
+        assert "COUNT" in sql
+        assert params == (0,)
 
     def test_group_by_having_clause_with_multiple_group_by(self, dummy_dialect: DummyDialect):
         """Test GROUP BY/HAVING clause with multiple grouping expressions."""

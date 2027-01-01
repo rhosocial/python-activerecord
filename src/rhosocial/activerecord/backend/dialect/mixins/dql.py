@@ -204,6 +204,16 @@ class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClause
                 all_params.extend(having_params)
             return " ".join(sql_parts), tuple(all_params)
 
+    def supports_having_without_group_by(self) -> bool:
+        """Whether a HAVING clause is allowed without a GROUP BY clause.
+
+        SQL engines differ here: some treat the whole result as one implicit
+        group, some require GROUP BY, and some gate the form behind a version
+        or setting. The default is ``False`` so an unverified backend is refused
+        by name rather than emitting SQL the server rejects.
+        """
+        return False
+
     def format_query_statement(self, expr: "QueryStatement") -> Tuple[str, tuple]:
             """Format a complete SELECT query.
 
