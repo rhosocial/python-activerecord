@@ -291,6 +291,7 @@ class TestDummyProtocolSupport:
         assert dialect.supports_unique_index() is True
         assert dialect.supports_index_if_not_exists() is True
         assert dialect.supports_index_if_exists() is True
+        assert dialect.supports_create_index_schema_qualification() is False
         assert dialect.supports_index_type() is True
         assert dialect.supports_partial_index() is True
         assert dialect.supports_functional_index() is True

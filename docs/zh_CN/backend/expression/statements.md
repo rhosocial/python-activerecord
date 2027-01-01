@@ -519,6 +519,14 @@ sql, params = create_index.to_sql()
 # params: ()
 ```
 
+索引自身带 schema 在 `CREATE INDEX` 上不可表达：索引建在表所在的 schema 内，这一层由
+`ON <表>` 承载。索引与表声明同一个 schema 时只渲染裸索引名
+（`CREATE INDEX "idx_test" ON "s"."users" ...`）；索引上的 schema 与表不同则抛
+`UnsupportedFeatureError`，既不静默丢弃也不产出一条服务器拒绝的语句。`DROP INDEX` 接受
+限定索引名，因此 `DropIndexStatement` 保留它。若某个方言确实接受 `CREATE INDEX` 上的限定
+索引名，它的 `supports_create_index_schema_qualification()` 返回 `True`，此时 schema 会
+渲染在索引名上。
+
 #### DropIndexStatement
 
 `DropIndexStatement` 表示 `DROP INDEX` 语句。

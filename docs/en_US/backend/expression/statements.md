@@ -522,6 +522,16 @@ sql, params = create_index.to_sql()
 # params: ()
 ```
 
+A schema on the index itself is not expressible in `CREATE INDEX`: the index is
+created inside its table's schema, so `ON <table>` carries the level. When the
+index and the table name the same schema, only the bare index name is rendered
+(`CREATE INDEX "idx_test" ON "s"."users" ...`); a different schema on the index
+is refused with `UnsupportedFeatureError` rather than dropped or emitted as
+invalid SQL. `DROP INDEX` does accept the qualified index name, so
+`DropIndexStatement` keeps it. A dialect that genuinely accepts a qualified
+index name in `CREATE INDEX` answers `supports_create_index_schema_qualification()`
+`True`, and then the schema is rendered on the index.
+
 #### DropIndexStatement
 
 `DropIndexStatement` represents a `DROP INDEX` statement.

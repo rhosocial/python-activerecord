@@ -38,6 +38,18 @@ class CreateIndexSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def supports_create_index_schema_qualification(self) -> bool:
+        """Whether the engine accepts a schema-qualified index name in
+        ``CREATE INDEX``.
+
+        This is a per-statement-position capability: ``DROP INDEX
+        schema.idx`` is valid on engines where ``CREATE INDEX schema.idx`` is
+        not, because the index is created in its table's schema. Defaults to
+        ``False``; a dialect that accepts the qualified form here returns
+        ``True``.
+        """
+        ...  # pragma: no cover
+
     def supports_index_if_not_exists(self) -> bool:
         """Whether the engine accepts the form ``index_if_not_exists``.
 
@@ -123,3 +135,14 @@ class CreateIndexSupport(Protocol):
         """
         ...  # pragma: no cover
 
+    def format_create_index_name(self, expr: "CreateIndexStatement") -> str:
+        """Render the index name in the ``CREATE INDEX`` position.
+
+        The name an index is created under is not a name a caller may qualify
+        freely: the index is created inside its table's schema, so a supplied
+        schema reaches the SQL through ``ON <table>`` or is refused, not
+        written onto the index name. A dialect whose
+        :meth:`supports_create_index_schema_qualification` answers ``True``
+        renders the qualified form instead.
+        """
+        ...  # pragma: no cover

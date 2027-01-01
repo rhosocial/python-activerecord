@@ -1,10 +1,25 @@
 # tests/rhosocial/activerecord_test/feature/backend/dummy/ddl/test_statements_create_drop_index.py
 import pytest
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.statements import CreateIndexStatement, DropIndexStatement
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 from rhosocial.activerecord.backend.expression.objects import Index
 from rhosocial.activerecord.backend.expression.objects import Table
+
+
+class SchemaQualifiedDialect(DummyDialect):
+    """Dummy dialect that accepts schema qualification, but not on CREATE INDEX."""
+
+    def supports_schema_qualification(self) -> bool:
+        return True
+
+
+class SchemaQualifyingCreateIndexDialect(SchemaQualifiedDialect):
+    """Dialect that genuinely accepts a schema-qualified index in CREATE INDEX."""
+
+    def supports_create_index_schema_qualification(self) -> bool:
+        return True
 
 
 class TestCreateDropIndexStatements:
@@ -239,3 +254,79 @@ class TestIndexDefinitionExpressionColumns:
         sql, params = idx.to_sql()
         assert 'LOWER("name")' in sql
         assert params == ()
+
+
+class TestCreateIndexSchemaQualification:
+    """CREATE INDEX position does not carry the index schema the table does."""
+
+    def test_default_capability_is_false(self):
+        dialect = SchemaQualifiedDialect()
+        assert dialect.supports_create_index_schema_qualification() is False
+
+    def test_same_schema_index_renders_bare_and_table_carries_schema(self):
+        dialect = SchemaQualifiedDialect()
+        create_index = CreateIndexStatement(
+            dialect,
+            index=Index(dialect, "idx_users_email", schema_name="x"),
+            table=Table(dialect, "users", schema_name="x"),
+            columns=["email"],
+        )
+
+        sql, params = create_index.to_sql()
+
+        assert sql == 'CREATE INDEX "idx_users_email" ON "x"."users" ("email")'
+        assert params == ()
+
+    def test_mismatched_schema_raises_with_a_suggestion(self):
+        dialect = SchemaQualifiedDialect()
+        create_index = CreateIndexStatement(
+            dialect,
+            index=Index(dialect, "idx_users_email", schema_name="other"),
+            table=Table(dialect, "users", schema_name="x"),
+            columns=["email"],
+        )
+
+        with pytest.raises(UnsupportedFeatureError) as excinfo:
+            create_index.to_sql()
+
+        assert "schema-qualified index name in CREATE INDEX" in str(excinfo.value)
+        assert excinfo.value.suggestion is not None
+        assert "name the index bare; its schema is the table's" in excinfo.value.suggestion
+
+    def test_dialect_that_accepts_qualified_create_index_renders_it(self):
+        dialect = SchemaQualifyingCreateIndexDialect()
+        create_index = CreateIndexStatement(
+            dialect,
+            index=Index(dialect, "idx_users_email", schema_name="x"),
+            table=Table(dialect, "users", schema_name="x"),
+            columns=["email"],
+        )
+
+        sql, params = create_index.to_sql()
+
+        assert sql == 'CREATE INDEX "x"."idx_users_email" ON "x"."users" ("email")'
+        assert params == ()
+
+    def test_drop_index_keeps_its_schema_qualification(self):
+        dialect = SchemaQualifiedDialect()
+        drop_index = DropIndexStatement(
+            dialect, index=Index(dialect, "idx_users_email", schema_name="x")
+        )
+
+        sql, params = drop_index.to_sql()
+
+        assert sql == 'DROP INDEX "x"."idx_users_email"'
+        assert params == ()
+
+    def test_schema_mismatch_raises_on_dialect_without_schema_namespace(
+        self, dummy_dialect: DummyDialect
+    ):
+        create_index = CreateIndexStatement(
+            dummy_dialect,
+            index=Index(dummy_dialect, "idx_users_email", schema_name="x"),
+            table=Table(dummy_dialect, "users", schema_name="x"),
+            columns=["email"],
+        )
+
+        with pytest.raises(UnsupportedFeatureError):
+            create_index.to_sql()

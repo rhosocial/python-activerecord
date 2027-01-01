@@ -61,6 +61,7 @@ ALWAYS_FALSE = (
     "supports_table_tablespace",
     "supports_fk_match",
     "supports_concurrent_index",
+    "supports_create_index_schema_qualification",
     "supports_index_type",
     "supports_index_tablespace",
     "supports_drop_index_on_table",

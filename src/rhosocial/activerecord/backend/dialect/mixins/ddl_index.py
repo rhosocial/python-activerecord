@@ -34,6 +34,17 @@ class IndexMixin:
         """
         return True
 
+    def supports_create_index_schema_qualification(self) -> bool:
+        """Whether ``CREATE INDEX`` accepts a schema-qualified index name.
+
+        This is a per-statement-position answer: an index is created inside
+        its table's schema, so ``CREATE INDEX schema.idx ON table`` is not
+        accepted by most engines even where ``DROP INDEX schema.idx`` is.
+        Defaults to ``False``; a dialect that genuinely accepts the qualified
+        form in ``CREATE INDEX`` returns ``True``.
+        """
+        return False
+
     def supports_index_if_not_exists(self) -> bool:
         """Whether CREATE INDEX IF NOT EXISTS is supported.
 
@@ -151,6 +162,49 @@ class IndexMixin:
             )
         return True
 
+    def format_create_index_name(self, expr: "CreateIndexStatement") -> str:
+        """Render the index name in the CREATE INDEX position.
+
+        When the dialect accepts a schema-qualified index name in this
+        position (:meth:`supports_create_index_schema_qualification`), the
+        index renders through its own formatter. Otherwise a schema the caller
+        supplied cannot be written on the index: if the table carries the same
+        schema, ``ON <table>`` already places the index there and only the
+        bare index name is rendered; any other schema is reported as unusable
+        rather than silently dropped or emitted as invalid SQL.
+
+        Args:
+            expr: The CREATE INDEX statement whose index is being named.
+
+        Returns:
+            The rendered index name.
+
+        Raises:
+            UnsupportedFeatureError: The index carries a schema that this
+                position cannot express and the table does not carry it.
+        """
+        index = expr.index
+        if not index.schema_name or self.supports_create_index_schema_qualification():
+            return index.to_sql()[0]
+        if index.schema_name != expr.table.schema_name:
+            raise UnsupportedFeatureError(
+                self.name,
+                "schema-qualified index name in CREATE INDEX",
+                suggestion=(
+                    "name the index bare; its schema is the table's "
+                    f"(index schema_name={index.schema_name!r}, "
+                    f"table schema_name={expr.table.schema_name!r})"
+                ),
+            )
+        bare_index = Index(
+            index.dialect,
+            index.name,
+            catalog_name=index.catalog_name,
+            catalog_need_quote=index.catalog_need_quote,
+            name_need_quote=index.name_need_quote,
+        )
+        return bare_index.to_sql()[0]
+
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
         """Format CREATE INDEX statement per SQL standard.
 
@@ -168,7 +222,8 @@ class IndexMixin:
             TypeError: ``CreateIndexStatement.table`` is not a Table. Another
             object kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If the dialect does not support
-                specific index options.
+                specific index options, or the index carries a schema that
+                this CREATE INDEX position cannot express.
         """
         if not isinstance(expr.index, Index):
             raise TypeError(
@@ -197,7 +252,7 @@ class IndexMixin:
         if expr.if_not_exists:
             self.validate_create_index_if_not_exists_supported(expr)
             parts.append("IF NOT EXISTS")
-        parts.append(expr.index.to_sql()[0])
+        parts.append(self.format_create_index_name(expr))
         parts.append("ON")
         parts.append(expr.table.to_sql()[0])
 
@@ -394,7 +449,8 @@ class IndexMixin:
             TypeError: ``CreateFulltextIndexStatement.table`` is not a Table.
             Another object kind would have had its own name formatted as the table's.
             UnsupportedFeatureError: If the dialect does not support full-text
-                indexing.
+                indexing, or the index carries a schema this CREATE INDEX
+                position cannot express.
         """
         if not isinstance(expr.index, Index):
             raise TypeError(
@@ -419,7 +475,7 @@ class IndexMixin:
                     f"{self.name} does not support CREATE INDEX IF NOT EXISTS.",
                 )
             parts.append("IF NOT EXISTS")
-        parts.append(expr.index.to_sql()[0])
+        parts.append(self.format_create_index_name(expr))
         parts.append("ON")
         parts.append(expr.table.to_sql()[0])
 

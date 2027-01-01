@@ -36,7 +36,10 @@ differ in the way that matters:
 A level the caller supplied has to appear in the SQL or be reported as unusable.
 Formatting a name against a dialect that cannot express one of its levels produces
 a statement naming a different object than the caller asked for, so
-:meth:`validate_namespace` raises rather than dropping it.
+:meth:`validate_namespace` raises rather than dropping it -- unless the level is
+carried by another clause of the same statement (the ``ON <table>`` of an index
+or foreign key, or the object name of an ``ALTER``), in which case the statement
+formatter may omit it from the object's own name.
 """
 
 from typing import List, Tuple

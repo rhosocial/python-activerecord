@@ -20,6 +20,14 @@ class Index(SchemaObject):
     identity -- ``CREATE INDEX ix ON users`` names two objects in two
     namespaces, and each carries its own. That is why this class adds no
     slot for the target table.
+
+    Nor does the index's identity include a schema level in the ``CREATE
+    INDEX`` position: an index is created inside its table's schema, so most
+    engines accept a schema qualifier only in ``DROP INDEX`` (and wherever
+    the statement form allows one), not on the index name of ``CREATE
+    INDEX``. Whether a dialect can express a supplied ``schema_name`` in a
+    given statement position is answered by that dialect's capability probe,
+    not by this object.
     """
 
     @property
