@@ -554,8 +554,8 @@ class IndexColumn(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """Reuse ORDER BY item formatting (same direction/nulls shape)."""
-        return "format_order_by_item"
+        """The dialect formatting method that formats this expression."""
+        return "format_index_column"
 
 
 class LimitOffsetClause(BaseExpression):
