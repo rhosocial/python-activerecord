@@ -317,6 +317,8 @@ from .query_parts.query_parts import (
     QualifyClause,
     ForUpdateClause,
     LockStrength,
+    NullsOrder,
+    SortDirection,
 )
 from .functions.advanced_functions import (
     CaseExpression,
@@ -636,6 +638,8 @@ __all__ = [
     "Pivot",
     "Unpivot",
     "LockStrength",
+    "NullsOrder",
+    "SortDirection",
     "SetOperation",
     "CTEClause",
     "WithStatement",

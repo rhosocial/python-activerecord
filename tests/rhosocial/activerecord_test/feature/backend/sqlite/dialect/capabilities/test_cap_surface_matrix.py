@@ -73,7 +73,6 @@ ALWAYS_FALSE = (
     "supports_sequence",
     "supports_ilike",
     "supports_fetch_with_ties",
-    "supports_nulls_first_last",
     "supports_json_table",
     "supports_rollup",
     "supports_cube",
@@ -123,6 +122,8 @@ def test_version_dependent_supports_matrix():
     assert high.supports_window_frame_clause() is True
     assert low.supports_filter_clause() is False
     assert high.supports_filter_clause() is True
+    assert low.supports_nulls_first_last() is False
+    assert high.supports_nulls_first_last() is True
     assert low.supports_json_type() is False
     assert high.supports_json_type() is True
     assert low.supports_json_arrow_operators() is False

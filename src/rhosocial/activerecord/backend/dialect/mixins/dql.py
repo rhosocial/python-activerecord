@@ -175,7 +175,7 @@ class DQLMixin(DqlOrderMixin, AdvancedGroupingMixin, LockingMixin, QualifyClause
                         "This dialect does not support explicit NULLS FIRST/LAST "
                         "ordering in an ORDER BY clause.",
                     )
-                parts.append("NULLS FIRST" if expr.nulls == "first" else "NULLS LAST")
+                parts.append(expr.nulls.keyword)
             return " ".join(parts), tuple(expr_params)
 
     def format_group_by_having_clause(self, expr: "GroupByHavingClause") -> Tuple[str, tuple]:

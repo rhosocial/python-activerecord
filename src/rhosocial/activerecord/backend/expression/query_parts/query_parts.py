@@ -433,7 +433,11 @@ class SortDirection(str, Enum):
 
 
 class NullsOrder(str, Enum):
-    """Where nulls sit in an ordering."""
+    """Where nulls sit in an ordering.
+
+    Lowercase words, like every other operation on the wire. The SQL keyword
+    is written by the formatter, through :attr:`keyword`, never by the artifact.
+    """
 
     FIRST = "first"
     LAST = "last"
@@ -444,9 +448,20 @@ class NullsOrder(str, Enum):
     #: give that -- ``Enum.__str__`` wins -- so it is stated here once.
     __str__ = str.__str__
 
+    @property
+    def keyword(self) -> str:
+        """The SQL keyword this ordering writes. Never in the artifact."""
+        return f"NULLS {self.value.upper()}"
+
     @classmethod
-    def parse(cls, word: str) -> "NullsOrder":
-        """The member for *word*, raising ``ValueError`` if it is not one."""
+    def parse(cls, word: Optional[str]) -> Optional["NullsOrder"]:
+        """The member for *word*, or ``None`` when no ordering is requested."""
+        if word is None:
+            return None
+        if not isinstance(word, str):
+            raise ValueError(
+                f"Invalid null ordering: {word!r}. Must be 'first', 'last', or null."
+            )
         try:
             return cls(word.strip().lower())
         except ValueError:

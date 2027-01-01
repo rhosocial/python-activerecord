@@ -13,6 +13,20 @@ class DqlOrderMixin:
             """
             return False
 
+    def default_nulls_order(self, direction):
+            """The engine's default NULL placement for *direction*.
+
+            Default assumes NULL is the smallest value (ASC -> FIRST,
+            DESC -> LAST), which matches MySQL/MariaDB/SQLite/SQL Server/
+            BigQuery/Firebird 2.0+. Backends with different semantics (e.g.
+            PostgreSQL/Oracle/Snowflake: ASC -> LAST, DESC -> FIRST;
+            ClickHouse: both LAST) must override.
+            """
+            from ...expression.query_parts.query_parts import NullsOrder, SortDirection
+
+            direction = SortDirection(direction) if isinstance(direction, str) else direction
+            return NullsOrder.LAST if direction == SortDirection.DESC else NullsOrder.FIRST
+
     def supports_fetch_with_ties(self) -> bool:
             """Whether ``FETCH FIRST n ROWS WITH TIES`` is supported.
 

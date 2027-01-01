@@ -1036,8 +1036,15 @@ class SQLiteDialect(
         return False
 
     def supports_nulls_first_last(self) -> bool:
-        """SQLite does not support explicit NULLS FIRST/LAST ordering."""
-        return False
+        """SQLite supports NULLS FIRST/LAST ordering since 3.30.0."""
+        return self.version_at_least((3, 30, 0))
+
+    def default_nulls_order(self, direction):
+        """SQLite treats NULL as the smallest value (ASC -> FIRST, DESC -> LAST)."""
+        from ...expression.query_parts.query_parts import NullsOrder, SortDirection
+
+        direction = SortDirection(direction) if isinstance(direction, str) else direction
+        return NullsOrder.LAST if direction == SortDirection.DESC else NullsOrder.FIRST
 
     def format_grouping_clause(self, expr: "bases.BaseExpression") -> "Tuple[str, tuple]":
         """Format grouping expression (ROLLUP, CUBE, GROUPING SETS)."""

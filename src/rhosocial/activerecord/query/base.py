@@ -15,7 +15,7 @@ from ..backend.expression import (
     SQLPredicate,
     WhereClause,
 )
-from ..backend.expression.query_parts import SortDirection
+from ..backend.expression.query_parts import NullsOrder, OrderByItem, SortDirection
 from ..backend.options import LogContext
 from ..interface import IQueryBuilding
 from ..logging.defaults import _LOGGER_QUERY
@@ -298,7 +298,13 @@ class BaseQueryMixin(IQueryBuilding):
         return self
 
     def order_by(
-        self, *clauses: Union[str, BaseExpression, Tuple[Union[BaseExpression, str], str]]
+        self,
+        *clauses: Union[
+            str,
+            BaseExpression,
+            Tuple[Union[BaseExpression, str], str],
+            Tuple[Union[BaseExpression, str], str, Union[str, NullsOrder, None]],
+        ],
     ) -> "BaseQueryMixin":
         """Add ORDER BY clauses to the query.
 
@@ -308,6 +314,9 @@ class BaseQueryMixin(IQueryBuilding):
                      1. A column name as string (e.g., "name")
                      2. An expression object (e.g., User.c.name, which is a BaseExpression instance)
                      3. A tuple of (expression, direction) where direction is "ASC" or "DESC"
+                     4. A tuple of (expression, direction, nulls) where nulls is
+                        "first"/"last" (or a NullsOrder)
+                     5. An OrderByItem (used as-is)
 
         Returns:
             IQuery: Query instance for method chaining
@@ -336,7 +345,11 @@ class BaseQueryMixin(IQueryBuilding):
             User.query().order_by(("name", "ASC"))
             User.query().order_by(("created_at", "DESC"), ("name", "ASC"))
 
-            5. Complex expressions
+            5. With explicit null ordering
+            User.query().order_by((User.c.score, "DESC", "last"))
+            User.query().order_by(OrderByItem(dialect, User.c.score, "DESC", "last"))
+
+            6. Complex expressions
             User.query().order_by(functions.upper(User.c.name))
             User.query().order_by((functions.length(User.c.description), "DESC"))
         """
@@ -349,9 +362,14 @@ class BaseQueryMixin(IQueryBuilding):
             if isinstance(clause, str):
                 # Simple column name - default to ASC
                 order_expressions.append((Column(dialect, clause), "ASC"))
-            elif isinstance(clause, tuple) and len(clause) == 2:
-                # (expression, direction) tuple
-                expr, direction = clause
+            elif isinstance(clause, OrderByItem):
+                # Use as-is; it already carries direction and null ordering.
+                order_expressions.append(clause)
+            elif isinstance(clause, tuple) and len(clause) in (2, 3):
+                # (expression, direction[, nulls]) tuple
+                expr = clause[0]
+                direction = clause[1]
+                nulls = clause[2] if len(clause) == 3 else None
                 if isinstance(expr, str):
                     expr_obj = Column(dialect, expr)
                 elif isinstance(expr, BaseExpression):
@@ -365,13 +383,17 @@ class BaseQueryMixin(IQueryBuilding):
                 # is a list that can drift from the type that defines them.
                 direction = SortDirection.parse(direction)
 
-                order_expressions.append((expr_obj, direction))
+                if nulls is None:
+                    order_expressions.append((expr_obj, direction))
+                else:
+                    order_expressions.append(OrderByItem(dialect, expr_obj, direction, nulls))
             elif isinstance(clause, BaseExpression):
                 # Expression object with default direction
                 order_expressions.append((clause, SortDirection.ASC))
             else:
                 raise TypeError(
-                    f"Order clause must be str, BaseExpression, or (expression, direction) tuple, got {type(clause)}"
+                    "Order clause must be str, BaseExpression, OrderByItem, or "
+                    "(expression, direction[, nulls]) tuple, got {type(clause)}"
                 )
 
         # Create or update the OrderByClause
