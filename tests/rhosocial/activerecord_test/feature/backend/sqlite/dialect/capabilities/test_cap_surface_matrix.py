@@ -88,7 +88,6 @@ ALWAYS_FALSE = (
     "supports_merge_statement",
     "supports_temporal_tables",
     "supports_qualify_clause",
-    "supports_having_without_group_by",
     "supports_ordered_set_aggregation",
     "supports_truncate",
 )
