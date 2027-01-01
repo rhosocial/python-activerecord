@@ -298,6 +298,7 @@ class TestPartitionRendering:
                 _mysql_range("p2025", 2026, 2, 1),
                 _mysql_range("p2026", 2027, 4, 2),
                 _mysql_range("p2027", 2028, 0, 3),
+                _mysql_range("p2028", 2029, 0, 4),
             ],
             kind="partitions",
             title="Partitions of demo",
