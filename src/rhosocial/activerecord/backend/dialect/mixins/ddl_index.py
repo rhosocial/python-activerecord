@@ -163,21 +163,21 @@ class IndexMixin:
         return True
 
     def format_create_index_name(self, expr: "CreateIndexStatement") -> str:
-        """Render the index name in the CREATE INDEX position.
+        """Format the index name in the CREATE INDEX position.
 
         When the dialect accepts a schema-qualified index name in this
         position (:meth:`supports_create_index_schema_qualification`), the
-        index renders through its own formatter. Otherwise a schema the caller
-        supplied cannot be written on the index: if the table carries the same
-        schema, ``ON <table>`` already places the index there and only the
-        bare index name is rendered; any other schema is reported as unusable
-        rather than silently dropped or emitted as invalid SQL.
+        index goes through its own object formatter. Otherwise a schema the
+        caller supplied cannot be written on the index: if the table carries
+        the same schema, ``ON <table>`` already places the index there and
+        only the bare index name is formatted; any other schema is reported as
+        unusable rather than silently dropped or emitted as invalid SQL.
 
         Args:
             expr: The CREATE INDEX statement whose index is being named.
 
         Returns:
-            The rendered index name.
+            The formatted index name.
 
         Raises:
             UnsupportedFeatureError: The index carries a schema that this

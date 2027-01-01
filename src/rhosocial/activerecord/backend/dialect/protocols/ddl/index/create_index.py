@@ -136,13 +136,13 @@ class CreateIndexSupport(Protocol):
         ...  # pragma: no cover
 
     def format_create_index_name(self, expr: "CreateIndexStatement") -> str:
-        """Render the index name in the ``CREATE INDEX`` position.
+        """Format the index name in the ``CREATE INDEX`` position.
 
         The name an index is created under is not a name a caller may qualify
         freely: the index is created inside its table's schema, so a supplied
         schema reaches the SQL through ``ON <table>`` or is refused, not
         written onto the index name. A dialect whose
         :meth:`supports_create_index_schema_qualification` answers ``True``
-        renders the qualified form instead.
+        formats the qualified form instead.
         """
         ...  # pragma: no cover

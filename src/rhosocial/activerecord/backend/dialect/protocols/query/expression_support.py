@@ -31,7 +31,7 @@ class ExpressionSupport(Protocol):
         ...  # pragma: no cover
 
     def format_parenthesized_expression(self, expr: ParenthesizedExpression) -> Tuple[str, tuple]:
-        """Render a parenthesised grouping node."""
+        """Format a parenthesised grouping node."""
         ...  # pragma: no cover
 
     def format_cast_expression(self, expr: CastExpression) -> Tuple[str, tuple]:
